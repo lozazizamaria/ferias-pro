@@ -11969,10 +11969,20 @@ $("#btnTablePdf").onclick = () => {
 };
 
 $("#btnPrintReport").onclick = async () => {
-  toast("🖨️ Gerando relatório completo...");
+  toast("🖨️ Gerando relatório executivo A4...");
   if (appMode === "professional" && window.MyPlanPro) {
-    const cards = window.MyPlanPro.getProSortedActivities();
-    await window.FeriasReport.printFullProReport(state, cards, window.MyPlanPro.computeProTotals(cards), reportHelpers());
+    const ctx = window.MyPlanPro.getProReportContext
+      ? window.MyPlanPro.getProReportContext()
+      : { cards: window.MyPlanPro.getProSortedActivities(), totals: null, travelReport: null, activeFilters: [] };
+    const logoUrl = (state?.appearance?.logoDataUrl || appearancePrefs?.professional?.logoDataUrl || "/icons/icon.svg");
+    const appName = getEffectiveAppName("professional");
+    await window.FeriasReport.printFullProReport(
+      state,
+      ctx.cards,
+      ctx.totals || window.MyPlanPro.computeProTotals(ctx.cards),
+      reportHelpers(),
+      { ...ctx, logoUrl, appName }
+    );
     return;
   }
   await window.FeriasReport.printFullTripReport(state, sorted(), totals(), reportHelpers(), window.FeriasMaps ? window.FeriasMaps.getKey() : "");

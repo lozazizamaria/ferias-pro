@@ -11,12 +11,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="My Plan">
-<link rel="manifest" href="/manifest.webmanifest?v=73">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=73">
-<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=73">
+<link rel="manifest" href="/manifest.webmanifest?v=74">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=74">
+<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=74">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=73">
+<link rel="stylesheet" href="styles.css?v=74">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 </head>
 <body>
@@ -28,7 +28,7 @@
     <div class="auth-top">
       <div class="brand">
         <span class="logo" aria-hidden="true">
-          <img src="icons/icon.svg?v=73" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
+          <img src="icons/icon.svg?v=74" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
         </span>
         <h1 id="authBrandName">My Plan</h1>
       </div>
@@ -136,7 +136,7 @@
       <div class="brand-group">
         <div class="brand">
           <span class="logo" id="appBrandLogoWrap" aria-hidden="true">
-            <img src="icons/icon.svg?v=73" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
+            <img src="icons/icon.svg?v=74" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
           </span>
           <h1 id="appBrand"><span id="appBrandName">My Plan</span> <span class="brand-mode-tag" id="brandModeTag" data-i18n="nav.modePersonal">Pessoal</span></h1>
           <button type="button" class="btn ghost icon-only sb-collapse-btn" id="btnSidebarCollapse" title="Recolher/expandir barra lateral" aria-label="Recolher ou expandir barra lateral" aria-expanded="true">
@@ -1887,6 +1887,16 @@
         <div class="card pro-travels-chart-card">
           <div class="card-head">
             <div>
+              <h2>🌍 Top Destinos — Geral do Projeto</h2>
+              <span class="muted small">Cidades mais visitadas no projeto (idas, dias totais e participação)</span>
+            </div>
+          </div>
+          <div id="proTravelsChartDestGeneral" class="pro-map-chart-body"></div>
+        </div>
+
+        <div class="card pro-travels-chart-card">
+          <div class="card-head">
+            <div>
               <h2>📍 Top Destinos por Responsável</h2>
               <span class="muted small">Segmentação colorida mostrando quem mais vai a cada cidade</span>
             </div>
@@ -1915,15 +1925,36 @@
         </div>
       </div>
 
-      <!-- 3. RELATÓRIO INDIVIDUAL DETALHADO POR RESPONSÁVEL -->
-      <div class="pro-travels-section-head">
-        <div>
-          <h2>👥 Relatório Individual por Responsável</h2>
-          <span class="muted small">Resumo completo, destinos frequentes, alertas de choque de datas e roteiro cronológico de cada viajante</span>
-        </div>
-        <span class="pill" id="proTravelsPeopleBadge">0 responsáveis</span>
+      <!-- 2.5 SELETOR DE VISÃO: GERAL DO PROJETO × POR RESPONSÁVEL -->
+      <div class="pro-travels-report-tabs" id="proTravelsReportTabs" role="tablist" aria-label="Modo de exibição do relatório de viagens">
+        <button type="button" class="pro-travels-rtab active" data-tr-tab="both" role="tab" aria-selected="true">📋 Visão Completa</button>
+        <button type="button" class="pro-travels-rtab" data-tr-tab="general" role="tab" aria-selected="false">🌍 Relatório Geral do Projeto</button>
+        <button type="button" class="pro-travels-rtab" data-tr-tab="people" role="tab" aria-selected="false">👥 Por Responsável</button>
       </div>
-      <div class="pro-travels-person-grid" id="proTravelsPersonCards"></div>
+
+      <!-- 3A. RELATÓRIO GERAL DO PROJETO (CONSOLIDADO — MESMO VISUAL APROVADO) -->
+      <div id="proTravelsGeneralSection">
+        <div class="pro-travels-section-head">
+          <div>
+            <h2>🌍 Relatório Geral do Projeto</h2>
+            <span class="muted small">Visão consolidada de todas as viagens, dias totais, destinos únicos e distribuição percentual do projeto</span>
+          </div>
+          <span class="pill" id="proTravelsGeneralBadge">0 viagens</span>
+        </div>
+        <div id="proTravelsGeneralCard"></div>
+      </div>
+
+      <!-- 3B. RELATÓRIO INDIVIDUAL DETALHADO POR RESPONSÁVEL -->
+      <div id="proTravelsPeopleSection">
+        <div class="pro-travels-section-head">
+          <div>
+            <h2>👥 Relatório Individual por Responsável</h2>
+            <span class="muted small">Resumo completo, destinos frequentes, alertas de choque de datas e roteiro cronológico de cada viajante</span>
+          </div>
+          <span class="pill" id="proTravelsPeopleBadge">0 responsáveis</span>
+        </div>
+        <div class="pro-travels-person-grid" id="proTravelsPersonCards"></div>
+      </div>
 
       <!-- 4. TABELA CONSOLIDADA DE TODOS OS DESLOCAMENTOS (DESKTOP ORDENÁVEL + CARDS MOBILE) -->
       <div class="card pro-map-table-card">
@@ -2453,7 +2484,8 @@
           </div>
         </div>
       </div>
-      <div class="kpis" id="proDashKpis"></div>
+      <div id="proDashCrossBar" class="pbi-cross-bar" hidden aria-live="polite"></div>
+      <div class="kpis pbi-kpis" id="proDashKpis"></div>
       <div class="grid2" id="proDashTopGrid">
         <div class="card" id="proDashUpcomingCard">
           <div class="card-head">
@@ -2474,48 +2506,62 @@
           </div>
         </div>
       </div>
-      <div class="grid2" id="proDashChartsGrid">
-        <div class="card" id="proDashChartStageCard">
+      <div class="grid2 pbi-charts-grid" id="proDashChartsGrid">
+        <div class="card pbi-card" id="proDashChartStageCard">
           <div class="card-head">
-            <h2>🗂️ Distribuição por Lista (Funil)</h2>
-            <span class="muted small">Clique para abrir no Quadro</span>
+            <h2>🗂️ Distribuição por Lista / Status</h2>
+            <span class="muted small">Clique em uma barra para filtrar tudo</span>
           </div>
           <div id="proStageBars" class="tripbars"></div>
         </div>
-        <div class="card" id="proDashChartTypeCard">
+        <div class="card pbi-card" id="proDashChartTypeCard">
           <div class="card-head">
-            <h2>📊 Carga por Tipo &amp; Categoria</h2>
-            <span class="muted small">Volume e financeiro</span>
+            <h2>📊 Distribuição por Tipo de Cartão</h2>
+            <span class="muted small">Clique para filtrar cruzado</span>
           </div>
           <div id="proTypeBars" class="tripbars"></div>
         </div>
-        <div class="card" id="proDashChartStatusCard">
+        <div class="card pbi-card" id="proDashChartStatusCard">
           <div class="card-head">
             <h2>🎯 Status &amp; Saúde dos Prazos</h2>
-            <span class="muted small">Concluídos, em dia e atrasados</span>
+            <span class="muted small">Clique na rosca ou legenda</span>
           </div>
           <div id="proStatusDonutChart"></div>
         </div>
-        <div class="card" id="proDashChartAssigneeCard">
+        <div class="card pbi-card" id="proDashChartAssigneeCard">
           <div class="card-head">
             <h2>👤 Carga por Responsável &amp; Viagens</h2>
-            <span class="muted small" data-i18n="pro.dashSubSummary">Cartões, concluídos e deslocamentos</span>
+            <span class="muted small">Clique em um responsável</span>
           </div>
           <div id="proAssigneeBars" class="tripbars"></div>
         </div>
-        <div class="card" id="proDashChartPriorityCard">
+        <div class="card pbi-card" id="proDashChartPriorityCard">
           <div class="card-head">
             <h2>🚦 Distribuição por Prioridade</h2>
-            <span class="muted small">Crítica, Alta, Média e Baixa</span>
+            <span class="muted small">Clique em uma coluna</span>
           </div>
           <div id="proPriorityChart"></div>
         </div>
-        <div class="card" id="proDashChartMonthlyCard">
+        <div class="card pbi-card" id="proDashChartMonthlyCard">
           <div class="card-head">
-            <h2>📈 Evolução Mensal de Entregas</h2>
-            <span class="muted small" data-i18n="pro.dashMonthlyVolume">Volume de cartões por mês</span>
+            <h2>📈 Volume de Atividades por Mês</h2>
+            <span class="muted small">Clique em um mês para filtrar</span>
           </div>
           <div id="proMonthlyChart"></div>
+        </div>
+        <div class="card pbi-card" id="proDashChartTopDestGeralCard">
+          <div class="card-head">
+            <h2>🌍 Top Destinos — Geral do Projeto</h2>
+            <span class="muted small">Clique na cidade para filtrar</span>
+          </div>
+          <div id="proDashTopDestGeral" class="tripbars"></div>
+        </div>
+        <div class="card pbi-card" id="proDashChartTopDestPersonCard">
+          <div class="card-head">
+            <h2>📍 Top Destinos por Responsável</h2>
+            <span class="muted small">Clique na cidade ou responsável</span>
+          </div>
+          <div id="proDashTopDestByPerson" class="tripbars"></div>
         </div>
       </div>
     </section>
@@ -5483,24 +5529,24 @@
 <input type="file" id="fileXlsx" accept=".xlsx,.xls" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="i18n.js?v=73"></script>
-<script src="shared-utils.js?v=73"></script>
-<script src="config.example.js?v=73"></script>
-<script src="vehicles.js?v=73"></script>
-<script src="countries.js?v=73"></script>
-<script src="data.js?v=73"></script>
-<script src="maps.js?v=73"></script>
-<script src="calendar.js?v=73"></script>
-<script src="drive.js?v=73"></script>
-<script src="report.js?v=73"></script>
-<script src="api.js?v=73"></script>
-<script src="minutes.js?v=73"></script>
-<script src="pro-annual.js?v=73"></script>
-<script src="checklists.js?v=73"></script>
-<script src="pro.js?v=73"></script>
-<script src="personal-map.js?v=73"></script>
-<script src="splitwise.js?v=73"></script>
-<script src="journey.js?v=73"></script>
-<script src="app.js?v=73"></script>
+<script src="i18n.js?v=74"></script>
+<script src="shared-utils.js?v=74"></script>
+<script src="config.example.js?v=74"></script>
+<script src="vehicles.js?v=74"></script>
+<script src="countries.js?v=74"></script>
+<script src="data.js?v=74"></script>
+<script src="maps.js?v=74"></script>
+<script src="calendar.js?v=74"></script>
+<script src="drive.js?v=74"></script>
+<script src="report.js?v=74"></script>
+<script src="api.js?v=74"></script>
+<script src="minutes.js?v=74"></script>
+<script src="pro-annual.js?v=74"></script>
+<script src="checklists.js?v=74"></script>
+<script src="pro.js?v=74"></script>
+<script src="personal-map.js?v=74"></script>
+<script src="splitwise.js?v=74"></script>
+<script src="journey.js?v=74"></script>
+<script src="app.js?v=74"></script>
 </body>
 </html>

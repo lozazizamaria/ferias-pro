@@ -14019,3 +14019,275 @@ html[data-mode="professional"] .sb-foot-ico {
     justify-content: center;
   }
 }
+
+/* ==========================================================================
+   v74 — Dashboard Profissional Estilo Power BI (Cross-Filtering Total)
+         + Relatório Geral de Viagens & Top Destinos
+   ========================================================================== */
+.pbi-cross-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(59, 130, 246, 0.36);
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.12), rgba(14, 165, 233, 0.08));
+}
+.pbi-cross-left,
+.pbi-cross-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pbi-cross-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--primary, var(--accent));
+}
+.pbi-cross-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(59, 130, 246, 0.42);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.pbi-cross-chip:hover {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.1);
+}
+.pbi-cross-chip i {
+  font-style: normal;
+  font-weight: 800;
+  color: var(--muted);
+}
+.pbi-cross-count {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.pbi-cross-count b {
+  color: var(--ink);
+}
+
+/* KPIs Executivos Clicáveis */
+.pbi-kpi {
+  text-align: left;
+  font-family: inherit;
+  width: 100%;
+  transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.pbi-kpi.is-clickable {
+  cursor: pointer;
+}
+.pbi-kpi.is-clickable:hover {
+  transform: translateY(-2px);
+  border-color: var(--c, var(--primary));
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+}
+.pbi-kpi.is-selected {
+  border-color: var(--c, var(--primary));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c, #2563eb) 35%, transparent);
+}
+
+/* Barras & Colunas Interativas com Cross-Filtering (Seleção + Dimming suave) */
+.pbi-bar-btn {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 5px 7px;
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: opacity 0.18s ease, background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+.pbi-bar-btn:hover {
+  background: rgba(148, 163, 184, 0.08);
+  border-color: var(--border);
+}
+.pbi-bar-btn.is-selected,
+.pbi-vbar-btn.is-selected,
+.pbi-leg-btn.is-selected,
+.pbi-stacked-row.is-selected {
+  background: rgba(37, 99, 235, 0.11);
+  border-color: rgba(37, 99, 235, 0.48);
+  opacity: 1;
+}
+.pbi-bar-btn.is-dimmed,
+.pbi-vbar-btn.is-dimmed,
+.pbi-leg-btn.is-dimmed,
+.pbi-stacked-row.is-dimmed {
+  opacity: 0.34;
+}
+.pbi-bar-btn.is-dimmed:hover,
+.pbi-vbar-btn.is-dimmed:hover,
+.pbi-leg-btn.is-dimmed:hover,
+.pbi-stacked-row.is-dimmed:hover {
+  opacity: 0.78;
+}
+
+.pbi-vbar-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 6px 4px;
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: opacity 0.18s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.pbi-vbar-btn:hover {
+  background: rgba(148, 163, 184, 0.08);
+  border-color: var(--border);
+}
+
+/* Rosca SVG Interativa */
+.pbi-donut-svg-box {
+  position: relative;
+  width: 144px;
+  height: 144px;
+  flex-shrink: 0;
+}
+.pbi-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.pbi-donut-center b {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1;
+}
+.pbi-donut-center small {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.pbi-donut-seg {
+  transition: opacity 0.18s ease, stroke-width 0.15s ease;
+}
+.pbi-leg-btn {
+  width: 100%;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: opacity 0.18s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.pbi-leg-btn:hover {
+  background: rgba(148, 163, 184, 0.08);
+  border-color: var(--border);
+}
+
+/* Top Destinos por Responsável no Dashboard */
+.pbi-stacked-row {
+  padding: 6px 7px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  transition: opacity 0.18s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.pbi-stacked-main {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+.pbi-who-btn {
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-family: inherit;
+}
+.pbi-who-btn.is-selected {
+  border-color: var(--primary, var(--accent));
+  background: rgba(37, 99, 235, 0.16);
+}
+
+/* Abas do Relatório de Viagens (Visão Completa / Geral do Projeto / Por Responsável) */
+.pro-travels-report-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 14px 0 8px;
+  padding: 4px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.pro-travels-rtab {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 7px 13px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.pro-travels-rtab:hover {
+  color: var(--ink);
+  background: rgba(148, 163, 184, 0.1);
+}
+.pro-travels-rtab.active {
+  background: var(--btn-primary-bg, #2563eb);
+  color: var(--btn-primary-text, #fff);
+}
+.pro-travels-general-card {
+  margin-bottom: 18px;
+}
+.pro-travels-city-chip-btn {
+  border: 1px solid var(--border);
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.pro-travels-city-chip-btn:hover,
+.pro-travels-city-chip-btn.is-active {
+  border-color: var(--primary, var(--accent));
+  background: rgba(37, 99, 235, 0.14);
+}
+
+@media (max-width: 720px) {
+  .pbi-cross-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pbi-cross-right {
+    justify-content: space-between;
+  }
+  .pro-travels-report-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pro-travels-rtab {
+    padding: 7px 6px;
+    font-size: 0.74rem;
+    text-align: center;
+  }
+}

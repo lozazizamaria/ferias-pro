@@ -4234,6 +4234,8 @@
     const personMap = new Map();
     const destMap = new Map();
     const monthMap = new Map();
+    const projectCardMap = new Map();
+    const projectCityMap = new Map();
 
     let fallbackLocCount = 0;
     let fallbackAllAsgCount = 0;
@@ -4272,6 +4274,26 @@
 
       uniqueCardIds.add(c.id);
       if (rawLoc) uniqueCitiesSet.add(city);
+
+      if (!projectCardMap.has(c.id)) {
+        projectCardMap.set(c.id, {
+          card: c,
+          city,
+          rawLocation: rawLoc,
+          dur,
+          start,
+          end,
+          ym: ym.length === 7 ? ym : "",
+          done,
+          colTitle,
+          cost,
+          travelers: matchedAsgs.map(a => a.name)
+        });
+        if (!projectCityMap.has(city)) projectCityMap.set(city, { city, trips: 0, days: 0 });
+        const pcObj = projectCityMap.get(city);
+        pcObj.trips++;
+        pcObj.days += dur;
+      }
 
       matchedAsgs.forEach(asg => {
         const pKey = asg.name.toLowerCase();
@@ -4385,11 +4407,38 @@
       .filter(e => e.end && e.end >= todayIso && !e.done)
       .sort((a, b) => String(a?.start || "").localeCompare(String(b?.start || "")));
 
+    // Consolidado Geral do Projeto (1 registro por viagem única, sem duplicar dias por viajante)
+    const projectEntriesRaw = [...projectCardMap.values()].sort((a, b) =>
+      String(a.start || "9999-99-99").localeCompare(String(b.start || "9999-99-99")) ||
+      String(a.card.name || "").localeCompare(String(b.card.name || ""))
+    );
+    const projectTotalTrips = projectEntriesRaw.length;
+    const projectTotalDays = projectEntriesRaw.reduce((s, e) => s + e.dur, 0);
+    const projectAvgDays = projectTotalTrips ? projectTotalDays / projectTotalTrips : 0;
+    const projectEntries = projectEntriesRaw.map(e => ({
+      ...e,
+      pctDays: projectTotalDays > 0 ? Math.round((e.dur / projectTotalDays) * 100) : 0
+    }));
+    const projectTopCities = [...projectCityMap.values()]
+      .map(ct => ({
+        ...ct,
+        pctTrips: projectTotalTrips > 0 ? Math.round((ct.trips / projectTotalTrips) * 100) : 0,
+        pctDays: projectTotalDays > 0 ? Math.round((ct.days / projectTotalDays) * 100) : 0
+      }))
+      .sort((a, b) => b.trips - a.trips || b.days - a.days || a.city.localeCompare(b.city));
+    const projectUniqueCitiesCount = projectTopCities.filter(c => c.city !== "Sem local definido").length;
+
     return {
       entries,
       people,
       monthsSorted,
       destStacked,
+      projectEntries,
+      projectTotalTrips,
+      projectTotalDays,
+      projectAvgDays,
+      projectTopCities,
+      projectUniqueCitiesCount,
       totalUniqueTrips: uniqueCardIds.size,
       totalPersonTrips,
       totalPersonDays,
@@ -4711,6 +4760,40 @@
       }
     }
 
+    // 2.35 Gráfico: Top Destinos — Geral do Projeto
+    const cDestGen = $("#proTravelsChartDestGeneral");
+    if (cDestGen) {
+      const genCities = (rep.projectTopCities || []).filter(c => c.city !== "Sem local definido").slice(0, 8);
+      if (!genCities.length) {
+        cDestGen.innerHTML = emptyChartHtml;
+      } else {
+        const maxGenTrips = Math.max(1, ...genCities.map(d => d.trips));
+        const curLocLow = String(proFilterLocation || "").trim().toLowerCase();
+        cDestGen.innerHTML = `<div class="pro-map-hbars">${genCities.map((d, idx) => {
+          const widthPct = Math.max(10, Math.round((d.trips / maxGenTrips) * 100));
+          const isFocus = curLocLow && d.city.toLowerCase().includes(curLocLow);
+          const colHex = ["#2563eb", "#0ea5e9", "#10b981", "#8b5cf6", "#f59e0b", "#ec4899", "#14b8a6", "#6366f1"][idx % 8];
+          const tip = `${d.city}: ${d.trips} viagem(ns) · ${d.days}d (${d.pctDays}% dos dias do projeto)`;
+          return `<button type="button" class="pro-map-hbar-row${isFocus ? " is-focused" : ""}" data-travel-pick-city="${core.esc(d.city)}" data-tooltip="${core.esc(tip)}" title="${core.esc(tip)}">
+            <div class="pro-map-hbar-top">
+              <span class="pro-map-hbar-lbl"><span class="pro-map-hbar-dot" style="background:${colHex}"></span>📍 ${core.esc(d.city)}</span>
+              <b class="pro-map-hbar-val">${d.trips}× <span class="muted">(${d.days}d · ${d.pctDays}%)</span></b>
+            </div>
+            <div class="pro-map-hbar-track">
+              <div class="pro-map-hbar-fill" style="width:${widthPct}%;background:${colHex}"></div>
+            </div>
+          </button>`;
+        }).join("")}</div>`;
+        cDestGen.querySelectorAll("[data-travel-pick-city]").forEach(b => {
+          b.onclick = () => {
+            const city = b.dataset.travelPickCity || "";
+            proFilterLocation = (proFilterLocation && proFilterLocation.toLowerCase() === city.toLowerCase()) ? "" : city;
+            applyAndRenderProFilteredViews();
+          };
+        });
+      }
+    }
+
     // 2.4 Gráfico: Top Destinos Empilhados por Responsável
     const cDest = $("#proTravelsChartDestByPerson");
     if (cDest) {
@@ -4835,7 +4918,124 @@
       }
     }
 
-    // 3. RELATÓRIO INDIVIDUAL DETALHADO POR RESPONSÁVEL
+    // 3A. RELATÓRIO GERAL DO PROJETO (MESMO VISUAL LIMPO DOS CARDS INDIVIDUAIS)
+    const genBadge = $("#proTravelsGeneralBadge");
+    if (genBadge) genBadge.textContent = `${rep.projectTotalTrips} ${rep.projectTotalTrips === 1 ? "viagem" : "viagens"} · ${rep.projectTotalDays}d`;
+
+    const genHost = $("#proTravelsGeneralCard");
+    if (genHost) {
+      if (!rep.projectEntries.length) {
+        genHost.innerHTML = "";
+      } else {
+        const isGenExpanded = proTravelsExpandedPeople.has("__project_general__");
+        const visGenTrips = isGenExpanded ? rep.projectEntries : rep.projectEntries.slice(0, 8);
+        const hiddenGen = Math.max(0, rep.projectEntries.length - visGenTrips.length);
+        const topGenCity = rep.projectTopCities.find(c => c.city !== "Sem local definido") || rep.projectTopCities[0] || null;
+        const citiesChipsHtml = rep.projectTopCities.slice(0, 12).map(ct => {
+          const isAct = proFilterLocation && proFilterLocation.toLowerCase() === ct.city.toLowerCase();
+          return `<button type="button" class="pro-travels-city-chip pro-travels-city-chip-btn${isAct ? " is-active" : ""}" data-travel-pick-city="${core.esc(ct.city)}" title="Filtrar por ${core.esc(ct.city)}">📍 ${core.esc(ct.city)} <b>${ct.trips}×</b> <small>(${ct.days}d)</small></button>`;
+        }).join("");
+
+        const genTripRows = visGenTrips.map(e => {
+          const info = getProTypeInfo(e.card.type);
+          const dt = e.start ? `${core.fmtShortBR(e.start)}${e.end && e.end !== e.start ? `–${core.fmtShortBR(e.end)}` : ""}` : "Sem data";
+          const whoTxt = e.travelers.length ? ` · 👤 ${core.esc(e.travelers.join(", "))}` : "";
+          return `<button type="button" class="pro-travels-trip-item" data-travel-open-card="${core.esc(e.card.id)}">
+            <span class="pro-travels-trip-dt">${core.esc(dt)}</span>
+            <span class="pro-travels-trip-main">
+              <strong>${info.icon} ${core.esc(e.card.name)}</strong>
+              <small>📍 ${core.esc(e.city)}${whoTxt}</small>
+            </span>
+            <span class="pro-travels-trip-right">
+              <span class="pro-map-dur-pill">${e.dur}d</span>
+              <span class="pill ok" style="font-size:0.65rem" title="Participação sobre o total de dias do projeto">${e.pctDays}%</span>
+            </span>
+          </button>`;
+        }).join("");
+
+        genHost.innerHTML = `<article class="card pro-travels-person-card pro-travels-general-card" style="--p-col:#2563eb">
+          <div class="pro-travels-person-head">
+            <div class="pro-travels-person-id">
+              <span class="pro-travels-avatar" style="background:linear-gradient(135deg,#2563eb,#0ea5e9)">🌍</span>
+              <div style="min-width:0">
+                <h3 class="pro-travels-person-name">${core.esc(core.getState()?.title || "Projeto")} — Consolidado Geral</h3>
+                <div class="muted small">
+                  ${topGenCity ? `Destino nº 1: <b>${core.esc(topGenCity.city)}</b> (${topGenCity.trips}× · ${topGenCity.days}d)` : "Sem destino definido"}
+                  · ${rep.people.length} ${rep.people.length === 1 ? "responsável envolvido" : "responsáveis envolvidos"}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pro-travels-person-stats">
+            <div class="pro-travels-pstat">
+              <span>Viagens</span>
+              <strong>${rep.projectTotalTrips}</strong>
+            </div>
+            <div class="pro-travels-pstat">
+              <span>Dias Totais</span>
+              <strong>${rep.projectTotalDays}d</strong>
+            </div>
+            <div class="pro-travels-pstat">
+              <span>Média</span>
+              <strong>${core.num(rep.projectAvgDays, 1)}d</strong>
+            </div>
+            <div class="pro-travels-pstat">
+              <span>Destinos</span>
+              <strong>${rep.projectUniqueCitiesCount}</strong>
+            </div>
+          </div>
+
+          ${citiesChipsHtml ? `<div class="pro-travels-city-chips">${citiesChipsHtml}</div>` : ""}
+
+          <div class="pro-travels-trips-list">${genTripRows}</div>
+
+          ${(hiddenGen > 0 || isGenExpanded) && rep.projectEntries.length > 8 ? `
+            <button type="button" class="btn ghost small pro-travels-more-btn" data-travel-toggle-gen="1">
+              ${isGenExpanded ? "▲ Mostrar menos" : `▼ Ver todas as ${rep.projectEntries.length} viagens (+${hiddenGen})`}
+            </button>` : ""}
+        </article>`;
+
+        genHost.querySelectorAll("[data-travel-open-card]").forEach(btn => {
+          btn.onclick = () => openProCardModal(btn.dataset.travelOpenCard);
+        });
+        genHost.querySelectorAll("[data-travel-pick-city]").forEach(btn => {
+          btn.onclick = () => {
+            const city = btn.dataset.travelPickCity || "";
+            proFilterLocation = (proFilterLocation && proFilterLocation.toLowerCase() === city.toLowerCase()) ? "" : city;
+            applyAndRenderProFilteredViews();
+          };
+        });
+        const moreGenBtn = genHost.querySelector("[data-travel-toggle-gen]");
+        if (moreGenBtn) {
+          moreGenBtn.onclick = () => {
+            if (proTravelsExpandedPeople.has("__project_general__")) proTravelsExpandedPeople.delete("__project_general__");
+            else proTravelsExpandedPeople.add("__project_general__");
+            renderProTravels(filteredCardsOpt);
+          };
+        }
+      }
+    }
+
+    // Bind abas Geral × Por Responsável (idempotente)
+    const rTabs = $("#proTravelsReportTabs");
+    if (rTabs && !rTabs.dataset.bound) {
+      rTabs.dataset.bound = "1";
+      rTabs.querySelectorAll("[data-tr-tab]").forEach(btn => {
+        btn.onclick = () => {
+          const mode = btn.dataset.trTab || "both";
+          rTabs.querySelectorAll("[data-tr-tab]").forEach(x => {
+            const act = x === btn;
+            x.classList.toggle("active", act);
+            x.setAttribute("aria-selected", String(act));
+          });
+          if ($("#proTravelsGeneralSection")) $("#proTravelsGeneralSection").hidden = (mode === "people");
+          if ($("#proTravelsPeopleSection")) $("#proTravelsPeopleSection").hidden = (mode === "general");
+        };
+      });
+    }
+
+    // 3B. RELATÓRIO INDIVIDUAL DETALHADO POR RESPONSÁVEL
     const pplBadge = $("#proTravelsPeopleBadge");
     if (pplBadge) pplBadge.textContent = `${rep.people.length} ${rep.people.length === 1 ? "responsável" : "responsáveis"}`;
 
@@ -7399,10 +7599,171 @@
     }
   }
 
-  /* ---------- 3. DASHBOARD EXECUTIVO ---------- */
+  /* ---------- 3. DASHBOARD EXECUTIVO ESTILO POWER BI (CROSS-FILTERING TOTAL) ---------- */
+  const proDashCross = {
+    cols: new Set(),
+    types: new Set(),
+    statuses: new Set(),     // "done" | "on_track" | "due_soon" | "overdue"
+    assignees: new Set(),    // lowercase name or "__none__"
+    priorities: new Set(),   // "Crítica" | "Alta" | "Média" | "Baixa"
+    months: new Set(),       // "YYYY-MM"
+    cities: new Set(),       // lowercase short city name
+    travelOnly: false
+  };
+  let proDashLastBaseCards = null;
+
+  function hasProDashCrossFilters() {
+    return proDashCross.cols.size > 0
+      || proDashCross.types.size > 0
+      || proDashCross.statuses.size > 0
+      || proDashCross.assignees.size > 0
+      || proDashCross.priorities.size > 0
+      || proDashCross.months.size > 0
+      || proDashCross.cities.size > 0
+      || proDashCross.travelOnly;
+  }
+
+  function clearProDashCross(rerender = true) {
+    proDashCross.cols.clear();
+    proDashCross.types.clear();
+    proDashCross.statuses.clear();
+    proDashCross.assignees.clear();
+    proDashCross.priorities.clear();
+    proDashCross.months.clear();
+    proDashCross.cities.clear();
+    proDashCross.travelOnly = false;
+    if (rerender) renderProDashboard(proDashLastBaseCards || applyProUnifiedFilters(getProSortedActivities()));
+  }
+
+  function toggleProDashCross(dim, value) {
+    if (dim === "travelOnly") {
+      proDashCross.travelOnly = !proDashCross.travelOnly;
+    } else if (proDashCross[dim] instanceof Set) {
+      const key = String(value ?? "");
+      if (proDashCross[dim].has(key)) proDashCross[dim].delete(key);
+      else proDashCross[dim].add(key);
+    }
+    renderProDashboard(proDashLastBaseCards || applyProUnifiedFilters(getProSortedActivities()));
+  }
+
+  function getCardHealthStatus(c, cols, today) {
+    if (isCardDone(c, cols)) return "done";
+    const endIso = c.end || c.start || "";
+    if (endIso && endIso < today) return "overdue";
+    if (endIso) {
+      const diff = (core.parseD(endIso) - core.parseD(today)) / 86400000;
+      if (diff >= 0 && diff <= 7) return "due_soon";
+    }
+    return "on_track";
+  }
+
+  function cardHasTravel(c) {
+    const list = getCardAssigneesList(c);
+    if (list.some(a => a.travels)) return true;
+    return Boolean(String(c.location || "").trim() && (c.type === "Viagem" || c.type === "Deslocamento"));
+  }
+
+  function filterCardsByDashCross(baseCards, cols, today, excludeDim = "") {
+    if (!hasProDashCrossFilters()) return baseCards;
+    return (baseCards || []).filter(c => {
+      if (excludeDim !== "cols" && proDashCross.cols.size > 0) {
+        if (!proDashCross.cols.has(String(c.columnId || ""))) return false;
+      }
+      if (excludeDim !== "types" && proDashCross.types.size > 0) {
+        if (!proDashCross.types.has(String(c.type || ""))) return false;
+      }
+      if (excludeDim !== "statuses" && proDashCross.statuses.size > 0) {
+        if (!proDashCross.statuses.has(getCardHealthStatus(c, cols, today))) return false;
+      }
+      if (excludeDim !== "assignees" && proDashCross.assignees.size > 0) {
+        const list = getCardAssigneesList(c);
+        if (!list.length) {
+          if (!proDashCross.assignees.has("__none__")) return false;
+        } else {
+          if (!list.some(a => proDashCross.assignees.has(a.name.toLowerCase()))) return false;
+        }
+      }
+      if (excludeDim !== "priorities" && proDashCross.priorities.size > 0) {
+        if (!proDashCross.priorities.has(String(c.priority || "Média"))) return false;
+      }
+      if (excludeDim !== "months" && proDashCross.months.size > 0) {
+        const iso = c.start || c.end || "";
+        const ym = iso.length >= 7 ? iso.slice(0, 7) : "";
+        if (!ym || !proDashCross.months.has(ym)) return false;
+      }
+      if (excludeDim !== "cities" && proDashCross.cities.size > 0) {
+        const rawLoc = String(c.location || "").trim();
+        const cityLow = rawLoc ? shortLocationCityName(rawLoc).toLowerCase() : "";
+        if (!cityLow || !proDashCross.cities.has(cityLow)) return false;
+      }
+      if (excludeDim !== "travelOnly" && proDashCross.travelOnly) {
+        if (!cardHasTravel(c)) return false;
+      }
+      return true;
+    });
+  }
+
+  function getProDashCrossSummaryChips(cols) {
+    const chips = [];
+    const statusLabels = { done: "Concluídos", on_track: "Em dia", due_soon: "Vencem em 7d", overdue: "Atrasados" };
+    proDashCross.cols.forEach(id => {
+      const title = cols.find(c => c.id === id)?.title || id;
+      chips.push({ dim: "cols", val: id, label: `Lista: ${title}` });
+    });
+    proDashCross.types.forEach(tp => {
+      const info = getProTypeInfo(tp);
+      chips.push({ dim: "types", val: tp, label: `Tipo: ${info.short || tp}` });
+    });
+    proDashCross.statuses.forEach(s => {
+      chips.push({ dim: "statuses", val: s, label: `Status: ${statusLabels[s] || s}` });
+    });
+    proDashCross.assignees.forEach(a => {
+      chips.push({ dim: "assignees", val: a, label: `Responsável: ${a === "__none__" ? "Sem responsável" : a}` });
+    });
+    proDashCross.priorities.forEach(p => {
+      chips.push({ dim: "priorities", val: p, label: `Prioridade: ${p}` });
+    });
+    proDashCross.months.forEach(ym => {
+      const [yr, mo] = ym.split("-");
+      const lbl = (yr && mo) ? `${core.MON[parseInt(mo, 10) - 1]}/${yr.slice(2)}` : ym;
+      chips.push({ dim: "months", val: ym, label: `Mês: ${lbl}` });
+    });
+    proDashCross.cities.forEach(c => {
+      chips.push({ dim: "cities", val: c, label: `Destino: ${c}` });
+    });
+    if (proDashCross.travelOnly) {
+      chips.push({ dim: "travelOnly", val: "1", label: "Apenas com viagem" });
+    }
+    return chips;
+  }
+
+  function getProReportContext() {
+    const allCards = getProSortedActivities();
+    const cols = getMergedColumns();
+    const today = core.fmtISO(new Date());
+    const globalFiltered = applyProUnifiedFilters(allCards);
+    const activeCards = hasProDashCrossFilters()
+      ? filterCardsByDashCross(globalFiltered, cols, today)
+      : globalFiltered;
+    const totals = computeProTotals(activeCards);
+    const travelReport = buildProTravelsAnalytics(activeCards);
+    const globalSummary = getProActiveFilterSummary(getProUnifiedFilterCfg());
+    const crossSummary = getProDashCrossSummaryChips(cols).map(ch => ch.label);
+    const activeFilters = [...globalSummary, ...crossSummary];
+    return {
+      allCards,
+      cards: activeCards,
+      totals,
+      travelReport,
+      activeFilters,
+      crossFiltersActive: hasProDashCrossFilters(),
+      cols
+    };
+  }
+
   function renderProDashboard(allCardsOpt, tOpt) {
-    const cards = allCardsOpt || getProSortedActivities();
-    const t = tOpt || computeProTotals(cards);
+    const baseCards = allCardsOpt || applyProUnifiedFilters(getProSortedActivities());
+    proDashLastBaseCards = baseCards;
     const st = core.getState();
     const revTarget = Number(st.params?.revenueTarget) || 0;
     const costBudget = Number(st.params?.costBudget) || 0;
@@ -7410,25 +7771,70 @@
     const widgets = getProDashWidgetsCfg(st);
     const cols = getMergedColumns();
 
+    const crossActive = hasProDashCrossFilters();
+    const cards = crossActive ? filterCardsByDashCross(baseCards, cols, today) : baseCards;
+    const t = (!crossActive && tOpt) ? tOpt : computeProTotals(cards);
+    const travelRep = buildProTravelsAnalytics(cards);
+
+    // Barra de Chips de Cross-Filtering (estilo Power BI)
+    const crossBar = $("#proDashCrossBar");
+    if (crossBar) {
+      const chips = getProDashCrossSummaryChips(cols);
+      if (!chips.length) {
+        crossBar.hidden = true;
+        crossBar.innerHTML = "";
+      } else {
+        crossBar.hidden = false;
+        crossBar.innerHTML = `
+          <div class="pbi-cross-left">
+            <span class="pbi-cross-title">⚡ Filtro interativo ativo:</span>
+            ${chips.map(ch => `<button type="button" class="pbi-cross-chip" data-pbi-rm-dim="${core.esc(ch.dim)}" data-pbi-rm-val="${core.esc(ch.val)}" title="Remover seleção">
+              <span>${core.esc(ch.label)}</span><i aria-hidden="true">×</i>
+            </button>`).join("")}
+          </div>
+          <div class="pbi-cross-right">
+            <span class="pbi-cross-count">Exibindo <b>${cards.length}</b> de ${baseCards.length} cartões</span>
+            <button type="button" class="btn ghost small pbi-cross-clear" id="btnProDashCrossClear">✕ Limpar seleções</button>
+          </div>`;
+        crossBar.querySelectorAll("[data-pbi-rm-dim]").forEach(btn => {
+          btn.onclick = () => toggleProDashCross(btn.dataset.pbiRmDim, btn.dataset.pbiRmVal);
+        });
+        const clrBtn = crossBar.querySelector("#btnProDashCrossClear");
+        if (clrBtn) clrBtn.onclick = () => clearProDashCross(true);
+      }
+    }
+
+    // KPIs Executivos Clicáveis no Topo
     const kpisEl = $("#proDashKpis");
     if (kpisEl) {
-      const netColor = t.netPlanned >= 0 ? "#10b981" : "#f87171";
+      const donePct = t.totalCards > 0 ? Math.round((t.doneCards / t.totalCards) * 100) : 0;
       const kpiItems = [];
-      if (widgets.kpisFinance) {
-        kpiItems.push(
-          ["Recebimentos Previstos", core.money(t.totalIncome), `Liquidado: ${core.money(t.receivedIncome)}${revTarget > 0 ? ` · Meta ${Math.round(t.totalIncome / revTarget * 100)}%` : ""}`, "#10b981"],
-          ["Despesas & Custos", core.money(t.totalExpense), `Pago: ${core.money(t.paidExpense)}${costBudget > 0 ? ` · Teto ${core.money(costBudget)}` : ""}`, "#ef4444"],
-          ["Saldo Líquido Projetado", core.money(t.netPlanned - t.taxAmount), `Realizado: ${core.money(t.netRealized)}${t.taxAmount > 0 ? ` · Imp. ${core.money(t.taxAmount)}` : ""}`, netColor]
-        );
-      }
       if (widgets.kpisExecution) {
         kpiItems.push(
-          ["Execução dos Cartões", `${t.doneCards}/${t.totalCards}`, `Progresso médio ${Math.round(t.avgProgress)}%`, "#38bdf8"],
-          ["Prazos & Alertas", `${t.overdueCount} atrasado(s)`, `${t.dueSoonCount} vence(m) em 7 dias`, t.overdueCount > 0 ? "#f87171" : "#f59e0b"]
+          { lbl: "Total de Cartões", val: String(t.totalCards), sub: `${donePct}% concluído (${t.doneCards}/${t.totalCards}) · Méd. ${Math.round(t.avgProgress)}%`, col: "#2563eb", dim: "statuses", valKey: "done", active: proDashCross.statuses.has("done") },
+          { lbl: "Viagens & Deslocamentos", val: `${travelRep.projectTotalTrips}`, sub: `${travelRep.projectTotalDays}d em deslocamento · Ø ${core.num(travelRep.projectAvgDays, 1)}d`, col: "#0ea5e9", dim: "travelOnly", valKey: "1", active: proDashCross.travelOnly },
+          { lbl: "Destinos Únicos", val: String(travelRep.projectUniqueCitiesCount), sub: travelRep.projectTopCities[0] ? `Top 1: ${travelRep.projectTopCities[0].city} (${travelRep.projectTopCities[0].trips}×)` : "Sem destinos no recorte", col: "#8b5cf6", dim: "travelOnly", valKey: "1", active: proDashCross.travelOnly },
+          { lbl: "Pendências & Prazos", val: `${t.overdueCount} atrasado(s)`, sub: `${t.dueSoonCount} vence(m) em 7 dias`, col: t.overdueCount > 0 ? "#ef4444" : "#f59e0b", dim: "statuses", valKey: t.overdueCount > 0 ? "overdue" : "due_soon", active: proDashCross.statuses.has(t.overdueCount > 0 ? "overdue" : "due_soon") }
+        );
+      }
+      if (widgets.kpisFinance) {
+        const netColor = (t.netPlanned - t.taxAmount) >= 0 ? "#10b981" : "#f87171";
+        kpiItems.push(
+          { lbl: "Recebimentos Previstos", val: core.money(t.totalIncome), sub: `Liquidado: ${core.money(t.receivedIncome)}${revTarget > 0 ? ` · Meta ${Math.round(t.totalIncome / revTarget * 100)}%` : ""}`, col: "#10b981", dim: "", valKey: "", active: false },
+          { lbl: "Despesas & Custos", val: core.money(t.totalExpense), sub: `Pago: ${core.money(t.paidExpense)}${costBudget > 0 ? ` · Teto ${core.money(costBudget)}` : ""}`, col: "#ef4444", dim: "", valKey: "", active: false },
+          { lbl: "Saldo Líquido Projetado", val: core.money(t.netPlanned - t.taxAmount), sub: `Realizado: ${core.money(t.netRealized)}${t.taxAmount > 0 ? ` · Imp. ${core.money(t.taxAmount)}` : ""}`, col: netColor, dim: "", valKey: "", active: false }
         );
       }
       kpisEl.hidden = kpiItems.length === 0;
-      kpisEl.innerHTML = kpiItems.map(([l, v, s, c]) => `<div class="kpi" style="--c:${c}"><div class="lbl">${l}</div><div class="val">${v}</div><div class="sub">${s}</div></div>`).join("");
+      kpisEl.innerHTML = kpiItems.map(k => `
+        <button type="button" class="kpi pbi-kpi${k.dim ? " is-clickable" : ""}${k.active ? " is-selected" : ""}" style="--c:${k.col}" ${k.dim ? `data-pbi-dim="${k.dim}" data-pbi-val="${core.esc(k.valKey)}"` : ""} title="${k.dim ? "Clique para filtrar o Dashboard" : ""}">
+          <div class="lbl">${core.esc(k.lbl)}</div>
+          <div class="val">${core.esc(k.val)}</div>
+          <div class="sub">${core.esc(k.sub)}</div>
+        </button>`).join("");
+      kpisEl.querySelectorAll("[data-pbi-dim]").forEach(btn => {
+        btn.onclick = () => toggleProDashCross(btn.dataset.pbiDim, btn.dataset.pbiVal);
+      });
     }
 
     if ($("#proDashUpcomingCard")) $("#proDashUpcomingCard").hidden = !widgets.upcomingCard;
@@ -7441,16 +7847,18 @@
     if ($("#proDashChartPriorityCard")) $("#proDashChartPriorityCard").hidden = !widgets.chartPriority;
     if ($("#proDashChartMonthlyCard")) $("#proDashChartMonthlyCard").hidden = !widgets.chartMonthly;
 
+    // Visão Cronológica de Marcos & Próximos Compromissos
     const upEl = $("#proUpcoming");
     if (upEl && widgets.upcomingCard) {
       const pending = cards.filter(a => !isCardDone(a, cols));
-      const next = pending.filter(a => a.start && (a.end || a.start) >= today).slice(0, 7);
-      const list = next.length ? next : pending.slice(0, 7);
+      const next = pending.filter(a => a.start && (a.end || a.start) >= today).slice(0, 10);
+      const list = next.length ? next : cards.slice(0, 10);
       upEl.innerHTML = list.map(a => {
         const info = getProTypeInfo(a.type);
         const finTxt = widgets.kpisFinance ? formatProFinShort(a) : "";
-        const overdue = Boolean(a.start && (a.end || a.start) < today);
+        const overdue = Boolean(a.start && (a.end || a.start) < today && !isCardDone(a, cols));
         const tCol = info.isCustom && info.color ? ` style="--t-color:${core.esc(info.color)}"` : "";
+        const locShort = a.location ? shortLocationCityName(a.location) : "";
         const badgeEl = a.start
           ? `<span class="date-badge"><b>${a.start.slice(8, 10)}</b>${core.MON[+a.start.slice(5, 7) - 1]}</span>`
           : `<span class="date-badge"><b>—</b>S/P</span>`;
@@ -7458,11 +7866,11 @@
           ${badgeEl}
           <div style="min-width:0;flex:1">
             <b>${info.icon} ${core.esc(a.name)}</b>
-            <small>${core.esc(a.columnTitle || a.type)}${a.client ? ` · ${core.esc(a.client)}` : ""}${finTxt ? ` · ${core.esc(finTxt)}` : ""}${overdue ? " · ⚠️ Atrasado" : (!a.start ? " · ⏳ Sem prazo" : "")}</small>
+            <small>${core.esc(a.columnTitle || a.type)}${locShort ? ` · 📍 ${core.esc(locShort)}` : ""}${a.client ? ` · ${core.esc(a.client)}` : ""}${finTxt ? ` · ${core.esc(finTxt)}` : ""}${overdue ? " · ⚠️ Atrasado" : (!a.start ? " · ⏳ Sem prazo" : "")}</small>
           </div>
           <span class="chip ${info.cls}"${tCol}>${a.progress || 0}%</span>
         </li>`;
-      }).join("") || `<li class="muted" style="cursor:default">Nenhum compromisso pendente 🎉</li>`;
+      }).join("") || `<li class="muted" style="cursor:default">Nenhum evento encontrado neste recorte 🎉</li>`;
       upEl.querySelectorAll("li[data-id]").forEach(li => { li.onclick = () => openProCardModal(li.dataset.id); });
     }
 
@@ -7483,74 +7891,117 @@
         </div>`).join("");
     }
 
+    // 1. Gráfico Interativo: Distribuição por Lista / Status
     const stageEl = $("#proStageBars");
     if (stageEl && widgets.chartStage) {
-      const maxC = Math.max(1, ...Object.values(t.byColumn).map(c => c.count));
-      stageEl.innerHTML = Object.values(t.byColumn).map(c => `
-        <div class="bar-row" data-jump-col="${core.esc(c.id)}">
+      const stageCards = filterCardsByDashCross(baseCards, cols, today, "cols");
+      const stageTotals = computeProTotals(stageCards);
+      const colList = Object.values(stageTotals.byColumn);
+      const maxC = Math.max(1, ...colList.map(c => c.count));
+      const hasSel = proDashCross.cols.size > 0;
+      stageEl.innerHTML = colList.map(c => {
+        const isSel = proDashCross.cols.has(String(c.id));
+        const cls = isSel ? " is-selected" : (hasSel ? " is-dimmed" : "");
+        return `<button type="button" class="bar-row pbi-bar-btn${cls}" data-pbi-dim="cols" data-pbi-val="${core.esc(c.id)}" title="Clique para filtrar por lista: ${core.esc(c.title)}">
           <div class="bar-top"><span>${core.esc(c.title)}</span><b>${c.count} cartão(ões)${widgets.kpisFinance && c.amount > 0 ? ` · ${core.money(c.amount)}` : ""}</b></div>
           <div class="bar-track"><div style="width:${(c.count / maxC) * 100}%;background:${core.esc(c.color || "#2563eb")}"></div></div>
-        </div>`).join("") || `<p class="muted small">Sem colunas configuradas.</p>`;
-      stageEl.querySelectorAll("[data-jump-col]").forEach(el => {
-        el.onclick = () => core.switchProView("pro-board");
+        </button>`;
+      }).join("") || `<p class="muted small">Sem colunas configuradas.</p>`;
+      stageEl.querySelectorAll("[data-pbi-dim]").forEach(el => {
+        el.onclick = () => toggleProDashCross(el.dataset.pbiDim, el.dataset.pbiVal);
       });
     }
 
+    // 2. Gráfico Interativo: Distribuição por Tipo de Cartão
     const typeEl = $("#proTypeBars");
     if (typeEl && widgets.chartType) {
-      const items = Object.values(t.byType).sort((a, b) => b.count - a.count);
+      const typeCards = filterCardsByDashCross(baseCards, cols, today, "types");
+      const typeTotals = computeProTotals(typeCards);
+      const items = Object.values(typeTotals.byType).sort((a, b) => b.count - a.count);
       const maxT = Math.max(1, ...items.map(x => x.count));
+      const hasSel = proDashCross.types.size > 0;
       typeEl.innerHTML = items.map(it => {
         const info = getProTypeInfo(it.type);
+        const isSel = proDashCross.types.has(String(it.type));
+        const cls = isSel ? " is-selected" : (hasSel ? " is-dimmed" : "");
         const finStr = widgets.kpisFinance ? [it.income > 0 ? `+${core.money(it.income)}` : "", it.expense > 0 ? `-${core.money(it.expense)}` : ""].filter(Boolean).join(" / ") : "";
-        return `<div class="bar-row" style="cursor:default">
+        return `<button type="button" class="bar-row pbi-bar-btn${cls}" data-pbi-dim="types" data-pbi-val="${core.esc(it.type)}" title="Clique para filtrar por tipo: ${core.esc(it.type)}">
           <div class="bar-top"><span>${info.icon} ${core.esc(it.type)}</span><b>${it.count} ${finStr ? `· ${finStr}` : ""}</b></div>
-          <div class="bar-track"><div style="width:${(it.count / maxT) * 100}%;background:linear-gradient(90deg,#1d4ed8,#38bdf8)"></div></div>
-        </div>`;
+          <div class="bar-track"><div style="width:${(it.count / maxT) * 100}%;background:${core.esc(info.color || "#2563eb")}"></div></div>
+        </button>`;
       }).join("") || `<p class="muted small">Sem cartões cadastrados.</p>`;
+      typeEl.querySelectorAll("[data-pbi-dim]").forEach(el => {
+        el.onclick = () => toggleProDashCross(el.dataset.pbiDim, el.dataset.pbiVal);
+      });
     }
 
-    // Gráfico Rosca: Status & Saúde dos Prazos
+    // 3. Gráfico Rosca SVG Interativo: Status & Saúde dos Prazos
     const statusEl = $("#proStatusDonutChart");
     if (statusEl && widgets.chartStatus) {
-      const total = Math.max(1, t.totalCards);
-      const done = t.doneCards;
-      const late = t.overdueCount;
-      const soon = t.dueSoonCount;
-      const onTrack = Math.max(0, t.totalCards - done - late - soon);
-      const p1 = Math.round((done / total) * 100);
-      const p2 = p1 + Math.round((onTrack / total) * 100);
-      const p3 = p2 + Math.round((soon / total) * 100);
-      const grad = t.totalCards
-        ? `conic-gradient(#10b981 0% ${p1}%, #38bdf8 ${p1}% ${p2}%, #f59e0b ${p2}% ${p3}%, #ef4444 ${p3}% 100%)`
-        : `conic-gradient(var(--border) 0% 100%)`;
-      const donePct = t.totalCards ? Math.round((done / t.totalCards) * 100) : 0;
+      const stCards = filterCardsByDashCross(baseCards, cols, today, "statuses");
+      const counts = { done: 0, on_track: 0, due_soon: 0, overdue: 0 };
+      stCards.forEach(c => { counts[getCardHealthStatus(c, cols, today)]++; });
+      const total = stCards.length;
+      const segMeta = [
+        { key: "done", label: "Concluídos", color: "#10b981", val: counts.done },
+        { key: "on_track", label: "Em dia", color: "#38bdf8", val: counts.on_track },
+        { key: "due_soon", label: "Vencem em 7d", color: "#f59e0b", val: counts.due_soon },
+        { key: "overdue", label: "Atrasados", color: "#ef4444", val: counts.overdue }
+      ];
+      const hasSel = proDashCross.statuses.size > 0;
+      const R = 52;
+      const C = 2 * Math.PI * R;
+      let acc = 0;
+      const svgSegs = total > 0 ? segMeta.filter(s => s.val > 0).map(s => {
+        const frac = s.val / total;
+        const len = Math.max(2, frac * C);
+        const dashOffset = -acc;
+        acc += frac * C;
+        const isSel = proDashCross.statuses.has(s.key);
+        const opacity = hasSel ? (isSel ? "1" : "0.28") : "1";
+        return `<circle class="pbi-donut-seg${isSel ? " is-selected" : ""}" cx="74" cy="74" r="${R}" fill="none" stroke="${s.color}" stroke-width="${isSel ? 22 : 18}" stroke-dasharray="${len.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${dashOffset.toFixed(2)}" transform="rotate(-90 74 74)" style="opacity:${opacity};cursor:pointer" data-pbi-dim="statuses" data-pbi-val="${s.key}">
+          <title>${s.label}: ${s.val} (${Math.round(frac * 100)}%) — clique para filtrar</title>
+        </circle>`;
+      }).join("") : "";
+      const donePct = total ? Math.round((counts.done / total) * 100) : 0;
       statusEl.innerHTML = `<div class="pro-donut-wrap">
-        <div class="pro-donut-ring" style="background:${grad}">
-          <div class="pro-donut-hole">
+        <div class="pbi-donut-svg-box">
+          <svg viewBox="0 0 148 148" width="144" height="144" role="img" aria-label="Status e Saúde dos Prazos">
+            <circle cx="74" cy="74" r="${R}" fill="none" stroke="var(--border)" stroke-width="18"></circle>
+            ${svgSegs}
+          </svg>
+          <div class="pbi-donut-center">
             <b>${donePct}%</b>
-            <small>${done}/${t.totalCards} concl.</small>
+            <small>${counts.done}/${total} concl.</small>
           </div>
         </div>
         <div class="pro-donut-legend">
-          <div class="pro-donut-leg-row"><span class="pro-donut-leg-left"><i class="pro-donut-dot" style="background:#10b981"></i>Concluídos</span><b>${done}</b></div>
-          <div class="pro-donut-leg-row"><span class="pro-donut-leg-left"><i class="pro-donut-dot" style="background:#38bdf8"></i>Em dia</span><b>${onTrack}</b></div>
-          <div class="pro-donut-leg-row"><span class="pro-donut-leg-left"><i class="pro-donut-dot" style="background:#f59e0b"></i>Vencem em 7d</span><b>${soon}</b></div>
-          <div class="pro-donut-leg-row"><span class="pro-donut-leg-left"><i class="pro-donut-dot" style="background:#ef4444"></i>Atrasados</span><b>${late}</b></div>
+          ${segMeta.map(s => {
+            const isSel = proDashCross.statuses.has(s.key);
+            const cls = isSel ? " is-selected" : (hasSel ? " is-dimmed" : "");
+            return `<button type="button" class="pro-donut-leg-row pbi-leg-btn${cls}" data-pbi-dim="statuses" data-pbi-val="${s.key}" title="Clique para filtrar por ${s.label}">
+              <span class="pro-donut-leg-left"><i class="pro-donut-dot" style="background:${s.color}"></i>${s.label}</span>
+              <b>${s.val}</b>
+            </button>`;
+          }).join("")}
         </div>
       </div>`;
+      statusEl.querySelectorAll("[data-pbi-dim]").forEach(el => {
+        el.onclick = () => toggleProDashCross(el.dataset.pbiDim, el.dataset.pbiVal);
+      });
     }
 
-    // Gráfico: Carga por Responsável & Viagens
+    // 4. Gráfico Interativo: Carga por Responsável & Viagens
     const asgChartEl = $("#proAssigneeBars");
     if (asgChartEl && widgets.chartAssignee) {
+      const asgCards = filterCardsByDashCross(baseCards, cols, today, "assignees");
       const byAsg = new Map();
-      cards.forEach(c => {
+      asgCards.forEach(c => {
         const list = getCardAssigneesList(c);
         const done = isCardDone(c, cols);
         if (!list.length) {
           const k = "__none__";
-          if (!byAsg.has(k)) byAsg.set(k, { name: "Sem responsável", count: 0, done: 0, travels: 0, hex: "#64748b" });
+          if (!byAsg.has(k)) byAsg.set(k, { key: k, name: "Sem responsável", count: 0, done: 0, travels: 0, hex: "#64748b" });
           const b = byAsg.get(k);
           b.count++;
           if (done) b.done++;
@@ -7559,7 +8010,7 @@
         list.forEach(entry => {
           const k = entry.name.toLowerCase();
           if (!byAsg.has(k)) {
-            byAsg.set(k, { name: entry.name, count: 0, done: 0, travels: 0, hex: colorForAssignee(entry.name).hex });
+            byAsg.set(k, { key: k, name: entry.name, count: 0, done: 0, travels: 0, hex: colorForAssignee(entry.name).hex });
           }
           const b = byAsg.get(k);
           b.count++;
@@ -7569,19 +8020,27 @@
       });
       const items = [...byAsg.values()].sort((a, b) => b.count - a.count);
       const maxA = Math.max(1, ...items.map(x => x.count));
-      asgChartEl.innerHTML = items.map(it => `
-        <div class="bar-row" style="cursor:default">
+      const hasSel = proDashCross.assignees.size > 0;
+      asgChartEl.innerHTML = items.map(it => {
+        const isSel = proDashCross.assignees.has(it.key);
+        const cls = isSel ? " is-selected" : (hasSel ? " is-dimmed" : "");
+        return `<button type="button" class="bar-row pbi-bar-btn${cls}" data-pbi-dim="assignees" data-pbi-val="${core.esc(it.key)}" title="Clique para filtrar por ${core.esc(it.name)}">
           <div class="bar-top">
             <span>👤 ${core.esc(it.name)}</span>
             <b>${it.count} cartão(ões) · ${it.done} concl.${it.travels ? ` · ✈️ ${it.travels} viagem(ns)` : ""}</b>
           </div>
           <div class="bar-track"><div style="width:${(it.count / maxA) * 100}%;background:${core.esc(it.hex)}"></div></div>
-        </div>`).join("") || `<p class="muted small">Sem cartões atribuídos.</p>`;
+        </button>`;
+      }).join("") || `<p class="muted small">Sem cartões atribuídos.</p>`;
+      asgChartEl.querySelectorAll("[data-pbi-dim]").forEach(el => {
+        el.onclick = () => toggleProDashCross(el.dataset.pbiDim, el.dataset.pbiVal);
+      });
     }
 
-    // Gráfico: Distribuição por Prioridade
+    // 5. Gráfico Interativo: Distribuição por Prioridade
     const prioEl = $("#proPriorityChart");
     if (prioEl && widgets.chartPriority) {
+      const prioCards = filterCardsByDashCross(baseCards, cols, today, "priorities");
       const prioMeta = [
         ["Crítica", "#ef4444"],
         ["Alta", "#f59e0b"],
@@ -7589,24 +8048,31 @@
         ["Baixa", "#94a3b8"]
       ];
       const counts = { "Crítica": 0, Alta: 0, "Média": 0, Baixa: 0 };
-      cards.forEach(c => { counts[c.priority] = (counts[c.priority] || 0) + 1; });
+      prioCards.forEach(c => { counts[c.priority || "Média"] = (counts[c.priority || "Média"] || 0) + 1; });
       const maxP = Math.max(1, ...Object.values(counts));
+      const hasSel = proDashCross.priorities.size > 0;
       prioEl.innerHTML = `<div class="pro-vbars-chart">${prioMeta.map(([lbl, col]) => {
         const cnt = counts[lbl] || 0;
         const hPct = cnt > 0 ? Math.max(8, Math.round((cnt / maxP) * 100)) : 0;
-        return `<div class="pro-vbar-col">
+        const isSel = proDashCross.priorities.has(lbl);
+        const cls = isSel ? " is-selected" : (hasSel ? " is-dimmed" : "");
+        return `<button type="button" class="pro-vbar-col pbi-vbar-btn${cls}" data-pbi-dim="priorities" data-pbi-val="${lbl}" title="Clique para filtrar prioridade: ${lbl} (${cnt})">
           <span class="pro-vbar-val">${cnt}</span>
           <div class="pro-vbar-track"><div class="pro-vbar-fill" style="height:${hPct}%;background:${col}"></div></div>
           <span class="pro-vbar-lbl">${lbl}</span>
-        </div>`;
+        </button>`;
       }).join("")}</div>`;
+      prioEl.querySelectorAll("[data-pbi-dim]").forEach(el => {
+        el.onclick = () => toggleProDashCross(el.dataset.pbiDim, el.dataset.pbiVal);
+      });
     }
 
-    // Gráfico: Evolução Mensal de Entregas
+    // 6. Gráfico Interativo: Volume de Atividades por Mês
     const monthEl = $("#proMonthlyChart");
     if (monthEl && widgets.chartMonthly) {
+      const mCards = filterCardsByDashCross(baseCards, cols, today, "months");
       const byMonth = new Map();
-      cards.forEach(c => {
+      mCards.forEach(c => {
         const iso = c.start || c.end;
         if (!iso || iso.length < 7) return;
         const ym = iso.slice(0, 7);
@@ -7615,21 +8081,89 @@
         b.total++;
         if (isCardDone(c, cols)) b.done++;
       });
-      const mList = [...byMonth.values()].sort((a, b) => a.ym.localeCompare(b.ym)).slice(-8);
+      const mList = [...byMonth.values()].sort((a, b) => a.ym.localeCompare(b.ym)).slice(-10);
+      const hasSel = proDashCross.months.size > 0;
       if (!mList.length) {
-        monthEl.innerHTML = `<p class="muted small">Adicione datas aos cartões para ver a evolução mensal.</p>`;
+        monthEl.innerHTML = `<p class="muted small">Adicione datas aos cartões para ver o volume mensal.</p>`;
       } else {
         const maxM = Math.max(1, ...mList.map(m => m.total));
         monthEl.innerHTML = `<div class="pro-vbars-chart">${mList.map(m => {
           const [yr, mo] = m.ym.split("-");
           const lbl = `${core.MON[parseInt(mo, 10) - 1]}/${yr.slice(2)}`;
           const hPct = Math.max(10, Math.round((m.total / maxM) * 100));
-          return `<div class="pro-vbar-col" title="${lbl}: ${m.total} cartão(ões) (${m.done} concluídos)">
+          const isSel = proDashCross.months.has(m.ym);
+          const cls = isSel ? " is-selected" : (hasSel ? " is-dimmed" : "");
+          return `<button type="button" class="pro-vbar-col pbi-vbar-btn${cls}" data-pbi-dim="months" data-pbi-val="${m.ym}" title="${lbl}: ${m.total} cartão(ões) (${m.done} concluídos) — clique para filtrar">
             <span class="pro-vbar-val">${m.total}</span>
             <div class="pro-vbar-track"><div class="pro-vbar-fill" style="height:${hPct}%;background:linear-gradient(180deg,#38bdf8,#2563eb)"></div></div>
             <span class="pro-vbar-lbl">${lbl}</span>
-          </div>`;
+          </button>`;
         }).join("")}</div>`;
+        monthEl.querySelectorAll("[data-pbi-dim]").forEach(el => {
+          el.onclick = () => toggleProDashCross(el.dataset.pbiDim, el.dataset.pbiVal);
+        });
+      }
+    }
+
+    // 7. Gráfico Interativo: Top Destinos — Geral do Projeto
+    const topDestGeralEl = $("#proDashTopDestGeral");
+    if (topDestGeralEl) {
+      const cityCards = filterCardsByDashCross(baseCards, cols, today, "cities");
+      const cityRep = buildProTravelsAnalytics(cityCards);
+      const cities = (cityRep.projectTopCities || []).filter(c => c.city !== "Sem local definido").slice(0, 8);
+      const hasSel = proDashCross.cities.size > 0;
+      if (!cities.length) {
+        topDestGeralEl.innerHTML = `<p class="muted small">Nenhum destino com deslocamento no recorte atual.</p>`;
+      } else {
+        const maxT = Math.max(1, ...cities.map(c => c.trips));
+        const palette = ["#2563eb", "#0ea5e9", "#10b981", "#8b5cf6", "#f59e0b", "#ec4899", "#14b8a6", "#6366f1"];
+        topDestGeralEl.innerHTML = cities.map((c, idx) => {
+          const cityKey = c.city.toLowerCase();
+          const isSel = proDashCross.cities.has(cityKey);
+          const cls = isSel ? " is-selected" : (hasSel ? " is-dimmed" : "");
+          return `<button type="button" class="bar-row pbi-bar-btn${cls}" data-pbi-dim="cities" data-pbi-val="${core.esc(cityKey)}" title="Clique para filtrar por destino: ${core.esc(c.city)}">
+            <div class="bar-top"><span>📍 ${core.esc(c.city)}</span><b>${c.trips}× · ${c.days}d (${c.pctDays}%)</b></div>
+            <div class="bar-track"><div style="width:${Math.max(8, Math.round((c.trips / maxT) * 100))}%;background:${palette[idx % palette.length]}"></div></div>
+          </button>`;
+        }).join("");
+        topDestGeralEl.querySelectorAll("[data-pbi-dim]").forEach(el => {
+          el.onclick = () => toggleProDashCross(el.dataset.pbiDim, el.dataset.pbiVal);
+        });
+      }
+    }
+
+    // 8. Gráfico Interativo: Top Destinos por Responsável
+    const topDestPersonEl = $("#proDashTopDestByPerson");
+    if (topDestPersonEl) {
+      const cityCards = filterCardsByDashCross(baseCards, cols, today, "cities");
+      const cityRep = buildProTravelsAnalytics(cityCards);
+      const destList = (cityRep.destStacked || []).slice(0, 7);
+      const hasCitySel = proDashCross.cities.size > 0;
+      if (!destList.length) {
+        topDestPersonEl.innerHTML = `<p class="muted small">Nenhum destino por responsável no recorte atual.</p>`;
+      } else {
+        const maxD = Math.max(1, ...destList.map(d => d.trips));
+        topDestPersonEl.innerHTML = destList.map(d => {
+          const cityKey = d.city.toLowerCase();
+          const isSel = proDashCross.cities.has(cityKey);
+          const cls = isSel ? " is-selected" : (hasCitySel ? " is-dimmed" : "");
+          const widthPct = Math.max(10, Math.round((d.trips / maxD) * 100));
+          const pSegs = [...d.byPerson.values()].sort((a, b) => b.trips - a.trips);
+          const segHtml = pSegs.map(ps => `<span class="pro-travels-seg" style="width:${((ps.trips / d.trips) * 100).toFixed(2)}%;background:${core.esc(ps.color)}" title="${core.esc(ps.name)}: ${ps.trips}× · ${ps.days}d"></span>`).join("");
+          return `<div class="pbi-stacked-row${cls}">
+            <button type="button" class="pbi-stacked-main" data-pbi-dim="cities" data-pbi-val="${core.esc(cityKey)}" title="Filtrar destino ${core.esc(d.city)}">
+              <div class="bar-top"><span>📍 ${core.esc(d.city)}</span><b>${d.trips}× (${d.days}d)</b></div>
+              <div class="pro-map-hbar-track"><div class="pro-travels-stacked-fill" style="width:${widthPct}%">${segHtml}</div></div>
+            </button>
+            <div class="pro-travels-mini-who">${pSegs.slice(0, 4).map(ps => {
+              const pSel = proDashCross.assignees.has(ps.key);
+              return `<button type="button" class="pro-travels-who-chip pbi-who-btn${pSel ? " is-selected" : ""}" data-pbi-dim="assignees" data-pbi-val="${core.esc(ps.key)}" title="Filtrar por ${core.esc(ps.name)}"><i style="background:${core.esc(ps.color)}"></i>${core.esc(ps.name)} ${ps.trips}×</button>`;
+            }).join("")}</div>
+          </div>`;
+        }).join("");
+        topDestPersonEl.querySelectorAll("[data-pbi-dim]").forEach(el => {
+          el.onclick = () => toggleProDashCross(el.dataset.pbiDim, el.dataset.pbiVal);
+        });
       }
     }
   }
@@ -12512,6 +13046,8 @@
     onViewSwitch: onProFilterViewSwitch,
     getCurrentFilterSnapshot: getProCurrentFilterSnapshot,
     applyDefaultFilters: applyProDefaultFilters,
-    applyStartupTimelinePrefs: applyProStartupTimelinePrefs
+    applyStartupTimelinePrefs: applyProStartupTimelinePrefs,
+    getProReportContext,
+    clearProDashCross
   };
 })();

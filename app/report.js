@@ -1554,165 +1554,374 @@
     return printHtmlInFrame(html, false);
   }
 
-  async function printFullProReport(state, sorted, totalsObj, helpers) {
+  async function printFullProReport(state, sorted, totalsObj, helpers, reportCtx = {}) {
     const { parseD, fmtBR, days, money, getTypeInfo, WD } = helpers;
+    const cards = Array.isArray(sorted) ? sorted : [];
     const t = totalsObj || {};
-    const colMap = new Map((state.columns || []).map(c => [c.id, c.title]));
-    const doneChk = (state.checklist || []).filter(c => c.status === "Concluído").length;
-    const datedSorted = sorted.filter(a => Boolean(a.start));
-    const minISO = datedSorted.length ? fmtBR(datedSorted[0].start) : fmtBR(new Date().toISOString().slice(0, 10));
+    const cols = Array.isArray(reportCtx?.cols) && reportCtx.cols.length ? reportCtx.cols : (state.columns || []);
+    const colMap = new Map(cols.map(c => [c.id, c.title]));
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const datedSorted = cards.filter(a => Boolean(a.start)).slice().sort((a, b) => String(a.start || "").localeCompare(String(b.start || "")));
+    const minISO = datedSorted.length ? fmtBR(datedSorted[0].start) : fmtBR(todayIso);
     const maxRaw = datedSorted.length ? datedSorted.reduce((m, a) => (a.end || a.start) > m ? (a.end || a.start) : m, datedSorted[0].start) : "";
     const maxISO = maxRaw ? fmtBR(maxRaw) : minISO;
 
-    const kpisHtml = [
-      ["Recebimentos Totais", money(t.totalIncome || 0), `Liquidado: ${money(t.receivedIncome || 0)}`, "#10b981"],
-      ["Despesas Totais", money(t.totalExpense || 0), `Liquidado: ${money(t.paidExpense || 0)}`, "#ef4444"],
-      ["Resultado Líquido", money(t.netPlanned || 0), `Realizado: ${money(t.netRealized || 0)}`, "#1d4ed8"],
-      ["Execução dos Cartões", `${t.doneCards || 0}/${t.totalCards || sorted.length}`, `Progresso médio ${Math.round(t.avgProgress || 0)}%`, "#0284c7"],
-      ["Checklist Executivo", `${doneChk}/${(state.checklist || []).length}`, `${t.overdueCount || 0} atrasado(s)`, "#d97706"]
-    ].map(([l, v, s, col]) => `<div class="rkpi" style="--rc:${col}"><small>${l}</small><b>${v}</b><span>${s}</span></div>`).join("");
+    const nowDate = new Date();
+    const emittedAt = `${nowDate.toLocaleDateString("pt-BR")} às ${nowDate.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+    const appName = String(reportCtx?.appName || "My Plan").trim();
+    const logoUrl = String(reportCtx?.logoUrl || "/icons/icon.svg").trim();
+    const activeFilters = Array.isArray(reportCtx?.activeFilters) ? reportCtx.activeFilters.filter(Boolean) : [];
+    const travelRep = reportCtx?.travelReport || null;
+    const totalAllCount = Array.isArray(reportCtx?.allCards) ? reportCtx.allCards.length : cards.length;
 
-    const kanbanHtml = `<div class="rk-board">${(state.columns || []).map(col => {
-      const cards = sorted.filter(a => a.columnId === col.id);
-      return `<div class="rk-col">
-        <div class="rk-col-head" style="border-top-color:${col.color || "#2563eb"}"><span>${esc(col.title)}</span><b>${cards.length}</b></div>
-        <div class="rk-col-body">${cards.map(c => {
-          const fin = formatProFinBadge(c, money);
-          return `<div class="rk-card">
-            <b>${esc(c.name)}</b>
-            <small>${esc(c.type)} · ${c.start ? fmtBR(c.start) : "Sem prazo"}${c.client ? " · " + esc(c.client) : ""}${fin ? " · " + esc(fin) : ""}</small>
-          </div>`;
-        }).join("") || `<div class="rk-empty">Sem cartões</div>`}</div>
+    const totalCards = t.totalCards ?? cards.length;
+    const doneCards = t.doneCards ?? 0;
+    const donePct = totalCards > 0 ? Math.round((doneCards / totalCards) * 100) : 0;
+    const overdueCount = t.overdueCount || 0;
+    const dueSoonCount = t.dueSoonCount || 0;
+    const onTrackCount = Math.max(0, totalCards - doneCards - overdueCount - dueSoonCount);
+
+    const projTrips = travelRep?.projectTotalTrips || 0;
+    const projDays = travelRep?.projectTotalDays || 0;
+    const projAvg = travelRep?.projectAvgDays || 0;
+    const projCities = travelRep?.projectUniqueCitiesCount || 0;
+
+    // 1. KPIs Executivos do Dashboard
+    const kpiBlocks = [
+      ["Total de Cartões", String(totalCards), `${donePct}% concluído (${doneCards}/${totalCards})`, "#2563eb"],
+      ["Viagens & Deslocamentos", String(projTrips), `${projDays}d em viagem · Ø ${projAvg.toFixed(1).replace(".", ",")}d`, "#0ea5e9"],
+      ["Destinos Únicos", String(projCities), travelRep?.projectTopCities?.[0] ? `Top 1: ${travelRep.projectTopCities[0].city} (${travelRep.projectTopCities[0].trips}×)` : "Sem destinos", "#8b5cf6"],
+      ["Pendências & Prazos", `${overdueCount} atrasado(s)`, `${dueSoonCount} vence(m) em 7 dias`, overdueCount > 0 ? "#ef4444" : "#f59e0b"]
+    ];
+    if ((t.totalIncome || 0) > 0 || (t.totalExpense || 0) > 0) {
+      kpiBlocks.push(
+        ["Recebimentos", money(t.totalIncome || 0), `Liquidado: ${money(t.receivedIncome || 0)}`, "#10b981"],
+        ["Despesas & Custos", money(t.totalExpense || 0), `Pago: ${money(t.paidExpense || 0)}`, "#ef4444"]
+      );
+    }
+    const kpisHtml = kpiBlocks.map(([l, v, s, col]) =>
+      `<div class="rkpi" style="--rc:${col}"><small>${esc(l)}</small><b>${esc(v)}</b><span>${esc(s)}</span></div>`
+    ).join("");
+
+    // 2. Gráficos do Dashboard (HTML/SVG vetorial com print-color-adjust)
+    // 2.1 Distribuição por Lista
+    const byColArr = Object.values(t.byColumn || {});
+    const maxCol = Math.max(1, ...byColArr.map(c => c.count || 0));
+    const stageBarsHtml = byColArr.map(c => {
+      const w = Math.max(4, Math.round(((c.count || 0) / maxCol) * 100));
+      return `<div class="rbar">
+        <div class="rbar-top"><span>${esc(c.title)}</span><b>${c.count || 0}</b></div>
+        <div class="rbar-track"><div style="width:${w}%;background:${esc(c.color || "#2563eb")}"></div></div>
       </div>`;
-    }).join("")}</div>`;
+    }).join("") || `<p class="rmuted">Sem listas cadastradas.</p>`;
 
-    const ganttHtml = datedSorted.length
-      ? buildGanttHtmlBlock(datedSorted, datedSorted[0].start, maxRaw || datedSorted[0].start, helpers, "Cartão / Entrega", { isPro: true, colMap })
-      : "<p>Sem cartões com data no cronograma.</p>";
-
-    const timelineHtml = datedSorted.map(a => {
-      const info = getTypeInfo(a.type);
-      const colors = getTypeColorPair(a.type, true, info);
-      const d = parseD(a.start);
-      const fin = formatProFinBadge(a, money);
-      const meta = [`${days(a)}d`, colMap.get(a.columnId) || "", a.client || "", a.progress > 0 ? `${a.progress}%` : "", fin, a.notes || ""].filter(Boolean).join(" · ");
-      return `<div class="rtl-item" style="border-left-color:${colors[0]}">
-        <div class="rtl-date">${fmtBR(a.start)}<small>${WD[d.getDay()]}</small></div>
-        <div class="rtl-body"><b>${info.icon} <span class="rbadge" style="background:${colors[0]}18;color:${colors[0]}">${esc(a.type)}</span> ${esc(a.name)}</b><span>${esc(meta)}</span></div>
+    // 2.2 Distribuição por Tipo
+    const byTypeArr = Object.values(t.byType || {}).sort((a, b) => (b.count || 0) - (a.count || 0));
+    const maxType = Math.max(1, ...byTypeArr.map(x => x.count || 0));
+    const typeBarsHtml = byTypeArr.slice(0, 8).map(it => {
+      const info = getTypeInfo(it.type);
+      const w = Math.max(4, Math.round(((it.count || 0) / maxType) * 100));
+      return `<div class="rbar">
+        <div class="rbar-top"><span>${info.icon || "•"} ${esc(it.type)}</span><b>${it.count || 0}</b></div>
+        <div class="rbar-track"><div style="width:${w}%;background:${esc(info.color || "#2563eb")}"></div></div>
       </div>`;
-    }).join("") || "<p>Sem registros.</p>";
+    }).join("") || `<p class="rmuted">Sem cartões neste recorte.</p>`;
 
-    const checklistHtml = `<table class="a4-table">
-      <thead><tr><th style="width:5%">#</th><th style="width:16%">Categoria</th><th style="width:36%">Item</th><th style="width:11%">Prioridade</th><th style="width:12%">Status</th><th style="width:20%">Notas</th></tr></thead>
-      <tbody>${(state.checklist || []).map((c, i) => {
-        const stCls = c.status === "Concluído" ? "ok" : (c.status === "Em andamento" ? "mid" : "pend");
-        return `<tr><td>${i + 1}</td><td>${esc(c.cat)}</td><td class="wrap"><b>${esc(c.item)}</b></td><td>${esc(c.prio)}</td><td><span class="rpill ${stCls}">${esc(c.status)}</span></td><td class="wrap">${esc(c.notes || "")}</td></tr>`;
-      }).join("")}</tbody></table>`;
-
-    const tableHtml = buildProFittedTableHtml(sorted, state, t, helpers);
-    const p = state.params || {};
-    const paramsHtml = `<div class="rparams-grid">
-      <div class="rbox"><h3>💼 Metas &amp; Parâmetros do Projeto</h3>
-        <div><b>Cliente / Carteira Padrão:</b> ${esc(p.clientDefault || "—")}</div>
-        <div><b>Meta de Faturamento:</b> ${money(p.revenueTarget || 0)} · <b>Orçamento de Custos:</b> ${money(p.costBudget || 0)}</div>
-        <div><b>Alíquota Impostos:</b> ${p.taxRatePct || 0}% · <b>Valor Hora:</b> ${money(p.hourlyRate || 0)}/h</div>
-        <div><b>Lembrete Agenda:</b> ${esc(p.calendarReminderTime || "09:00")}</div>
+    // 2.3 Rosca SVG — Status & Saúde dos Prazos
+    const R = 42, C = 2 * Math.PI * R;
+    const statusSegs = [
+      { label: "Concluídos", color: "#10b981", val: doneCards },
+      { label: "Em dia", color: "#38bdf8", val: onTrackCount },
+      { label: "Vencem em 7d", color: "#f59e0b", val: dueSoonCount },
+      { label: "Atrasados", color: "#ef4444", val: overdueCount }
+    ];
+    let acc = 0;
+    const donutCircles = totalCards > 0 ? statusSegs.filter(s => s.val > 0).map(s => {
+      const frac = s.val / totalCards;
+      const len = Math.max(2, frac * C);
+      const off = -acc;
+      acc += frac * C;
+      return `<circle cx="56" cy="56" r="${R}" fill="none" stroke="${s.color}" stroke-width="14" stroke-dasharray="${len.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${off.toFixed(2)}" transform="rotate(-90 56 56)"></circle>`;
+    }).join("") : "";
+    const statusDonutHtml = `<div class="rdonut-wrap">
+      <div class="rdonut-box">
+        <svg viewBox="0 0 112 112" width="106" height="106">
+          <circle cx="56" cy="56" r="${R}" fill="none" stroke="#e2e8f0" stroke-width="14"></circle>
+          ${donutCircles}
+        </svg>
+        <div class="rdonut-center"><b>${donePct}%</b><small>${doneCards}/${totalCards}</small></div>
       </div>
-      <div class="rbox"><h3>📊 Resumo de Fluxo de Caixa</h3>
-        <div><b>Recebimentos Previstos:</b> ${money(t.totalIncome || 0)} (Liquidado: ${money(t.receivedIncome || 0)})</div>
-        <div><b>Despesas Previstas:</b> ${money(t.totalExpense || 0)} (Pago: ${money(t.paidExpense || 0)})</div>
-        <div><b>Impostos Estimados:</b> ${money(t.taxAmount || 0)}</div>
-        <div><b>Resultado Líquido Projetado:</b> ${money((t.netPlanned || 0) - (t.taxAmount || 0))}</div>
+      <div class="rdonut-leg">
+        ${statusSegs.map(s => `<div class="rdonut-leg-row"><span><i style="background:${s.color}"></i>${s.label}</span><b>${s.val}</b></div>`).join("")}
       </div>
     </div>`;
 
-    const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório Executivo — ${esc(state.title)}</title>
+    // 2.4 Distribuição por Prioridade
+    const prioCounts = { "Crítica": 0, Alta: 0, "Média": 0, Baixa: 0 };
+    cards.forEach(c => { prioCounts[c.priority || "Média"] = (prioCounts[c.priority || "Média"] || 0) + 1; });
+    const maxPrio = Math.max(1, ...Object.values(prioCounts));
+    const prioBarsHtml = `<div class="rvbars">${[
+      ["Crítica", "#ef4444"], ["Alta", "#f59e0b"], ["Média", "#38bdf8"], ["Baixa", "#94a3b8"]
+    ].map(([lbl, col]) => {
+      const cnt = prioCounts[lbl] || 0;
+      const h = cnt > 0 ? Math.max(10, Math.round((cnt / maxPrio) * 100)) : 0;
+      return `<div class="rvbar-col"><span>${cnt}</span><div class="rvbar-track"><div style="height:${h}%;background:${col}"></div></div><small>${lbl}</small></div>`;
+    }).join("")}</div>`;
+
+    // 2.5 Volume Mensal
+    const byMonth = new Map();
+    const MON_PT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+    cards.forEach(c => {
+      const iso = c.start || c.end || "";
+      if (iso.length < 7) return;
+      const ym = iso.slice(0, 7);
+      byMonth.set(ym, (byMonth.get(ym) || 0) + 1);
+    });
+    const monthArr = [...byMonth.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-10);
+    const maxMo = Math.max(1, ...monthArr.map(([, v]) => v));
+    const monthlyHtml = monthArr.length ? `<div class="rvbars">${monthArr.map(([ym, cnt]) => {
+      const [yr, mo] = ym.split("-");
+      const lbl = `${MON_PT[parseInt(mo, 10) - 1] || mo}/${yr.slice(2)}`;
+      const h = Math.max(10, Math.round((cnt / maxMo) * 100));
+      return `<div class="rvbar-col"><span>${cnt}</span><div class="rvbar-track"><div style="height:${h}%;background:#2563eb"></div></div><small>${lbl}</small></div>`;
+    }).join("")}</div>` : `<p class="rmuted">Sem cartões com data neste recorte.</p>`;
+
+    // 2.6 Carga por Responsável
+    const asgMap = new Map();
+    cards.forEach(c => {
+      const rawList = Array.isArray(c.assignees) && c.assignees.length
+        ? c.assignees.map(a => (typeof a === "string" ? a : a?.name)).filter(Boolean)
+        : (c.assignee ? [c.assignee] : ["Sem responsável"]);
+      rawList.forEach(n => {
+        const key = String(n).trim();
+        asgMap.set(key, (asgMap.get(key) || 0) + 1);
+      });
+    });
+    const asgArr = [...asgMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const maxAsg = Math.max(1, ...asgArr.map(([, v]) => v));
+    const asgBarsHtml = asgArr.map(([name, cnt]) => {
+      const w = Math.max(5, Math.round((cnt / maxAsg) * 100));
+      return `<div class="rbar">
+        <div class="rbar-top"><span>👤 ${esc(name)}</span><b>${cnt}</b></div>
+        <div class="rbar-track"><div style="width:${w}%;background:#0ea5e9"></div></div>
+      </div>`;
+    }).join("") || `<p class="rmuted">Sem responsáveis atribuídos.</p>`;
+
+    // 3. Relatório Geral de Viagens & Top Destinos (quando houver viagens)
+    let travelsSectionHtml = "";
+    if (travelRep && travelRep.projectTotalTrips > 0) {
+      const topGenCities = (travelRep.projectTopCities || []).filter(c => c.city !== "Sem local definido").slice(0, 8);
+      const maxGenC = Math.max(1, ...topGenCities.map(c => c.trips));
+      const genCitiesChips = (travelRep.projectTopCities || []).slice(0, 12).map(c =>
+        `<span class="rcity-chip">📍 ${esc(c.city)} <b>${c.trips}×</b> <small>(${c.days}d)</small></span>`
+      ).join("");
+      const genDestBars = topGenCities.map(c => {
+        const w = Math.max(8, Math.round((c.trips / maxGenC) * 100));
+        return `<div class="rbar">
+          <div class="rbar-top"><span>📍 ${esc(c.city)}</span><b>${c.trips}× · ${c.days}d (${c.pctDays}%)</b></div>
+          <div class="rbar-track"><div style="width:${w}%;background:#2563eb"></div></div>
+        </div>`;
+      }).join("") || `<p class="rmuted">Sem destinos definidos.</p>`;
+
+      const personSummaryRows = (travelRep.people || []).map(p =>
+        `<tr>
+          <td><b>${esc(p.name)}</b></td>
+          <td class="num">${p.tripCount}</td>
+          <td class="num">${p.totalDays}d</td>
+          <td class="num">${p.avgDays.toFixed(1).replace(".", ",")}d</td>
+          <td class="num">${p.uniqueCitiesCount}</td>
+          <td class="wrap">${esc((p.topCities || []).slice(0, 3).map(c => `${c.city} (${c.trips}×)`).join(", ") || "—")}</td>
+        </tr>`
+      ).join("");
+
+      travelsSectionHtml = `
+      <section class="rsec">
+        <h2><span class="rsec-num">3</span> Relatório Geral de Viagens &amp; Top Destinos</h2>
+        <div class="rtravel-general-box">
+          <div class="rtravel-pstats">
+            <div class="rtravel-pstat"><span>Viagens</span><strong>${travelRep.projectTotalTrips}</strong></div>
+            <div class="rtravel-pstat"><span>Dias Totais</span><strong>${travelRep.projectTotalDays}d</strong></div>
+            <div class="rtravel-pstat"><span>Média</span><strong>${travelRep.projectAvgDays.toFixed(1).replace(".", ",")}d</strong></div>
+            <div class="rtravel-pstat"><span>Destinos</span><strong>${travelRep.projectUniqueCitiesCount}</strong></div>
+          </div>
+          ${genCitiesChips ? `<div class="rcity-chips">${genCitiesChips}</div>` : ""}
+        </div>
+        <div class="rgrid2" style="margin-top:10px">
+          <div class="rchart-card">
+            <h3>🌍 Top Destinos — Geral do Projeto</h3>
+            ${genDestBars}
+          </div>
+          <div class="rchart-card">
+            <h3>👥 Resumo de Viagens por Responsável</h3>
+            <table class="a4-table">
+              <thead><tr><th>Responsável</th><th style="width:11%">Viagens</th><th style="width:11%">Dias</th><th style="width:12%">Média</th><th style="width:12%">Destinos</th><th>Principais Cidades</th></tr></thead>
+              <tbody>${personSummaryRows}</tbody>
+            </table>
+          </div>
+        </div>
+      </section>`;
+    }
+
+    // 4. Detalhamento Cronológico Completo do Projeto
+    const chronoCards = cards.slice().sort((a, b) =>
+      String(a.start || "9999-99-99").localeCompare(String(b.start || "9999-99-99")) ||
+      String(a.name || "").localeCompare(String(b.name || ""), "pt-BR")
+    );
+    const chronoRowsHtml = chronoCards.map(a => {
+      const info = getTypeInfo(a.type);
+      const dtStr = a.start ? (a.end && a.end !== a.start ? `${fmtBR(a.start)} – ${fmtBR(a.end)}` : fmtBR(a.start)) : "Sem prazo";
+      const asgStr = Array.isArray(a.assignees) && a.assignees.length
+        ? a.assignees.map(x => (typeof x === "string" ? x : x?.name)).filter(Boolean).join(", ")
+        : (a.assignee || "—");
+      const listTitle = colMap.get(a.columnId) || a.columnTitle || "—";
+      const prog = Number(a.progress) || 0;
+      const pillCls = prog >= 100 ? "ok" : (prog > 0 ? "mid" : "pend");
+      return `<tr>
+        <td><b>${esc(dtStr)}</b></td>
+        <td>${esc(info.short || a.type || "—")}</td>
+        <td class="wrap"><b>${esc(a.name || "Sem título")}</b>${a.client ? `<br><span class="rsub">${esc(a.client)}</span>` : ""}</td>
+        <td>${esc(listTitle)}</td>
+        <td class="wrap">${esc(a.location || "—")}</td>
+        <td class="wrap">${esc(asgStr)}</td>
+        <td class="num"><span class="rpill ${pillCls}">${prog}%</span></td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="7" style="text-align:center;padding:14px">Nenhum evento neste recorte.</td></tr>`;
+
+    // Faixa inteligente de filtros (exibida SOMENTE quando houver filtros ativos!)
+    const filtersRibbonHtml = activeFilters.length > 0
+      ? `<div class="rfilters-bar"><strong>Filtrado por:</strong> ${esc(activeFilters.join(" · "))} <span class="rfilters-cnt">(${cards.length} de ${totalAllCount} itens)</span></div>`
+      : "";
+
+    const chronoSecNum = travelsSectionHtml ? 4 : 3;
+
+    const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório Executivo — ${esc(state.title || appName)}</title>
       <style>
-        @page { size: A4 landscape; margin: 13mm 15mm; }
-        * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        body { margin: 0; padding: 14px 22px; font-family: Outfit, Arial, sans-serif; color: #0f172a; background: #fff; font-size: 9pt; line-height: 1.4; }
-        .rhead { display: flex; justify-content: space-between; align-items: center; gap: 16px; background: linear-gradient(135deg, #0a1628, #1d4ed8); color: #fff; padding: 14px 18px; border-radius: 12px; margin-bottom: 16px; }
-        .rhead h1 { margin: 0; font-size: 16pt; color: #fff; }
-        .rhead-sub { font-size: 8.5pt; color: #dbeafe; margin-top: 2px; }
-        .rhead-meta { text-align: right; font-size: 8.2pt; color: #bfdbfe; white-space: nowrap; }
-        .rsec { margin-bottom: 18px; }
-        .rsec-break { break-before: page; page-break-before: always; padding-top: 4px; }
-        .rsec h2 { margin: 0 0 10px; font-size: 11.5pt; color: #0f172a; display: flex; align-items: center; gap: 8px; border-bottom: 2px solid #cbd5e1; padding-bottom: 6px; }
-        .rsec-num { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 7px; font-size: 9pt; font-weight: 700; background: #1d4ed8; color: #fff; }
-        .rkpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
-        .rkpi { border: 1px solid #cbd5e1; border-top: 3px solid var(--rc, #1d4ed8); border-radius: 10px; padding: 10px 11px; background: #f8fafc; }
-        .rkpi small { display: block; font-size: 6.8pt; text-transform: uppercase; color: #64748b; font-weight: 700; }
-        .rkpi b { display: block; font-size: 12.5pt; margin: 3px 0; color: #0f172a; }
-        .rkpi span { font-size: 7.4pt; color: #475569; }
-        .rk-board { display: grid; grid-template-columns: repeat(${Math.max(1, (state.columns || []).length)}, minmax(0, 1fr)); gap: 8px; }
-        .rk-col { border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; overflow: hidden; }
-        .rk-col-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; background: #eff6ff; border-top: 3px solid #2563eb; border-bottom: 1px solid #cbd5e1; font-size: 7.8pt; font-weight: 700; }
-        .rk-col-body { padding: 6px; display: grid; gap: 5px; }
-        .rk-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px 6px; font-size: 7.2pt; }
-        .rk-card b { display: block; color: #0f172a; }
-        .rk-card small { color: #64748b; font-size: 6.5pt; }
-        .rk-empty { color: #94a3b8; font-size: 7pt; text-align: center; padding: 8px 0; }
-        ${GANTT_PRINT_EXTRA_CSS}
-        .pg-month { background: #dbeafe; color: #1e3a8a; }
-        .pg-month.m-odd { background: #bfdbfe; }
-        .rtl-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        .rtl-item { display: flex; gap: 10px; border: 1px solid #cbd5e1; border-left: 4px solid #1d4ed8; border-radius: 8px; padding: 7px 10px; background: #fcfcfd; break-inside: avoid; }
-        .rtl-date { font-weight: 700; font-size: 7.8pt; color: #1e3a8a; min-width: 64px; }
-        .rtl-date small { display: block; font-weight: 500; color: #64748b; }
-        .rtl-body b { display: block; font-size: 8.2pt; }
-        .rtl-body span { font-size: 7.4pt; color: #475569; }
-        .rbadge { font-size: 6.8pt; padding: 1px 6px; border-radius: 99px; font-weight: 700; vertical-align: middle; }
-        .a4-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 6.9pt; }
+        @page {
+          size: A4 portrait;
+          margin: 13mm 14mm 16mm 14mm;
+          @bottom-left {
+            content: "${esc(state.title || appName).replace(/"/g, "'")} · Relatório Executivo";
+            font-family: Outfit, Arial, sans-serif;
+            font-size: 7.2pt;
+            color: #64748b;
+          }
+          @bottom-right {
+            content: "Página " counter(page) " de " counter(pages);
+            font-family: Outfit, Arial, sans-serif;
+            font-size: 7.2pt;
+            color: #64748b;
+          }
+        }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        body { margin: 0; padding: 0; font-family: Outfit, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; color: #0f172a; background: #fff; font-size: 8.5pt; line-height: 1.42; }
+        .rhead { display: flex; justify-content: space-between; align-items: center; gap: 14px; background: linear-gradient(135deg, #0b162c, #1d4ed8); color: #fff; padding: 14px 16px; border-radius: 10px; margin-bottom: 10px; break-inside: avoid; }
+        .rhead-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+        .rhead-logo { width: 38px; height: 38px; border-radius: 9px; object-fit: contain; background: rgba(255,255,255,0.14); padding: 4px; flex-shrink: 0; }
+        .rhead h1 { margin: 0; font-size: 14pt; color: #fff; line-height: 1.2; }
+        .rhead-sub { font-size: 8pt; color: #dbeafe; margin-top: 3px; }
+        .rhead-meta { text-align: right; font-size: 7.6pt; color: #bfdbfe; white-space: nowrap; line-height: 1.5; }
+        .rfilters-bar { margin: 0 0 12px; padding: 7px 12px; border-radius: 8px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; font-size: 7.9pt; break-inside: avoid; }
+        .rfilters-cnt { color: #475569; margin-left: 4px; }
+        .rsec { margin-bottom: 14px; }
+        .rsec h2 { margin: 0 0 9px; font-size: 10.5pt; color: #0f172a; display: flex; align-items: center; gap: 7px; border-bottom: 1.5px solid #cbd5e1; padding-bottom: 5px; break-after: avoid; }
+        .rsec-num { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 6px; font-size: 8.2pt; font-weight: 700; background: #1d4ed8; color: #fff; }
+        .rkpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 8px; break-inside: avoid; }
+        .rkpi { border: 1px solid #cbd5e1; border-top: 3px solid var(--rc, #2563eb); border-radius: 8px; padding: 8px 10px; background: #f8fafc; break-inside: avoid; }
+        .rkpi small { display: block; font-size: 6.5pt; text-transform: uppercase; letter-spacing: 0.03em; color: #64748b; font-weight: 700; }
+        .rkpi b { display: block; font-size: 12pt; margin: 3px 0 2px; color: #0f172a; }
+        .rkpi span { font-size: 7pt; color: #475569; display: block; }
+        .rgrid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .rchart-card { border: 1px solid #cbd5e1; border-radius: 9px; padding: 10px 12px; background: #fff; break-inside: avoid; page-break-inside: avoid; }
+        .rchart-card h3 { margin: 0 0 8px; font-size: 8.8pt; color: #0f172a; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+        .rbar { margin-bottom: 6px; }
+        .rbar:last-child { margin-bottom: 0; }
+        .rbar-top { display: flex; justify-content: space-between; font-size: 7.4pt; margin-bottom: 2px; color: #1e293b; }
+        .rbar-track { height: 7px; border-radius: 99px; background: #e2e8f0; overflow: hidden; }
+        .rbar-track > div { height: 100%; border-radius: 99px; }
+        .rdonut-wrap { display: flex; align-items: center; gap: 12px; }
+        .rdonut-box { position: relative; width: 106px; height: 106px; flex-shrink: 0; }
+        .rdonut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .rdonut-center b { font-size: 13pt; color: #0f172a; line-height: 1; }
+        .rdonut-center small { font-size: 6.8pt; color: #64748b; margin-top: 2px; }
+        .rdonut-leg { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+        .rdonut-leg-row { display: flex; justify-content: space-between; align-items: center; font-size: 7.6pt; }
+        .rdonut-leg-row span { display: inline-flex; align-items: center; gap: 6px; color: #334155; }
+        .rdonut-leg-row i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        .rvbars { display: flex; align-items: flex-end; gap: 6px; height: 112px; padding-top: 10px; }
+        .rvbar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; height: 100%; min-width: 0; }
+        .rvbar-col span { font-size: 7pt; font-weight: 700; color: #334155; }
+        .rvbar-track { flex: 1; width: 100%; max-width: 28px; background: #f1f5f9; border-radius: 5px; display: flex; align-items: flex-end; overflow: hidden; }
+        .rvbar-track > div { width: 100%; border-radius: 5px 5px 0 0; }
+        .rvbar-col small { font-size: 6.6pt; color: #64748b; white-space: nowrap; }
+        .rtravel-general-box { border: 1px solid #cbd5e1; border-radius: 9px; padding: 10px 12px; background: #f8fafc; break-inside: avoid; }
+        .rtravel-pstats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .rtravel-pstat { background: #e2e8f0; border-radius: 8px; padding: 7px 10px; text-align: center; }
+        .rtravel-pstat span { display: block; font-size: 6.8pt; text-transform: uppercase; color: #475569; font-weight: 700; }
+        .rtravel-pstat strong { display: block; font-size: 12pt; color: #0f172a; margin-top: 2px; }
+        .rcity-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+        .rcity-chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 99px; background: #fff; border: 1px solid #cbd5e1; font-size: 7.2pt; color: #1e293b; }
+        .a4-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 7.2pt; }
         .a4-table thead { display: table-header-group; }
-        .a4-table tr { break-inside: avoid; }
+        .a4-table tr { break-inside: avoid; page-break-inside: avoid; }
         .a4-table tbody tr:nth-child(even) { background: #f8fafc; }
-        .a4-table th, .a4-table td { border: 1px solid #cbd5e1; padding: 4px 4px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .a4-table th, .a4-table td { border: 1px solid #cbd5e1; padding: 4px 5px; text-align: left; vertical-align: top; }
         .a4-table td.wrap { white-space: normal; word-break: break-word; }
         .a4-table th { background: #dbeafe; font-weight: 700; color: #0f172a; }
-        .a4-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
-        .a4-table tfoot td { background: #eff6ff; font-weight: 700; }
-        .rpill { padding: 2px 7px; border-radius: 99px; font-size: 6.8pt; font-weight: 700; }
+        .a4-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .rsub { font-size: 6.6pt; color: #64748b; }
+        .rpill { padding: 1px 6px; border-radius: 99px; font-size: 6.6pt; font-weight: 700; display: inline-block; }
         .rpill.ok { background: #dcfce7; color: #166534; }
         .rpill.mid { background: #fef3c7; color: #92400e; }
         .rpill.pend { background: #f1f5f9; color: #475569; }
-        .rparams-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-        .rbox { border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 14px; background: #f8fafc; display: grid; gap: 5px; font-size: 8.4pt; }
-        .rbox h3 { margin: 0 0 4px; font-size: 9.8pt; color: #1e293b; }
+        .rmuted { color: #64748b; font-size: 7.5pt; margin: 4px 0; }
       </style></head><body>
       <header class="rhead">
-        <div>
-          <h1>💼 Relatório Executivo — ${esc(state.title || "My Plan")}</h1>
-          <div class="rhead-sub">Período: ${minISO} a ${maxISO} · ${sorted.length} cartões · My Plan Profissional</div>
+        <div class="rhead-brand">
+          <img class="rhead-logo" src="${esc(logoUrl)}" alt="">
+          <div>
+            <h1>${esc(state.title || "Projeto Executivo")}</h1>
+            <div class="rhead-sub">Relatório Executivo Consolidado · Período: ${esc(minISO)} a ${esc(maxISO)} · ${totalCards} registro(s)</div>
+          </div>
         </div>
-        <div class="rhead-meta">Gerado em ${new Date().toLocaleDateString("pt-BR")}<br>My Plan Executivo</div>
+        <div class="rhead-meta">Emitido em ${esc(emittedAt)}<br>${esc(appName)} Profissional</div>
       </header>
+      ${filtersRibbonHtml}
+
       <section class="rsec">
-        <h2><span class="rsec-num">1</span> Dashboard Executivo &amp; Fluxo de Caixa</h2>
+        <h2><span class="rsec-num">1</span> Panorama Executivo &amp; Indicadores do Dashboard</h2>
         <div class="rkpis">${kpisHtml}</div>
       </section>
+
       <section class="rsec">
-        <h2><span class="rsec-num">2</span> Quadro Kanban por Listas</h2>
-        ${kanbanHtml}
+        <h2><span class="rsec-num">2</span> Análises Visuais do Projeto</h2>
+        <div class="rgrid2">
+          <div class="rchart-card"><h3>🗂️ Distribuição por Lista / Status</h3>${stageBarsHtml}</div>
+          <div class="rchart-card"><h3>📊 Distribuição por Tipo de Cartão</h3>${typeBarsHtml}</div>
+          <div class="rchart-card"><h3>🎯 Status &amp; Saúde dos Prazos</h3>${statusDonutHtml}</div>
+          <div class="rchart-card"><h3>🚦 Distribuição por Prioridade</h3>${prioBarsHtml}</div>
+          <div class="rchart-card"><h3>📈 Volume de Atividades por Mês</h3>${monthlyHtml}</div>
+          <div class="rchart-card"><h3>👤 Carga por Responsável</h3>${asgBarsHtml}</div>
+        </div>
       </section>
-      <section class="rsec rsec-break">
-        <h2><span class="rsec-num">3</span> Cronograma Gráfico de Gantt (Horizontal)</h2>
-        ${ganttHtml}
-      </section>
-      <section class="rsec rsec-break">
-        <h2><span class="rsec-num">4</span> Linha do Tempo Executiva</h2>
-        <div class="rtl-list">${timelineHtml}</div>
-      </section>
-      <section class="rsec rsec-break">
-        <h2><span class="rsec-num">5</span> Checklist Executivo (${doneChk}/${(state.checklist || []).length})</h2>
-        ${checklistHtml}
-      </section>
-      <section class="rsec rsec-break">
-        <h2><span class="rsec-num">6</span> Planilha Completa (A4 Horizontal)</h2>
-        ${tableHtml}
-      </section>
-      <section class="rsec rsec-break">
-        <h2><span class="rsec-num">7</span> Parâmetros &amp; Metas do Projeto</h2>
-        ${paramsHtml}
+
+      ${travelsSectionHtml}
+
+      <section class="rsec">
+        <h2><span class="rsec-num">${chronoSecNum}</span> Detalhamento Cronológico do Projeto (${chronoCards.length})</h2>
+        <table class="a4-table">
+          <thead>
+            <tr>
+              <th style="width:15%">Período / Data</th>
+              <th style="width:11%">Tipo</th>
+              <th style="width:26%">Atividade / Cartão</th>
+              <th style="width:13%">Lista / Status</th>
+              <th style="width:15%">Local / Destino</th>
+              <th style="width:13%">Responsável</th>
+              <th style="width:7%">%</th>
+            </tr>
+          </thead>
+          <tbody>${chronoRowsHtml}</tbody>
+        </table>
       </section>
       </body></html>`;
     return printHtmlInFrame(html, false);
