@@ -1001,7 +1001,7 @@
         noneLabel: "✕ Limpar",
         getLabel: sel => sel.length ? `Listas (${sel.length})` : "Lista: Todas",
         isHighlighted: sel => sel.length > 0,
-        onChange: ids => { proBoardColSet = new Set(ids); renderProBoard(); }
+        onChange: ids => { proBoardColSet = new Set(ids); onProBoardFilterChanged(); }
       });
     }
     if (!proBoardTypeMsel && $("#proBoardTypeFilter")) {
@@ -1010,7 +1010,7 @@
         allLabel: "☑️ Todos",
         noneLabel: "✕ Nenhum",
         getLabel: (sel, all) => sel.length === 0 ? "Tipo: Nenhum" : (sel.length === all.length ? "Tipo: Todos" : `Tipos (${sel.length})`),
-        onChange: ids => { proBoardTypeSet = new Set(ids); renderProBoard(); }
+        onChange: ids => { proBoardTypeSet = new Set(ids); onProBoardFilterChanged(); }
       });
     }
     if (!proBoardLabelMsel && $("#proBoardLabelFilter")) {
@@ -1020,7 +1020,7 @@
         noneLabel: "✕ Limpar",
         getLabel: sel => sel.length ? `Etiquetas (${sel.length})` : "Etiqueta: Todas",
         isHighlighted: sel => sel.length > 0,
-        onChange: ids => { proBoardLabelSet = new Set(ids); renderProBoard(); }
+        onChange: ids => { proBoardLabelSet = new Set(ids); onProBoardFilterChanged(); }
       });
     }
     if (!proBoardTagMsel && $("#proBoardTagFilter")) {
@@ -1030,7 +1030,7 @@
         noneLabel: "✕ Limpar",
         getLabel: sel => sel.length ? `Tags (${sel.length})` : "Tag: Todas",
         isHighlighted: sel => sel.length > 0,
-        onChange: ids => { proBoardTagSet = new Set(ids); renderProBoard(); }
+        onChange: ids => { proBoardTagSet = new Set(ids); onProBoardFilterChanged(); }
       });
     }
     if (proBoardColMsel) proBoardColMsel.setOptions(cols.map(c => ({ id: c.id, label: c.title })), [...proBoardColSet]);
@@ -1312,7 +1312,11 @@
     if (proBoardTypeMsel) proBoardTypeMsel.setSelected([...proBoardTypeSet]);
     if (proBoardLabelMsel) proBoardLabelMsel.setSelected([]);
     if (proBoardTagMsel) proBoardTagMsel.setSelected([]);
-    renderProBoard();
+    if (isProFilterSyncEnabled()) {
+      resetProUnifiedFilters();
+    } else {
+      renderProBoard();
+    }
   }
 
   function renderProBoard() {
@@ -1593,6 +1597,237 @@
   }
 
   /* ---------- 2. GANTT PROFISSIONAL, LINHA DO TEMPO & FILTROS UNIFICADOS ---------- */
+  const proFilterSnapshotsByView = {};
+  let proSyncingFilters = false;
+
+  function isProFilterSyncEnabled() {
+    try {
+      const prefs = core.getAppearance?.();
+      if (prefs?.filterSync && typeof prefs.filterSync.professional === "boolean") {
+        return prefs.filterSync.professional;
+      }
+    } catch {}
+    return true;
+  }
+
+  function captureProUnifiedSnapshot() {
+    return {
+      colSet: [...proGanttColSet],
+      typeSet: [...proGanttTypeSet],
+      labelSet: [...proGanttLabelSet],
+      tagSet: [...proGanttTagSet],
+      q: proFilterSearch,
+      prio: proFilterPrio,
+      assignee: proFilterAssignee,
+      travel: proFilterTravel,
+      client: proFilterClient,
+      location: proFilterLocation,
+      done: proFilterDone,
+      finDir: proFilterFinDir,
+      finStatus: proFilterFinStatus,
+      dateFrom: proDateFrom,
+      dateTo: proDateTo,
+      tripsOnly: proFilterTripsOnly
+    };
+  }
+
+  function restoreProUnifiedSnapshot(snap) {
+    const allTypes = Object.keys(getAllProTypes());
+    proGanttColSet = new Set(Array.isArray(snap?.colSet) ? snap.colSet : []);
+    proGanttTypeSet = new Set(Array.isArray(snap?.typeSet) && snap.typeSet.length ? snap.typeSet : allTypes);
+    proGanttLabelSet = new Set(Array.isArray(snap?.labelSet) ? snap.labelSet : []);
+    proGanttTagSet = new Set(Array.isArray(snap?.tagSet) ? snap.tagSet : []);
+    proFilterSearch = String(snap?.q || "");
+    proFilterPrio = String(snap?.prio || "");
+    proFilterAssignee = String(snap?.assignee || "");
+    proFilterTravel = String(snap?.travel || "");
+    proFilterClient = String(snap?.client || "");
+    proFilterLocation = String(snap?.location || "");
+    proFilterDone = String(snap?.done || "");
+    proFilterFinDir = String(snap?.finDir || "");
+    proFilterFinStatus = String(snap?.finStatus || "");
+    proDateFrom = String(snap?.dateFrom || "");
+    proDateTo = String(snap?.dateTo || "");
+    proFilterTripsOnly = Boolean(snap?.tripsOnly);
+  }
+
+  function syncBoardFromUnifiedFilters() {
+    proBoardColSet = new Set(proGanttColSet);
+    proBoardTypeSet = new Set(proGanttTypeSet);
+    proBoardLabelSet = new Set(proGanttLabelSet);
+    proBoardTagSet = new Set(proGanttTagSet);
+    if (proBoardColMsel) proBoardColMsel.setSelected([...proBoardColSet]);
+    if (proBoardTypeMsel) proBoardTypeMsel.setSelected([...proBoardTypeSet]);
+    if (proBoardLabelMsel) proBoardLabelMsel.setSelected([...proBoardLabelSet]);
+    if (proBoardTagMsel) proBoardTagMsel.setSelected([...proBoardTagSet]);
+    const setVal = (sel, val) => { const el = $(sel); if (el && el.value !== (val || "")) el.value = val || ""; };
+    setVal("#proBoardSearch", proFilterSearch);
+    setVal("#proBoardPrioFilter", proFilterPrio);
+    setVal("#proBoardAssigneeFilter", proFilterAssignee);
+    setVal("#proBoardTravelFilter", proFilterTravel);
+    setVal("#proBoardClientFilter", proFilterClient);
+    setVal("#proBoardLocationFilter", proFilterLocation);
+    setVal("#proBoardDoneFilter", proFilterDone);
+    setVal("#proBoardFinDirFilter", proFilterFinDir);
+    setVal("#proBoardFinStatusFilter", proFilterFinStatus);
+    setVal("#proBoardDateFrom", proDateFrom);
+    setVal("#proBoardDateTo", proDateTo);
+    if ($("#proBoardTripsOnlyFilter")) $("#proBoardTripsOnlyFilter").checked = Boolean(proFilterTripsOnly);
+  }
+
+  function syncUnifiedFromBoardFilters() {
+    proGanttColSet = new Set(proBoardColSet);
+    proGanttTypeSet = new Set(proBoardTypeSet);
+    proGanttLabelSet = new Set(proBoardLabelSet);
+    proGanttTagSet = new Set(proBoardTagSet);
+    proFilterSearch = $("#proBoardSearch")?.value || "";
+    proFilterPrio = $("#proBoardPrioFilter")?.value || "";
+    proFilterAssignee = $("#proBoardAssigneeFilter")?.value || "";
+    proFilterTravel = $("#proBoardTravelFilter")?.value || "";
+    proFilterClient = $("#proBoardClientFilter")?.value || "";
+    proFilterLocation = $("#proBoardLocationFilter")?.value || "";
+    proFilterDone = $("#proBoardDoneFilter")?.value || "";
+    proFilterFinDir = $("#proBoardFinDirFilter")?.value || "";
+    proFilterFinStatus = $("#proBoardFinStatusFilter")?.value || "";
+    proDateFrom = $("#proBoardDateFrom")?.value || "";
+    proDateTo = $("#proBoardDateTo")?.value || "";
+    proFilterTripsOnly = Boolean($("#proBoardTripsOnlyFilter")?.checked);
+  }
+
+  function onProBoardFilterChanged() {
+    if (proSyncingFilters) return;
+    if (isProFilterSyncEnabled()) {
+      proSyncingFilters = true;
+      try {
+        syncUnifiedFromBoardFilters();
+        applyAndRenderProFilteredViews();
+      } finally {
+        proSyncingFilters = false;
+      }
+    } else {
+      renderProBoard();
+    }
+  }
+
+  function onProFilterViewSwitch(prevView, nextView) {
+    if (!prevView || !nextView || prevView === nextView) return;
+    if (isProFilterSyncEnabled()) {
+      if (nextView === "pro-board") {
+        syncBoardFromUnifiedFilters();
+        renderProBoard();
+      } else if (nextView === "pro-checklist") {
+        renderProChecklist();
+      }
+      return;
+    }
+    if (prevView !== "pro-board") {
+      proFilterSnapshotsByView[prevView] = captureProUnifiedSnapshot();
+    }
+    if (nextView !== "pro-board") {
+      restoreProUnifiedSnapshot(proFilterSnapshotsByView[nextView] || null);
+      syncProFilterUIs();
+      const cards = getProSortedActivities();
+      const filteredCards = applyProUnifiedFilters(cards);
+      const t = computeProTotals(filteredCards);
+      if (nextView === "pro-gantt") { renderProGantt(cards); renderProTimeline(cards); }
+      else if (nextView === "pro-map") renderProMap(filteredCards);
+      else if (nextView === "pro-travels") renderProTravels(filteredCards);
+      else if (nextView === "pro-control") renderProControl(filteredCards);
+      else if (nextView === "pro-dashboard") renderProDashboard(filteredCards, t);
+      else if (nextView === "pro-finance") renderProFinance(filteredCards, t);
+      else if (nextView === "pro-checklist") renderProChecklist();
+    }
+  }
+
+  function getProCurrentFilterSnapshot() {
+    const allTypes = Object.keys(getAllProTypes());
+    const typeVal = proGanttTypeSet.size === 1 ? [...proGanttTypeSet][0] : "";
+    const tagVal = proGanttTagSet.size >= 1 ? [...proGanttTagSet][0] : "";
+    return {
+      type: typeVal,
+      prio: proFilterPrio || "",
+      assignee: proFilterAssignee || "",
+      done: proFilterDone || "",
+      dateFrom: proDateFrom || "",
+      dateTo: proDateTo || "",
+      search: proFilterSearch || "",
+      tag: tagVal,
+      _allTypesCount: allTypes.length
+    };
+  }
+
+  function applyProDefaultFilters(def) {
+    const allTypes = Object.keys(getAllProTypes());
+    proGanttColSet.clear();
+    proGanttLabelSet.clear();
+    proGanttTagSet = def?.tag ? new Set([String(def.tag)]) : new Set();
+    proGanttTypeSet = (def?.type && allTypes.includes(def.type)) ? new Set([def.type]) : new Set(allTypes);
+    proFilterSearch = String(def?.search || "");
+    proFilterPrio = String(def?.prio || "");
+    proFilterAssignee = String(def?.assignee || "");
+    proFilterTravel = "";
+    proFilterClient = "";
+    proFilterLocation = "";
+    proFilterDone = String(def?.done || "");
+    proFilterFinDir = "";
+    proFilterFinStatus = "";
+    proDateFrom = String(def?.dateFrom || "");
+    proDateTo = String(def?.dateTo || "");
+    proFilterTripsOnly = false;
+    syncBoardFromUnifiedFilters();
+    applyAndRenderProFilteredViews();
+  }
+
+  function applyProStartupTimelinePrefs(startup) {
+    if (!startup || typeof startup !== "object") return;
+    if (startup.proTimelineMode && ["gantt", "timeline", "annual"].includes(startup.proTimelineMode)) {
+      proGanttMode = startup.proTimelineMode;
+      $("#proGanttModeSeg")?.querySelectorAll("button").forEach(b => {
+        b.classList.toggle("active", b.dataset.pgmode === proGanttMode);
+      });
+    }
+    if (startup.proTimelineGroup && ["none", "column", "type"].includes(startup.proTimelineGroup)) {
+      proGanttGroup = startup.proTimelineGroup;
+      $("#proGanttGroupSeg")?.querySelectorAll("button").forEach(b => {
+        b.classList.toggle("active", b.dataset.pgroup === proGanttGroup);
+      });
+    }
+    if (typeof startup.proTimelineUnified === "boolean" && core.setUnifiedState) {
+      const curUnified = Boolean(core.getUnifiedState?.()?.unified);
+      if (curUnified !== startup.proTimelineUnified) {
+        core.setUnifiedState(startup.proTimelineUnified);
+      }
+    }
+  }
+
+  function getProActiveFilterSummary(cfg) {
+    const parts = [];
+    const allTypes = Object.keys(getAllProTypes());
+    if (cfg.q) parts.push(`Busca: "${cfg.q}"`);
+    if (cfg.typeSet && cfg.typeSet.size > 0 && cfg.typeSet.size < allTypes.length) {
+      parts.push(`Tipo: ${[...cfg.typeSet].map(id => getProTypeInfo(id)?.short || id).join(", ")}`);
+    }
+    if (cfg.colSet && cfg.colSet.size > 0) {
+      const cols = getMergedColumns();
+      const names = [...cfg.colSet].map(id => cols.find(c => c.id === id)?.title || id);
+      parts.push(`Lista: ${names.join(", ")}`);
+    }
+    if (cfg.prio) parts.push(`Prioridade: ${cfg.prio}`);
+    if (cfg.assignee) parts.push(`Responsável: ${cfg.assignee}`);
+    if (cfg.done === "done") parts.push("Status: Concluídos");
+    else if (cfg.done === "pending") parts.push("Status: Pendentes");
+    if (cfg.client) parts.push(`Cliente: ${cfg.client}`);
+    if (cfg.location) parts.push(`Local: ${cfg.location}`);
+    if (cfg.tagSet && cfg.tagSet.size > 0) parts.push(`Tags: ${[...cfg.tagSet].map(t => `#${t}`).join(", ")}`);
+    if (cfg.dateFrom || cfg.dateTo) {
+      const a = cfg.dateFrom ? (core.fmtBR ? core.fmtBR(cfg.dateFrom) : cfg.dateFrom) : "…";
+      const b = cfg.dateTo ? (core.fmtBR ? core.fmtBR(cfg.dateTo) : cfg.dateTo) : "…";
+      parts.push(`Período: ${a} a ${b}`);
+    }
+    if (cfg.tripsOnly) parts.push("Apenas viagens");
+    return parts;
+  }
+
   function getProUnifiedFilterCfg() {
     return {
       colSet: proGanttColSet,
@@ -1694,9 +1929,32 @@
 
   function applyAndRenderProFilteredViews() {
     syncProFilterUIs();
+    if (isProFilterSyncEnabled()) {
+      syncBoardFromUnifiedFilters();
+      if (window.MyPlanChecklists?.setExternalFilters) {
+        const singleType = proGanttTypeSet.size === 1 ? [...proGanttTypeSet][0] : "";
+        const singleCol = proGanttColSet.size === 1 ? [...proGanttColSet][0] : "";
+        const singleTag = proGanttTagSet.size === 1 ? [...proGanttTagSet][0] : "";
+        window.MyPlanChecklists.setExternalFilters("pro", {
+          search: proFilterSearch || "",
+          status: proFilterDone || "",
+          prio: proFilterPrio || "",
+          type: singleType,
+          list: singleCol,
+          assignee: proFilterAssignee || "",
+          tag: singleTag,
+          dateFrom: proDateFrom || "",
+          dateTo: proDateTo || ""
+        });
+      }
+    }
     const cards = getProSortedActivities();
     const filteredCards = applyProUnifiedFilters(cards);
     const t = computeProTotals(filteredCards);
+    if (isProFilterSyncEnabled()) {
+      renderProBoard();
+      renderProChecklist();
+    }
     renderProGantt(cards);
     renderProTimeline(cards);
     renderProMap(filteredCards);
@@ -7996,7 +8254,7 @@
   }
 
   /* ---------- 7. CHECKLIST EXECUTIVO (VISÃO GLOBAL DE TODOS OS CARTÕES) ---------- */
-  function startPromoteProSubtask({ cardId, cardName, subtaskId, subtaskIdx, text }) {
+  function startPromoteProSubtask({ kind = "card-subtask", cardId, cardName, subtaskId, subtaskIdx, manualId, text, dueDate, prio, notes }) {
     const cleanText = String(text || "").trim();
     if (!cleanText) return core.toast("O item do checklist está vazio.");
     const dlg = $("#proCardModal");
@@ -8023,20 +8281,34 @@
       }
     }
 
+    const cleanDue = String(dueDate || "").slice(0, 10);
     const pending = {
+      kind: kind || "card-subtask",
       sourceCardId: srcCardId,
       sourceTripRef: srcTripRef,
       sourceCardName: srcCardName,
       subtaskId: subtaskId || "",
       subtaskIdx: Number.isInteger(subtaskIdx) ? subtaskIdx : -1,
+      manualId: manualId || "",
       text: cleanText
     };
     openProCardModal(null);
     proPendingPromoteSubtask = pending;
     if ($("#pc-name")) $("#pc-name").value = cleanText;
+    if (cleanDue) {
+      if ($("#pc-start")) $("#pc-start").value = cleanDue;
+      if ($("#pc-end")) $("#pc-end").value = cleanDue;
+    }
+    if (prio && $("#pc-priority")) {
+      const pMap = { Alta: "Alta", "Média": "Média", Baixa: "Baixa" };
+      if (pMap[prio]) $("#pc-priority").value = pMap[prio];
+    }
+    if (notes && $("#pc-notes") && !$("#pc-notes").value) {
+      $("#pc-notes").value = String(notes);
+    }
     const banner = $("#proPromoteBanner");
     if (banner) {
-      banner.innerHTML = `<span>↗️ Convertendo item do checklist de <b>${core.esc(srcCardName)}</b> em novo cartão — o item será removido do cartão original ao salvar.</span>`;
+      banner.innerHTML = `<span>↗️ Convertendo item do checklist de <b>${core.esc(srcCardName)}</b> em novo cartão — o item será removido da origem ao salvar.</span>`;
       banner.hidden = false;
     }
     proModalInitialSnapshot = JSON.stringify(readProCardForm());
@@ -8048,6 +8320,15 @@
     proPendingPromoteSubtask = null;
     const banner = $("#proPromoteBanner");
     if (banner) { banner.hidden = true; banner.innerHTML = ""; }
+    if (info.kind === "manual" && info.manualId) {
+      const st = core.getState();
+      if (Array.isArray(st.checklist)) {
+        const before = st.checklist.length;
+        st.checklist = st.checklist.filter(x => x.id !== info.manualId);
+        return st.checklist.length !== before;
+      }
+      return false;
+    }
     if (!info.sourceCardId) return false;
     const ctx = findProCardContext(info.sourceCardId);
     const srcAct = ctx?.activity || (info.sourceTripRef?.data?.activities || []).find(x => x.id === info.sourceCardId);
@@ -8131,14 +8412,29 @@
       listEl.innerHTML = `<div class="muted small">Nenhuma subtarefa ainda.</div>`;
       return;
     }
-    listEl.innerHTML = proModalSubtasks.map((st, idx) => `
-      <div class="pro-subtask-row ${st.done ? "done" : ""}" data-sub-row="${idx}">
+    const fmtShortDue = iso => {
+      const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+      return m ? `${m[3]}/${m[2]}` : "";
+    };
+    listEl.innerHTML = proModalSubtasks.map((st, idx) => {
+      const due = String(st.dueDate || "").slice(0, 10);
+      const dueLabel = fmtShortDue(due);
+      return `
+      <div class="pro-subtask-row ${st.done ? "done" : ""} ${due ? "has-due" : ""}" data-sub-row="${idx}">
         <span class="drag-handle subtask-drag-handle" title="Arraste para reordenar">⋮⋮</span>
         <input type="checkbox" data-sub-idx="${idx}" ${st.done ? "checked" : ""}>
         <input type="text" class="pro-subtask-txt" data-sub-txt="${idx}" value="${core.esc(st.text || "")}" aria-label="Item do checklist">
+        <span class="subtask-due-wrap ${due ? "has-date" : ""}">
+          <button type="button" class="subtask-due-btn" data-sub-due-trigger="${idx}" title="${due ? `Prazo: ${core.fmtBR ? core.fmtBR(due) : due} (clique para alterar)` : "Definir prazo"}">
+            <span class="subtask-due-ico" aria-hidden="true">📅</span>${dueLabel ? `<span class="subtask-due-lbl">${core.esc(dueLabel)}</span>` : ""}
+          </button>
+          ${due ? `<button type="button" class="subtask-due-clear" data-sub-due-clear="${idx}" title="Remover prazo" aria-label="Remover prazo">×</button>` : ""}
+          <input type="date" class="subtask-due-input" data-sub-due="${idx}" value="${core.esc(due)}" aria-label="Prazo do item">
+        </span>
         <button type="button" class="icon-btn subtask-promote-btn" data-sub-promote="${idx}" title="Transformar em cartão" aria-label="Transformar em cartão">↗️</button>
         <button type="button" class="icon-btn" data-sub-del="${idx}" title="Remover subtarefa">✕</button>
-      </div>`).join("");
+      </div>`;
+    }).join("");
 
     listEl.querySelectorAll("[data-sub-idx]").forEach(cb => {
       cb.onchange = () => {
@@ -8155,9 +8451,41 @@
       };
     });
     listEl.querySelectorAll("[data-sub-txt]").forEach(inp => {
-      inp.onchange = () => {
+      const syncTxt = () => {
         const i = parseInt(inp.dataset.subTxt, 10);
         if (proModalSubtasks[i]) proModalSubtasks[i].text = inp.value.trim();
+      };
+      inp.oninput = syncTxt;
+      inp.onchange = syncTxt;
+    });
+    listEl.querySelectorAll("[data-sub-due-trigger]").forEach(btn => {
+      btn.onclick = () => {
+        const i = parseInt(btn.dataset.subDueTrigger, 10);
+        const dateInp = listEl.querySelector(`[data-sub-due="${i}"]`);
+        if (!dateInp) return;
+        if (typeof dateInp.showPicker === "function") {
+          try { dateInp.showPicker(); return; } catch {}
+        }
+        dateInp.focus();
+        dateInp.click();
+      };
+    });
+    listEl.querySelectorAll("[data-sub-due]").forEach(inp => {
+      inp.onchange = () => {
+        const i = parseInt(inp.dataset.subDue, 10);
+        if (proModalSubtasks[i]) {
+          proModalSubtasks[i].dueDate = String(inp.value || "").slice(0, 10);
+          renderProModalSubtasks();
+        }
+      };
+    });
+    listEl.querySelectorAll("[data-sub-due-clear]").forEach(btn => {
+      btn.onclick = () => {
+        const i = parseInt(btn.dataset.subDueClear, 10);
+        if (proModalSubtasks[i]) {
+          proModalSubtasks[i].dueDate = "";
+          renderProModalSubtasks();
+        }
       };
     });
     listEl.querySelectorAll("[data-sub-promote]").forEach(btn => {
@@ -8169,11 +8497,13 @@
         const liveText = (txtInput ? txtInput.value : sub.text || "").trim();
         if (liveText) sub.text = liveText;
         startPromoteProSubtask({
+          kind: "card-subtask",
           cardId: editingProCardId || "",
           cardName: $("#pc-name")?.value?.trim() || "Cartão",
           subtaskId: sub.id || "",
           subtaskIdx: i,
-          text: sub.text
+          text: sub.text,
+          dueDate: sub.dueDate || ""
         });
       };
     });
@@ -9900,17 +10230,36 @@
 
   function buildProWhatsAppText() {
     const st = core.getState();
-    const cards = getProSortedActivities();
+    const allCards = getProSortedActivities();
+    const activeSec = document.querySelector("main > section.view.active");
+    const isBoardActive = activeSec && activeSec.id === "view-pro-board";
+    let cfg = getProUnifiedFilterCfg();
+    let cards = applyProUnifiedFilters(allCards);
+    if (isBoardActive && !isProFilterSyncEnabled()) {
+      cfg = getProBoardFilterCfg();
+      const cols = getMergedColumns();
+      cards = allCards.filter(a => matchProCardFilters(a, cfg, cols));
+    }
+    const filterSummary = getProActiveFilterSummary(cfg);
     const title = st.title || "Projeto";
-    const lines = [`*${title}*`, ""];
-    cards.forEach(a => {
-      const name = String(a.name || "Sem título").trim();
-      const s = fmtDateShortPt(a.start);
-      const e = fmtDateShortPt(a.end);
-      if (s && e && e !== s) lines.push(`${s} a ${e} - ${name}`);
-      else if (s) lines.push(`${s} - ${name}`);
-      else lines.push(name);
-    });
+    const lines = [`*${title}*`];
+    if (filterSummary.length) {
+      lines.push(`🔍 _Filtros aplicados: ${filterSummary.join(" · ")}_`);
+      lines.push(`📋 _Exibindo ${cards.length} de ${allCards.length} itens_`);
+    }
+    lines.push("");
+    if (!cards.length) {
+      lines.push("_Nenhum item corresponde aos filtros ativos._");
+    } else {
+      cards.forEach(a => {
+        const name = String(a.name || "Sem título").trim();
+        const s = fmtDateShortPt(a.start);
+        const e = fmtDateShortPt(a.end);
+        if (s && e && e !== s) lines.push(`${s} a ${e} - ${name}`);
+        else if (s) lines.push(`${s} - ${name}`);
+        else lines.push(name);
+      });
+    }
     return lines.join("\n").trim();
   }
 
@@ -9920,7 +10269,7 @@
     proInitialized = true;
 
     // Board controls
-    if ($("#proBoardSearch")) $("#proBoardSearch").oninput = () => renderProBoard();
+    if ($("#proBoardSearch")) $("#proBoardSearch").oninput = () => onProBoardFilterChanged();
     [
       "#proBoardPrioFilter",
       "#proBoardAssigneeFilter",
@@ -9934,7 +10283,7 @@
       "#proBoardDateTo",
       "#proBoardTripsOnlyFilter"
     ].forEach(sel => {
-      if ($(sel)) $(sel).onchange = () => renderProBoard();
+      if ($(sel)) $(sel).onchange = () => onProBoardFilterChanged();
     });
     if ($("#btnProBoardClearFilters")) $("#btnProBoardClearFilters").onclick = resetProBoardFilters;
     if ($("#btnProBoardAdd")) $("#btnProBoardAdd").onclick = () => openProCardModal();
@@ -12159,6 +12508,10 @@
     openArchivedCardsModal,
     openRenameAttachmentModal,
     openDriveFolderPickerModal,
-    renderProViewIfDirty
+    renderProViewIfDirty,
+    onViewSwitch: onProFilterViewSwitch,
+    getCurrentFilterSnapshot: getProCurrentFilterSnapshot,
+    applyDefaultFilters: applyProDefaultFilters,
+    applyStartupTimelinePrefs: applyProStartupTimelinePrefs
   };
 })();

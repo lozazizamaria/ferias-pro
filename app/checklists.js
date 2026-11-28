@@ -181,6 +181,8 @@
           text: String(st.text || "").trim(),
           done: Boolean(st.done),
           prio: normPrio(st.prio),
+          ownDate: String(st.dueDate || "").slice(0, 10),
+          cardDate: String(cardDate || "").slice(0, 10),
           date: st.dueDate || cardDate || "",
           notes: "",
           globalOrder: orderVal
@@ -209,6 +211,8 @@
         text: String(it.item || "").trim(),
         done: it.status === "Concluído",
         prio: normPrio(it.prio),
+        ownDate: String(it.dueDate || "").slice(0, 10),
+        cardDate: "",
         date: it.dueDate || "",
         notes: it.notes || "",
         globalOrder: orderVal
@@ -424,7 +428,7 @@
                </button>`
             : `<span class="chk-origin-badge is-manual">${esc(e.cardName)}</span>`;
 
-          const promoteBtn = e.kind === "card-subtask" && onPromoteSubtask
+          const promoteBtn = onPromoteSubtask
             ? `<button type="button" class="icon-btn chk-promote-btn" data-chk-promote="${idx}" title="Transformar em cartão" aria-label="Transformar em cartão">↗️</button>`
             : "";
 
@@ -433,13 +437,19 @@
                <button type="button" class="icon-btn" data-chk-mdel="${esc(e.manualId)}" title="Excluir">🗑️</button>`
             : `<button type="button" class="icon-btn" data-chk-sdel="${idx}" title="Remover item do cartão">🗑️</button>`;
 
+          const dateFallbackHint = (!e.ownDate && e.cardDate)
+            ? `<div class="chk-date-inherited" title="Herdado da data do cartão">Cartão: ${esc(fmtDate(e.cardDate))}</div>`
+            : "";
+
           html += `<tr class="chk-row chk-global-row ${e.done ? "done" : ""}" data-chk-idx="${idx}">
             <td><span class="drag-handle chk-drag-handle" title="Arraste para alterar prioridade">⋮⋮</span></td>
             <td><input type="checkbox" data-chk-toggle="${idx}" ${e.done ? "checked" : ""} aria-label="Concluir ${esc(e.text)}"></td>
             <td class="chk-text-cell">
-              <div class="chk-item-title">${esc(e.text)}</div>
-              ${e.listName ? `<span class="chk-meta-chip">📋 ${esc(e.listName)}</span>` : ""}
-              ${e.assignees.length ? `<span class="chk-meta-chip">👤 ${esc(e.assignees.join(", "))}</span>` : ""}
+              <input type="text" class="chk-inline-text" data-chk-edit-text="${idx}" value="${esc(e.text)}" aria-label="Editar item do checklist" title="Clique para editar diretamente">
+              <div class="chk-inline-meta">
+                ${e.listName ? `<span class="chk-meta-chip">📋 ${esc(e.listName)}</span>` : ""}
+                ${e.assignees.length ? `<span class="chk-meta-chip">👤 ${esc(e.assignees.join(", "))}</span>` : ""}
+              </div>
               ${e.notes ? `<div class="muted small">${esc(e.notes)}</div>` : ""}
             </td>
             <td>
@@ -449,7 +459,10 @@
                 <option value="Baixa" ${e.prio === "Baixa" ? "selected" : ""}>🟢 Baixa</option>
               </select>
             </td>
-            <td class="chk-date-cell">${esc(fmtDate(e.date))}</td>
+            <td class="chk-date-cell">
+              <input type="date" class="chk-inline-date ${e.ownDate ? "has-date" : ""}" data-chk-edit-date="${idx}" value="${esc(e.ownDate)}" aria-label="Prazo do item" title="${e.ownDate ? "Prazo do item" : "Definir prazo do item"}">
+              ${dateFallbackHint}
+            </td>
             <td><span class="chk-type-pill" style="--chk-type-c:${esc(e.cardTypeColor)}">${esc(e.cardTypeLabel)}</span></td>
             <td>${originBtn}</td>
             <td class="chk-actions-cell">
@@ -478,7 +491,7 @@
                  <span class="chk-origin-arrow">↗</span>
                </button>`
             : `<span class="chk-origin-badge is-manual">${esc(e.cardName)}</span>`;
-          const promoteBtn = e.kind === "card-subtask" && onPromoteSubtask
+          const promoteBtn = onPromoteSubtask
             ? `<button type="button" class="icon-btn chk-promote-btn" data-chk-promote="${idx}" title="Transformar em cartão">↗️</button>`
             : "";
           const delBtn = e.kind === "manual"
@@ -488,11 +501,11 @@
 
           return `<div class="m-card chk-mobile-card ${e.done ? "done" : ""}" data-chk-idx="${idx}">
             <div class="m-card-head">
-              <label class="chk-mobile-main">
+              <div class="chk-mobile-main">
                 <span class="drag-handle chk-drag-handle" title="Arraste para reordenar">⋮⋮</span>
-                <input type="checkbox" data-chk-toggle="${idx}" ${e.done ? "checked" : ""}>
-                <span class="chk-item-title">${esc(e.text)}</span>
-              </label>
+                <input type="checkbox" data-chk-toggle="${idx}" ${e.done ? "checked" : ""} aria-label="Concluir ${esc(e.text)}">
+                <input type="text" class="chk-inline-text chk-inline-text-mobile" data-chk-edit-text="${idx}" value="${esc(e.text)}" aria-label="Editar item do checklist">
+              </div>
               <div class="inline-actions">
                 <button type="button" class="icon-btn" data-chk-move="${idx}:-1" ${idx === 0 ? "disabled" : ""} title="Subir">▲</button>
                 <button type="button" class="icon-btn" data-chk-move="${idx}:1" ${idx === sorted.length - 1 ? "disabled" : ""} title="Descer">▼</button>
@@ -507,7 +520,7 @@
                 <option value="Baixa" ${e.prio === "Baixa" ? "selected" : ""}>🟢 Baixa</option>
               </select>
               <span class="chk-type-pill" style="--chk-type-c:${esc(e.cardTypeColor)}">${esc(e.cardTypeLabel)}</span>
-              ${e.date ? `<span class="chk-meta-chip">📅 ${esc(fmtDate(e.date))}</span>` : ""}
+              <input type="date" class="chk-inline-date ${e.ownDate ? "has-date" : ""}" data-chk-edit-date="${idx}" value="${esc(e.ownDate)}" aria-label="Prazo do item" title="Prazo do item">
             </div>
             <div class="chk-mobile-origin">${originBtn}</div>
           </div>`;
@@ -557,15 +570,59 @@
         };
       });
 
+      host.querySelectorAll("[data-chk-edit-text]").forEach(inp => {
+        const commitText = () => {
+          const entry = sorted[parseInt(inp.dataset.chkEditText, 10)];
+          if (!entry) return;
+          const nextText = String(inp.value || "").trim();
+          if (!nextText) {
+            inp.value = entry.text;
+            return;
+          }
+          if (nextText === entry.text) return;
+          if (entry.kind === "card-subtask" && entry.subtask) {
+            entry.subtask.text = nextText;
+            onSave?.("✏️ Item atualizado e sincronizado com o cartão!");
+          } else if (entry.kind === "manual" && entry.manualItem) {
+            entry.manualItem.item = nextText;
+            onSave?.("✏️ Item atualizado!");
+          }
+        };
+        inp.onchange = commitText;
+        inp.onkeydown = ev => {
+          if (ev.key === "Enter") { ev.preventDefault(); inp.blur(); }
+        };
+      });
+
+      host.querySelectorAll("[data-chk-edit-date]").forEach(inp => {
+        inp.onchange = () => {
+          const entry = sorted[parseInt(inp.dataset.chkEditDate, 10)];
+          if (!entry) return;
+          const nextDate = String(inp.value || "").slice(0, 10);
+          if (entry.kind === "card-subtask" && entry.subtask) {
+            entry.subtask.dueDate = nextDate;
+            onSave?.(nextDate ? "📅 Prazo atualizado e sincronizado com o cartão!" : "📅 Prazo removido do item.");
+          } else if (entry.kind === "manual" && entry.manualItem) {
+            entry.manualItem.dueDate = nextDate;
+            onSave?.(nextDate ? "📅 Prazo atualizado!" : "📅 Prazo removido.");
+          }
+        };
+      });
+
       host.querySelectorAll("[data-chk-promote]").forEach(btn => {
         btn.onclick = () => {
           const entry = sorted[parseInt(btn.dataset.chkPromote, 10)];
-          if (entry && entry.kind === "card-subtask") {
+          if (entry) {
             onPromoteSubtask?.({
+              kind: entry.kind,
               cardId: entry.cardId,
               cardName: entry.cardName,
               subtaskId: entry.subtaskId,
-              text: entry.text
+              manualId: entry.manualId,
+              text: entry.text,
+              dueDate: entry.ownDate || entry.date || "",
+              prio: entry.prio,
+              notes: entry.notes || ""
             });
           }
         };

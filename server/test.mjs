@@ -810,3 +810,140 @@ test("i18n Global (v70) — 7 Dicionários JSON, Preferências Persistentes e IA
   assert.equal(jDe.resp.status, 200);
   assert.equal(jDe.json.lang, "de");
 });
+
+test("v73 — Padrão de Abertura, Sincronização de Filtros e Proteção de Exclusão Compartilhada (10 dias)", async t => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "myplan-test-v73-"));
+  const port = await getFreePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const srv = startServerInstance(tmpDir, port);
+
+  t.after(async () => {
+    await srv.stop();
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+  });
+
+  await waitForHealth(baseUrl, srv.child);
+
+  // 1. Registrar Criador e Colaborador
+  const regOwner = await apiJson(baseUrl, "/api/auth/register", {
+    method: "POST",
+    body: { name: "Criador Original", email: "criador@example.com", password: "Forte!Password2026" }
+  });
+  assert.equal(regOwner.resp.status, 201);
+  const ownerCookie = regOwner.setCookie;
+
+  const regCollab = await apiJson(baseUrl, "/api/auth/register", {
+    method: "POST",
+    body: { name: "Colaborador Silva", email: "colab@example.com", password: "Forte!Password2026" }
+  });
+  assert.equal(regCollab.resp.status, 201);
+  const collabCookie = regCollab.setCookie;
+
+  // 2. Persistência de Startup + FilterSync em /api/auth/preferences
+  const prefRes = await apiJson(baseUrl, "/api/auth/preferences", {
+    method: "PUT",
+    cookie: ownerCookie,
+    body: {
+      appearance: {
+        startup: {
+          defaultMode: "professional",
+          proView: "pro-gantt",
+          proTimelineMode: "annual",
+          proTimelineGroup: "type",
+          proTimelineUnified: true,
+          defaultFilters: {
+            professional: { type: "Reunião", prio: "Alta", done: "pending", search: "Cliente" }
+          }
+        },
+        filterSync: { professional: false, personal: true }
+      }
+    }
+  });
+  assert.equal(prefRes.resp.status, 200);
+  const savedApp = prefRes.json.user.appearance;
+  assert.equal(savedApp.startup.defaultMode, "professional");
+  assert.equal(savedApp.startup.proView, "pro-gantt");
+  assert.equal(savedApp.startup.proTimelineMode, "annual");
+  assert.equal(savedApp.startup.proTimelineGroup, "type");
+  assert.equal(savedApp.startup.proTimelineUnified, true);
+  assert.equal(savedApp.startup.defaultFilters.professional.type, "Reunião");
+  assert.equal(savedApp.filterSync.professional, false);
+  assert.equal(savedApp.filterSync.personal, true);
+
+  // 3. Criar planejamento compartilhado
+  const trRes = await apiJson(baseUrl, "/api/trips", {
+    method: "POST",
+    cookie: ownerCookie,
+    body: { name: "Agenda Compartilhada 2026", mode: "professional", data: { title: "Agenda Compartilhada 2026", activities: [] } }
+  });
+  assert.equal(trRes.resp.status, 201);
+  const tripId = trRes.json.trip.id;
+
+  const shRes = await apiJson(baseUrl, `/api/trips/${tripId}/share`, {
+    method: "POST",
+    cookie: ownerCookie,
+    body: { email: "colab@example.com", role: "editor" }
+  });
+  assert.equal(shRes.resp.status, 201);
+  const shareId = shRes.json.share.id;
+
+  const accRes = await apiJson(baseUrl, `/api/shares/${shareId}/respond`, {
+    method: "POST",
+    cookie: collabCookie,
+    body: { action: "accept" }
+  });
+  assert.equal(accRes.resp.status, 200);
+
+  // 4. Colaborador NÃO pode excluir diretamente (403)
+  const directDel = await apiJson(baseUrl, `/api/trips/${tripId}`, {
+    method: "DELETE",
+    cookie: collabCookie
+  });
+  assert.equal(directDel.resp.status, 403);
+
+  // 5. Colaborador envia solicitação de exclusão (10 dias)
+  const reqDel1 = await apiJson(baseUrl, `/api/trips/${tripId}/deletion-request`, {
+    method: "POST",
+    cookie: collabCookie,
+    body: {}
+  });
+  assert.equal(reqDel1.resp.status, 201);
+  assert.equal(reqDel1.json.request.status, "pending");
+  assert.equal(reqDel1.json.request.daysRemaining, 10);
+  const reqId1 = reqDel1.json.request.id;
+
+  // 6. Criador vê a solicitação pendente ao abrir o app
+  const listOwner1 = await apiJson(baseUrl, "/api/deletion-requests", { cookie: ownerCookie });
+  assert.equal(listOwner1.resp.status, 200);
+  assert.equal(listOwner1.json.pendingForOwner.length, 1);
+  assert.equal(listOwner1.json.pendingForOwner[0].id, reqId1);
+
+  // 7. Criador recusa -> planejamento preservado
+  const rejRes = await apiJson(baseUrl, `/api/deletion-requests/${reqId1}/respond`, {
+    method: "POST",
+    cookie: ownerCookie,
+    body: { action: "reject" }
+  });
+  assert.equal(rejRes.resp.status, 200);
+  const stillThere = await apiJson(baseUrl, `/api/trips/${tripId}`, { cookie: ownerCookie });
+  assert.equal(stillThere.resp.status, 200);
+
+  // 8. Nova solicitação -> Criador aceita -> planejamento excluído definitivamente
+  const reqDel2 = await apiJson(baseUrl, `/api/trips/${tripId}/deletion-request`, {
+    method: "POST",
+    cookie: collabCookie,
+    body: {}
+  });
+  assert.equal(reqDel2.resp.status, 201);
+  const reqId2 = reqDel2.json.request.id;
+
+  const acceptRes = await apiJson(baseUrl, `/api/deletion-requests/${reqId2}/respond`, {
+    method: "POST",
+    cookie: ownerCookie,
+    body: { action: "accept" }
+  });
+  assert.equal(acceptRes.resp.status, 200);
+
+  const gone = await apiJson(baseUrl, `/api/trips/${tripId}`, { cookie: ownerCookie });
+  assert.equal(gone.resp.status, 404);
+});

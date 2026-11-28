@@ -18,6 +18,7 @@ function normalizeLoadedDb(raw, emptyDb) {
   if (!merged.attachments || typeof merged.attachments !== "object") merged.attachments = {};
   if (!merged.passwordResets || typeof merged.passwordResets !== "object") merged.passwordResets = {};
   if (!Array.isArray(merged.admins)) merged.admins = [];
+  if (!Array.isArray(merged.deletionRequests)) merged.deletionRequests = [];
   if (!merged.systemSettings || typeof merged.systemSettings !== "object") merged.systemSettings = {};
   if (!Array.isArray(merged.auditLogs)) merged.auditLogs = [];
   if (!merged.meta || typeof merged.meta !== "object") merged.meta = {};
@@ -197,6 +198,7 @@ function createSqliteStorage({ sqliteFile, dbFile, emptyDb, DatabaseSync }) {
       }
 
       stmtUpsertKv.run("admins", JSON.stringify(Array.isArray(db.admins) ? db.admins : []));
+      stmtUpsertKv.run("deletionRequests", JSON.stringify(Array.isArray(db.deletionRequests) ? db.deletionRequests : []));
       stmtUpsertKv.run("systemSettings", JSON.stringify(db.systemSettings || {}));
       stmtUpsertKv.run("meta", JSON.stringify(db.meta || {}));
       stmtUpsertKv.run("__initialized", "1");
@@ -254,6 +256,7 @@ function createSqliteStorage({ sqliteFile, dbFile, emptyDb, DatabaseSync }) {
     }
     for (const row of conn.prepare("SELECT key, value_json FROM kv_store").all()) {
       if (row.key === "admins") { try { out.admins = JSON.parse(row.value_json); } catch {} }
+      else if (row.key === "deletionRequests") { try { out.deletionRequests = JSON.parse(row.value_json); } catch {} }
       else if (row.key === "systemSettings") { try { out.systemSettings = JSON.parse(row.value_json); } catch {} }
       else if (row.key === "meta") { try { out.meta = JSON.parse(row.value_json); } catch {} }
     }

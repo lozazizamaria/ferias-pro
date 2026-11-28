@@ -342,6 +342,33 @@
     return r.data;
   }
 
+  async function requestTripDeletion(tripId) {
+    if (!serverAvailable) throw new Error("Servidor indisponível.");
+    const r = await req(`/api/trips/${encodeURIComponent(tripId)}/deletion-request`, {
+      method: "POST",
+      body: JSON.stringify({})
+    });
+    if (!r.ok) throw new Error(r.data?.error || "Erro ao solicitar exclusão.");
+    return r.data;
+  }
+
+  async function listDeletionRequests() {
+    if (!serverAvailable) return { ok: true, pendingForOwner: [], sentByMe: [] };
+    const r = await req("/api/deletion-requests");
+    if (!r.ok) return { ok: false, pendingForOwner: [], sentByMe: [] };
+    return r.data;
+  }
+
+  async function respondDeletionRequest(requestId, action) {
+    if (!serverAvailable) throw new Error("Servidor indisponível.");
+    const r = await req(`/api/deletion-requests/${encodeURIComponent(requestId)}/respond`, {
+      method: "POST",
+      body: JSON.stringify({ action })
+    });
+    if (!r.ok) throw new Error(r.data?.error || "Erro ao responder solicitação.");
+    return r.data;
+  }
+
   /* ---------- Compartilhamento ---------- */
   async function shareTrip(tripId, email, role = "editor") {
     const r = await req(`/api/trips/${encodeURIComponent(tripId)}/share`, {
@@ -799,6 +826,9 @@
     getTrip,
     updateTrip,
     deleteTrip,
+    requestTripDeletion,
+    listDeletionRequests,
+    respondDeletionRequest,
     shareTrip,
     removeShare,
     respondShare,

@@ -175,6 +175,7 @@ function emptyDb() {
     attachments: {},
     passwordResets: {},
     admins: [],
+    deletionRequests: [],
     systemSettings: {},
     auditLogs: [],
     meta: {}
@@ -922,13 +923,81 @@ function sanitizeLayoutPrefs(raw, prev = {}) {
   return { navPos, sidebarCollapsed, autoCollapseHeavy };
 }
 
+function sanitizeDefaultFilters(raw, prev = {}) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const base = prev && typeof prev === "object" ? prev : {};
+  const pickStr = (k, max = 80) => {
+    const v = src[k] !== undefined ? src[k] : base[k];
+    return typeof v === "string" ? v.trim().slice(0, max) : "";
+  };
+  return {
+    search: pickStr("search", 100),
+    type: pickStr("type", 60),
+    assignee: pickStr("assignee", 80),
+    prio: pickStr("prio", 30),
+    done: pickStr("done", 30),
+    status: pickStr("status", 30),
+    tag: pickStr("tag", 60),
+    dateFrom: /^\d{4}-\d{2}-\d{2}$/.test(pickStr("dateFrom", 10)) ? pickStr("dateFrom", 10) : "",
+    dateTo: /^\d{4}-\d{2}-\d{2}$/.test(pickStr("dateTo", 10)) ? pickStr("dateTo", 10) : ""
+  };
+}
+
+function sanitizeStartupPrefs(raw, prev = {}) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const base = prev && typeof prev === "object" ? prev : {};
+  const defModeRaw = typeof src.defaultMode === "string" ? src.defaultMode.trim().toLowerCase() : (base.defaultMode || "last");
+  const defaultMode = ["last", "personal", "professional"].includes(defModeRaw) ? defModeRaw : "last";
+  const pickView = (val, fallback, allowed) => {
+    const v = val !== undefined ? String(val || "").trim() : String(fallback || "").trim();
+    return allowed.includes(v) ? v : "";
+  };
+  const personalView = pickView(src.personalView, base.personalView, ["", "gantt", "personal-map", "dashboard", "finance", "splitwise", "personal-board", "table", "checklist"]);
+  const proView = pickView(src.proView, base.proView, ["", "pro-board", "pro-gantt", "pro-map", "pro-travels", "pro-control", "pro-docs", "pro-dashboard", "pro-finance", "pro-table", "pro-checklist"]);
+  const proTlRaw = typeof src.proTimelineMode === "string" ? src.proTimelineMode.trim() : (base.proTimelineMode || "gantt");
+  const proTimelineMode = ["gantt", "timeline", "annual"].includes(proTlRaw) ? proTlRaw : "gantt";
+  const proGrpRaw = typeof src.proTimelineGroup === "string" ? src.proTimelineGroup.trim() : (base.proTimelineGroup || "none");
+  const proTimelineGroup = ["none", "column", "type"].includes(proGrpRaw) ? proGrpRaw : "none";
+  const proTimelineUnified = src.proTimelineUnified !== undefined ? Boolean(src.proTimelineUnified) : Boolean(base.proTimelineUnified);
+  const persTlRaw = typeof src.personalTimelineMode === "string" ? src.personalTimelineMode.trim() : (base.personalTimelineMode || "gantt");
+  const personalTimelineMode = ["gantt", "timeline", "annual"].includes(persTlRaw) ? persTlRaw : "gantt";
+  const personalTimelineUnified = src.personalTimelineUnified !== undefined ? Boolean(src.personalTimelineUnified) : Boolean(base.personalTimelineUnified);
+  const dfSrc = src.defaultFilters && typeof src.defaultFilters === "object" ? src.defaultFilters : {};
+  const dfBase = base.defaultFilters && typeof base.defaultFilters === "object" ? base.defaultFilters : {};
+  return {
+    defaultMode,
+    personalView,
+    proView,
+    proTimelineMode,
+    proTimelineGroup,
+    proTimelineUnified,
+    personalTimelineMode,
+    personalTimelineUnified,
+    defaultFilters: {
+      personal: sanitizeDefaultFilters(dfSrc.personal, dfBase.personal),
+      professional: sanitizeDefaultFilters(dfSrc.professional, dfBase.professional)
+    }
+  };
+}
+
+function sanitizeFilterSyncPrefs(raw, prev = {}) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const base = prev && typeof prev === "object" ? prev : {};
+  return {
+    personal: src.personal !== undefined ? Boolean(src.personal) : (base.personal !== undefined ? Boolean(base.personal) : true),
+    professional: src.professional !== undefined ? Boolean(src.professional) : (base.professional !== undefined ? Boolean(base.professional) : true)
+  };
+}
+
 function sanitizeAppearancePrefs(raw, prev = {}) {
   const src = raw && typeof raw === "object" ? raw : {};
   const base = prev && typeof prev === "object" ? prev : {};
   return {
     personal: sanitizeModeAppearance(src.personal, base.personal),
     professional: sanitizeModeAppearance(src.professional, base.professional),
-    layout: sanitizeLayoutPrefs(src.layout, base.layout)
+    layout: sanitizeLayoutPrefs(src.layout, base.layout),
+    startup: sanitizeStartupPrefs(src.startup, base.startup),
+    filterSync: sanitizeFilterSyncPrefs(src.filterSync, base.filterSync)
   };
 }
 
@@ -1373,6 +1442,67 @@ async function verifyGoogleIdToken(credential) {
   if (!cids.includes(info.aud)) throw new Error("GOOGLE_AUD_MISMATCH");
   if (info.email_verified !== "true" && info.email_verified !== true) throw new Error("GOOGLE_EMAIL_UNVERIFIED");
   return info;
+}
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function executeTripDeletion(tripId) {
+  if (!tripId) return false;
+  const existed = Boolean(db.trips[tripId]);
+  for (const [attId, att] of Object.entries(db.attachments || {})) {
+    if (att && att.tripId === tripId) {
+      try { fs.unlinkSync(path.join(UPLOADS_DIR, attId)); } catch {}
+      delete db.attachments[attId];
+    }
+  }
+  db.shares = (db.shares || []).filter(s => s.tripId !== tripId);
+  if (Array.isArray(db.deletionRequests)) {
+    for (const r of db.deletionRequests) {
+      if (r && r.tripId === tripId && r.status === "pending") {
+        r.status = "trip_deleted";
+        r.resolvedAt = Date.now();
+      }
+    }
+  }
+  delete db.trips[tripId];
+  return existed;
+}
+
+function processExpiredDeletionRequests() {
+  if (!Array.isArray(db.deletionRequests) || !db.deletionRequests.length) return 0;
+  const now = Date.now();
+  let processed = 0;
+  let dirty = false;
+  for (const reqEntry of db.deletionRequests) {
+    if (!reqEntry || reqEntry.status !== "pending") continue;
+    if (!db.trips[reqEntry.tripId]) {
+      reqEntry.status = "trip_deleted";
+      reqEntry.resolvedAt = now;
+      dirty = true;
+      continue;
+    }
+    if (Number(reqEntry.expiresAt || 0) <= now) {
+      reqEntry.status = "expired";
+      reqEntry.resolvedAt = now;
+      executeTripDeletion(reqEntry.tripId);
+      auditLog("trip.deletion_auto_expired", {
+        userId: reqEntry.ownerId || "",
+        email: reqEntry.ownerEmail || "",
+        detail: `Exclusão automática após 10 dias: "${reqEntry.tripName}" (${reqEntry.tripId}) solicitada por ${reqEntry.requestedByEmail}`
+      });
+      processed++;
+      dirty = true;
+    }
+  }
+  if (dirty) saveDb();
+  return processed;
 }
 
 function getAppBaseUrl(req) {
@@ -3112,6 +3242,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/api/trips" && req.method === "GET") {
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      processExpiredDeletionRequests();
       const user = auth.user;
       if (isSuperAdminEmail(user.email) && !db.meta?.adelphiDemoSeeded) {
         ensureAdminSeedDemoData(user);
@@ -3871,20 +4002,157 @@ const server = http.createServer(async (req, res) => {
 
       if (req.method === "DELETE") {
         if (access !== "owner") {
-          return sendJson(res, 403, { ok: false, error: "Apenas o criador pode excluir a viagem." });
+          return sendJson(res, 403, { ok: false, error: "Apenas o criador pode excluir imediatamente. Envie uma solicitação de exclusão." });
         }
-        // Remove anexos e compartilhamentos
-        for (const [attId, att] of Object.entries(db.attachments)) {
-          if (att.tripId === trip.id) {
-            try { fs.unlinkSync(path.join(UPLOADS_DIR, attId)); } catch {}
-            delete db.attachments[attId];
-          }
-        }
-        db.shares = db.shares.filter(s => s.tripId !== trip.id);
-        delete db.trips[trip.id];
+        executeTripDeletion(trip.id);
         saveDb();
         return sendJson(res, 200, { ok: true });
       }
+    }
+
+    /* ---------- PROTEÇÃO CONTRA EXCLUSÃO DE PLANEJAMENTOS COMPARTILHADOS (10 DIAS) ---------- */
+    const delReqCreateMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/deletion-request$/);
+    if (delReqCreateMatch && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      processExpiredDeletionRequests();
+      const trip = db.trips[delReqCreateMatch[1]];
+      if (!trip) return sendJson(res, 404, { ok: false, error: "Planejamento não encontrado." });
+      const access = getTripAccess(trip, auth.user);
+      if (!access) return sendJson(res, 403, { ok: false, error: "Sem acesso a este planejamento." });
+      if (access === "owner") {
+        return sendJson(res, 400, { ok: false, error: "Você é o criador deste planejamento e pode excluí-lo diretamente." });
+      }
+      if (!Array.isArray(db.deletionRequests)) db.deletionRequests = [];
+      const existing = db.deletionRequests.find(r => r && r.tripId === trip.id && r.status === "pending");
+      if (existing) {
+        const daysRemaining = Math.max(0, Math.ceil((existing.expiresAt - Date.now()) / (24 * 60 * 60 * 1000)));
+        return sendJson(res, 200, { ok: true, alreadyPending: true, request: { ...existing, daysRemaining }, emailSent: false });
+      }
+      const owner = db.users[trip.ownerId];
+      const now = Date.now();
+      const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000;
+      const entry = {
+        id: "delreq_" + crypto.randomBytes(10).toString("hex"),
+        tripId: trip.id,
+        tripName: String(trip.name || trip.data?.title || "Planejamento"),
+        tripMode: trip.mode === "professional" ? "professional" : "personal",
+        ownerId: trip.ownerId,
+        ownerEmail: owner?.email || "",
+        requestedById: auth.user.id,
+        requestedByName: auth.user.name || auth.user.email,
+        requestedByEmail: auth.user.email,
+        requestedAt: now,
+        expiresAt: now + TEN_DAYS_MS,
+        status: "pending"
+      };
+      db.deletionRequests.push(entry);
+      auditLog("trip.deletion_requested", {
+        userId: auth.user.id,
+        email: auth.user.email,
+        ip: getClientIp(req),
+        detail: `Solicitou exclusão de "${entry.tripName}" (${trip.id}); dono: ${entry.ownerEmail}`
+      });
+      saveDb();
+
+      // E-mail automático imediato ao criador (assíncrono seguro, não quebra se SMTP não configurado)
+      let emailSent = false;
+      if (owner?.email) {
+        const appUrl = getAppBaseUrl(req);
+        const requesterLabel = entry.requestedByName && entry.requestedByName !== entry.requestedByEmail
+          ? `${entry.requestedByName} (${entry.requestedByEmail})`
+          : entry.requestedByEmail;
+        const expDateStr = new Date(entry.expiresAt).toLocaleDateString("pt-BR");
+        const subject = `My Plan — Solicitação de exclusão: "${entry.tripName}"`;
+        const text = [
+          `Olá ${owner.name || ""},`,
+          "",
+          `${requesterLabel} solicitou a exclusão do planejamento "${entry.tripName}" criado por você no My Plan.`,
+          "",
+          `Regra de proteção (10 dias): Caso não haja resposta até ${expDateStr}, o planejamento será excluído automaticamente.`,
+          "",
+          `Acesse o aplicativo para aprovar ou recusar a solicitação:`,
+          appUrl
+        ].join("\n");
+        const html = `
+          <div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#0b0f1a;color:#e2ecf8;border-radius:14px;border:1px solid #1e293b">
+            <h2 style="margin:0 0 12px;color:#ffffff;font-size:20px">Solicitação de Exclusão de Planejamento</h2>
+            <p style="margin:0 0 14px;line-height:1.6;color:#cbd5e1">
+              <strong style="color:#ffffff">${escapeHtml(requesterLabel)}</strong> solicitou a exclusão do planejamento
+              <strong style="color:#38bdf8">"${escapeHtml(entry.tripName)}"</strong> criado por você no <strong>My Plan</strong>.
+            </p>
+            <div style="padding:12px 14px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);margin:0 0 18px;color:#fde68a;font-size:14px;line-height:1.5">
+              <strong>Regra de proteção de 10 dias:</strong> sem resposta até <strong>${escapeHtml(expDateStr)}</strong>, o planejamento será excluído automaticamente.
+            </div>
+            <p style="margin:0 0 18px">
+              <a href="${escapeHtml(appUrl)}" style="display:inline-block;padding:11px 20px;border-radius:10px;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700">Acessar My Plan para Aprovar ou Recusar</a>
+            </p>
+            <p style="margin:0;font-size:12px;color:#64748b">Se você deseja manter o planejamento, basta clicar em "Recusar" no alerta ao abrir o aplicativo.</p>
+          </div>
+        `;
+        try {
+          await sendTransactionalEmail({ to: owner.email, subject, text, html });
+          emailSent = true;
+        } catch {}
+      }
+      return sendJson(res, 201, { ok: true, request: { ...entry, daysRemaining: 10 }, emailSent });
+    }
+
+    if (pathname === "/api/deletion-requests" && req.method === "GET") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      processExpiredDeletionRequests();
+      const now = Date.now();
+      const list = Array.isArray(db.deletionRequests) ? db.deletionRequests : [];
+      const pendingForOwner = list
+        .filter(r => r && r.status === "pending" && r.ownerId === auth.user.id && db.trips[r.tripId])
+        .map(r => ({
+          ...r,
+          daysRemaining: Math.max(0, Math.ceil((r.expiresAt - now) / (24 * 60 * 60 * 1000)))
+        }))
+        .sort((a, b) => a.expiresAt - b.expiresAt);
+      const sentByMe = list
+        .filter(r => r && r.status === "pending" && r.requestedById === auth.user.id && db.trips[r.tripId])
+        .map(r => ({
+          ...r,
+          daysRemaining: Math.max(0, Math.ceil((r.expiresAt - now) / (24 * 60 * 60 * 1000)))
+        }));
+      return sendJson(res, 200, { ok: true, pendingForOwner, sentByMe });
+    }
+
+    const delReqRespondMatch = pathname.match(/^\/api\/deletion-requests\/([a-zA-Z0-9_]+)\/respond$/);
+    if (delReqRespondMatch && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      processExpiredDeletionRequests();
+      const list = Array.isArray(db.deletionRequests) ? db.deletionRequests : [];
+      const entry = list.find(r => r && r.id === delReqRespondMatch[1]);
+      if (!entry) return sendJson(res, 404, { ok: false, error: "Solicitação não encontrada." });
+      if (entry.ownerId !== auth.user.id) {
+        return sendJson(res, 403, { ok: false, error: "Apenas o criador do planejamento pode responder a esta solicitação." });
+      }
+      if (entry.status !== "pending") {
+        return sendJson(res, 409, { ok: false, error: "Esta solicitação já foi resolvida." });
+      }
+      const body = await readBody(req);
+      const action = String(body.action || "").trim().toLowerCase();
+      if (action !== "accept" && action !== "reject") {
+        return sendJson(res, 400, { ok: false, error: "Ação inválida (use accept ou reject)." });
+      }
+      entry.status = action === "accept" ? "accepted" : "rejected";
+      entry.resolvedAt = Date.now();
+      entry.resolvedById = auth.user.id;
+      if (action === "accept" && db.trips[entry.tripId]) {
+        executeTripDeletion(entry.tripId);
+      }
+      auditLog(action === "accept" ? "trip.deletion_accepted" : "trip.deletion_rejected", {
+        userId: auth.user.id,
+        email: auth.user.email,
+        ip: getClientIp(req),
+        detail: `${action === "accept" ? "Aceitou" : "Recusou"} exclusão de "${entry.tripName}" (${entry.tripId})`
+      });
+      saveDb();
+      return sendJson(res, 200, { ok: true, action, tripId: entry.tripId });
     }
 
     /* ---------- COMPARTILHAMENTO ---------- */
@@ -5161,6 +5429,7 @@ REGRAS INVIOLÁVEIS:
 let schedulerTimer = null;
 function runSchedulerTick() {
   try {
+    processExpiredDeletionRequests();
     const now = Date.now();
     let dirty = false;
     for (const [k, s] of Object.entries(db.sessions || {})) {

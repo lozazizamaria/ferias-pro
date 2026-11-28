@@ -55,6 +55,71 @@ function createEmptyPersonalUnifiedFilter() {
 }
 
 let personalUnifiedFilter = createEmptyPersonalUnifiedFilter();
+const personalFilterSnapshotsByView = {};
+
+function isPersonalFilterSyncEnabled() {
+  try {
+    if (typeof appearancePrefs !== "undefined" && appearancePrefs?.filterSync) {
+      return appearancePrefs.filterSync.personal !== false;
+    }
+  } catch {}
+  return true;
+}
+
+function onPersonalFilterViewSwitch(prevView, nextView) {
+  if (!prevView || !nextView || prevView === nextView) return;
+  if (isPersonalFilterSyncEnabled()) return;
+  personalFilterSnapshotsByView[prevView] = { ...personalUnifiedFilter };
+  const nextSnap = personalFilterSnapshotsByView[nextView]
+    ? { ...createEmptyPersonalUnifiedFilter(), ...personalFilterSnapshotsByView[nextView] }
+    : createEmptyPersonalUnifiedFilter();
+  personalUnifiedFilter = nextSnap;
+  writePersonalUnifiedFilterToDOM();
+  updatePersonalUnifiedFilterBadge();
+}
+
+function applyPersonalDefaultFilters(def) {
+  if (!def || typeof def !== "object") return;
+  personalUnifiedFilter = {
+    ...createEmptyPersonalUnifiedFilter(),
+    search: String(def.search || "").trim().toLowerCase(),
+    type: String(def.type || "").trim(),
+    person: String(def.assignee || def.person || "").trim().toLowerCase(),
+    doneStatus: String(def.done || def.doneStatus || "").trim(),
+    dateFrom: String(def.dateFrom || "").trim(),
+    dateTo: String(def.dateTo || "").trim(),
+    tag: String(def.tag || "").trim(),
+    chkPrio: String(def.prio || "").trim()
+  };
+  writePersonalUnifiedFilterToDOM();
+  updatePersonalUnifiedFilterBadge();
+}
+
+function getPersonalActiveFilterSummary() {
+  const f = personalUnifiedFilter || {};
+  const parts = [];
+  if (f.search) parts.push(`Busca: "${f.search}"`);
+  if (f.type) parts.push(`Tipo: ${f.type}`);
+  if (f.list) parts.push(`Lista: ${f.list}`);
+  if (f.person) parts.push(`Responsável/Pessoa: ${f.person}`);
+  if (f.tag) parts.push(`Tag: #${f.tag}`);
+  if (f.doneStatus === "done") parts.push("Status: Concluídos");
+  else if (f.doneStatus === "pending") parts.push("Status: Pendentes");
+  if (f.chkPrio) parts.push(`Prioridade: ${f.chkPrio}`);
+  if (f.year) parts.push(`Ano: ${f.year}`);
+  if (f.month) parts.push(`Mês: ${f.month}`);
+  if (f.dateFrom || f.dateTo) {
+    const a = f.dateFrom ? (typeof fmtBR === "function" ? fmtBR(f.dateFrom) : f.dateFrom) : "…";
+    const b = f.dateTo ? (typeof fmtBR === "function" ? fmtBR(f.dateTo) : f.dateTo) : "…";
+    parts.push(`Período: ${a} a ${b}`);
+  }
+  if (f.city) parts.push(`Cidade: ${f.city}`);
+  if (f.transport) parts.push(`Transporte: ${f.transport}`);
+  if (f.onlyTravel) parts.push("Apenas viagens");
+  if (f.onlyCost) parts.push("Apenas com custo");
+  if (f.onlyAttach) parts.push("Apenas com anexo");
+  return parts;
+}
 
 function getActivePersonalViewId() {
   const activeSec = document.querySelector("main > section.view.active");
@@ -590,7 +655,11 @@ function bindPersonalMapControls() {
     getState: () => personalUnifiedFilter,
     count: countActivePersonalUnifiedFilters,
     adaptForView: adaptPersonalFilterPanelForView,
-    syncBadges: updatePersonalUnifiedFilterBadge
+    syncBadges: updatePersonalUnifiedFilterBadge,
+    onViewSwitch: onPersonalFilterViewSwitch,
+    applyDefaultFilters: applyPersonalDefaultFilters,
+    getFilterSummary: getPersonalActiveFilterSummary,
+    isSyncEnabled: isPersonalFilterSyncEnabled
   };
 }
 

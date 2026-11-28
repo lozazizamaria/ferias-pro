@@ -11,12 +11,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="My Plan">
-<link rel="manifest" href="/manifest.webmanifest?v=72">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=72">
-<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=72">
+<link rel="manifest" href="/manifest.webmanifest?v=73">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=73">
+<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=73">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=72">
+<link rel="stylesheet" href="styles.css?v=73">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 </head>
 <body>
@@ -28,7 +28,7 @@
     <div class="auth-top">
       <div class="brand">
         <span class="logo" aria-hidden="true">
-          <img src="icons/icon.svg?v=72" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
+          <img src="icons/icon.svg?v=73" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
         </span>
         <h1 id="authBrandName">My Plan</h1>
       </div>
@@ -136,7 +136,7 @@
       <div class="brand-group">
         <div class="brand">
           <span class="logo" id="appBrandLogoWrap" aria-hidden="true">
-            <img src="icons/icon.svg?v=72" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
+            <img src="icons/icon.svg?v=73" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
           </span>
           <h1 id="appBrand"><span id="appBrandName">My Plan</span> <span class="brand-mode-tag" id="brandModeTag" data-i18n="nav.modePersonal">Pessoal</span></h1>
           <button type="button" class="btn ghost icon-only sb-collapse-btn" id="btnSidebarCollapse" title="Recolher/expandir barra lateral" aria-label="Recolher ou expandir barra lateral" aria-expanded="true">
@@ -904,6 +904,16 @@
             <button type="button" class="btn ghost small" id="btnResetPersonalMenuOrder" data-i18n="settings.resetDefault" title="Restaurar ordem e visibilidade padrão">↺ Padrão</button>
           </div>
           <div id="personalVisibleMenusManager" class="menu-order-list"></div>
+        </div>
+
+        <div class="card cfg-broad-card">
+          <div class="card-head">
+            <div>
+              <h2>🚀 Tela Inicial / Padrão de Abertura &amp; Filtros</h2>
+              <span class="muted small">Escolha o modo e menu de entrada, opções da Timeline, filtros padrão e sincronização entre menus</span>
+            </div>
+          </div>
+          <div id="personalStartupHost" class="startup-host"></div>
         </div>
       </div>
 
@@ -2824,6 +2834,16 @@
             <button type="button" class="btn ghost small" id="btnResetProMenuOrder" data-i18n="settings.resetDefault" title="Restaurar ordem e visibilidade padrão">↺ Padrão</button>
           </div>
           <div id="proVisibleMenusManager" class="menu-order-list"></div>
+        </div>
+
+        <div class="card cfg-broad-card">
+          <div class="card-head">
+            <div>
+              <h2>🚀 Tela Inicial / Padrão de Abertura &amp; Filtros</h2>
+              <span class="muted small">Escolha o modo e menu de entrada, opções da Timeline, filtros padrão e sincronização entre menus</span>
+            </div>
+          </div>
+          <div id="proStartupHost" class="startup-host"></div>
         </div>
       </div>
 
@@ -5427,30 +5447,60 @@
   </div>
 </dialog>
 
+<dialog id="collabDeleteModal" class="modal modal-sm del-protect-modal">
+  <div class="modal-head">
+    <h3>🛡️ Solicitar Exclusão de Planejamento Compartilhado</h3>
+    <button type="button" class="icon-btn" id="btnCollabDeleteClose" aria-label="Fechar">✕</button>
+  </div>
+  <div class="del-protect-body">
+    <p id="collabDeleteMsg">Este planejamento foi criado por outra pessoa. Ao confirmar, o criador será notificado sobre sua solicitação de exclusão. Caso não haja resposta em até <strong>10 dias</strong>, o planejamento será excluído automaticamente.</p>
+    <div class="del-protect-meta" id="collabDeleteMeta"></div>
+  </div>
+  <div class="modal-foot">
+    <button type="button" class="btn ghost" id="btnCollabDeleteCancel">Cancelar</button>
+    <button type="button" class="btn danger" id="btnCollabDeleteConfirm">Enviar Solicitação de Exclusão</button>
+  </div>
+</dialog>
+
+<dialog id="ownerDeletionAlertModal" class="modal modal-sm del-protect-modal is-owner-alert">
+  <div class="modal-head">
+    <h3>⚠️ Solicitação de Exclusão Pendente</h3>
+  </div>
+  <div class="del-protect-body">
+    <p id="ownerDeletionAlertMsg"></p>
+    <div class="del-protect-countdown" id="ownerDeletionAlertCountdown"></div>
+  </div>
+  <div class="modal-foot del-protect-actions">
+    <button type="button" class="btn danger" id="btnOwnerDelAccept">Aceitar Exclusão</button>
+    <button type="button" class="btn primary" id="btnOwnerDelReject">Recusar</button>
+    <button type="button" class="btn ghost" id="btnOwnerDelLater">Lembre-me mais tarde</button>
+  </div>
+</dialog>
+
 <div id="sbFloatingTooltip" class="sb-floating-tooltip" hidden role="tooltip"></div>
 
 <input type="file" id="fileJson" accept=".json" hidden>
 <input type="file" id="fileXlsx" accept=".xlsx,.xls" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="i18n.js?v=72"></script>
-<script src="shared-utils.js?v=72"></script>
-<script src="config.example.js?v=72"></script>
-<script src="vehicles.js?v=72"></script>
-<script src="countries.js?v=72"></script>
-<script src="data.js?v=72"></script>
-<script src="maps.js?v=72"></script>
-<script src="calendar.js?v=72"></script>
-<script src="drive.js?v=72"></script>
-<script src="report.js?v=72"></script>
-<script src="api.js?v=72"></script>
-<script src="minutes.js?v=72"></script>
-<script src="pro-annual.js?v=72"></script>
-<script src="checklists.js?v=72"></script>
-<script src="pro.js?v=72"></script>
-<script src="personal-map.js?v=72"></script>
-<script src="splitwise.js?v=72"></script>
-<script src="journey.js?v=72"></script>
-<script src="app.js?v=72"></script>
+<script src="i18n.js?v=73"></script>
+<script src="shared-utils.js?v=73"></script>
+<script src="config.example.js?v=73"></script>
+<script src="vehicles.js?v=73"></script>
+<script src="countries.js?v=73"></script>
+<script src="data.js?v=73"></script>
+<script src="maps.js?v=73"></script>
+<script src="calendar.js?v=73"></script>
+<script src="drive.js?v=73"></script>
+<script src="report.js?v=73"></script>
+<script src="api.js?v=73"></script>
+<script src="minutes.js?v=73"></script>
+<script src="pro-annual.js?v=73"></script>
+<script src="checklists.js?v=73"></script>
+<script src="pro.js?v=73"></script>
+<script src="personal-map.js?v=73"></script>
+<script src="splitwise.js?v=73"></script>
+<script src="journey.js?v=73"></script>
+<script src="app.js?v=73"></script>
 </body>
 </html>

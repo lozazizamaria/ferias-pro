@@ -766,7 +766,25 @@ function createEmptyAppearance() {
       density: "comfortable",
       menuOrder: []
     },
-    layout: { navPos: "left", sidebarCollapsed: false, autoCollapseHeavy: false }
+    layout: { navPos: "left", sidebarCollapsed: false, autoCollapseHeavy: false },
+    startup: {
+      defaultMode: "last",
+      proView: "",
+      personalView: "",
+      proTimelineMode: "gantt",
+      proTimelineGroup: "none",
+      proTimelineUnified: false,
+      personalTimelineMode: "gantt",
+      personalTimelineUnified: false,
+      defaultFilters: {
+        professional: { type: "", prio: "", assignee: "", done: "", dateFrom: "", dateTo: "", search: "", tag: "" },
+        personal: { type: "", prio: "", assignee: "", done: "", dateFrom: "", dateTo: "", search: "", tag: "" }
+      }
+    },
+    filterSync: {
+      professional: true,
+      personal: true
+    }
   };
 }
 
@@ -964,8 +982,47 @@ function loadAppearanceFromLocal() {
           autoCollapseHeavy: Boolean(raw.layout.autoCollapseHeavy)
         };
       }
+      if (raw.startup && typeof raw.startup === "object") {
+        mergeStartupPrefs(raw.startup);
+      }
+      if (raw.filterSync && typeof raw.filterSync === "object") {
+        appearancePrefs.filterSync = {
+          professional: raw.filterSync.professional !== false,
+          personal: raw.filterSync.personal !== false
+        };
+      }
     }
   } catch {}
+}
+
+function mergeStartupPrefs(src) {
+  if (!src || typeof src !== "object") return;
+  const st = appearancePrefs.startup;
+  if (["last", "professional", "personal"].includes(src.defaultMode)) st.defaultMode = src.defaultMode;
+  if (typeof src.proView === "string") st.proView = src.proView.trim();
+  if (typeof src.personalView === "string") st.personalView = src.personalView.trim();
+  if (["gantt", "timeline", "annual"].includes(src.proTimelineMode)) st.proTimelineMode = src.proTimelineMode;
+  if (["none", "column", "type"].includes(src.proTimelineGroup)) st.proTimelineGroup = src.proTimelineGroup;
+  if (src.proTimelineUnified !== undefined) st.proTimelineUnified = Boolean(src.proTimelineUnified);
+  if (["gantt", "timeline", "annual"].includes(src.personalTimelineMode)) st.personalTimelineMode = src.personalTimelineMode;
+  if (src.personalTimelineUnified !== undefined) st.personalTimelineUnified = Boolean(src.personalTimelineUnified);
+  if (src.defaultFilters && typeof src.defaultFilters === "object") {
+    ["professional", "personal"].forEach(m => {
+      if (src.defaultFilters[m] && typeof src.defaultFilters[m] === "object") {
+        const f = src.defaultFilters[m];
+        st.defaultFilters[m] = {
+          type: String(f.type || "").trim(),
+          prio: String(f.prio || "").trim(),
+          assignee: String(f.assignee || "").trim(),
+          done: String(f.done || "").trim(),
+          dateFrom: String(f.dateFrom || "").trim(),
+          dateTo: String(f.dateTo || "").trim(),
+          search: String(f.search || "").trim(),
+          tag: String(f.tag || "").trim()
+        };
+      }
+    });
+  }
 }
 
 function hydrateAppearanceFromUser(user) {
@@ -991,6 +1048,15 @@ function hydrateAppearanceFromUser(user) {
     if (["left", "right", "top"].includes(srv.layout.navPos)) appearancePrefs.layout.navPos = srv.layout.navPos;
     if (srv.layout.sidebarCollapsed !== undefined) appearancePrefs.layout.sidebarCollapsed = Boolean(srv.layout.sidebarCollapsed);
     if (srv.layout.autoCollapseHeavy !== undefined) appearancePrefs.layout.autoCollapseHeavy = Boolean(srv.layout.autoCollapseHeavy);
+  }
+  if (srv.startup && typeof srv.startup === "object") {
+    mergeStartupPrefs(srv.startup);
+  }
+  if (srv.filterSync && typeof srv.filterSync === "object") {
+    appearancePrefs.filterSync = {
+      professional: srv.filterSync.professional !== false,
+      personal: srv.filterSync.personal !== false
+    };
   }
   try { localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(appearancePrefs)); } catch {}
   applyCurrentAppearance();
@@ -2777,6 +2843,8 @@ function saveModeMenuOrder(mode, orderIds) {
   const m = mode === "professional" ? "professional" : "personal";
   appearancePrefs[m].menuOrder = Array.isArray(orderIds) ? [...orderIds] : [];
   persistAppearance();
+  if (m === "professional" && $("#proStartupHost")) renderStartupSettingsPanel($("#proStartupHost"), "professional");
+  if (m === "personal" && $("#personalStartupHost")) renderStartupSettingsPanel($("#personalStartupHost"), "personal");
 }
 
 function applyTheme(theme) {
@@ -6295,10 +6363,327 @@ const AUTO_PARAM_DEFS = [
   { key: "avoidFerries", label: "Evitar balsas", unit: "travessias", type: "checkbox" }
 ];
 
+/* ---------- TELA INICIAL, PADRÃO DE ABERTURA & SINCRONIZAÇÃO DE FILTROS ---------- */
+function getModeAvailableMenus(mode) {
+  const isPro = mode === "professional";
+  const selector = isPro ? "#tabsPro .tab[data-pro-view]" : "#tabs .tab[data-view]";
+  const domBtns = [...document.querySelectorAll(selector)].filter(b => {
+    const vid = isPro ? b.dataset.proView : b.dataset.view;
+    return vid && vid !== "admin" && !b.hidden;
+  });
+  const list = domBtns.map(b => {
+    const id = isPro ? b.dataset.proView : b.dataset.view;
+    const lblEl = b.querySelector(".tab-label");
+    const label = (lblEl ? lblEl.textContent : b.textContent || id).trim();
+    return { id, label };
+  });
+  const savedOrder = Array.isArray(appearancePrefs[mode]?.menuOrder) ? appearancePrefs[mode].menuOrder : [];
+  if (savedOrder.length) {
+    const rank = id => {
+      const i = savedOrder.indexOf(id);
+      return i >= 0 ? i : 999;
+    };
+    list.sort((a, b) => rank(a.id) - rank(b.id));
+  }
+  return list;
+}
+
+function resolveEffectiveStartupMenu(mode) {
+  const isPro = mode === "professional";
+  const st = appearancePrefs.startup || {};
+  const explicit = isPro ? String(st.proView || "").trim() : String(st.personalView || "").trim();
+  const menus = getModeAvailableMenus(mode);
+  if (explicit && menus.some(m => m.id === explicit)) return explicit;
+  if (menus.length) return menus[0].id;
+  return isPro ? "pro-board" : "gantt";
+}
+
+function hasAnyDefaultFilter(f) {
+  if (!f || typeof f !== "object") return false;
+  return Boolean(f.type || f.prio || f.assignee || f.done || f.dateFrom || f.dateTo || f.search || f.tag);
+}
+
+function applyStartupPreferencesForMode(mode) {
+  const isPro = mode === "professional";
+  const st = appearancePrefs.startup || {};
+  const targetView = resolveEffectiveStartupMenu(mode);
+
+  if (isPro) {
+    if (targetView === "pro-gantt" && window.MyPlanPro?.applyStartupTimelinePrefs) {
+      window.MyPlanPro.applyStartupTimelinePrefs(st);
+    }
+    switchProView(targetView);
+    const defF = st.defaultFilters?.professional;
+    if (hasAnyDefaultFilter(defF) && window.MyPlanPro?.applyDefaultFilters) {
+      window.MyPlanPro.applyDefaultFilters(defF);
+    }
+  } else {
+    if (targetView === "gantt") {
+      if (st.personalTimelineMode && ["gantt", "timeline", "annual"].includes(st.personalTimelineMode)) {
+        ganttMode = st.personalTimelineMode;
+        $("#ganttModeSeg")?.querySelectorAll("button").forEach(b => {
+          b.classList.toggle("active", b.dataset.gmode === ganttMode);
+        });
+      }
+      if (typeof st.personalTimelineUnified === "boolean" && Boolean(ganttUnifiedMode) !== st.personalTimelineUnified) {
+        toggleUnifiedGanttMode(st.personalTimelineUnified);
+      }
+    }
+    switchAppView(targetView);
+    const defF = st.defaultFilters?.personal;
+    if (hasAnyDefaultFilter(defF) && window.MyPlanPersonalFilters?.applyDefaultFilters) {
+      window.MyPlanPersonalFilters.applyDefaultFilters(defF);
+      render();
+    }
+  }
+}
+
+function renderStartupSettingsPanel(hostEl, mode) {
+  if (!hostEl) return;
+  const isPro = mode === "professional";
+  const st = appearancePrefs.startup;
+  const syncEnabled = appearancePrefs.filterSync?.[mode] !== false;
+  const menus = getModeAvailableMenus(mode);
+  const firstMenu = menus[0] || { id: isPro ? "pro-board" : "gantt", label: isPro ? "Quadros" : "Timeline" };
+  const selectedMenu = isPro ? (st.proView || "") : (st.personalView || "");
+  const effectiveMenu = resolveEffectiveStartupMenu(mode);
+  const isTimelineSelected = (effectiveMenu === "pro-gantt" || effectiveMenu === "gantt");
+  const defF = st.defaultFilters?.[mode] || { type: "", prio: "", assignee: "", done: "", dateFrom: "", dateTo: "", search: "", tag: "" };
+
+  // Opções de Tipo e Responsável
+  let typeOpts = [];
+  let assigneeOpts = [];
+  if (isPro && window.MyPlanPro?.getAllProTypes) {
+    typeOpts = Object.entries(window.MyPlanPro.getAllProTypes()).map(([id, info]) => [id, info.short || info.label || id]);
+    const acts = window.MyPlanPro.getProSortedActivities ? window.MyPlanPro.getProSortedActivities() : [];
+    assigneeOpts = [...new Set([
+      ...(Array.isArray(state.assignees) ? state.assignees : []),
+      ...acts.flatMap(a => Array.isArray(a.assignees) ? a.assignees : (a.assignee ? [a.assignee] : []))
+    ].filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  } else {
+    typeOpts = Object.entries(window.ACTIVITY_TYPES || {}).map(([id, info]) => [id, info.short || info.label || id]);
+    const acts = typeof sorted === "function" ? sorted() : [];
+    assigneeOpts = [...new Set([
+      ...(Array.isArray(state.travelers) ? state.travelers : []),
+      ...acts.flatMap(a => Array.isArray(a.assignees) ? a.assignees : (a.assignee ? [a.assignee] : []))
+    ].filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }
+
+  const menuOptsHtml = [
+    `<option value="" ${!selectedMenu ? "selected" : ""}>⚡ Automático — 1º menu da ordem (${esc(firstMenu.label)})</option>`,
+    ...menus.map(m => `<option value="${esc(m.id)}" ${selectedMenu === m.id ? "selected" : ""}>${esc(m.label)}</option>`)
+  ].join("");
+
+  const typeOptsHtml = [`<option value="">Todos os tipos</option>`]
+    .concat(typeOpts.map(([id, lbl]) => `<option value="${esc(id)}" ${defF.type === id ? "selected" : ""}>${esc(lbl)}</option>`))
+    .join("");
+
+  const assigneeOptsHtml = [`<option value="">Todos</option>`]
+    .concat(assigneeOpts.map(a => `<option value="${esc(a)}" ${defF.assignee === a ? "selected" : ""}>${esc(a)}</option>`))
+    .join("");
+
+  const activeDefCount = [defF.type, defF.prio, defF.assignee, defF.done, (defF.dateFrom || defF.dateTo), defF.search, defF.tag].filter(Boolean).length;
+
+  hostEl.innerHTML = `
+    <div class="startup-grid">
+      <div class="startup-block">
+        <div class="startup-block-title">🏠 Entrada da Conta</div>
+        <div class="startup-fields">
+          <label class="startup-field">
+            <span>Modo Inicial Padrão</span>
+            <select data-st-default-mode>
+              <option value="last" ${st.defaultMode === "last" ? "selected" : ""}>Lembrar último modo usado</option>
+              <option value="professional" ${st.defaultMode === "professional" ? "selected" : ""}>💼 Modo Profissional</option>
+              <option value="personal" ${st.defaultMode === "personal" ? "selected" : ""}>✈️ Modo Pessoal</option>
+            </select>
+          </label>
+          <label class="startup-field">
+            <span>Menu Inicial Padrão (${isPro ? "Profissional" : "Pessoal"})</span>
+            <select data-st-view>${menuOptsHtml}</select>
+          </label>
+        </div>
+        <div class="startup-subpanel" data-st-timeline-sub ${isTimelineSelected ? "" : "hidden"}>
+          <div class="startup-sub-title">📅 Sub-opções Padrão da Timeline</div>
+          <div class="startup-fields">
+            <label class="startup-field">
+              <span>Visualização Padrão</span>
+              <select data-st-tl-mode>
+                <option value="gantt" ${(isPro ? st.proTimelineMode : st.personalTimelineMode) === "gantt" ? "selected" : ""}>📊 Gantt</option>
+                <option value="timeline" ${(isPro ? st.proTimelineMode : st.personalTimelineMode) === "timeline" ? "selected" : ""}>🗓️ Linha do Tempo</option>
+                <option value="annual" ${(isPro ? st.proTimelineMode : st.personalTimelineMode) === "annual" ? "selected" : ""}>📅 Calendário Anual</option>
+              </select>
+            </label>
+            ${isPro ? `
+            <label class="startup-field">
+              <span>Agrupamento Padrão</span>
+              <select data-st-tl-group>
+                <option value="none" ${st.proTimelineGroup === "none" ? "selected" : ""}>⏱️ Cronológica</option>
+                <option value="column" ${st.proTimelineGroup === "column" ? "selected" : ""}>📋 Por Lista</option>
+                <option value="type" ${st.proTimelineGroup === "type" ? "selected" : ""}>🏷️ Por Tipo de Cartão</option>
+              </select>
+            </label>` : ""}
+          </div>
+          <label class="startup-check-row">
+            <input type="checkbox" data-st-tl-unified ${(isPro ? st.proTimelineUnified : st.personalTimelineUnified) ? "checked" : ""}>
+            <span>Abrir já no modo <strong>Agenda Completa</strong> (todos os planejamentos unificados)</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="startup-block">
+        <div class="startup-block-title">🔗 Comportamento dos Filtros entre Menus</div>
+        <label class="startup-toggle-row">
+          <input type="checkbox" data-st-filter-sync ${syncEnabled ? "checked" : ""}>
+          <div>
+            <strong>Sincronizar filtros entre todos os menus</strong>
+            <div class="muted small">Quando ativado, filtrar em um menu mantém o filtro ativo ao navegar para Timeline, Mapa, Dashboard, Quadros, Viagens e Checklist. Desative para manter filtros independentes por menu.</div>
+          </div>
+        </label>
+      </div>
+
+      <div class="startup-block">
+        <div class="startup-block-head">
+          <div class="startup-block-title">🎛️ Filtros Padrão na Abertura ${activeDefCount ? `<span class="badge-pill">${activeDefCount} ativo${activeDefCount > 1 ? "s" : ""}</span>` : ""}</div>
+          <div class="startup-block-actions">
+            <button type="button" class="btn ghost small" data-st-capture-filters title="Copiar os filtros atualmente ativos no app como padrão">📥 Usar filtros atuais</button>
+            <button type="button" class="btn ghost small" data-st-clear-filters ${activeDefCount ? "" : "hidden"}>✕ Limpar filtros padrão</button>
+          </div>
+        </div>
+        <div class="startup-filters-grid">
+          <label class="startup-field">
+            <span>Tipo de Cartão</span>
+            <select data-st-df="type">${typeOptsHtml}</select>
+          </label>
+          <label class="startup-field">
+            <span>Status</span>
+            <select data-st-df="done">
+              <option value="" ${!defF.done ? "selected" : ""}>Todos</option>
+              <option value="pending" ${defF.done === "pending" ? "selected" : ""}>⏳ Pendentes</option>
+              <option value="done" ${defF.done === "done" ? "selected" : ""}>✅ Concluídos</option>
+            </select>
+          </label>
+          <label class="startup-field">
+            <span>Responsável / Pessoa</span>
+            ${assigneeOpts.length
+              ? `<select data-st-df="assignee">${assigneeOptsHtml}</select>`
+              : `<input type="text" data-st-df="assignee" value="${esc(defF.assignee)}" placeholder="Nome do responsável">`}
+          </label>
+          <label class="startup-field">
+            <span>Prioridade</span>
+            <select data-st-df="prio">
+              <option value="" ${!defF.prio ? "selected" : ""}>Todas</option>
+              <option value="Alta" ${defF.prio === "Alta" ? "selected" : ""}>🔴 Alta</option>
+              <option value="Média" ${defF.prio === "Média" ? "selected" : ""}>🟡 Média</option>
+              <option value="Baixa" ${defF.prio === "Baixa" ? "selected" : ""}>🟢 Baixa</option>
+            </select>
+          </label>
+          <label class="startup-field">
+            <span>Período (De)</span>
+            <input type="date" data-st-df="dateFrom" value="${esc(defF.dateFrom)}">
+          </label>
+          <label class="startup-field">
+            <span>Período (Até)</span>
+            <input type="date" data-st-df="dateTo" value="${esc(defF.dateTo)}">
+          </label>
+          <label class="startup-field startup-field-wide">
+            <span>Busca / Palavra-chave Padrão</span>
+            <input type="text" data-st-df="search" value="${esc(defF.search)}" placeholder="Ex: Cliente X, Reunião, Hotel...">
+          </label>
+        </div>
+      </div>
+    </div>
+  `;
+
+  hostEl.querySelector("[data-st-default-mode]").onchange = ev => {
+    appearancePrefs.startup.defaultMode = ev.target.value;
+    persistAppearance("✅ Modo inicial padrão salvo!");
+  };
+
+  hostEl.querySelector("[data-st-view]").onchange = ev => {
+    const val = ev.target.value || "";
+    if (isPro) appearancePrefs.startup.proView = val;
+    else appearancePrefs.startup.personalView = val;
+    persistAppearance("✅ Menu inicial padrão salvo!");
+    renderStartupSettingsPanel(hostEl, mode);
+  };
+
+  const tlModeSel = hostEl.querySelector("[data-st-tl-mode]");
+  if (tlModeSel) {
+    tlModeSel.onchange = ev => {
+      if (isPro) appearancePrefs.startup.proTimelineMode = ev.target.value;
+      else appearancePrefs.startup.personalTimelineMode = ev.target.value;
+      persistAppearance("✅ Visualização padrão da Timeline salva!");
+    };
+  }
+
+  const tlGroupSel = hostEl.querySelector("[data-st-tl-group]");
+  if (tlGroupSel) {
+    tlGroupSel.onchange = ev => {
+      appearancePrefs.startup.proTimelineGroup = ev.target.value;
+      persistAppearance("✅ Agrupamento padrão da Timeline salvo!");
+    };
+  }
+
+  const tlUniChk = hostEl.querySelector("[data-st-tl-unified]");
+  if (tlUniChk) {
+    tlUniChk.onchange = ev => {
+      if (isPro) appearancePrefs.startup.proTimelineUnified = ev.target.checked;
+      else appearancePrefs.startup.personalTimelineUnified = ev.target.checked;
+      persistAppearance("✅ Preferência de Agenda Completa salva!");
+    };
+  }
+
+  const syncChk = hostEl.querySelector("[data-st-filter-sync]");
+  if (syncChk) {
+    syncChk.onchange = ev => {
+      if (!appearancePrefs.filterSync) appearancePrefs.filterSync = { professional: true, personal: true };
+      appearancePrefs.filterSync[mode] = ev.target.checked;
+      persistAppearance(ev.target.checked ? "🔗 Filtros sincronizados entre todos os menus!" : "🔀 Filtros independentes por menu ativados!");
+    };
+  }
+
+  hostEl.querySelectorAll("[data-st-df]").forEach(el => {
+    const key = el.dataset.stDf;
+    el.onchange = () => {
+      if (!appearancePrefs.startup.defaultFilters) appearancePrefs.startup.defaultFilters = { professional: {}, personal: {} };
+      appearancePrefs.startup.defaultFilters[mode][key] = String(el.value || "").trim();
+      persistAppearance("✅ Filtros padrão na abertura atualizados!");
+      renderStartupSettingsPanel(hostEl, mode);
+    };
+  });
+
+  const capBtn = hostEl.querySelector("[data-st-capture-filters]");
+  if (capBtn) {
+    capBtn.onclick = () => {
+      let snap = {};
+      if (isPro && window.MyPlanPro?.getCurrentFilterSnapshot) {
+        const s = window.MyPlanPro.getCurrentFilterSnapshot();
+        snap = { type: s.type || "", prio: s.prio || "", assignee: s.assignee || "", done: s.done || "", dateFrom: s.dateFrom || "", dateTo: s.dateTo || "", search: s.search || "", tag: s.tag || "" };
+      } else if (window.MyPlanPersonalFilters?.getState) {
+        const s = window.MyPlanPersonalFilters.getState();
+        snap = { type: s.type || "", prio: s.chkPrio || "", assignee: s.person || "", done: s.doneStatus || "", dateFrom: s.dateFrom || "", dateTo: s.dateTo || "", search: s.search || "", tag: s.tag || "" };
+      }
+      appearancePrefs.startup.defaultFilters[mode] = snap;
+      persistAppearance("📥 Filtros ativos salvos como padrão de abertura!");
+      renderStartupSettingsPanel(hostEl, mode);
+    };
+  }
+
+  const clrBtn = hostEl.querySelector("[data-st-clear-filters]");
+  if (clrBtn) {
+    clrBtn.onclick = () => {
+      appearancePrefs.startup.defaultFilters[mode] = { type: "", prio: "", assignee: "", done: "", dateFrom: "", dateTo: "", search: "", tag: "" };
+      persistAppearance("🧹 Filtros padrão na abertura limpos!");
+      renderStartupSettingsPanel(hostEl, mode);
+    };
+  }
+}
+
 function renderParams() {
   renderRegionSettingsPanel($("#personalRegionHost"), "personal");
   renderAppearancePanel($("#personalAppearanceHost"), "personal");
   renderPersonalVisibleMenusManager();
+  renderStartupSettingsPanel($("#personalStartupHost"), "personal");
   renderPersonalBoardPrefs();
   const pmNote = $("#paramsMultiNote");
   if (pmNote) {
@@ -6564,7 +6949,7 @@ function moveChecklistStep(id, delta) {
 
 let personalPendingPromoteSubtask = null;
 
-function startPromotePersonalSubtask({ cardId, cardName, subtaskId, subtaskIdx, text }) {
+function startPromotePersonalSubtask({ kind = "card-subtask", cardId, cardName, subtaskId, subtaskIdx, manualId, text, dueDate, notes }) {
   const cleanText = String(text || "").trim();
   if (!cleanText) return toast("O item do checklist está vazio.");
   const dlg = $("#modal");
@@ -6592,20 +6977,30 @@ function startPromotePersonalSubtask({ cardId, cardName, subtaskId, subtaskIdx, 
     }
   }
 
+  const cleanDue = String(dueDate || "").slice(0, 10);
   const pending = {
+    kind: kind || "card-subtask",
     sourceCardId: srcCardId,
     sourceTripRef: srcTripRef,
     sourceCardName: srcCardName,
     subtaskId: subtaskId || "",
     subtaskIdx: Number.isInteger(subtaskIdx) ? subtaskIdx : -1,
+    manualId: manualId || "",
     text: cleanText
   };
   openModal(null);
   personalPendingPromoteSubtask = pending;
   if ($("#f-name")) $("#f-name").value = cleanText;
+  if (cleanDue) {
+    if ($("#f-start")) $("#f-start").value = cleanDue;
+    if ($("#f-end")) $("#f-end").value = cleanDue;
+  }
+  if (notes && $("#f-notes") && !$("#f-notes").value) {
+    $("#f-notes").value = String(notes);
+  }
   const banner = $("#actPromoteBanner");
   if (banner) {
-    banner.innerHTML = `<span>↗️ Convertendo item do checklist de <b>${esc(srcCardName)}</b> em novo cartão — o item será removido do cartão original ao salvar.</span>`;
+    banner.innerHTML = `<span>↗️ Convertendo item do checklist de <b>${esc(srcCardName)}</b> em novo cartão — o item será removido da origem ao salvar.</span>`;
     banner.hidden = false;
   }
   personalModalInitialSnap = getPersonalModalSnapshot();
@@ -6617,6 +7012,14 @@ function completePromotePersonalSubtask(savedTargetTrip) {
   personalPendingPromoteSubtask = null;
   const banner = $("#actPromoteBanner");
   if (banner) { banner.hidden = true; banner.innerHTML = ""; }
+  if (info.kind === "manual" && info.manualId) {
+    if (Array.isArray(state.checklist)) {
+      const before = state.checklist.length;
+      state.checklist = state.checklist.filter(x => x.id !== info.manualId);
+      return state.checklist.length !== before;
+    }
+    return false;
+  }
   if (!info.sourceCardId) return false;
   const ctx = findActivityContext(info.sourceCardId);
   const srcAct = ctx?.activity || (info.sourceTripRef?.data?.activities || []).find(x => x.id === info.sourceCardId);
@@ -8686,9 +9089,20 @@ async function enterApp() {
     window.FeriasMaps.setKey(usr.integrations.gmapsKey);
   }
   updateUserMenu();
+
+  // Aplicar Modo Inicial Padrão configurado pelo usuário (Profissional / Pessoal / Último usado)
+  const stDefaultMode = appearancePrefs?.startup?.defaultMode;
+  if (stDefaultMode === "professional" || stDefaultMode === "personal") {
+    appMode = stDefaultMode;
+  }
+
   await setAppMode(appMode, { skipLoad: true });
   await refreshTripsAndLoad();
+  applyStartupPreferencesForMode(appMode);
   setupPwaInstall();
+
+  // Verificar imediatamente solicitações de exclusão pendentes para o criador (em qualquer modo)
+  checkPendingDeletionRequests().catch(() => {});
 
   window.FeriasApi.startPolling(
     () => activeTrip?.id,
@@ -9139,9 +9553,137 @@ $("#btnRenameTrip").onclick = async () => {
   await refreshTripsAndLoad(activeTrip.id);
 };
 
+/* ---------- PROTEÇÃO CONTRA EXCLUSÃO DE PLANEJAMENTOS COMPARTILHADOS (10 DIAS) ---------- */
+let pendingCollabDeleteTrip = null;
+let ownerDeletionQueue = [];
+const dismissedDeletionIdsThisSession = new Set();
+
+function openCollabDeleteModal(trip) {
+  if (!trip) return;
+  pendingCollabDeleteTrip = trip;
+  const dlg = $("#collabDeleteModal");
+  const meta = $("#collabDeleteMeta");
+  if (meta) {
+    meta.innerHTML = `
+      <div><strong>Planejamento:</strong> ${esc(trip.name || state.title || "Planejamento")}</div>
+      <div><strong>Criador original:</strong> ${esc(trip.ownerName || trip.ownerEmail || "Proprietário")}</div>
+      <div><strong>Prazo automático:</strong> 10 dias sem resposta</div>
+    `;
+  }
+  dlg?.showModal?.();
+}
+
+if ($("#btnCollabDeleteClose")) $("#btnCollabDeleteClose").onclick = () => $("#collabDeleteModal")?.close();
+if ($("#btnCollabDeleteCancel")) $("#btnCollabDeleteCancel").onclick = () => $("#collabDeleteModal")?.close();
+if ($("#btnCollabDeleteConfirm")) {
+  $("#btnCollabDeleteConfirm").onclick = async () => {
+    const trip = pendingCollabDeleteTrip;
+    if (!trip) return;
+    const btn = $("#btnCollabDeleteConfirm");
+    btn.disabled = true;
+    try {
+      const res = await window.FeriasApi.requestTripDeletion(trip.id);
+      $("#collabDeleteModal")?.close();
+      if (res?.alreadyPending) {
+        toast(`⏳ Já existe uma solicitação de exclusão pendente (${res.request?.daysRemaining ?? 10} dias restantes).`);
+      } else {
+        toast("📩 Solicitação enviada ao criador! Sem resposta em 10 dias, o planejamento será excluído automaticamente.");
+      }
+    } catch (err) {
+      toast("❌ " + (err.message || "Não foi possível enviar a solicitação."));
+    } finally {
+      btn.disabled = false;
+      pendingCollabDeleteTrip = null;
+    }
+  };
+}
+
+function showNextOwnerDeletionAlert() {
+  const dlg = $("#ownerDeletionAlertModal");
+  if (!dlg || dlg.open) return;
+  const next = ownerDeletionQueue.find(r => r && !dismissedDeletionIdsThisSession.has(r.id));
+  if (!next) return;
+  dlg.dataset.reqId = next.id;
+  dlg.dataset.tripId = next.tripId;
+  const requesterLabel = next.requestedByName && next.requestedByName !== next.requestedByEmail
+    ? `${next.requestedByName} (${next.requestedByEmail})`
+    : (next.requestedByEmail || next.requestedByName || "Um colaborador");
+  const days = Math.max(0, Number(next.daysRemaining ?? 10));
+  const daysTxt = days === 1 ? "1 dia" : `${days} dias`;
+  const msgEl = $("#ownerDeletionAlertMsg");
+  if (msgEl) {
+    msgEl.innerHTML = `<strong>${esc(requesterLabel)}</strong> solicitou a exclusão do planejamento <strong>"${esc(next.tripName)}"</strong> criado por você. Sem resposta, ele será excluído automaticamente em <strong>${esc(daysTxt)}</strong>.`;
+  }
+  const cdEl = $("#ownerDeletionAlertCountdown");
+  if (cdEl) {
+    const expStr = next.expiresAt ? new Date(next.expiresAt).toLocaleDateString("pt-BR") : "";
+    cdEl.innerHTML = `<span>⏳ Exclusão automática prevista para <strong>${esc(expStr)}</strong> (${esc(daysTxt)} restantes)</span>`;
+  }
+  dlg.showModal();
+}
+
+async function checkPendingDeletionRequests() {
+  if (!window.FeriasApi?.isServer?.() || !window.FeriasApi?.getUser?.()) return;
+  const res = await window.FeriasApi.listDeletionRequests();
+  ownerDeletionQueue = Array.isArray(res?.pendingForOwner) ? res.pendingForOwner : [];
+  if (ownerDeletionQueue.length) {
+    showNextOwnerDeletionAlert();
+  }
+}
+
+async function handleOwnerDeletionDecision(action) {
+  const dlg = $("#ownerDeletionAlertModal");
+  const reqId = dlg?.dataset?.reqId;
+  const tripId = dlg?.dataset?.tripId;
+  if (!reqId) return;
+  const btnA = $("#btnOwnerDelAccept");
+  const btnR = $("#btnOwnerDelReject");
+  if (btnA) btnA.disabled = true;
+  if (btnR) btnR.disabled = true;
+  try {
+    await window.FeriasApi.respondDeletionRequest(reqId, action);
+    ownerDeletionQueue = ownerDeletionQueue.filter(r => r.id !== reqId);
+    dlg.close();
+    if (action === "accept") {
+      loadedTripsMap.delete(tripId);
+      selectedTripIds = selectedTripIds.filter(x => x !== tripId);
+      try { localStorage.setItem(getSelectedTripsStorageKey(), JSON.stringify(selectedTripIds)); } catch {}
+      toast("🗑️ Exclusão aceita. O planejamento foi removido definitivamente.");
+      await refreshTripsAndLoad();
+    } else {
+      toast("🛡️ Solicitação recusada! O planejamento foi mantido.");
+    }
+    if (ownerDeletionQueue.length) {
+      setTimeout(showNextOwnerDeletionAlert, 250);
+    }
+  } catch (err) {
+    toast("❌ " + (err.message || "Falha ao processar decisão."));
+  } finally {
+    if (btnA) btnA.disabled = false;
+    if (btnR) btnR.disabled = false;
+  }
+}
+
+if ($("#btnOwnerDelAccept")) $("#btnOwnerDelAccept").onclick = () => handleOwnerDeletionDecision("accept");
+if ($("#btnOwnerDelReject")) $("#btnOwnerDelReject").onclick = () => handleOwnerDeletionDecision("reject");
+if ($("#btnOwnerDelLater")) {
+  $("#btnOwnerDelLater").onclick = () => {
+    const dlg = $("#ownerDeletionAlertModal");
+    const reqId = dlg?.dataset?.reqId;
+    if (reqId) dismissedDeletionIdsThisSession.add(reqId);
+    dlg?.close();
+    toast("🔔 Tudo bem! Lembraremos você novamente na próxima abertura.");
+    setTimeout(showNextOwnerDeletionAlert, 250);
+  };
+}
+
 $("#btnDeleteTrip").onclick = async () => {
   const isPro = appMode === "professional";
-  if (!activeTrip || activeTrip.role !== "owner") return toast(`Apenas o criador pode excluir este ${isPro ? "projeto" : "planejamento"}.`);
+  if (!activeTrip) return;
+  if (activeTrip.role !== "owner") {
+    openCollabDeleteModal(activeTrip);
+    return;
+  }
   if (!confirm(`Excluir permanentemente "${state.title}" e todos os anexos?`)) return;
   const delId = activeTrip.id;
   await window.FeriasApi.deleteTrip(delId);
@@ -9177,9 +9719,14 @@ if ($("#btnCrossingsDone")) $("#btnCrossingsDone").onclick = () => $("#crossings
 $("#btnPendingInvites").onclick = () => $("#invitesBanner").scrollIntoView({ behavior: "smooth" });
 
 function switchAppView(viewId) {
+  const prevView = currentActiveViewId;
   currentActiveViewId = viewId;
   sidebarManualExpandOnHeavy = false;
   if (viewId !== "admin") lastPersonalView = viewId;
+  if (prevView && prevView !== viewId && !prevView.startsWith("pro-") && window.MyPlanPersonalFilters?.onViewSwitch) {
+    window.MyPlanPersonalFilters.onViewSwitch(prevView, viewId);
+    if (!window.MyPlanPersonalFilters.isSyncEnabled?.()) render();
+  }
   $("#tabs")?.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x.dataset.view === viewId));
   $("#tabsPro")?.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x.dataset.proView === viewId));
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + viewId));
@@ -9197,9 +9744,13 @@ function switchAppView(viewId) {
 }
 
 function switchProView(viewId) {
+  const prevView = currentActiveViewId;
   currentActiveViewId = viewId;
   sidebarManualExpandOnHeavy = false;
   if (viewId !== "admin") lastProView = viewId;
+  if (prevView && prevView !== viewId && prevView.startsWith("pro-") && window.MyPlanPro?.onViewSwitch) {
+    window.MyPlanPro.onViewSwitch(prevView, viewId);
+  }
   let activeProTab = null;
   $("#tabsPro")?.querySelectorAll(".tab").forEach(x => {
     const isAct = x.dataset.proView === viewId;
@@ -9216,6 +9767,7 @@ function switchProView(viewId) {
   else if (viewId === "pro-params") {
     renderRegionSettingsPanel($("#proRegionHost"), "professional");
     renderAppearancePanel($("#proAppearanceHost"), "professional");
+    renderStartupSettingsPanel($("#proStartupHost"), "professional");
   }
   else if (viewId === "pro-map" && !renderedDirty && window.MyPlanPro?.renderProMap) window.MyPlanPro.renderProMap();
   closeAllGanttPopovers();
@@ -13390,9 +13942,36 @@ if ($("#btnProfileForgotPw")) {
 }
 
 function sendPlanToMyWhatsApp() {
-  const text = (appMode === "professional" && window.MyPlanPro?.buildProWhatsAppText)
-    ? window.MyPlanPro.buildProWhatsAppText()
-    : window.FeriasCountries.buildWhatsAppTripMessage(state, sorted(), totals(), calc, reportHelpers());
+  let text = "";
+  if (appMode === "professional" && window.MyPlanPro?.buildProWhatsAppText) {
+    text = window.MyPlanPro.buildProWhatsAppText();
+  } else {
+    const allSorted = sorted();
+    const hasUni = typeof countActivePersonalUnifiedFilters === "function" && countActivePersonalUnifiedFilters() > 0;
+    const hasLeg = typeof isPersonalFilterActive === "function" && isPersonalFilterActive();
+    let acts = allSorted;
+    if (hasUni && typeof applyPersonalUnifiedFilter === "function") {
+      acts = applyPersonalUnifiedFilter(acts);
+    }
+    if (hasLeg && typeof applyPersonalFilters === "function") {
+      acts = applyPersonalFilters(acts);
+    }
+    const tot = (hasUni || hasLeg) ? totals(undefined, acts) : totals();
+    text = window.FeriasCountries.buildWhatsAppTripMessage(state, acts, tot, calc, reportHelpers());
+    const summaryParts = window.MyPlanPersonalFilters?.getFilterSummary ? window.MyPlanPersonalFilters.getFilterSummary() : [];
+    if (summaryParts.length || hasUni || hasLeg) {
+      const header = [
+        summaryParts.length ? `🔍 _Filtros aplicados: ${summaryParts.join(" · ")}_` : `🔍 _Visualização filtrada_`,
+        `📋 _Exibindo ${acts.length} de ${allSorted.length} itens_`
+      ].join("\n");
+      const firstNl = text.indexOf("\n");
+      if (firstNl > 0) {
+        text = text.slice(0, firstNl) + "\n" + header + text.slice(firstNl);
+      } else {
+        text = header + "\n\n" + text;
+      }
+    }
+  }
   const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
   window.open(url, "_blank", "noopener");
   toast("💬 Abrindo WhatsApp para escolher contato ou grupo...");
@@ -13732,14 +14311,29 @@ function renderPersonalModalSubtasks() {
     listEl.innerHTML = `<div class="muted small">Nenhum item no checklist deste cartão.</div>`;
     return;
   }
-  listEl.innerHTML = modalSubtasks.map((st, idx) => `
-    <div class="pro-subtask-row ${st.done ? "done" : ""}" data-psub-row="${idx}">
+  const fmtShortDue = iso => {
+    const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}/${m[2]}` : "";
+  };
+  listEl.innerHTML = modalSubtasks.map((st, idx) => {
+    const due = String(st.dueDate || "").slice(0, 10);
+    const dueLabel = fmtShortDue(due);
+    return `
+    <div class="pro-subtask-row ${st.done ? "done" : ""} ${due ? "has-due" : ""}" data-psub-row="${idx}">
       <span class="drag-handle subtask-drag-handle" title="Arraste para reordenar">⋮⋮</span>
       <input type="checkbox" data-psub-chk="${idx}" ${st.done ? "checked" : ""}>
       <input type="text" class="pro-subtask-txt" data-psub-txt="${idx}" value="${esc(st.text || "")}" aria-label="Item do checklist">
+      <span class="subtask-due-wrap ${due ? "has-date" : ""}">
+        <button type="button" class="subtask-due-btn" data-psub-due-trigger="${idx}" title="${due ? `Prazo: ${fmtBR(due)} (clique para alterar)` : "Definir prazo"}">
+          <span class="subtask-due-ico" aria-hidden="true">📅</span>${dueLabel ? `<span class="subtask-due-lbl">${esc(dueLabel)}</span>` : ""}
+        </button>
+        ${due ? `<button type="button" class="subtask-due-clear" data-psub-due-clear="${idx}" title="Remover prazo" aria-label="Remover prazo">×</button>` : ""}
+        <input type="date" class="subtask-due-input" data-psub-due="${idx}" value="${esc(due)}" aria-label="Prazo do item">
+      </span>
       <button type="button" class="icon-btn subtask-promote-btn" data-psub-promote="${idx}" title="Transformar em cartão" aria-label="Transformar em cartão">↗️</button>
       <button type="button" class="icon-btn" data-psub-del="${idx}" title="Remover item">✕</button>
-    </div>`).join("");
+    </div>`;
+  }).join("");
   listEl.querySelectorAll("[data-psub-chk]").forEach(cb => {
     cb.onchange = () => {
       const i = parseInt(cb.dataset.psubChk, 10);
@@ -13748,9 +14342,41 @@ function renderPersonalModalSubtasks() {
     };
   });
   listEl.querySelectorAll("[data-psub-txt]").forEach(inp => {
-    inp.onchange = () => {
+    const syncTxt = () => {
       const i = parseInt(inp.dataset.psubTxt, 10);
       if (modalSubtasks[i]) modalSubtasks[i].text = inp.value.trim();
+    };
+    inp.oninput = syncTxt;
+    inp.onchange = syncTxt;
+  });
+  listEl.querySelectorAll("[data-psub-due-trigger]").forEach(btn => {
+    btn.onclick = () => {
+      const i = parseInt(btn.dataset.psubDueTrigger, 10);
+      const dateInp = listEl.querySelector(`[data-psub-due="${i}"]`);
+      if (!dateInp) return;
+      if (typeof dateInp.showPicker === "function") {
+        try { dateInp.showPicker(); return; } catch {}
+      }
+      dateInp.focus();
+      dateInp.click();
+    };
+  });
+  listEl.querySelectorAll("[data-psub-due]").forEach(inp => {
+    inp.onchange = () => {
+      const i = parseInt(inp.dataset.psubDue, 10);
+      if (modalSubtasks[i]) {
+        modalSubtasks[i].dueDate = String(inp.value || "").slice(0, 10);
+        renderPersonalModalSubtasks();
+      }
+    };
+  });
+  listEl.querySelectorAll("[data-psub-due-clear]").forEach(btn => {
+    btn.onclick = () => {
+      const i = parseInt(btn.dataset.psubDueClear, 10);
+      if (modalSubtasks[i]) {
+        modalSubtasks[i].dueDate = "";
+        renderPersonalModalSubtasks();
+      }
     };
   });
   listEl.querySelectorAll("[data-psub-promote]").forEach(btn => {
@@ -13762,11 +14388,13 @@ function renderPersonalModalSubtasks() {
       const liveText = (txtInput ? txtInput.value : sub.text || "").trim();
       if (liveText) sub.text = liveText;
       startPromotePersonalSubtask({
+        kind: "card-subtask",
         cardId: editing || "",
         cardName: $("#f-name")?.value?.trim() || "Cartão",
         subtaskId: sub.id || "",
         subtaskIdx: i,
-        text: sub.text
+        text: sub.text,
+        dueDate: sub.dueDate || ""
       });
     };
   });
