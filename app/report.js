@@ -231,8 +231,9 @@
       monthSpans.forEach(ms => {
         cells += `<div class="pg-month ${ms.mOdd ? "m-odd" : "m-even"}" style="grid-column:${ms.col} / span ${ms.span};grid-row:1">${ms.label}</div>`;
       });
+      const wkAbbr = window.MyPlanI18n?.t?.("gantt.weekAbbr", null, "Sem") || "Sem";
       weeks.forEach(w => {
-        cells += `<div class="pg-week ${w.wOdd ? "w-odd" : "w-even"}" style="grid-column:${w.idx + 2};grid-row:2">${weeksCount > 18 ? String(w.week) : `Sem ${w.week}`}</div>`;
+        cells += `<div class="pg-week ${w.wOdd ? "w-odd" : "w-even"}" style="grid-column:${w.idx + 2};grid-row:2">${weeksCount > 18 ? String(w.week) : `${wkAbbr} ${w.week}`}</div>`;
       });
 
       rows.forEach((a, rIdx) => {
@@ -320,8 +321,9 @@
       const mText = ms.span < 10 ? mNames[Number(ms.key.split("-")[1])] : ms.label;
       cells += `<div class="pg-month ${ms.mOdd ? "m-odd" : "m-even"}" style="grid-column:${ms.col} / span ${ms.span};grid-row:1">${mText}</div>`;
     });
+    const wkAbbr = window.MyPlanI18n?.t?.("gantt.weekAbbr", null, "Sem") || "Sem";
     weekSpans.forEach(ws => {
-      const wLbl = ws.span >= 4 ? `Sem ${ws.week}` : String(ws.week);
+      const wLbl = ws.span >= 4 ? `${wkAbbr} ${ws.week}` : String(ws.week);
       cells += `<div class="pg-week ${ws.wOdd ? "w-odd" : "w-even"}" style="grid-column:${ws.col} / span ${ws.span};grid-row:2">${wLbl}</div>`;
     });
     const compactDays = nDays > 45;
@@ -547,10 +549,12 @@
         ctx.fillStyle = w.wOdd ? "#1e3a8a" : "#334155";
         ctx.font = "700 13px Outfit, system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(colW < 48 ? String(w.week) : `Sem ${w.week}`, x + colW / 2, topY + monthH + 19);
+        const wkAbbrC = window.MyPlanI18n?.t?.("gantt.weekAbbr", null, "Sem") || "Sem";
+        ctx.fillText(colW < 48 ? String(w.week) : `${wkAbbrC} ${w.week}`, x + colW / 2, topY + monthH + 19);
         ctx.textAlign = "left";
       });
     } else {
+      const wkAbbrC = window.MyPlanI18n?.t?.("gantt.weekAbbr", null, "Sem") || "Sem";
       weekSpans.forEach(ws => {
         const x = padX + leftW + ws.idx * colW;
         const w = ws.span * colW;
@@ -562,7 +566,7 @@
         ctx.fillStyle = ws.wOdd ? "#1e3a8a" : "#475569";
         ctx.font = "700 11px Outfit, system-ui, sans-serif";
         ctx.textAlign = "center";
-        const lbl = w >= 48 ? `Sem ${ws.week}` : String(ws.week);
+        const lbl = w >= 48 ? `${wkAbbrC} ${ws.week}` : String(ws.week);
         ctx.fillText(lbl, x + w / 2, topY + monthH + 15);
         ctx.textAlign = "left";
       });

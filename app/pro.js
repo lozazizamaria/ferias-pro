@@ -5,9 +5,11 @@
 
   const proOriginMap = new WeakMap();
   const isPersonalMode = () => core?.getAppMode?.() === "personal";
+  const tPro = (key, vars, fb) => (window.MyPlanI18n ? window.MyPlanI18n.t(key, vars || null, fb) : (fb !== undefined ? fb : key));
   const PT_MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   function fmtDateShortPt(iso) {
     if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(String(iso))) return "";
+    if (window.MyPlanI18n?.formatEditorialDate) return window.MyPlanI18n.formatEditorialDate(iso);
     const [y, m, d] = String(iso).slice(0, 10).split("-");
     const mi = parseInt(m, 10) - 1;
     if (mi < 0 || mi > 11) return "";
@@ -810,7 +812,7 @@
       const cur = selectedVal !== null ? selectedVal : sel.value;
       const items = [...list];
       if (cur && !items.some(x => x.toLowerCase() === cur.toLowerCase())) items.push(cur);
-      sel.innerHTML = `<option value="">— Sem responsável —</option>`
+      sel.innerHTML = `<option value="">— ${core.esc(tPro("common.noAssignee", null, "Sem responsável"))} —</option>`
         + items.map(a => `<option value="${core.esc(a)}">${core.esc(a)}</option>`).join("");
       sel.value = cur || "";
     }
@@ -827,8 +829,8 @@
       const el = $(fSel);
       if (!el) return;
       const prev = el.value;
-      el.innerHTML = `<option value="">Todos</option>`
-        + `<option value="__none__">— Sem responsável —</option>`
+      el.innerHTML = `<option value="">${core.esc(tPro("common.all", null, "Todos"))}</option>`
+        + `<option value="__none__">— ${core.esc(tPro("common.noAssignee", null, "Sem responsável"))} —</option>`
         + list.map(a => `<option value="${core.esc(a)}">${core.esc(a)}</option>`).join("");
       if ([...el.options].some(o => o.value === prev)) el.value = prev;
     });
@@ -836,9 +838,11 @@
       const el = $(qSel);
       if (!el) return;
       const prev = el.value;
-      const allLbl = qSel === "#proTravelsQuickAssignee" ? "👤 Todos os responsáveis" : "👤 Todas as pessoas";
-      el.innerHTML = `<option value="">${allLbl}</option>`
-        + list.map(a => `<option value="${core.esc(a)}">👤 ${core.esc(a)}</option>`).join("");
+      const allLbl = qSel === "#proTravelsQuickAssignee"
+        ? tPro("map.allAssignees", null, "Todos os responsáveis")
+        : tPro("map.allPeople", null, "Todas as pessoas");
+      el.innerHTML = `<option value="">${core.esc(allLbl)}</option>`
+        + list.map(a => `<option value="${core.esc(a)}">${core.esc(a)}</option>`).join("");
       if ([...el.options].some(o => o.value === prev)) el.value = prev;
     });
   }
@@ -1389,7 +1393,7 @@
             ${c.startTime ? `<span>🕒 ${core.esc(c.startTime)}</span>` : ""}
           </div>` : ""}
           <div class="pro-card-meta">
-            ${c.start ? `<span class="pro-due-chip ${dueCls}">📅 ${core.fmtShortBR(c.start)}${c.end && c.end !== c.start ? `–${core.fmtShortBR(c.end)}` : ""}</span>` : `<span class="pro-due-chip">⏳ Sem prazo</span>`}
+            ${c.start ? `<span class="pro-due-chip ${dueCls}">${core.fmtShortBR(c.start)}${c.end && c.end !== c.start ? `–${core.fmtShortBR(c.end)}` : ""}</span>` : `<span class="pro-due-chip">${core.esc(tPro("common.noDueDate", null, "Sem prazo"))}</span>`}
             ${finTxt ? `<span class="pro-fin-chip ${c.finDirection === "income" ? "fin-in" : "fin-out"}">${core.esc(finTxt)}</span>` : ""}
             ${subs.length ? `<span class="pro-chk-chip">☑️ ${subsDone}/${subs.length}</span>` : ""}
             ${c.priority === "Crítica" || c.priority === "Alta" ? `<span class="pro-prio-chip ${prioCls}">${core.esc(c.priority)}</span>` : ""}
@@ -1415,7 +1419,7 @@
           </div>
         </header>
         <div class="pro-col-body" data-col-body="${core.esc(col.id)}">
-          ${cardsHtml || `<div class="muted small" style="text-align:center;padding:18px 8px;border:1px dashed var(--border);border-radius:10px">Arraste cartões para cá</div>`}
+          ${cardsHtml || `<div class="muted small" style="text-align:center;padding:18px 8px;border:1px dashed var(--border);border-radius:10px">${core.esc(tPro("pro.dragCardsHere", null, "Arraste cartões para cá"))}</div>`}
         </div>
         <footer class="pro-col-foot">
           <button type="button" class="btn ghost small pro-quick-add-btn" data-quick-open="${core.esc(col.id)}">➕ Adicionar um cartão</button>
@@ -1897,7 +1901,9 @@
     const vLbl = $("#proGanttViewPopLabel");
     const vDot = $("#proGanttViewUnifDot");
     if (vBtn) vBtn.classList.toggle("has-active", unified || proGanttMode === "annual");
-    if (vLbl) vLbl.textContent = proGanttMode === "annual" ? "Calendário Anual" : (proGanttMode === "timeline" ? "Timeline" : "Gantt");
+    if (vLbl) vLbl.textContent = proGanttMode === "annual"
+      ? tPro("gantt.annual", null, "Calendário Anual")
+      : (proGanttMode === "timeline" ? tPro("gantt.timeline", null, "Timeline") : tPro("gantt.gantt", null, "Gantt"));
     if (vDot) vDot.hidden = !unified;
     if ($("#proGanttZoomGroup")) $("#proGanttZoomGroup").hidden = proGanttMode !== "gantt";
     if ($("#btnProGanttFitEvents")) {
@@ -1976,10 +1982,10 @@
       const unifEmpty = unified && core.ensureUnifiedSelection && core.getAllUnifiedTripEntries
         && core.ensureUnifiedSelection(core.getAllUnifiedTripEntries()).size === 0;
       g.innerHTML = unifEmpty
-        ? `<div style="padding:28px;text-align:center"><p class="muted">Nenhuma agenda selecionada na Agenda Completa. Marque 1 ou mais agendas em <b>Agendas</b> acima.</p></div>`
+        ? `<div style="padding:28px;text-align:center"><p class="muted">${core.esc(tPro("gantt.noCardsMatch", null, "Nenhum cartão ou compromisso corresponde aos filtros selecionados."))}</p></div>`
         : ((allSorted.length > 0 || unified)
-          ? `<div style="padding:28px;text-align:center"><p class="muted">Nenhum cartão ou compromisso corresponde aos filtros selecionados.</p><button type="button" class="btn primary" id="btnProGanttResetFilter">☑️ Limpar filtros</button></div>`
-          : `<div style="padding:28px;text-align:center"><p class="muted">Nenhum cartão cadastrado neste projeto ainda.</p><button type="button" class="btn primary" id="btnProGanttFirstCard">➕ Criar primeiro cartão</button></div>`);
+          ? `<div style="padding:28px;text-align:center"><p class="muted">${core.esc(tPro("gantt.noCardsMatch", null, "Nenhum cartão ou compromisso corresponde aos filtros selecionados."))}</p><button type="button" class="btn primary" id="btnProGanttResetFilter">${core.esc(tPro("common.clearFilters", null, "Limpar filtros"))}</button></div>`
+          : `<div style="padding:28px;text-align:center"><p class="muted">${core.esc(tPro("gantt.noCardsYet", null, "Nenhum cartão cadastrado neste projeto ainda."))}</p><button type="button" class="btn primary" id="btnProGanttFirstCard">+ ${core.esc(tPro("gantt.createFirstCard", null, "Criar primeiro cartão"))}</button></div>`);
       if ($("#btnProGanttResetFilter")) {
         $("#btnProGanttResetFilter").onclick = () => resetProUnifiedFilters();
       }
@@ -2000,8 +2006,8 @@
     g.dataset.colW = String(DW);
 
     let h = `<div class="g-corner">
-      ${proGanttSlimRail ? "" : `<span>${unified ? "Agenda Completa" : "Cartões"}</span>`}
-      <button type="button" class="g-focus-btn${proGanttSlimRail ? " g-focus-only" : ""}" id="btnProGanttSlim" title="${proGanttSlimRail ? "Expandir nomes" : "Retrair coluna"}">${proGanttSlimRail ? "⤢" : "⤡"}</button>
+      ${proGanttSlimRail ? "" : `<span>${core.esc(unified ? tPro("gantt.fullAgenda", null, "Agenda Completa") : tPro("gantt.cardsCol", null, "Cartões"))}</span>`}
+      <button type="button" class="g-focus-btn${proGanttSlimRail ? " g-focus-only" : ""}" id="btnProGanttSlim" title="${proGanttSlimRail ? "Expand" : "Collapse"}">${proGanttSlimRail ? "⤢" : "⤡"}</button>
     </div>`;
 
     scale.monthSpans.forEach(ms => {
@@ -2010,11 +2016,13 @@
 
     if (scale.isWeekOnly) {
       scale.weekSpans.forEach(ws => {
-        h += `<div class="g-week-head ${ws.wOdd ? "w-odd" : "w-even"} ${ws.isCurrentWeek ? "today" : ""}" style="grid-column:${ws.col};grid-row:2" data-date="${ws.mondayISO}" data-end-date="${ws.sundayISO}" title="Semana ${ws.week} (${core.fmtShortBR(ws.mondayISO)}–${core.fmtShortBR(ws.sundayISO)})">${ws.weekLabel}</div>`;
+        const wkTip = tPro("gantt.weekRange", { week: ws.week, start: core.fmtShortBR(ws.mondayISO), end: core.fmtShortBR(ws.sundayISO) }, `Semana ${ws.week} (${core.fmtShortBR(ws.mondayISO)}–${core.fmtShortBR(ws.sundayISO)})`);
+        h += `<div class="g-week-head ${ws.wOdd ? "w-odd" : "w-even"} ${ws.isCurrentWeek ? "today" : ""}" style="grid-column:${ws.col};grid-row:2" data-date="${ws.mondayISO}" data-end-date="${ws.sundayISO}" title="${core.esc(wkTip)}">${ws.weekLabel}</div>`;
       });
     } else {
       scale.weekSpans.forEach(ws => {
-        h += `<div class="g-week-head ${ws.wOdd ? "w-odd" : "w-even"} ${ws.isCurrentWeek ? "today" : ""}" style="grid-column:${ws.startCol} / span ${ws.span};grid-row:2" title="Semana ${ws.week} de ${ws.isoYear}">${ws.weekLabel}</div>`;
+        const wkTip = tPro("gantt.weekOfYear", { week: ws.week, year: ws.isoYear }, `Semana ${ws.week} de ${ws.isoYear}`);
+        h += `<div class="g-week-head ${ws.wOdd ? "w-odd" : "w-even"} ${ws.isCurrentWeek ? "today" : ""}" style="grid-column:${ws.startCol} / span ${ws.span};grid-row:2" title="${core.esc(wkTip)}">${ws.weekLabel}</div>`;
       });
       const numStep = DW <= 24 ? 2 : 1;
       scale.dates.forEach((d, i) => {
@@ -2046,7 +2054,7 @@
       const unlinkedItems = s.filter(a => !a.columnId || !cols.some(c => c.id === a.columnId));
       if (unlinkedItems.length) {
         const gid = "col:__none__";
-        renderItems.push({ kind: "group", gid, label: "Sem lista (Gantt & Timeline)", count: unlinkedItems.length, color: "#64748b" });
+        renderItems.push({ kind: "group", gid, label: tPro("gantt.noListGroup", null, "Sem lista (Gantt & Timeline)"), count: unlinkedItems.length, color: "#64748b" });
         if (!collapsedGanttGroups.has(gid)) unlinkedItems.forEach(a => renderItems.push({ kind: "card", a }));
       }
     } else if (!unified && proGanttGroup === "type") {
@@ -2497,10 +2505,12 @@
     const ico = $(".pro-map-explode-ico", btn);
     const lbl = $(".pro-map-explode-lbl", btn);
     if (ico) ico.textContent = proMapExploded ? "📍" : "💥";
-    if (lbl) lbl.textContent = proMapExploded ? "Agrupar locais" : "Explodir mapa";
+    if (lbl) lbl.textContent = proMapExploded
+      ? tPro("map.collapseMap", null, "Agrupar locais")
+      : tPro("map.explodeMap", null, "Explodir mapa");
     btn.title = proMapExploded
-      ? "Voltar ao modo agrupado por localidade"
-      : "Expandir e mostrar todas as missões separadas no mapa de uma só vez";
+      ? tPro("map.collapseMap", null, "Voltar ao modo agrupado por localidade")
+      : tPro("map.explodeTitle", null, "Expandir e mostrar todas as missões separadas no mapa de uma só vez");
     if (badge) {
       badge.textContent = String(totalCards);
       badge.hidden = totalCards <= 0;
@@ -2824,13 +2834,13 @@
     const done = isCardDone(c, cols);
     const dur = cardDurationDays(c);
     const periodStr = c.start
-      ? `${core.fmtBR(c.start)}${c.end && c.end !== c.start ? ` até ${core.fmtBR(c.end)}` : ""} (${dur} ${dur === 1 ? "dia" : "dias"})`
-      : "Sem data definida";
-    const asgBadges = renderAssigneeBadgesHTML(c) || `<span class="muted small">Sem responsável atribuído</span>`;
-    const colTitle = cols.find(col => col.id === c.columnId)?.title || c.columnTitle || "Sem lista";
+      ? `${core.fmtBR(c.start)}${c.end && c.end !== c.start ? ` – ${core.fmtBR(c.end)}` : ""} (${dur}${tPro("common.daysShort", null, "d")})`
+      : tPro("common.noDate", null, "Sem data");
+    const asgBadges = renderAssigneeBadgesHTML(c) || `<span class="muted small">${core.esc(tPro("common.noAssignee", null, "Sem responsável"))}</span>`;
+    const colTitle = cols.find(col => col.id === c.columnId)?.title || c.columnTitle || tPro("common.noList", null, "Sem lista");
     const typeColStyle = info.isCustom && info.color ? ` style="--t-color:${core.esc(info.color)}"` : "";
     const backBtn = (groupOpt && groupOpt.cards.length > 1)
-      ? `<button type="button" class="btn ghost small" id="btnProMapInspBack">← Voltar para ${core.esc(groupOpt.cityLabel)} (${groupOpt.cards.length})</button>`
+      ? `<button type="button" class="btn ghost small" id="btnProMapInspBack">← ${core.esc(groupOpt.cityLabel)} (${groupOpt.cards.length})</button>`
       : "";
 
     return `
@@ -2839,33 +2849,33 @@
         <div style="min-width:0;flex:1">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
             <span class="chip ${info.cls}"${typeColStyle}>${info.icon} ${core.esc(info.short)}</span>
-            <span class="pill ${done ? "ok" : ""}">${done ? "✅ Concluído" : `⏳ ${core.esc(colTitle)} (${c.progress || 0}%)`}</span>
+            <span class="pill ${done ? "ok" : ""}">${done ? `✓ ${core.esc(tPro("filters.done", null, "Concluído"))}` : `${core.esc(colTitle)} (${c.progress || 0}%)`}</span>
             ${c.priority ? `<span class="pill">${core.esc(c.priority)}</span>` : ""}
           </div>
           <h3 class="pro-map-insp-title">${core.esc(c.name)}</h3>
         </div>
-        <button type="button" class="icon-btn" id="btnProMapInspClose" aria-label="Fechar resumo">✕</button>
+        <button type="button" class="icon-btn" id="btnProMapInspClose" aria-label="${core.esc(tPro("common.close", null, "Fechar"))}">✕</button>
       </div>
       <div class="pro-map-insp-body">
         <div class="pro-map-insp-row">
-          <span class="pro-map-insp-lbl">📍 Localidade</span>
+          <span class="pro-map-insp-lbl">${core.esc(tPro("filters.location", null, "Local"))}</span>
           <strong>${core.esc(c.location || groupOpt?.label || "—")}</strong>
         </div>
         <div class="pro-map-insp-row">
-          <span class="pro-map-insp-lbl">📅 Período &amp; Duração</span>
-          <strong>${core.esc(periodStr)}${c.startTime ? ` · 🕒 ${core.esc(c.startTime)}${c.endTime ? `–${core.esc(c.endTime)}` : ""}` : ""}</strong>
+          <span class="pro-map-insp-lbl">${core.esc(tPro("common.date", null, "Período"))}</span>
+          <strong>${core.esc(periodStr)}${c.startTime ? ` · ${core.esc(c.startTime)}${c.endTime ? `–${core.esc(c.endTime)}` : ""}` : ""}</strong>
         </div>
         <div class="pro-map-insp-row">
-          <span class="pro-map-insp-lbl">👤 Responsável(is) / Participantes</span>
+          <span class="pro-map-insp-lbl">${core.esc(tPro("filters.assignee", null, "Responsável"))}</span>
           <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:2px">${asgBadges}</div>
         </div>
-        ${c.client ? `<div class="pro-map-insp-row"><span class="pro-map-insp-lbl">🏢 Cliente / Conta</span><span>${core.esc(c.client)}</span></div>` : ""}
-        ${c.meetingLink ? `<div class="pro-map-insp-row"><span class="pro-map-insp-lbl">🔗 Link da Reunião</span><a href="${core.esc(c.meetingLink)}" target="_blank" rel="noopener" style="color:var(--accent2);word-break:break-all">${core.esc(c.meetingLink)} ↗</a></div>` : ""}
-        ${c.notes ? `<div class="pro-map-insp-row"><span class="pro-map-insp-lbl">📝 Notas</span><span class="muted small">${core.esc(c.notes)}</span></div>` : ""}
+        ${c.client ? `<div class="pro-map-insp-row"><span class="pro-map-insp-lbl">${core.esc(tPro("filters.clientAccount", null, "Cliente / Conta"))}</span><span>${core.esc(c.client)}</span></div>` : ""}
+        ${c.meetingLink ? `<div class="pro-map-insp-row"><span class="pro-map-insp-lbl">Link</span><a href="${core.esc(c.meetingLink)}" target="_blank" rel="noopener" style="color:var(--accent2);word-break:break-all">${core.esc(c.meetingLink)} ↗</a></div>` : ""}
+        ${c.notes ? `<div class="pro-map-insp-row"><span class="pro-map-insp-lbl">${core.esc(tPro("common.notes", null, "Notas"))}</span><span class="muted small">${core.esc(c.notes)}</span></div>` : ""}
       </div>
       <div class="pro-map-insp-foot">
         ${backBtn}
-        <button type="button" class="btn primary small" id="btnProMapInspEdit" style="margin-left:auto">✏️ Ver detalhes completos / Editar</button>
+        <button type="button" class="btn primary small" id="btnProMapInspEdit" style="margin-left:auto">${core.esc(tPro("common.edit", null, "Editar"))}</button>
       </div>
     `;
   }
@@ -2877,14 +2887,14 @@
       const info = getProTypeInfo(c.type);
       const done = isCardDone(c, cols);
       const dur = cardDurationDays(c);
-      const dtStr = c.start ? `${core.fmtShortBR(c.start)}${c.end && c.end !== c.start ? `–${core.fmtShortBR(c.end)}` : ""} (${dur}d)` : "Sem data";
+      const dtStr = c.start ? `${core.fmtShortBR(c.start)}${c.end && c.end !== c.start ? `–${core.fmtShortBR(c.end)}` : ""} (${dur}${tPro("common.daysShort", null, "d")})` : tPro("common.noDate", null, "Sem data");
       const asgBadges = renderAssigneeBadgesHTML(c);
       const typeColStyle = info.isCustom && info.color ? ` style="--t-color:${core.esc(info.color)}"` : "";
       return `<div class="pro-map-cluster-item" data-insp-pick-card="${core.esc(c.id)}">
         <div class="pro-map-cluster-item-top">
           <span class="chip ${info.cls}"${typeColStyle}>${info.icon} ${core.esc(info.short)}</span>
-          <span class="muted small">📅 ${core.esc(dtStr)}</span>
-          <span class="pill ${done ? "ok" : ""}" style="margin-left:auto;font-size:0.66rem">${done ? "✅ 100%" : `${c.progress || 0}%`}</span>
+          <span class="muted small">${core.esc(dtStr)}</span>
+          <span class="pill ${done ? "ok" : ""}" style="margin-left:auto;font-size:0.66rem">${done ? "✓ 100%" : `${c.progress || 0}%`}</span>
         </div>
         <strong class="pro-map-cluster-item-title">${core.esc(c.name)}</strong>
         ${asgBadges ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:3px">${asgBadges}</div>` : ""}
@@ -2895,11 +2905,11 @@
       <div class="pro-map-insp-drag" aria-hidden="true"></div>
       <div class="pro-map-insp-head">
         <div style="min-width:0;flex:1">
-          <span class="pill" style="margin-bottom:4px">📍 ${group.cards.length} cartões · ${totalDays} dia(s) acumulados</span>
+          <span class="pill" style="margin-bottom:4px">${core.esc(tPro("map.groupSummary", { cards: group.cards.length, days: totalDays }, `${group.cards.length} cartões · ${totalDays} dia(s)`))}</span>
           <h3 class="pro-map-insp-title">${core.esc(group.cityLabel)}</h3>
           <div class="muted small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${core.esc(group.label)}</div>
         </div>
-        <button type="button" class="icon-btn" id="btnProMapInspClose" aria-label="Fechar lista do local">✕</button>
+        <button type="button" class="icon-btn" id="btnProMapInspClose" aria-label="${core.esc(tPro("common.close", null, "Fechar"))}">✕</button>
       </div>
       <div class="pro-map-cluster-list">
         ${itemsHtml}
@@ -3024,9 +3034,8 @@
     const isMobile = window.innerWidth < 768;
     if (!groups.length) {
       canvas.innerHTML = `<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;gap:8px">
-        <div style="font-size:1.8rem">🗺️</div>
-        <strong>Nenhum cartão com local para exibir neste filtro</strong>
-        <span class="muted small">Preencha o campo <b>Local</b> nos cartões (ex: Brasília, São Paulo, Rio de Janeiro...) para visualizá-los no mapa e no dashboard analítico abaixo.</span>
+        <strong>${core.esc(tPro("map.noLocationTitle", null, "Nenhum cartão com local para exibir neste filtro"))}</strong>
+        <span class="muted small">${core.esc(tPro("map.noLocationHint", null, "Preencha o campo Local nos cartões para visualizá-los no mapa e no dashboard analítico abaixo."))}</span>
       </div>`;
       return;
     }
@@ -3197,18 +3206,48 @@
 
     // 1. Cards de KPIs (grid-cols-2 no mobile, grid-cols-4 no desktop)
     const kpisEl = $("#proMapDashKpis");
+    const daySing = tPro("common.daySingular", null, "dia");
+    const dayPlur = tPro("common.dayPlural", null, "dias");
+    const tripSing = tPro("common.tripSingular", null, "viagem");
+    const tripPlur = tPro("common.tripPlural", null, "viagens");
     if (kpisEl) {
       const kpis = [
-        ["Total de Viagens / Cartões", String(totalTrips), `${cards.length} cartão(ões) no filtro geral`, "#38bdf8"],
-        ["Total de Dias", `${totalDays} ${totalDays === 1 ? "dia" : "dias"}`, totalTrips ? `Média de ${core.num(totalDays / totalTrips, 1)} d/cartão` : "Soma das durações", "#10b981"],
-        ["Localidades Visitadas", String(uniqueLocations), uniqueLocations === 1 ? "1 destino único" : `${uniqueLocations} destinos únicos`, "#f59e0b"],
-        ["Pessoas / Responsáveis", String(uniquePeople), uniquePeople === 1 ? "1 responsável envolvido" : `${uniquePeople} responsáveis únicos`, "#a855f7"]
+        [
+          tPro("map.totalTripsCards", null, "Total de Viagens / Cartões"),
+          String(totalTrips),
+          tPro("map.cardsInFilter", { count: cards.length }, `${cards.length} cartão(ões) no filtro geral`),
+          "#38bdf8"
+        ],
+        [
+          tPro("map.totalDays", null, "Total de Dias"),
+          `${totalDays} ${totalDays === 1 ? daySing : dayPlur}`,
+          totalTrips
+            ? tPro("map.avgDaysPerCard", { avg: core.num(totalDays / totalTrips, 1) }, `Média de ${core.num(totalDays / totalTrips, 1)} d/cartão`)
+            : tPro("map.sumDurations", null, "Soma das durações"),
+          "#10b981"
+        ],
+        [
+          tPro("map.visitedLocations", null, "Localidades Visitadas"),
+          String(uniqueLocations),
+          uniqueLocations === 1
+            ? tPro("map.uniqueDestSingular", null, "1 destino único")
+            : tPro("map.uniqueDestPlural", { count: uniqueLocations }, `${uniqueLocations} destinos únicos`),
+          "#f59e0b"
+        ],
+        [
+          tPro("map.peopleAssignees", null, "Pessoas / Responsáveis"),
+          String(uniquePeople),
+          uniquePeople === 1
+            ? tPro("map.uniqueAssigneeSingular", null, "1 responsável envolvido")
+            : tPro("map.uniqueAssigneePlural", { count: uniquePeople }, `${uniquePeople} responsáveis únicos`),
+          "#a855f7"
+        ]
       ];
       kpisEl.innerHTML = kpis.map(([lbl, val, sub, col]) => `
         <div class="kpi pro-map-kpi-card" style="--c:${col}">
-          <div class="lbl">${lbl}</div>
-          <div class="val">${val}</div>
-          <div class="sub">${sub}</div>
+          <div class="lbl">${core.esc(lbl)}</div>
+          <div class="val">${core.esc(val)}</div>
+          <div class="sub">${core.esc(sub)}</div>
         </div>
       `).join("");
     }
@@ -3266,7 +3305,7 @@
       trips: l.trips,
       days: l.days,
       group: l.group,
-      tooltip: `${l.city}: ${l.trips} viagem(ns)/cartão(ões) · ${l.days} dia(s)`
+      tooltip: `${l.city}: ${l.trips} ${l.trips === 1 ? tripSing : tripPlur} · ${l.days} ${l.days === 1 ? daySing : dayPlur}`
     }));
 
     // 2.1 Número de Viagens por Localidade
@@ -3274,8 +3313,8 @@
       "#proMapChartTripsByLoc",
       locChartItems,
       "trips",
-      "viagem",
-      "viagens",
+      tripSing,
+      tripPlur,
       "linear-gradient(90deg, #2563eb, #38bdf8)",
       it => {
         if (it.group) {
@@ -3290,8 +3329,8 @@
       "#proMapChartDaysByLoc",
       locChartItems,
       "days",
-      "dia",
-      "dias",
+      daySing,
+      dayPlur,
       "linear-gradient(90deg, #059669, #34d399)",
       it => {
         if (it.group) {
@@ -3342,8 +3381,8 @@
       "#proMapChartTripsByPerson",
       personChartItems,
       "trips",
-      "viagem",
-      "viagens",
+      tripSing,
+      tripPlur,
       "linear-gradient(90deg, #6366f1, #a855f7)",
       it => {
         if (it.name) {
@@ -3358,8 +3397,8 @@
       "#proMapChartDaysByPerson",
       personChartItems,
       "days",
-      "dia",
-      "dias",
+      daySing,
+      dayPlur,
       "linear-gradient(90deg, #d97706, #fbbf24)",
       it => {
         if (it.name) {
@@ -3384,23 +3423,24 @@
       });
       const mList = [...byMonth.values()].sort((a, b) => a.ym.localeCompare(b.ym));
       if (!mList.length) {
-        monthlyEl.innerHTML = `<p class="muted small" style="padding:14px 0;text-align:center">Adicione datas aos cartões com local para visualizar a distribuição mensal.</p>`;
+        monthlyEl.innerHTML = `<p class="muted small" style="padding:14px 0;text-align:center">${core.esc(tPro("map.addDatesForMonthly", null, "Adicione datas aos cartões com local para visualizar a distribuição mensal."))}</p>`;
       } else {
         const maxTrips = Math.max(1, ...mList.map(m => m.trips));
         const maxDays = Math.max(1, ...mList.map(m => m.days));
+        const dShort = tPro("common.daysShort", null, "d");
         monthlyEl.innerHTML = `
           <div class="fin-legend" style="margin-bottom:6px">
-            <span><i style="background:#38bdf8"></i> Viagens / Cartões</span>
-            <span><i style="background:#10b981"></i> Total de Dias</span>
+            <span><i style="background:#38bdf8"></i> ${core.esc(tPro("map.legendTripsCards", null, "Viagens / Cartões"))}</span>
+            <span><i style="background:#10b981"></i> ${core.esc(tPro("map.legendTotalDays", null, "Total de Dias"))}</span>
           </div>
           <div class="pro-vbars-chart pro-map-monthly-chart">${mList.map(m => {
             const [yr, mo] = m.ym.split("-");
             const lbl = `${core.MON[parseInt(mo, 10) - 1]}/${yr.slice(2)}`;
             const tPct = Math.max(10, Math.round((m.trips / maxTrips) * 100));
             const dPct = Math.max(10, Math.round((m.days / maxDays) * 100));
-            const tip = `${lbl}: ${m.trips} viagem(ns) · ${m.days} dia(s)`;
+            const tip = `${lbl}: ${m.trips} ${m.trips === 1 ? tripSing : tripPlur} · ${m.days} ${m.days === 1 ? daySing : dayPlur}`;
             return `<div class="pro-vbar-col pro-map-mcol" data-tooltip="${core.esc(tip)}" title="${core.esc(tip)}">
-              <span class="pro-vbar-val">${m.trips}v · ${m.days}d</span>
+              <span class="pro-vbar-val">${m.trips} · ${m.days}${core.esc(dShort)}</span>
               <div class="pro-map-mcol-pair">
                 <div class="pro-vbar-track"><div class="pro-vbar-fill" style="height:${tPct}%;background:linear-gradient(180deg,#38bdf8,#2563eb)"></div></div>
                 <div class="pro-vbar-track"><div class="pro-vbar-fill" style="height:${dPct}%;background:linear-gradient(180deg,#34d399,#059669)"></div></div>
@@ -3415,7 +3455,7 @@
     const tableEl = $("#proMapTripsTable");
     const mobileListEl = $("#proMapTripsMobileCards");
     const tblCountBadge = $("#proMapTableCountBadge");
-    if (tblCountBadge) tblCountBadge.textContent = `${mapCards.length} ${mapCards.length === 1 ? "viagem/evento" : "viagens/eventos"}`;
+    if (tblCountBadge) tblCountBadge.textContent = `${mapCards.length} ${mapCards.length === 1 ? tPro("map.itemSingular", null, "viagem/evento") : tPro("map.itemPlural", null, "viagens/eventos")}`;
 
     const groupByCardId = new Map();
     groups.forEach(g => g.cards.forEach(c => groupByCardId.set(c.id, g)));
@@ -3447,19 +3487,19 @@
       tableEl.innerHTML = `
         <thead>
           <tr>
-            <th><button type="button" class="pro-map-sort-th" data-map-sort="name">Nome da Viagem / Cartão${sortArrow("name")}</button></th>
-            <th><button type="button" class="pro-map-sort-th" data-map-sort="location">Destino (Localidade)${sortArrow("location")}</button></th>
-            <th><button type="button" class="pro-map-sort-th" data-map-sort="assignee">Responsável(is)${sortArrow("assignee")}</button></th>
-            <th><button type="button" class="pro-map-sort-th" data-map-sort="start">Período${sortArrow("start")}</button></th>
-            <th class="num"><button type="button" class="pro-map-sort-th" data-map-sort="days">Duração${sortArrow("days")}</button></th>
-            <th>Ação</th>
+            <th><button type="button" class="pro-map-sort-th" data-map-sort="name">${core.esc(tPro("map.colTripCard", null, "Nome da Viagem / Cartão"))}${sortArrow("name")}</button></th>
+            <th><button type="button" class="pro-map-sort-th" data-map-sort="location">${core.esc(tPro("map.colDestination", null, "Destino (Localidade)"))}${sortArrow("location")}</button></th>
+            <th><button type="button" class="pro-map-sort-th" data-map-sort="assignee">${core.esc(tPro("map.colAssignees", null, "Responsável(is)"))}${sortArrow("assignee")}</button></th>
+            <th><button type="button" class="pro-map-sort-th" data-map-sort="start">${core.esc(tPro("map.colPeriod", null, "Período"))}${sortArrow("start")}</button></th>
+            <th class="num"><button type="button" class="pro-map-sort-th" data-map-sort="days">${core.esc(tPro("map.colDuration", null, "Duração"))}${sortArrow("days")}</button></th>
+            <th>${core.esc(tPro("common.action", null, "Ação"))}</th>
           </tr>
         </thead>
         <tbody>
           ${sortedRows.map(c => {
             const info = getProTypeInfo(c.type);
             const dur = cardDurationDays(c);
-            const period = c.start ? `${core.fmtBR(c.start)}${c.end && c.end !== c.start ? ` – ${core.fmtBR(c.end)}` : ""}` : "Sem data";
+            const period = c.start ? `${core.fmtBR(c.start)}${c.end && c.end !== c.start ? ` – ${core.fmtBR(c.end)}` : ""}` : tPro("common.noDate", null, "Sem data");
             const asgHtml = renderAssigneeBadgesHTML(c) || `<span class="muted small">—</span>`;
             const isAct = c.id === proMapActiveCardId ? " is-active" : "";
             const typeColStyle = info.isCustom && info.color ? ` style="--t-color:${core.esc(info.color)}"` : "";
@@ -3470,15 +3510,15 @@
                   <strong>${core.esc(c.name)}</strong>
                 </div>
               </td>
-              <td>📍 ${core.esc(c.location)}</td>
+              <td>${core.esc(c.location)}</td>
               <td><div style="display:flex;flex-wrap:wrap;gap:4px">${asgHtml}</div></td>
               <td>${core.esc(period)}</td>
-              <td class="num"><span class="pill">${dur} ${dur === 1 ? "dia" : "dias"}</span></td>
+              <td class="num"><span class="pill">${dur} ${dur === 1 ? daySing : dayPlur}</span></td>
               <td>
-                <button type="button" class="btn ghost small" data-map-edit-direct="${core.esc(c.id)}" title="Editar cartão">✏️</button>
+                <button type="button" class="btn ghost small" data-map-edit-direct="${core.esc(c.id)}" title="${core.esc(tPro("common.edit", null, "Editar"))}">${window.MyPlanIcons ? window.MyPlanIcons.icon("edit", 14) : "✏️"}</button>
               </td>
             </tr>`;
-          }).join("") || `<tr><td colspan="6" class="muted" style="text-align:center;padding:20px">Nenhuma viagem com localidade para os filtros atuais.</td></tr>`}
+          }).join("") || `<tr><td colspan="6" class="muted" style="text-align:center;padding:20px">${core.esc(tPro("map.noTripsWithLoc", null, "Nenhuma viagem com localidade para os filtros atuais."))}</td></tr>`}
         </tbody>
       `;
       tableEl.querySelectorAll("[data-map-sort]").forEach(btn => {
@@ -3511,8 +3551,8 @@
       mobileListEl.innerHTML = sortedRows.map(c => {
         const info = getProTypeInfo(c.type);
         const dur = cardDurationDays(c);
-        const period = c.start ? `${core.fmtShortBR(c.start)}${c.end && c.end !== c.start ? ` – ${core.fmtShortBR(c.end)}` : ""}` : "Sem data";
-        const asgHtml = renderAssigneeBadgesHTML(c) || `<span class="muted small">Sem responsável</span>`;
+        const period = c.start ? `${core.fmtShortBR(c.start)}${c.end && c.end !== c.start ? ` – ${core.fmtShortBR(c.end)}` : ""}` : tPro("common.noDate", null, "Sem data");
+        const asgHtml = renderAssigneeBadgesHTML(c) || `<span class="muted small">${core.esc(tPro("common.noAssignee", null, "Sem responsável"))}</span>`;
         const isAct = c.id === proMapActiveCardId ? " is-active" : "";
         const typeColStyle = info.isCustom && info.color ? ` style="--t-color:${core.esc(info.color)}"` : "";
         return `<div class="m-card pro-map-mcard${isAct}" data-map-row-card="${core.esc(c.id)}">
@@ -3520,19 +3560,19 @@
             <div style="min-width:0">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px">
                 <span class="chip ${info.cls}"${typeColStyle}>${info.icon} ${core.esc(info.short)}</span>
-                <span class="pill">${dur} ${dur === 1 ? "dia" : "dias"}</span>
+                <span class="pill">${dur} ${dur === 1 ? daySing : dayPlur}</span>
               </div>
               <b style="display:block;font-size:0.9rem;color:var(--text-strong)">${core.esc(c.name)}</b>
             </div>
-            <button type="button" class="icon-btn" data-map-edit-direct="${core.esc(c.id)}" title="Editar cartão">✏️</button>
+            <button type="button" class="icon-btn" data-map-edit-direct="${core.esc(c.id)}" title="${core.esc(tPro("common.edit", null, "Editar"))}">${window.MyPlanIcons ? window.MyPlanIcons.icon("edit", 14) : "✏️"}</button>
           </div>
           <div class="pro-map-mcard-meta">
-            <div>📍 <b>${core.esc(shortLocationCityName(c.location))}</b> <span class="muted small">(${core.esc(c.location)})</span></div>
-            <div>📅 ${core.esc(period)}</div>
+            <div><b>${core.esc(shortLocationCityName(c.location))}</b> <span class="muted small">(${core.esc(c.location)})</span></div>
+            <div>${core.esc(period)}</div>
             <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px">${asgHtml}</div>
           </div>
         </div>`;
-      }).join("") || `<p class="muted small" style="text-align:center;padding:14px">Nenhuma viagem com localidade para os filtros atuais.</p>`;
+      }).join("") || `<p class="muted small" style="text-align:center;padding:14px">${core.esc(tPro("map.noTripsWithLoc", null, "Nenhuma viagem com localidade para os filtros atuais."))}</p>`;
 
       mobileListEl.querySelectorAll("[data-map-row-card]").forEach(cardEl => {
         cardEl.onclick = (ev) => {
@@ -3801,7 +3841,12 @@
 
     const totalCardsOnMap = groups.reduce((s, g) => s + g.cards.length, 0);
     if ($("#proMapCountBadge")) {
-      $("#proMapCountBadge").textContent = `Exibindo ${totalCardsOnMap} ${totalCardsOnMap === 1 ? "cartão" : "cartões"} em ${groups.length} ${groups.length === 1 ? "local" : "locais"}`;
+      $("#proMapCountBadge").textContent = tPro("map.showingCount", {
+        cards: totalCardsOnMap,
+        cardsLabel: totalCardsOnMap === 1 ? tPro("map.cardSingular", null, "cartão") : tPro("map.cardPlural", null, "cartões"),
+        locs: groups.length,
+        locsLabel: groups.length === 1 ? tPro("map.locSingular", null, "local") : tPro("map.locPlural", null, "locais")
+      }, `Exibindo ${totalCardsOnMap} ${totalCardsOnMap === 1 ? "cartão" : "cartões"} em ${groups.length} ${groups.length === 1 ? "local" : "locais"}`);
     }
     updateProMapExplodeBtn(totalCardsOnMap);
 

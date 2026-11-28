@@ -531,10 +531,10 @@
     if (!laneLayouts.length) {
       curY += laneGap;
       ctx.fillStyle = "#64748b";
-      ctx.font = "500 13px Outfit, Arial, sans-serif";
+      ctx.font = `500 13px ${getAnnualFont()}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("Nenhum evento com data neste período.", hx + (railW + gridW) / 2, curY + 32);
+      ctx.fillText(tAnn("annual.noEvents", null, "Nenhum evento com data neste período."), hx + (railW + gridW) / 2, curY + 32);
     }
 
     return canvas;
@@ -567,13 +567,13 @@
       const dataUrl = canvas.toDataURL("image/png");
       const win = window.open("", "_blank");
       if (!win) {
-        toast?.("⚠️ Permita pop-ups no navegador para abrir a impressão em PDF Paisagem.");
+        toast?.(tAnn("annual.popupBlocked", null, "Permita pop-ups no navegador para abrir a impressão em PDF Paisagem."));
         return;
       }
       const esc = window.MyPlanUtils?.esc || (s => String(s || ""));
-      const docTitle = `${model.projectTitle || "My Plan"} — Calendário Anual ${model.period.title}`;
+      const docTitle = `${model.projectTitle || "My Plan"} — ${tAnn("gantt.annual", null, "Calendário Anual")} ${model.period.title}`;
       win.document.write(`<!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="${esc(window.MyPlanI18n?.getLang?.() || "pt-BR")}">
 <head>
 <meta charset="UTF-8">
 <title>${esc(docTitle)}</title>
@@ -753,12 +753,12 @@
                       : `left:calc(${ev.startPct.toFixed(4)}% + ${ev.widthPct.toFixed(4)}% + 5px);`;
                     return `<div class="pa-bar-item" data-pa-card="${esc(ev.card.id)}" title="${esc(tip)}" style="left:${ev.startPct.toFixed(4)}%;width:${ev.widthPct.toFixed(4)}%;background:${esc(ev.color)};color:${ev.textColor}">
                       ${ev.fitsInside ? `<span class="pa-bar-txt-in">${esc(ev.label)}</span>` : ""}
-                      <button type="button" class="pa-bar-hide annual-no-export" data-pa-hide-card="${esc(ev.card.id)}" title="Ocultar apenas no Calendário Anual" aria-label="Ocultar cartão ${esc(ev.label)}">✕</button>
+                      <button type="button" class="pa-bar-hide annual-no-export" data-pa-hide-card="${esc(ev.card.id)}" title="${esc(tAnn("annual.hideOnlyAnnual", null, "Ocultar apenas no Calendário Anual"))}" aria-label="${esc(tAnn("annual.hideOnlyAnnual", null, "Ocultar"))} ${esc(ev.label)}">✕</button>
                     </div>
                     ${!ev.fitsInside ? `<span class="pa-bar-txt-out" data-pa-card="${esc(ev.card.id)}" title="${esc(tip)}" style="${outStyle}">${esc(ev.label)}</span>` : ""}`;
                   }).join("")}
                 </div>`).join("")
-            : `<div class="pa-lane-empty">Sem cartões visíveis nesta categoria</div>`;
+            : `<div class="pa-lane-empty">${esc(tAnn("annual.noCardsInCategory", null, "Sem cartões visíveis nesta categoria"))}</div>`;
 
           return `<div class="pa-swimlane" data-pa-type="${esc(lane.typeId)}">
             <div class="pa-rail">
@@ -849,7 +849,9 @@
       showDaysChk.onchange = () => {
         prefs.showDays = Boolean(showDaysChk.checked);
         rerender();
-        onSavePrefs?.(prefs.showDays ? "📅 Dias do mês exibidos no Calendário Anual!" : "📅 Dias do mês ocultados no Calendário Anual.");
+        onSavePrefs?.(prefs.showDays
+          ? tAnn("annual.daysShown", null, "Dias do mês exibidos no Calendário Anual!")
+          : tAnn("annual.daysHidden", null, "Dias do mês ocultados no Calendário Anual."));
       };
     }
     const fitBtn = container.querySelector("[data-pa-role='fitEvents']");
@@ -890,7 +892,7 @@
       restoreBtn.onclick = () => {
         prefs.hiddenTypes = [];
         prefs.hiddenCards = [];
-        onSavePrefs?.("👁️ Todos os itens ocultos restaurados no Calendário Anual!");
+        onSavePrefs?.(tAnn("annual.restoredHidden", null, "Todos os itens ocultos restaurados no Calendário Anual!"));
       };
     }
 

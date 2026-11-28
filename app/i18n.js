@@ -5,7 +5,7 @@
    Regional Business Rules (BR Military Module & Pix vs. Global Payments)
    ========================================================================== */
 (() => {
-  const ASSET_VER = "70";
+  const ASSET_VER = "72";
   const STORAGE_LANG_KEY = "myplan-lang";
   const STORAGE_FIRST_DAY_KEY = "myplan-first-day"; // "auto" | "0" | "1"
   const STORAGE_MILITARY_KEY = "myplan-br-military"; // "true" | "false"
@@ -116,9 +116,11 @@
     } catch {}
   }
 
-  async function loadLocale(code) {
+  const fetchedFresh = new Set();
+
+  async function loadLocale(code, forceFetch = false) {
     const clean = normalizeLocale(code) || "en-US";
-    if (dicts.has(clean)) return dicts.get(clean);
+    if (!forceFetch && fetchedFresh.has(clean) && dicts.has(clean)) return dicts.get(clean);
     if (pendingLoads.has(clean)) return pendingLoads.get(clean);
     const p = fetch(`/locales/${clean}.json?v=${ASSET_VER}`, { cache: "no-cache" })
       .then(res => {
@@ -128,6 +130,7 @@
       .then(json => {
         if (json && typeof json === "object") {
           dicts.set(clean, json);
+          fetchedFresh.add(clean);
           writeCachedDict(clean, json);
         }
         pendingLoads.delete(clean);
@@ -169,7 +172,7 @@
       val = getNested(pt, key);
     }
     if (val === undefined) {
-      val = fallbackText !== undefined ? String(fallbackText) : String(key);
+      val = (fallbackText !== undefined && fallbackText !== null) ? String(fallbackText) : String(key);
     }
     return interpolate(val, vars);
   }

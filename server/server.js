@@ -876,13 +876,23 @@ function sanitizeLogoDataUrl(raw) {
   return `data:image/${mime};base64,${b64}`;
 }
 
+function sanitizeHexOpt(raw, fallback = "") {
+  const s = typeof raw === "string" ? raw.trim() : String(fallback || "").trim();
+  return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toLowerCase() : "";
+}
+
 function sanitizeModeAppearance(raw, prev = {}) {
   const src = raw && typeof raw === "object" ? raw : {};
   const base = prev && typeof prev === "object" ? prev : {};
   const paletteRaw = typeof src.paletteId === "string" ? src.paletteId.trim().toLowerCase() : (base.paletteId || "default");
   const paletteId = ALLOWED_APPEARANCE_PALETTES.has(paletteRaw) ? paletteRaw : "default";
-  const customRaw = typeof src.customPrimary === "string" ? src.customPrimary.trim() : (base.customPrimary || "");
-  const customPrimary = /^#[0-9a-fA-F]{6}$/.test(customRaw) ? customRaw.toLowerCase() : "";
+  const customPrimary = src.customPrimary !== undefined ? sanitizeHexOpt(src.customPrimary) : sanitizeHexOpt(base.customPrimary);
+  const customAccent = src.customAccent !== undefined ? sanitizeHexOpt(src.customAccent) : sanitizeHexOpt(base.customAccent);
+  const customBg = src.customBg !== undefined ? sanitizeHexOpt(src.customBg) : sanitizeHexOpt(base.customBg);
+  const customCard = src.customCard !== undefined ? sanitizeHexOpt(src.customCard) : sanitizeHexOpt(base.customCard);
+  const customSidebar = src.customSidebar !== undefined ? sanitizeHexOpt(src.customSidebar) : sanitizeHexOpt(base.customSidebar);
+  const radRaw = typeof src.borderRadius === "string" ? src.borderRadius.trim().toLowerCase() : (base.borderRadius || "rounded");
+  const borderRadius = ["sharp", "soft", "rounded"].includes(radRaw) ? radRaw : "rounded";
   const logoDataUrl = src.logoDataUrl !== undefined
     ? sanitizeLogoDataUrl(src.logoDataUrl)
     : sanitizeLogoDataUrl(base.logoDataUrl || "");
@@ -896,7 +906,10 @@ function sanitizeModeAppearance(raw, prev = {}) {
       .map(x => String(x || "").trim().slice(0, 40))
       .filter(Boolean))].slice(0, 20);
   }
-  return { paletteId, customPrimary, logoDataUrl, appName, density, menuOrder };
+  return {
+    paletteId, customPrimary, customAccent, customBg, customCard, customSidebar, borderRadius,
+    logoDataUrl, appName, density, menuOrder
+  };
 }
 
 function sanitizeLayoutPrefs(raw, prev = {}) {

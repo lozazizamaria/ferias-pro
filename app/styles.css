@@ -13344,3 +13344,346 @@ html[data-br-military="false"] .pro-asg-mode-sel {
   block-size: 16px;
   flex-shrink: 0;
 }
+
+/* ==========================================================================
+   v71: TEMA PERSONALIZADO (COR PRIMÁRIA + 5 CORES + BORDAS),
+        BREADCRUMB INTERATIVO (3 SEGMENTOS) & ÍCONES MINIMALISTAS (PRO)
+   ========================================================================== */
+
+/* 1. Tokens semânticos sincronizados & Estilo de Bordas (data-radius) */
+:root {
+  --primary: var(--accent);
+  --primary-foreground: var(--btn-primary-text, #ffffff);
+  --card: var(--bg2);
+  --sidebar-bg: var(--topbar-bg);
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+}
+
+html[data-radius="sharp"] {
+  --radius: 4px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+}
+html[data-radius="soft"] {
+  --radius: 10px;
+  --radius-sm: 7px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+}
+html[data-radius="rounded"] {
+  --radius: 16px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+}
+
+html[data-radius] .card,
+html[data-radius] .kpi,
+html[data-radius] .modal-card,
+html[data-radius] .cfg-acc {
+  border-radius: var(--radius);
+}
+html[data-radius] .btn,
+html[data-radius] .tab,
+html[data-radius] .palette-card,
+html[data-radius] .ctx-crumb-menu,
+html[data-radius] .menu,
+html[data-radius] .i18n-lang-popover,
+html[data-radius] .app-theme-seg,
+html[data-radius] .app-layout-seg,
+html[data-radius] .seg,
+html[data-radius] .custom-color-panel,
+html[data-radius] .logo-editor-box {
+  border-radius: var(--radius-md);
+}
+html[data-radius] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+html[data-radius] select,
+html[data-radius] textarea,
+html[data-radius] .ctx-crumb-btn,
+html[data-radius] .ctx-crumb-menu button,
+html[data-radius] .sb-foot-btn {
+  border-radius: var(--radius-sm);
+}
+
+/* 2. Correção global da Cor Primária, Secundária, Fundo, Cartões e Barra Lateral */
+html[data-palette="custom"] .topbar,
+html[data-palette="custom"] #appNavShell {
+  background: var(--topbar-bg);
+}
+html[data-palette="custom"] .card,
+html[data-palette="custom"] .kpi,
+html[data-palette="custom"] .cfg-acc {
+  background: var(--surface);
+}
+html[data-palette="custom"] .btn.primary,
+html[data-mode="professional"][data-palette="custom"] .btn.primary {
+  background: var(--btn-primary-bg, var(--primary));
+  color: var(--primary-foreground, var(--btn-primary-text, #ffffff));
+  border-color: transparent;
+  box-shadow: var(--btn-primary-shadow);
+}
+@supports (color: contrast-color(red)) {
+  html[data-palette="custom"] .btn.primary,
+  html[data-palette="custom"] .seg button.active,
+  html[data-palette="custom"] .app-theme-seg button.active,
+  html[data-palette="custom"] .app-layout-seg button.active {
+    color: contrast-color(var(--primary));
+  }
+}
+html[data-palette="custom"] .btn.primary:hover,
+html[data-mode="professional"][data-palette="custom"] .btn.primary:hover {
+  background: var(--btn-primary-hover, var(--primary));
+}
+html[data-palette="custom"] .tab.active,
+html[data-mode="professional"][data-palette="custom"] .tab.active,
+html[data-mode="professional"][data-theme="light"][data-palette="custom"] .tab.active {
+  background: var(--tab-active-bg, var(--primary));
+  color: var(--tab-active-color, var(--primary-foreground, #ffffff));
+  box-shadow: var(--tab-active-shadow);
+}
+html[data-palette="custom"] .seg button.active,
+html[data-palette="custom"] .app-theme-seg button.active,
+html[data-palette="custom"] .app-layout-seg button.active {
+  background: var(--primary);
+  color: var(--primary-foreground, #ffffff);
+}
+html[data-palette="custom"] a:not(.btn):not(.menu-link),
+html[data-palette="custom"] .link-btn,
+html[data-palette="custom"] .ctx-mode-pill {
+  color: var(--accent2, var(--primary));
+}
+html[data-palette="custom"] :focus-visible {
+  outline-color: var(--primary);
+}
+html[data-palette="custom"] input:focus,
+html[data-palette="custom"] select:focus,
+html[data-palette="custom"] textarea:focus {
+  border-color: var(--primary);
+}
+html[data-palette="custom"] .pill,
+html[data-palette="custom"] .pro-map-count-pill {
+  border-color: color-mix(in srgb, var(--primary) 38%, transparent);
+}
+
+/* 3. Editor Expandido de Tema Personalizado */
+.app-radius-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.custom-color-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-top: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.custom-color-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 10px 12px;
+}
+.custom-color-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.custom-color-lbl {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.custom-color-inputs {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.custom-color-inputs input[type="color"] {
+  width: 34px;
+  height: 32px;
+  padding: 2px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--border-strong);
+  background: var(--bg2);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.custom-color-inputs .custom-color-hex {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  height: 32px;
+  padding: 4px 8px;
+}
+.custom-color-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* 4. Breadcrumb Interativo (3 segmentos clicáveis) */
+.ctx-crumb-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.ctx-crumb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.ctx-mode-pill.ctx-crumb-btn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.ctx-mode-pill.ctx-crumb-btn:hover,
+.ctx-mode-pill.ctx-crumb-btn[aria-expanded="true"] {
+  background: var(--edit-focus);
+  border-color: var(--primary, var(--accent));
+}
+.ctx-tab-btn {
+  padding: 3px 8px;
+  border-radius: var(--radius-sm, 7px);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.81rem;
+}
+.ctx-tab-btn:hover,
+.ctx-tab-btn[aria-expanded="true"],
+.ctx-project-btn[aria-expanded="true"] {
+  background: var(--surface-hover);
+  border-color: var(--border);
+  color: var(--text-strong);
+}
+.ctx-tab-btn .ctx-tab-name {
+  color: inherit;
+}
+.ctx-crumb-menu {
+  min-width: 210px;
+}
+.ctx-menu-item-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+.ctx-menu-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.ctx-crumb-menu button.is-current .ctx-menu-ico,
+.ctx-crumb-menu button:hover .ctx-menu-ico {
+  color: var(--primary, var(--accent));
+}
+.ctx-menu-check {
+  color: var(--primary, var(--accent));
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.ctx-menu-sep {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 4px 0;
+}
+
+/* 5. Ícones Minimalistas Outline (stroke-width 1.75) & Check Visual Modo Profissional */
+.mp-ico {
+  display: inline-block;
+  vertical-align: -0.125em;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+}
+.tab-ico.is-svg-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  opacity: 0.86;
+  transition: opacity 0.14s ease;
+}
+.tab:hover .tab-ico.is-svg-ico,
+.tab.active .tab-ico.is-svg-ico {
+  opacity: 1;
+}
+html[data-mode="professional"] #tabsPro .tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: -0.005em;
+}
+html[data-mode="professional"] #menu .menu-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+html[data-mode="professional"] #menu .menu-icon-row .mp-ico {
+  opacity: 0.78;
+}
+html[data-mode="professional"] #menu .menu-icon-row:hover .mp-ico {
+  opacity: 1;
+  color: var(--primary, var(--accent));
+}
+html[data-mode="professional"] .global-search-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+html[data-mode="professional"] .sb-foot-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (max-width: 720px) {
+  .custom-color-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ctx-left {
+    gap: 4px;
+  }
+  .ctx-tab-name {
+    max-inline-size: 115px;
+  }
+  .ctx-project-wrap {
+    max-width: 135px;
+  }
+  .pro-map-quick-sel {
+    padding-right: 28px;
+  }
+}

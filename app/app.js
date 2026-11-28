@@ -472,9 +472,9 @@ const DEFAULT_APP_NAME = "My Plan";
 const HEAVY_CANVAS_VIEWS = new Set(["gantt", "personal-map", "pro-gantt", "pro-map"]);
 
 const APPEARANCE_PALETTE_VARS = [
-  "--bg", "--bg2", "--bg3", "--surface", "--surface-hover", "--topbar-bg",
+  "--bg", "--bg2", "--bg3", "--card", "--surface", "--surface-hover", "--topbar-bg", "--sidebar-bg",
   "--border", "--border-strong", "--text", "--text-strong", "--muted",
-  "--accent", "--accent2", "--edit", "--edit-focus",
+  "--primary", "--primary-foreground", "--accent", "--accent2", "--accent-foreground", "--edit", "--edit-focus",
   "--glow-1", "--glow-2", "--glow-3",
   "--btn-primary-bg", "--btn-primary-hover", "--btn-primary-text", "--btn-primary-shadow",
   "--tab-active-bg", "--tab-active-color", "--tab-active-shadow",
@@ -740,8 +740,32 @@ const APPEARANCE_PALETTES = [
 
 function createEmptyAppearance() {
   return {
-    personal: { paletteId: "default", customPrimary: "#7c5cff", logoDataUrl: "", appName: "", density: "comfortable", menuOrder: [] },
-    professional: { paletteId: "default", customPrimary: "#2563eb", logoDataUrl: "", appName: "", density: "comfortable", menuOrder: [] },
+    personal: {
+      paletteId: "default",
+      customPrimary: "#7c5cff",
+      customAccent: "",
+      customBg: "",
+      customCard: "",
+      customSidebar: "",
+      borderRadius: "rounded",
+      logoDataUrl: "",
+      appName: "",
+      density: "comfortable",
+      menuOrder: []
+    },
+    professional: {
+      paletteId: "default",
+      customPrimary: "#2563eb",
+      customAccent: "",
+      customBg: "",
+      customCard: "",
+      customSidebar: "",
+      borderRadius: "rounded",
+      logoDataUrl: "",
+      appName: "",
+      density: "comfortable",
+      menuOrder: []
+    },
     layout: { navPos: "left", sidebarCollapsed: false, autoCollapseHeavy: false }
   };
 }
@@ -788,68 +812,124 @@ function relativeLuminance(hex) {
   const lin = c => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
+function contrastForeground(hex) {
+  // WCAG AA threshold: luminance 0.17913 (maximizes contrast ratio against black or white)
+  return relativeLuminance(hex) > 0.17913 ? "#0f172a" : "#ffffff";
+}
+function isValidHex6(v) {
+  return /^#[0-9a-fA-F]{6}$/.test(String(v || "").trim());
+}
+function shiftHexLightness(hex, deltaL) {
+  const { r, g, b } = hexToRgb(hex);
+  const { h, s, l } = rgbToHsl(r, g, b);
+  return hslToHex(h, s, Math.max(6, Math.min(96, l + deltaL)));
+}
 
-function buildCustomPaletteTokens(hex, theme) {
-  const safeHex = /^#[0-9a-fA-F]{6}$/.test(String(hex || "")) ? String(hex).toLowerCase() : "#2563eb";
-  const { r, g, b } = hexToRgb(safeHex);
-  const { h, s } = rgbToHsl(r, g, b);
-  const secH = (h + 24) % 360;
-  const sat = Math.max(18, Math.min(88, s));
-
+function getCustomPaletteDefaults(mode, theme) {
+  const isPro = mode === "professional";
   if (theme === "light") {
-    const primary = hslToHex(h, Math.min(sat, 82), Math.min(44, Math.max(30, rgbToHsl(r, g, b).l)));
-    const secondary = hslToHex(secH, Math.min(sat, 78), 38);
-    const btnText = relativeLuminance(primary) > 0.36 ? "#0f172a" : "#ffffff";
-    const bg = hslToHex(h, Math.min(26, Math.round(sat * 0.35)), 95);
-    const bg3 = hslToHex(h, Math.min(30, Math.round(sat * 0.4)), 89);
-    const pr = hexToRgb(primary), sr = hexToRgb(secondary);
     return {
-      "--bg": bg, "--bg2": "#ffffff", "--bg3": bg3,
-      "--surface": "rgba(255, 255, 255, 0.94)", "--surface-hover": "#f8fafc",
-      "--topbar-bg": "rgba(255, 255, 255, 0.92)",
-      "--border": `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.16)`, "--border-strong": `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.32)`,
-      "--text": "#0f172a", "--text-strong": "#020617", "--muted": "#475569",
-      "--accent": primary, "--accent2": secondary,
-      "--edit": `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.09)`, "--edit-focus": `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.17)`,
-      "--glow-1": `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.12)`, "--glow-2": `rgba(${sr.r}, ${sr.g}, ${sr.b}, 0.09)`, "--glow-3": `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.05)`,
-      "--btn-primary-bg": `linear-gradient(135deg, ${primary}, ${secondary})`,
-      "--btn-primary-hover": `linear-gradient(135deg, ${primary}, ${secondary})`,
-      "--btn-primary-text": btnText,
-      "--btn-primary-shadow": `0 4px 14px rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.28)`,
-      "--tab-active-bg": `linear-gradient(135deg, ${primary}, ${secondary})`,
-      "--tab-active-color": btnText,
-      "--tab-active-shadow": `0 2px 10px rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.22)`,
-      "--gantt-label-bg": "rgba(255, 255, 255, 0.98)", "--gantt-label-border": `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.24)`
+      customPrimary: isPro ? "#1d4ed8" : "#5b45e8",
+      customAccent: isPro ? "#0369a1" : "#0284c7",
+      customBg: isPro ? "#edf2f8" : "#f1f5f9",
+      customCard: "#ffffff",
+      customSidebar: "#ffffff"
     };
   }
-
-  const primary = hslToHex(h, Math.min(sat, 85), Math.max(46, Math.min(60, rgbToHsl(r, g, b).l)));
-  const secondary = hslToHex(secH, Math.min(sat, 86), 64);
-  const btnStart = hslToHex(h, Math.min(sat, 82), 45);
-  const btnEnd = hslToHex(secH, Math.min(sat, 78), 40);
-  const btnText = relativeLuminance(btnStart) > 0.36 ? "#0b1220" : "#ffffff";
-  const bg = hslToHex(h, Math.min(34, Math.round(sat * 0.42)), 7);
-  const bg2 = hslToHex(h, Math.min(32, Math.round(sat * 0.4)), 12);
-  const bg3 = hslToHex(h, Math.min(30, Math.round(sat * 0.38)), 18);
-  const pr = hexToRgb(primary), sr = hexToRgb(secondary);
   return {
-    "--bg": bg, "--bg2": bg2, "--bg3": bg3,
-    "--surface": `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.075)`, "--surface-hover": `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.14)`,
-    "--topbar-bg": `rgba(${hexToRgb(bg).r}, ${hexToRgb(bg).g}, ${hexToRgb(bg).b}, 0.9)`,
-    "--border": `rgba(${sr.r}, ${sr.g}, ${sr.b}, 0.17)`, "--border-strong": `rgba(${sr.r}, ${sr.g}, ${sr.b}, 0.35)`,
-    "--text": "#eef2f9", "--text-strong": "#ffffff", "--muted": "#9cb0c9",
-    "--accent": primary, "--accent2": secondary,
-    "--edit": `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.18)`, "--edit-focus": `rgba(${sr.r}, ${sr.g}, ${sr.b}, 0.26)`,
-    "--glow-1": `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.24)`, "--glow-2": `rgba(${sr.r}, ${sr.g}, ${sr.b}, 0.16)`, "--glow-3": `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.07)`,
-    "--btn-primary-bg": `linear-gradient(135deg, ${btnStart}, ${btnEnd})`,
-    "--btn-primary-hover": `linear-gradient(135deg, ${primary}, ${btnEnd})`,
-    "--btn-primary-text": btnText,
-    "--btn-primary-shadow": `0 4px 14px rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.36)`,
-    "--tab-active-bg": `linear-gradient(135deg, rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.44), rgba(${sr.r}, ${sr.g}, ${sr.b}, 0.26))`,
-    "--tab-active-color": "#ffffff",
-    "--tab-active-shadow": `0 2px 10px rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.24)`,
-    "--gantt-label-bg": `rgba(${hexToRgb(bg2).r}, ${hexToRgb(bg2).g}, ${hexToRgb(bg2).b}, 0.96)`,
-    "--gantt-label-border": `rgba(${sr.r}, ${sr.g}, ${sr.b}, 0.26)`
+    customPrimary: isPro ? "#2563eb" : "#7c5cff",
+    customAccent: isPro ? "#38bdf8" : "#22d3ee",
+    customBg: isPro ? "#050c19" : "#0b0f1a",
+    customCard: isPro ? "#0a1628" : "#12192b",
+    customSidebar: isPro ? "#050c19" : "#0b0f1a"
+  };
+}
+
+function buildCustomPaletteTokens(cfgOrHex, theme, modeOpt) {
+  const cfg = (cfgOrHex && typeof cfgOrHex === "object") ? cfgOrHex : { customPrimary: cfgOrHex };
+  const defaults = getCustomPaletteDefaults(modeOpt || appMode, theme);
+  const primary = isValidHex6(cfg.customPrimary) ? cfg.customPrimary.trim().toLowerCase() : defaults.customPrimary;
+  const pr = hexToRgb(primary);
+  const phsl = rgbToHsl(pr.r, pr.g, pr.b);
+  const secH = (phsl.h + 24) % 360;
+  const sat = Math.max(18, Math.min(88, phsl.s));
+
+  const secondary = isValidHex6(cfg.customAccent)
+    ? cfg.customAccent.trim().toLowerCase()
+    : hslToHex(secH, Math.min(sat, 82), theme === "light" ? Math.max(30, Math.min(48, phsl.l)) : Math.max(48, Math.min(68, phsl.l + 8)));
+  const sr = hexToRgb(secondary);
+
+  const primaryFg = contrastForeground(primary);
+  const accentFg = contrastForeground(secondary);
+  const primaryHover = shiftHexLightness(primary, theme === "light" ? -7 : 7);
+
+  const hasCustomBg = isValidHex6(cfg.customBg);
+  const hasCustomCard = isValidHex6(cfg.customCard);
+  const hasCustomSidebar = isValidHex6(cfg.customSidebar);
+
+  const bg = hasCustomBg
+    ? cfg.customBg.trim().toLowerCase()
+    : (theme === "light"
+      ? hslToHex(phsl.h, Math.min(24, Math.round(sat * 0.3)), 95)
+      : hslToHex(phsl.h, Math.min(32, Math.round(sat * 0.38)), 7));
+  const bgIsLight = relativeLuminance(bg) > 0.32;
+
+  const cardHex = hasCustomCard
+    ? cfg.customCard.trim().toLowerCase()
+    : (bgIsLight ? "#ffffff" : shiftHexLightness(bg, 6));
+  const cardRgb = hexToRgb(cardHex);
+  const bg3 = bgIsLight ? shiftHexLightness(bg, -6) : shiftHexLightness(cardHex, 6);
+
+  const sidebarHex = hasCustomSidebar ? cfg.customSidebar.trim().toLowerCase() : (bgIsLight ? cardHex : bg);
+  const sbRgb = hexToRgb(sidebarHex);
+
+  const text = bgIsLight ? "#0f172a" : "#eef2f9";
+  const textStrong = bgIsLight ? "#020617" : "#ffffff";
+  const muted = bgIsLight ? "#475569" : "#9cb0c9";
+
+  const surfaceVal = hasCustomCard
+    ? `rgba(${cardRgb.r}, ${cardRgb.g}, ${cardRgb.b}, ${bgIsLight ? 0.96 : 0.92})`
+    : (bgIsLight ? "rgba(255, 255, 255, 0.94)" : `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.075)`);
+  const surfaceHoverVal = hasCustomCard
+    ? shiftHexLightness(cardHex, bgIsLight ? -3 : 5)
+    : (bgIsLight ? "#f8fafc" : `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.14)`);
+  const topbarVal = `rgba(${sbRgb.r}, ${sbRgb.g}, ${sbRgb.b}, ${hasCustomSidebar ? 0.96 : 0.92})`;
+
+  return {
+    "--bg": bg,
+    "--bg2": cardHex,
+    "--bg3": bg3,
+    "--card": cardHex,
+    "--surface": surfaceVal,
+    "--surface-hover": surfaceHoverVal,
+    "--topbar-bg": topbarVal,
+    "--sidebar-bg": sidebarHex,
+    "--border": bgIsLight ? `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.18)` : `rgba(${sr.r}, ${sr.g}, ${sr.b}, 0.18)`,
+    "--border-strong": bgIsLight ? `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.34)` : `rgba(${sr.r}, ${sr.g}, ${sr.b}, 0.36)`,
+    "--text": text,
+    "--text-strong": textStrong,
+    "--muted": muted,
+    "--primary": primary,
+    "--primary-foreground": primaryFg,
+    "--accent": primary,
+    "--accent2": secondary,
+    "--accent-foreground": accentFg,
+    "--edit": `rgba(${pr.r}, ${pr.g}, ${pr.b}, ${bgIsLight ? 0.11 : 0.19})`,
+    "--edit-focus": `rgba(${pr.r}, ${pr.g}, ${pr.b}, ${bgIsLight ? 0.19 : 0.28})`,
+    "--glow-1": `rgba(${pr.r}, ${pr.g}, ${pr.b}, ${bgIsLight ? 0.12 : 0.24})`,
+    "--glow-2": `rgba(${sr.r}, ${sr.g}, ${sr.b}, ${bgIsLight ? 0.09 : 0.16})`,
+    "--glow-3": `rgba(${pr.r}, ${pr.g}, ${pr.b}, ${bgIsLight ? 0.05 : 0.07})`,
+    "--btn-primary-bg": primary,
+    "--btn-primary-hover": primaryHover,
+    "--btn-primary-text": primaryFg,
+    "--btn-primary-shadow": `0 4px 14px rgba(${pr.r}, ${pr.g}, ${pr.b}, ${bgIsLight ? 0.28 : 0.36})`,
+    "--tab-active-bg": bgIsLight
+      ? primary
+      : `linear-gradient(135deg, rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.85), rgba(${sr.r}, ${sr.g}, ${sr.b}, 0.55))`,
+    "--tab-active-color": primaryFg,
+    "--tab-active-shadow": `0 2px 10px rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.26)`,
+    "--gantt-label-bg": `rgba(${cardRgb.r}, ${cardRgb.g}, ${cardRgb.b}, 0.97)`,
+    "--gantt-label-border": `rgba(${pr.r}, ${pr.g}, ${pr.b}, 0.26)`
   };
 }
 
@@ -861,9 +941,14 @@ function loadAppearanceFromLocal() {
         if (raw[m] && typeof raw[m] === "object") {
           appearancePrefs[m] = {
             paletteId: String(raw[m].paletteId || "default"),
-            customPrimary: /^#[0-9a-fA-F]{6}$/.test(String(raw[m].customPrimary || ""))
+            customPrimary: isValidHex6(raw[m].customPrimary)
               ? String(raw[m].customPrimary).toLowerCase()
               : (m === "professional" ? "#2563eb" : "#7c5cff"),
+            customAccent: isValidHex6(raw[m].customAccent) ? String(raw[m].customAccent).toLowerCase() : "",
+            customBg: isValidHex6(raw[m].customBg) ? String(raw[m].customBg).toLowerCase() : "",
+            customCard: isValidHex6(raw[m].customCard) ? String(raw[m].customCard).toLowerCase() : "",
+            customSidebar: isValidHex6(raw[m].customSidebar) ? String(raw[m].customSidebar).toLowerCase() : "",
+            borderRadius: ["sharp", "soft", "rounded"].includes(raw[m].borderRadius) ? raw[m].borderRadius : "rounded",
             logoDataUrl: typeof raw[m].logoDataUrl === "string" ? raw[m].logoDataUrl : "",
             appName: typeof raw[m].appName === "string" ? raw[m].appName.trim().slice(0, 48) : "",
             density: raw[m].density === "compact" ? "compact" : "comfortable",
@@ -891,7 +976,12 @@ function hydrateAppearanceFromUser(user) {
     if (!s || typeof s !== "object") return;
     if (s.paletteId && s.paletteId !== "default") appearancePrefs[m].paletteId = s.paletteId;
     else if (s.paletteId === "default" && !appearancePrefs[m].paletteId) appearancePrefs[m].paletteId = "default";
-    if (s.customPrimary) appearancePrefs[m].customPrimary = s.customPrimary;
+    if (isValidHex6(s.customPrimary)) appearancePrefs[m].customPrimary = s.customPrimary.toLowerCase();
+    if (s.customAccent !== undefined) appearancePrefs[m].customAccent = isValidHex6(s.customAccent) ? s.customAccent.toLowerCase() : "";
+    if (s.customBg !== undefined) appearancePrefs[m].customBg = isValidHex6(s.customBg) ? s.customBg.toLowerCase() : "";
+    if (s.customCard !== undefined) appearancePrefs[m].customCard = isValidHex6(s.customCard) ? s.customCard.toLowerCase() : "";
+    if (s.customSidebar !== undefined) appearancePrefs[m].customSidebar = isValidHex6(s.customSidebar) ? s.customSidebar.toLowerCase() : "";
+    if (["sharp", "soft", "rounded"].includes(s.borderRadius)) appearancePrefs[m].borderRadius = s.borderRadius;
     if (s.logoDataUrl) appearancePrefs[m].logoDataUrl = s.logoDataUrl;
     if (typeof s.appName === "string" && s.appName.trim()) appearancePrefs[m].appName = s.appName.trim().slice(0, 48);
     if (s.density === "compact" || s.density === "comfortable") appearancePrefs[m].density = s.density;
@@ -1179,14 +1269,25 @@ function applyCurrentAppearance() {
   const root = document.documentElement;
   const theme = root.getAttribute("data-theme") === "light" ? "light" : "dark";
   const mode = appMode === "professional" ? "professional" : "personal";
-  const cfg = appearancePrefs[mode] || { paletteId: "default", customPrimary: "#2563eb", logoDataUrl: "", appName: "", density: "comfortable" };
+  const cfg = appearancePrefs[mode] || { paletteId: "default", customPrimary: "#2563eb", borderRadius: "rounded", logoDataUrl: "", appName: "", density: "comfortable" };
 
   let tokens = null;
   if (cfg.paletteId === "custom") {
-    tokens = buildCustomPaletteTokens(cfg.customPrimary, theme);
+    tokens = buildCustomPaletteTokens(cfg, theme, mode);
   } else if (cfg.paletteId && cfg.paletteId !== "default") {
     const pal = APPEARANCE_PALETTES.find(p => p.id === cfg.paletteId);
-    if (pal?.tokens) tokens = pal.tokens[theme];
+    if (pal?.tokens) {
+      const baseTokens = pal.tokens[theme];
+      const prim = baseTokens["--accent"] || "#2563eb";
+      tokens = {
+        ...baseTokens,
+        "--primary": prim,
+        "--primary-foreground": baseTokens["--btn-primary-text"] || contrastForeground(prim),
+        "--accent-foreground": contrastForeground(baseTokens["--accent2"] || prim),
+        "--card": baseTokens["--bg2"] || baseTokens["--surface"],
+        "--sidebar-bg": baseTokens["--bg"]
+      };
+    }
   }
 
   if (tokens) {
@@ -1200,8 +1301,10 @@ function applyCurrentAppearance() {
     APPEARANCE_PALETTE_VARS.forEach(v => root.style.removeProperty(v));
   }
 
-  // Densidade Visual
+  // Densidade Visual & Estilo de Bordas / Arredondamento
   root.setAttribute("data-density", cfg.density === "compact" ? "compact" : "comfortable");
+  const rad = ["sharp", "soft", "rounded"].includes(cfg.borderRadius) ? cfg.borderRadius : "rounded";
+  root.setAttribute("data-radius", rad);
 
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
@@ -1228,6 +1331,7 @@ function applyCurrentAppearance() {
 
   applyLayoutPrefs();
   updateContextBar();
+  applyProMinimalIcons();
 }
 
 function readLogoFileToDataUrl(file) {
@@ -1345,24 +1449,28 @@ function applyChosenLogoDataUrl(mode, scope, dataUrl) {
 
 function renderAppearancePanel(hostEl, mode) {
   if (!hostEl) return;
+  const i18n = window.MyPlanI18n;
+  const tr = (k, fb, vars) => (i18n ? i18n.t(k, vars || null, fb) : fb);
   const m = mode === "professional" ? "professional" : "personal";
-  const cfg = appearancePrefs[m] || { paletteId: "default", customPrimary: "#2563eb", logoDataUrl: "", appName: "", density: "comfortable" };
+  const cfg = appearancePrefs[m] || { paletteId: "default", customPrimary: "#2563eb", customAccent: "", customBg: "", customCard: "", customSidebar: "", borderRadius: "rounded", logoDataUrl: "", appName: "", density: "comfortable" };
   const lay = appearancePrefs.layout || { navPos: "left", sidebarCollapsed: false, autoCollapseHeavy: false };
   const theme = isDarkTheme() ? "dark" : "light";
   const density = cfg.density === "compact" ? "compact" : "comfortable";
+  const borderRadius = ["sharp", "soft", "rounded"].includes(cfg.borderRadius) ? cfg.borderRadius : "rounded";
   const currentAppName = getEffectiveAppName(m);
   const isCustomName = Boolean(String(cfg.appName || "").trim());
   const logoInfo = getEffectiveLogoForMode(m);
   const scopeVal = appearanceLogoScope[m] || (logoInfo.scope === "mode" ? "mode" : "project");
-  const modeLabel = m === "professional" ? "Modo Profissional" : "Modo Pessoal";
-  const projectLabel = m === "professional" ? "este projeto" : "este calendário/viagem";
+  const modeLabel = m === "professional" ? tr("nav.modePro", "Profissional") : tr("nav.modePersonal", "Pessoal");
+  const projectLabel = m === "professional" ? tr("appearance.thisProject", "este projeto") : tr("appearance.thisCalendar", "este calendário/viagem");
   const scopeBadgeTxt = logoInfo.scope === "project"
-    ? `Logo exclusiva de ${projectLabel}`
-    : (logoInfo.scope === "mode" ? `Logo global do ${modeLabel}` : `Logo padrão (${currentAppName})`);
+    ? tr("appearance.logoScopeProjectBadge", `Logo exclusiva de ${projectLabel}`, { target: projectLabel })
+    : (logoInfo.scope === "mode" ? tr("appearance.logoScopeModeBadge", `Logo global (${modeLabel})`, { mode: modeLabel }) : tr("appearance.logoScopeDefaultBadge", `Logo padrão (${currentAppName})`, { name: currentAppName }));
 
   const paletteCardsHtml = APPEARANCE_PALETTES.map(p => {
     const sw = p.swatches[m] ? p.swatches[m][theme] : p.swatches[theme];
     const active = cfg.paletteId === p.id;
+    const pName = tr(`appearance.palettes.${p.id}`, p.name);
     return `<button type="button" class="palette-card${active ? " is-active" : ""}" data-app-pal="${esc(p.id)}" aria-pressed="${active ? "true" : "false"}">
       ${active ? '<span class="palette-card-check" aria-hidden="true">✓</span>' : ""}
       <span class="palette-swatches" aria-hidden="true">
@@ -1370,60 +1478,91 @@ function renderAppearancePanel(hostEl, mode) {
         <span class="palette-dot" style="background:${esc(sw[1])}"></span>
         <span class="palette-dot" style="background:${esc(sw[2])}"></span>
       </span>
-      <span class="palette-card-name">${esc(p.name)}</span>
+      <span class="palette-card-name">${esc(pName)}</span>
     </button>`;
   }).join("");
 
   const customActive = cfg.paletteId === "custom";
-  const customHex = cfg.customPrimary || (m === "professional" ? "#2563eb" : "#7c5cff");
+  const customDefaults = getCustomPaletteDefaults(m, theme);
+  const customHex = isValidHex6(cfg.customPrimary) ? cfg.customPrimary : customDefaults.customPrimary;
+  const customAccentHex = isValidHex6(cfg.customAccent) ? cfg.customAccent : customDefaults.customAccent;
+  const customBgHex = isValidHex6(cfg.customBg) ? cfg.customBg : customDefaults.customBg;
+  const customCardHex = isValidHex6(cfg.customCard) ? cfg.customCard : customDefaults.customCard;
+  const customSidebarHex = isValidHex6(cfg.customSidebar) ? cfg.customSidebar : customDefaults.customSidebar;
   const hasProjOverride = Boolean(m === appMode && state?.params?.customLogo);
   const hasModeLogo = Boolean(appearancePrefs[m]?.logoDataUrl);
+
+  const colorFields = [
+    { key: "customPrimary", label: tr("appearance.colorPrimary", "Cor Primária"), val: customHex, isSet: isValidHex6(cfg.customPrimary) },
+    { key: "customAccent", label: tr("appearance.colorAccent", "Cor Secundária / Destaque"), val: customAccentHex, isSet: isValidHex6(cfg.customAccent) },
+    { key: "customBg", label: tr("appearance.colorBg", "Fundo da Página"), val: customBgHex, isSet: isValidHex6(cfg.customBg) },
+    { key: "customCard", label: tr("appearance.colorCard", "Superfície / Cartões"), val: customCardHex, isSet: isValidHex6(cfg.customCard) },
+    { key: "customSidebar", label: tr("appearance.colorSidebar", "Barra Lateral / Cabeçalho"), val: customSidebarHex, isSet: isValidHex6(cfg.customSidebar) }
+  ];
+
+  const customColorGridHtml = colorFields.map(f => `
+    <div class="custom-color-field">
+      <label class="custom-color-lbl">${esc(f.label)}</label>
+      <div class="custom-color-inputs">
+        <input type="color" data-app-custom-field="${esc(f.key)}" value="${esc(f.val)}" aria-label="${esc(f.label)}">
+        <input type="text" class="custom-color-hex" data-app-custom-hex-field="${esc(f.key)}" value="${esc(f.val.toUpperCase())}" maxlength="7" aria-label="${esc(f.label)} HEX">
+      </div>
+    </div>
+  `).join("");
 
   hostEl.innerHTML = `
     <div class="app-subblock">
       <div class="app-subblock-head">
-        <span class="app-subblock-title">🏷️ Nome do App (White-Label)</span>
-        <span class="muted small">Atualiza menu, configurações e aba do navegador</span>
+        <span class="app-subblock-title">${esc(tr("appearance.appNameTitle", "Nome do App (White-Label)"))}</span>
+        <span class="muted small">${esc(tr("appearance.appNameSub", "Atualiza menu, configurações e aba do navegador"))}</span>
       </div>
       <div class="app-name-row">
-        <input type="text" data-app-name value="${esc(cfg.appName || "")}" placeholder="${esc(DEFAULT_APP_NAME)}" maxlength="48" aria-label="Nome personalizado do aplicativo">
-        <button type="button" class="btn ghost small" data-app-name-reset ${isCustomName ? "" : "disabled"} title="Voltar ao nome padrão My Plan">↺ Restaurar padrão</button>
+        <input type="text" data-app-name value="${esc(cfg.appName || "")}" placeholder="${esc(DEFAULT_APP_NAME)}" maxlength="48" aria-label="${esc(tr("appearance.appNameTitle", "Nome do App"))}">
+        <button type="button" class="btn ghost small" data-app-name-reset ${isCustomName ? "" : "disabled"} title="${esc(tr("appearance.restoreDefault", "Restaurar padrão"))}">↺ ${esc(tr("appearance.restoreDefault", "Restaurar padrão"))}</button>
       </div>
     </div>
 
     <div class="app-subblock">
       <div class="app-subblock-head">
-        <span class="app-subblock-title">🌓 Modo de Exibição &amp; Densidade</span>
+        <span class="app-subblock-title">${esc(tr("appearance.displayDensityTitle", "Modo de Exibição, Densidade & Bordas"))}</span>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <div class="app-theme-seg" role="group" aria-label="Alternar tema Dia ou Noite">
-            <button type="button" data-app-theme="light" class="${theme === "light" ? "active" : ""}">☀️ Dia</button>
-            <button type="button" data-app-theme="dark" class="${theme === "dark" ? "active" : ""}">🌙 Noite</button>
+          <div class="app-theme-seg" role="group" aria-label="${esc(tr("appearance.themeGroup", "Tema Dia ou Noite"))}">
+            <button type="button" data-app-theme="light" class="${theme === "light" ? "active" : ""}">${esc(tr("appearance.lightMode", "Dia"))}</button>
+            <button type="button" data-app-theme="dark" class="${theme === "dark" ? "active" : ""}">${esc(tr("appearance.darkMode", "Noite"))}</button>
           </div>
-          <div class="app-theme-seg" role="group" aria-label="Densidade visual do layout">
-            <button type="button" data-app-density="comfortable" class="${density === "comfortable" ? "active" : ""}" title="Mais espaçamento e respiro visual">Confortável</button>
-            <button type="button" data-app-density="compact" class="${density === "compact" ? "active" : ""}" title="Mais informações visíveis no Gantt, Quadros e Tabelas">Compacto</button>
+          <div class="app-theme-seg" role="group" aria-label="${esc(tr("appearance.densityGroup", "Densidade visual"))}">
+            <button type="button" data-app-density="comfortable" class="${density === "comfortable" ? "active" : ""}">${esc(tr("appearance.comfortable", "Confortável"))}</button>
+            <button type="button" data-app-density="compact" class="${density === "compact" ? "active" : ""}">${esc(tr("appearance.compact", "Compacto"))}</button>
           </div>
+        </div>
+      </div>
+      <div class="app-radius-row">
+        <span class="muted small" style="font-weight:600">${esc(tr("appearance.borderRadiusTitle", "Estilo de Bordas / Arredondamento"))}</span>
+        <div class="app-theme-seg" role="group" aria-label="${esc(tr("appearance.borderRadiusTitle", "Estilo de Bordas"))}">
+          <button type="button" data-app-radius="sharp" class="${borderRadius === "sharp" ? "active" : ""}">${esc(tr("appearance.radiusSharp", "Reto"))}</button>
+          <button type="button" data-app-radius="soft" class="${borderRadius === "soft" ? "active" : ""}">${esc(tr("appearance.radiusSoft", "Suave"))}</button>
+          <button type="button" data-app-radius="rounded" class="${borderRadius === "rounded" ? "active" : ""}">${esc(tr("appearance.radiusRounded", "Arredondado"))}</button>
         </div>
       </div>
     </div>
 
     <div class="app-subblock">
       <div class="app-subblock-head">
-        <span class="app-subblock-title">🧭 Posição do Menu (Desktop ≥ 1024px)</span>
-        <span class="muted small">No celular fica sempre compacto no topo</span>
+        <span class="app-subblock-title">${esc(tr("appearance.menuPosTitle", "Posição do Menu (Desktop ≥ 1024px)"))}</span>
+        <span class="muted small">${esc(tr("appearance.menuPosSub", "No celular fica sempre compacto no topo"))}</span>
       </div>
-      <div class="app-layout-seg" role="group" aria-label="Posição da barra de navegação no computador">
-        <button type="button" data-app-navpos="left" class="${lay.navPos === "left" ? "active" : ""}">◧ Lateral Esquerda</button>
-        <button type="button" data-app-navpos="right" class="${lay.navPos === "right" ? "active" : ""}">◨ Lateral Direita</button>
-        <button type="button" data-app-navpos="top" class="${lay.navPos === "top" ? "active" : ""}">⬒ Barra Superior</button>
+      <div class="app-layout-seg" role="group" aria-label="${esc(tr("appearance.menuPosTitle", "Posição do Menu"))}">
+        <button type="button" data-app-navpos="left" class="${lay.navPos === "left" ? "active" : ""}">◧ ${esc(tr("appearance.navLeft", "Lateral Esquerda"))}</button>
+        <button type="button" data-app-navpos="right" class="${lay.navPos === "right" ? "active" : ""}">◨ ${esc(tr("appearance.navRight", "Lateral Direita"))}</button>
+        <button type="button" data-app-navpos="top" class="${lay.navPos === "top" ? "active" : ""}">⬒ ${esc(tr("appearance.navTop", "Barra Superior"))}</button>
       </div>
       <div class="app-auto-collapse-row">
         <div style="min-width:0">
-          <strong style="font-size:.82rem;display:block">⚡ Auto-recolher barra lateral em telas pesadas</strong>
-          <span class="muted small">Recolhe automaticamente ao abrir Gantt, Calendário Anual ou Mapa</span>
+          <strong style="font-size:.82rem;display:block">${esc(tr("appearance.autoCollapseTitle", "Auto-recolher barra lateral em telas pesadas"))}</strong>
+          <span class="muted small">${esc(tr("appearance.autoCollapseSub", "Recolhe automaticamente ao abrir Gantt, Calendário Anual ou Mapa"))}</span>
         </div>
-        <label class="cfg-switch" title="Ativar ou desativar auto-recolher">
-          <input type="checkbox" data-app-autocollapse ${lay.autoCollapseHeavy ? "checked" : ""} aria-label="Auto-recolher barra lateral no Gantt, Calendário Anual e Mapa">
+        <label class="cfg-switch" title="${esc(tr("appearance.autoCollapseTitle", "Auto-recolher"))}">
+          <input type="checkbox" data-app-autocollapse ${lay.autoCollapseHeavy ? "checked" : ""} aria-label="${esc(tr("appearance.autoCollapseTitle", "Auto-recolher barra lateral"))}">
           <span class="cfg-switch-track"></span>
         </label>
       </div>
@@ -1431,8 +1570,8 @@ function renderAppearancePanel(hostEl, mode) {
 
     <div class="app-subblock">
       <div class="app-subblock-head">
-        <span class="app-subblock-title">🎨 Paleta de Cores (${esc(modeLabel)})</span>
-        <span class="muted small">Calibrada p/ Dia &amp; Noite</span>
+        <span class="app-subblock-title">${esc(tr("appearance.paletteTitle", `Paleta de Cores (${modeLabel})`, { mode: modeLabel }))}</span>
+        <span class="muted small">${esc(tr("appearance.paletteSub", "Calibrada p/ Dia & Noite"))}</span>
       </div>
       <div class="palette-grid">
         ${paletteCardsHtml}
@@ -1440,52 +1579,54 @@ function renderAppearancePanel(hostEl, mode) {
           ${customActive ? '<span class="palette-card-check" aria-hidden="true">✓</span>' : ""}
           <span class="palette-swatches" aria-hidden="true">
             <span class="palette-dot" style="background:${esc(customHex)}"></span>
+            <span class="palette-dot" style="background:${esc(customAccentHex)}"></span>
             <span class="palette-dot" style="background:conic-gradient(#ef4444,#f59e0b,#10b981,#3b82f6,#8b5cf6,#ef4444)"></span>
           </span>
-          <span class="palette-card-name">Personalizada</span>
+          <span class="palette-card-name">${esc(tr("appearance.palettes.custom", "Personalizada"))}</span>
         </button>
       </div>
-      <div class="custom-color-bar" ${customActive ? "" : "hidden"}>
-        <label style="display:inline-flex;align-items:center;gap:8px;font-size:.82rem;font-weight:600">
-          <span>Cor primária:</span>
-          <input type="color" data-app-custom-color value="${esc(customHex)}" aria-label="Escolher cor primária personalizada">
-        </label>
-        <input type="text" class="custom-color-hex" data-app-custom-hex value="${esc(customHex.toUpperCase())}" maxlength="7" aria-label="Código hexadecimal da cor">
-        <span class="muted small">Adapta contraste automaticamente no modo Dia e Noite</span>
+      <div class="custom-color-panel" ${customActive ? "" : "hidden"}>
+        <div class="custom-color-grid">
+          ${customColorGridHtml}
+        </div>
+        <div class="custom-color-footer">
+          <span class="muted small">${esc(tr("appearance.customContrastHint", "Contraste de texto e botões calculado automaticamente (WCAG AA)"))}</span>
+          <button type="button" class="btn ghost small" data-app-custom-reset>↺ ${esc(tr("appearance.restorePaletteColors", "Restaurar cores da paleta"))}</button>
+        </div>
       </div>
     </div>
 
     <div class="app-subblock">
       <div class="app-subblock-head">
-        <span class="app-subblock-title">🖼️ Logo &amp; Favicon (${esc(modeLabel)})</span>
+        <span class="app-subblock-title">${esc(tr("appearance.logoTitle", `Logo & Favicon (${modeLabel})`, { mode: modeLabel }))}</span>
         <span class="pill" style="font-size:.72rem">${esc(scopeBadgeTxt)}</span>
       </div>
       <div class="logo-editor-box">
         <div class="logo-editor-top">
           <div class="logo-preview-frame">
-            <img src="${esc(logoInfo.src)}" alt="Prévia da logo atual">
+            <img src="${esc(logoInfo.src)}" alt="${esc(tr("appearance.logoPreviewAlt", "Prévia da logo atual"))}">
           </div>
           <div class="logo-editor-meta">
-            <strong style="font-size:.84rem">Onde aplicar a nova logo?</strong>
-            <span class="muted small">Envie um arquivo ou procure na internet. O favicon da aba atualiza automaticamente:</span>
+            <strong style="font-size:.84rem">${esc(tr("appearance.logoWhereTitle", "Onde aplicar a nova logo?"))}</strong>
+            <span class="muted small">${esc(tr("appearance.logoWhereSub", "Envie um arquivo ou procure na internet. O favicon da aba atualiza automaticamente:"))}</span>
           </div>
         </div>
         <fieldset class="logo-scope-group">
           <label class="logo-scope-opt">
             <input type="radio" name="logoScope-${esc(m)}" value="project" ${scopeVal === "project" ? "checked" : ""}>
-            <span><strong>Aplicar apenas a este calendário/projeto</strong><br><span class="muted">Sobrescreve a logo somente no item atual</span></span>
+            <span><strong>${esc(tr("appearance.logoScopeProject", "Aplicar apenas a este calendário/projeto"))}</strong><br><span class="muted">${esc(tr("appearance.logoScopeProjectSub", "Sobrescreve a logo somente no item atual"))}</span></span>
           </label>
           <label class="logo-scope-opt">
             <input type="radio" name="logoScope-${esc(m)}" value="mode" ${scopeVal === "mode" ? "checked" : ""}>
-            <span><strong>Aplicar a todos os calendários deste modo</strong><br><span class="muted">Define como padrão global do ${esc(modeLabel)}</span></span>
+            <span><strong>${esc(tr("appearance.logoScopeMode", "Aplicar a todos os calendários deste modo"))}</strong><br><span class="muted">${esc(tr("appearance.logoScopeModeSub", `Define como padrão global (${modeLabel})`, { mode: modeLabel }))}</span></span>
           </label>
         </fieldset>
         <div class="logo-editor-actions">
           <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" data-app-logo-file hidden>
-          <button type="button" class="btn primary small" data-app-logo-upload>📤 Enviar arquivo (PNG/SVG/JPG)</button>
-          <button type="button" class="btn ghost small" data-app-logo-internet>🔍 Procurar na internet</button>
-          <button type="button" class="btn ghost small" data-app-logo-reset ${(!hasProjOverride && !hasModeLogo) ? "disabled" : ""}>↺ Restaurar padrão</button>
-          ${hasProjOverride && hasModeLogo ? `<button type="button" class="btn ghost small" data-app-logo-clear-proj>Remover só deste projeto</button>` : ""}
+          <button type="button" class="btn primary small" data-app-logo-upload>${esc(tr("appearance.logoUpload", "Enviar arquivo (PNG/SVG/JPG)"))}</button>
+          <button type="button" class="btn ghost small" data-app-logo-internet>${esc(tr("appearance.logoSearchInternet", "Procurar na internet"))}</button>
+          <button type="button" class="btn ghost small" data-app-logo-reset ${(!hasProjOverride && !hasModeLogo) ? "disabled" : ""}>↺ ${esc(tr("appearance.restoreDefault", "Restaurar padrão"))}</button>
+          ${hasProjOverride && hasModeLogo ? `<button type="button" class="btn ghost small" data-app-logo-clear-proj>${esc(tr("appearance.logoRemoveProject", "Remover só deste projeto"))}</button>` : ""}
         </div>
       </div>
     </div>
@@ -1502,13 +1643,13 @@ function renderAppearancePanel(hostEl, mode) {
     };
     nameInp.onchange = () => {
       appearancePrefs[m].appName = nameInp.value.trim().slice(0, 48);
-      persistAppearance(`🏷️ Nome atualizado para "${getEffectiveAppName(m)}"!`);
+      persistAppearance(tr("appearance.toastNameUpdated", `Nome atualizado para "${getEffectiveAppName(m)}"!`, { name: getEffectiveAppName(m) }));
     };
   }
   if (nameResetBtn) {
     nameResetBtn.onclick = () => {
       appearancePrefs[m].appName = "";
-      persistAppearance(`↺ Nome restaurado para "${DEFAULT_APP_NAME}"!`);
+      persistAppearance(tr("appearance.toastNameRestored", `Nome restaurado para "${DEFAULT_APP_NAME}"!`, { name: DEFAULT_APP_NAME }));
       renderAppearancePanel(hostEl, m);
     };
   }
@@ -1526,7 +1667,19 @@ function renderAppearancePanel(hostEl, mode) {
     btn.onclick = () => {
       const next = btn.dataset.appDensity === "compact" ? "compact" : "comfortable";
       appearancePrefs[m].density = next;
-      persistAppearance(next === "compact" ? "📐 Densidade Compacta ativada!" : "📐 Densidade Confortável ativada!");
+      persistAppearance(next === "compact"
+        ? tr("appearance.toastDensityCompact", "Densidade Compacta ativada!")
+        : tr("appearance.toastDensityComfortable", "Densidade Confortável ativada!"));
+      renderAppearancePanel(hostEl, m);
+    };
+  });
+
+  // Eventos: Estilo de Bordas / Arredondamento
+  hostEl.querySelectorAll("[data-app-radius]").forEach(btn => {
+    btn.onclick = () => {
+      const next = ["sharp", "soft", "rounded"].includes(btn.dataset.appRadius) ? btn.dataset.appRadius : "rounded";
+      appearancePrefs[m].borderRadius = next;
+      persistAppearance(tr("appearance.toastRadiusSaved", "Estilo de bordas atualizado!"));
       renderAppearancePanel(hostEl, m);
     };
   });
@@ -1542,7 +1695,9 @@ function renderAppearancePanel(hostEl, mode) {
     autoCb.onchange = () => {
       appearancePrefs.layout.autoCollapseHeavy = autoCb.checked;
       sidebarManualExpandOnHeavy = false;
-      persistAppearance(autoCb.checked ? "⚡ Auto-recolher ativado para telas pesadas!" : "Auto-recolher desativado.");
+      persistAppearance(autoCb.checked
+        ? tr("appearance.toastAutoCollapseOn", "Auto-recolher ativado para telas pesadas!")
+        : tr("appearance.toastAutoCollapseOff", "Auto-recolher desativado."));
     };
   }
 
@@ -1551,40 +1706,59 @@ function renderAppearancePanel(hostEl, mode) {
     btn.onclick = () => {
       const pid = btn.dataset.appPal;
       appearancePrefs[m].paletteId = pid;
-      persistAppearance(pid === "custom" ? "🎨 Paleta Personalizada ativada!" : "🎨 Paleta de cores aplicada!");
+      persistAppearance(pid === "custom"
+        ? tr("appearance.toastCustomPaletteOn", "Paleta Personalizada ativada!")
+        : tr("appearance.toastPaletteApplied", "Paleta de cores aplicada!"));
       renderAppearancePanel(hostEl, m);
     };
   });
 
-  // Eventos: Cor personalizada
-  const colorInp = hostEl.querySelector("[data-app-custom-color]");
-  const hexInp = hostEl.querySelector("[data-app-custom-hex]");
-  if (colorInp) {
+  // Eventos: Cores personalizadas (5 controles em tempo real + persistência)
+  hostEl.querySelectorAll("[data-app-custom-field]").forEach(colorInp => {
+    const fieldKey = colorInp.dataset.appCustomField;
+    const hexInp = hostEl.querySelector(`[data-app-custom-hex-field="${fieldKey}"]`);
     colorInp.oninput = () => {
       appearancePrefs[m].paletteId = "custom";
-      appearancePrefs[m].customPrimary = colorInp.value.toLowerCase();
+      appearancePrefs[m][fieldKey] = colorInp.value.toLowerCase();
       if (hexInp) hexInp.value = colorInp.value.toUpperCase();
       applyCurrentAppearance();
     };
     colorInp.onchange = () => {
       appearancePrefs[m].paletteId = "custom";
-      appearancePrefs[m].customPrimary = colorInp.value.toLowerCase();
-      persistAppearance("🎨 Cor personalizada salva!");
-      renderAppearancePanel(hostEl, m);
+      appearancePrefs[m][fieldKey] = colorInp.value.toLowerCase();
+      persistAppearance(tr("appearance.toastColorSaved", "Cor personalizada salva!"));
     };
-  }
-  if (hexInp) {
+  });
+  hostEl.querySelectorAll("[data-app-custom-hex-field]").forEach(hexInp => {
+    const fieldKey = hexInp.dataset.appCustomHexField;
+    const colorInp = hostEl.querySelector(`[data-app-custom-field="${fieldKey}"]`);
     hexInp.onchange = () => {
       const v = hexInp.value.trim();
       const norm = v.startsWith("#") ? v : ("#" + v);
-      if (!/^#[0-9a-fA-F]{6}$/.test(norm)) {
-        hexInp.value = (appearancePrefs[m].customPrimary || "#2563eb").toUpperCase();
-        return toast("Informe um código hexadecimal válido (ex: #2563EB).");
+      if (!isValidHex6(norm)) {
+        const cur = isValidHex6(appearancePrefs[m][fieldKey]) ? appearancePrefs[m][fieldKey] : customDefaults[fieldKey];
+        hexInp.value = cur.toUpperCase();
+        return toast(tr("appearance.toastInvalidHex", "Informe um código hexadecimal válido (ex: #2563EB)."));
       }
       appearancePrefs[m].paletteId = "custom";
-      appearancePrefs[m].customPrimary = norm.toLowerCase();
+      appearancePrefs[m][fieldKey] = norm.toLowerCase();
       if (colorInp) colorInp.value = norm.toLowerCase();
-      persistAppearance("🎨 Cor personalizada salva!");
+      persistAppearance(tr("appearance.toastColorSaved", "Cor personalizada salva!"));
+    };
+  });
+
+  // Botão Restaurar cores da paleta
+  const resetCustomBtn = hostEl.querySelector("[data-app-custom-reset]");
+  if (resetCustomBtn) {
+    resetCustomBtn.onclick = () => {
+      const defs = getCustomPaletteDefaults(m, isDarkTheme() ? "dark" : "light");
+      appearancePrefs[m].customPrimary = defs.customPrimary;
+      appearancePrefs[m].customAccent = "";
+      appearancePrefs[m].customBg = "";
+      appearancePrefs[m].customCard = "";
+      appearancePrefs[m].customSidebar = "";
+      appearancePrefs[m].borderRadius = "rounded";
+      persistAppearance(tr("appearance.toastColorsRestored", "Cores da paleta restauradas!"));
       renderAppearancePanel(hostEl, m);
     };
   }
@@ -1769,13 +1943,137 @@ function initLogoSearchModal() {
   }
 }
 
+/* ---------- ÍCONES MINIMALISTAS (MODO PROFISSIONAL — OUTLINE STROKE 1.75) ---------- */
+const PRO_TAB_ICON_MAP = {
+  "pro-board": "kanban",
+  "pro-gantt": "calendar",
+  "pro-map": "map",
+  "pro-travels": "plane",
+  "pro-control": "clipboard",
+  "pro-docs": "folder",
+  "pro-dashboard": "chart",
+  "pro-finance": "briefcase",
+  "pro-table": "table",
+  "pro-checklist": "checkSquare",
+  "pro-params": "settings"
+};
+
+const MENU_ITEM_PRO_ICONS = {
+  btnMenuParams: "settings",
+  btnPrintReport: "printer",
+  btnMenuCrossings: "shuffle",
+  btnMenuAdmin: "shield",
+  btnMenuAllCards: "list",
+  btnMenuArchivedCards: "archive",
+  btnMenuWhatsApp: "message",
+  btnMenuCalendarAll: "calendar",
+  btnMenuInstall: "smartphone",
+  btnMenuAiPlan: "sparkles",
+  btnMenuImportCalImg: "image",
+  btnExportIcs: "calendar",
+  btnExportXlsx: "download",
+  btnExportJson: "save",
+  btnImportJson: "upload",
+  btnImportXlsx: "upload",
+  btnRenameTrip: "edit",
+  btnDeleteTrip: "trash",
+  btnLogout: "logout"
+};
+
+function stripLeadingEmoji(str) {
+  return String(str || "")
+    .replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\u2600-\u27BF]+(?:\s+)?/u, "")
+    .trim();
+}
+
+function applyProMinimalIcons() {
+  const icons = window.MyPlanIcons;
+  if (!icons) return;
+  const isPro = appMode === "professional";
+
+  // 1. Botões com data-pro-ico (topbar, sidebar footer, busca)
+  document.querySelectorAll("[data-pro-ico]").forEach(el => {
+    if (!el.dataset.personalIco) el.dataset.personalIco = el.textContent.trim();
+    if (isPro) {
+      el.innerHTML = icons.icon(el.dataset.proIco, 15);
+    } else {
+      el.textContent = el.dataset.personalIco;
+    }
+  });
+
+  // 2. Ícone de tema Dia/Noite na topbar
+  const themeIconEl = $("#themeIcon");
+  if (themeIconEl) {
+    const dark = isDarkTheme();
+    if (isPro) {
+      themeIconEl.innerHTML = icons.icon(dark ? "sun" : "moon", 15);
+    } else {
+      themeIconEl.textContent = dark ? "☀️" : "🌙";
+    }
+  }
+
+  // 3. Itens do menu dropdown (⋯): no Modo Profissional troca emojis por ícones outline uniformes
+  const menuEl = $("#menu");
+  if (menuEl) {
+    Object.entries(MENU_ITEM_PRO_ICONS).forEach(([id, icoName]) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      const key = btn.getAttribute("data-i18n");
+      const translated = key && window.MyPlanI18n ? window.MyPlanI18n.t(key, null, "") : "";
+      const raw = (translated && translated !== key) ? translated : (btn.dataset.origLabel || btn.textContent.trim());
+      if (!btn.dataset.origLabel && raw) btn.dataset.origLabel = raw;
+      if (isPro) {
+        const cleanText = stripLeadingEmoji(raw);
+        btn.classList.add("menu-icon-row");
+        btn.innerHTML = `${icons.icon(icoName, 15)}<span>${esc(cleanText)}</span>`;
+      } else {
+        btn.classList.remove("menu-icon-row");
+        btn.textContent = raw;
+      }
+    });
+    // Link "Como utilizar"
+    const howLink = menuEl.querySelector('a.menu-link[href="/como-usar.html"]');
+    if (howLink) {
+      const key = howLink.getAttribute("data-i18n");
+      const translated = key && window.MyPlanI18n ? window.MyPlanI18n.t(key, null, "") : "";
+      const raw = (translated && translated !== key) ? translated : (howLink.dataset.origLabel || howLink.textContent.trim());
+      if (!howLink.dataset.origLabel && raw) howLink.dataset.origLabel = raw;
+      if (isPro) {
+        howLink.classList.add("menu-icon-row");
+        howLink.innerHTML = `${icons.icon("book", 15)}<span>${esc(stripLeadingEmoji(raw))}</span>`;
+      } else {
+        howLink.classList.remove("menu-icon-row");
+        howLink.textContent = raw;
+      }
+    }
+    // Google Drive no Pro: usa ícone cloud outline em vez do SVG colorido
+    const drvBtn = $("#btnMenuSyncDrive");
+    if (drvBtn) {
+      const span = drvBtn.querySelector("span");
+      const origSvg = drvBtn.querySelector("svg");
+      if (isPro && origSvg) {
+        if (!drvBtn.dataset.origSvg) drvBtn.dataset.origSvg = origSvg.outerHTML;
+        origSvg.outerHTML = icons.icon("cloud", 15);
+      } else if (!isPro && drvBtn.dataset.origSvg && origSvg) {
+        origSvg.outerHTML = drvBtn.dataset.origSvg;
+      }
+      if (span && window.MyPlanI18n) {
+        const key = span.getAttribute("data-i18n");
+        if (key) span.textContent = window.MyPlanI18n.t(key, null, span.textContent);
+      }
+    }
+  }
+}
+
 /* ---------- SIDEBAR TABS (ÍCONES + TOOLTIPS FLUTUANTES) & CONTEXT BAR ---------- */
 function enhanceSidebarTabs(forceRefresh = false) {
   const i18n = window.MyPlanI18n;
+  const icons = window.MyPlanIcons;
   document.querySelectorAll("#tabs .tab, #tabsPro .tab").forEach(btn => {
     if (btn.dataset.sbEnhanced && !forceRefresh) return;
     const badge = btn.querySelector(".sw-tab-badge");
     const i18nKey = btn.dataset.i18nTab;
+    const proView = btn.dataset.proView || "";
     let rawText = "";
     if (i18nKey && i18n) {
       const translated = i18n.t(i18nKey, null, "");
@@ -1812,9 +2110,16 @@ function enhanceSidebarTabs(forceRefresh = false) {
       btn.appendChild(lblSpan);
       if (badge) btn.appendChild(badge);
     }
-    icoSpan.textContent = ico;
+    if (proView && icons && PRO_TAB_ICON_MAP[proView]) {
+      icoSpan.innerHTML = icons.icon(PRO_TAB_ICON_MAP[proView], 16);
+      icoSpan.classList.add("is-svg-ico");
+    } else {
+      icoSpan.textContent = ico;
+      icoSpan.classList.remove("is-svg-ico");
+    }
     lblSpan.textContent = lbl;
   });
+  applyProMinimalIcons();
 }
 
 function initSidebarTooltips() {
@@ -1883,47 +2188,216 @@ function initContextBarAndLayoutControls() {
     }
   });
 
-  // Troca rápida de projeto na Barra de Contexto (Breadcrumb)
+  // Breadcrumb Interativo: 3 segmentos clicáveis (Modo > Calendário/Projeto > Menu Atual)
+  const modeBtn = $("#ctxModeBtn");
+  const modeMenu = $("#ctxModeMenu");
   const projBtn = $("#ctxProjectBtn");
   const projMenu = $("#ctxProjectMenu");
+  const tabBtn = $("#ctxTabBtn");
+  const tabMenu = $("#ctxTabMenu");
+
+  const pairs = [
+    { btn: modeBtn, menu: modeMenu },
+    { btn: projBtn, menu: projMenu },
+    { btn: tabBtn, menu: tabMenu }
+  ].filter(p => p.btn && p.menu);
+
+  const closeAllCrumbMenus = (exceptMenu = null) => {
+    pairs.forEach(({ btn, menu }) => {
+      if (menu === exceptMenu) return;
+      menu.hidden = true;
+      btn.setAttribute("aria-expanded", "false");
+    });
+  };
+
+  const wireMenuKeyboard = (menu, btn) => {
+    menu.onkeydown = e => {
+      const items = [...menu.querySelectorAll('button[role="menuitem"]:not(:disabled)')];
+      if (!items.length) return;
+      const idx = items.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        items[(idx + 1) % items.length].focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        items[(idx - 1 + items.length) % items.length].focus();
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        items[0].focus();
+      } else if (e.key === "End") {
+        e.preventDefault();
+        items[items.length - 1].focus();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closeAllCrumbMenus();
+        btn.focus();
+      }
+    };
+  };
+
+  const clampMenuToViewport = (menu) => {
+    menu.style.left = "0";
+    menu.style.right = "auto";
+    requestAnimationFrame(() => {
+      const r = menu.getBoundingClientRect();
+      if (r.right > window.innerWidth - 10) {
+        menu.style.left = "auto";
+        menu.style.right = "0";
+      }
+    });
+  };
+
+  const tr = (k, fb) => (window.MyPlanI18n ? window.MyPlanI18n.t(k, null, fb) : fb);
+  const icons = window.MyPlanIcons;
+
+  // 1. Segmento Modo (Profissional <-> Pessoal)
+  if (modeBtn && modeMenu && !modeBtn.dataset.boundCtx) {
+    modeBtn.dataset.boundCtx = "1";
+    wireMenuKeyboard(modeMenu, modeBtn);
+    modeBtn.onclick = e => {
+      e.stopPropagation();
+      const wasOpen = !modeMenu.hidden;
+      closeAllCrumbMenus();
+      if (wasOpen) return;
+      const isPro = appMode === "professional";
+      const modes = [
+        { id: "professional", label: tr("nav.modePro", "Profissional"), ico: "briefcase" },
+        { id: "personal", label: tr("nav.modePersonal", "Pessoal"), ico: "user" }
+      ];
+      modeMenu.innerHTML = modes.map(m => {
+        const isCur = (m.id === "professional") === isPro;
+        const icoHtml = icons ? `<span class="ctx-menu-ico" aria-hidden="true">${icons.icon(m.ico, 14)}</span>` : "";
+        return `<button type="button" class="${isCur ? "is-current" : ""}" data-ctx-mode="${m.id}" role="menuitem">
+          <span class="ctx-menu-item-main">${icoHtml}<span>${esc(m.label)}</span></span>
+          ${isCur ? '<span class="ctx-menu-check" aria-hidden="true">✓</span>' : ""}
+        </button>`;
+      }).join("");
+      modeMenu.querySelectorAll("[data-ctx-mode]").forEach(btn => {
+        btn.onclick = () => {
+          const targetMode = btn.dataset.ctxMode;
+          closeAllCrumbMenus();
+          if (targetMode !== appMode) {
+            $("#btnModeSwitch")?.click();
+          }
+        };
+      });
+      modeMenu.hidden = false;
+      modeBtn.setAttribute("aria-expanded", "true");
+      clampMenuToViewport(modeMenu);
+      requestAnimationFrame(() => modeMenu.querySelector(".is-current, button")?.focus());
+    };
+  }
+
+  // 2. Segmento Calendário / Planejamento
   if (projBtn && projMenu && !projBtn.dataset.boundCtx) {
     projBtn.dataset.boundCtx = "1";
-    const closeProjMenu = () => {
-      projMenu.hidden = true;
-      projBtn.setAttribute("aria-expanded", "false");
-    };
+    wireMenuKeyboard(projMenu, projBtn);
     projBtn.onclick = e => {
       e.stopPropagation();
-      if (!projMenu.hidden) { closeProjMenu(); return; }
+      const wasOpen = !projMenu.hidden;
+      closeAllCrumbMenus();
+      if (wasOpen) return;
       const modeTrips = getAllModeTripsList(appMode);
+      const emptyTxt = tr("nav.breadcrumb.noPlans", "Nenhum planejamento neste modo.");
+      const newTxt = tr("nav.breadcrumb.newPlan", "Novo planejamento");
+      const unnamedTxt = tr("common.unnamed", "Sem nome");
+      const plusIco = icons ? `<span class="ctx-menu-ico" aria-hidden="true">${icons.icon("plus", 14)}</span>` : "➕ ";
       if (!modeTrips.length) {
-        projMenu.innerHTML = `<div class="muted small" style="padding:8px 10px">Nenhum planejamento neste modo.</div>`;
+        projMenu.innerHTML = `<div class="muted small" style="padding:8px 10px">${esc(emptyTxt)}</div>
+          <hr class="ctx-menu-sep">
+          <button type="button" data-ctx-new-trip role="menuitem"><span class="ctx-menu-item-main">${plusIco}<span>${esc(newTxt)}</span></span></button>`;
       } else {
         projMenu.innerHTML = modeTrips.map(t => {
           const isCur = activeTrip && t.id === activeTrip.id;
           return `<button type="button" class="${isCur ? "is-current" : ""}" data-ctx-trip="${esc(t.id)}" role="menuitem">
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.name || t.data?.title || "Sem nome")}</span>
-            ${isCur ? '<span aria-hidden="true">✓</span>' : ""}
+            <span class="ctx-menu-item-main"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.name || t.data?.title || unnamedTxt)}</span></span>
+            ${isCur ? '<span class="ctx-menu-check" aria-hidden="true">✓</span>' : ""}
           </button>`;
-        }).join("") + `<hr style="border:0;border-top:1px solid var(--border);margin:4px 0"><button type="button" data-ctx-new-trip role="menuitem">➕ Novo planejamento</button>`;
+        }).join("") + `<hr class="ctx-menu-sep"><button type="button" data-ctx-new-trip role="menuitem"><span class="ctx-menu-item-main">${plusIco}<span>${esc(newTxt)}</span></span></button>`;
         projMenu.querySelectorAll("[data-ctx-trip]").forEach(btn => {
           btn.onclick = async () => {
             const tid = btn.dataset.ctxTrip;
-            closeProjMenu();
+            closeAllCrumbMenus();
             if (tid && (!activeTrip || activeTrip.id !== tid)) {
               selectedTripIds = [tid];
               await refreshTripsAndLoad(tid);
             }
           };
         });
-        const newBtn = projMenu.querySelector("[data-ctx-new-trip]");
-        if (newBtn) newBtn.onclick = () => { closeProjMenu(); $("#btnNewTrip")?.click(); };
       }
+      const newBtn = projMenu.querySelector("[data-ctx-new-trip]");
+      if (newBtn) newBtn.onclick = () => { closeAllCrumbMenus(); $("#btnNewTrip")?.click(); };
       projMenu.hidden = false;
       projBtn.setAttribute("aria-expanded", "true");
+      clampMenuToViewport(projMenu);
+      requestAnimationFrame(() => projMenu.querySelector(".is-current, button")?.focus());
     };
+  }
+
+  // 3. Segmento Menu Atual (ex: Quadro -> lista todos os menus ativos do modo atual)
+  if (tabBtn && tabMenu && !tabBtn.dataset.boundCtx) {
+    tabBtn.dataset.boundCtx = "1";
+    wireMenuKeyboard(tabMenu, tabBtn);
+    tabBtn.onclick = e => {
+      e.stopPropagation();
+      const wasOpen = !tabMenu.hidden;
+      closeAllCrumbMenus();
+      if (wasOpen) return;
+      const isPro = appMode === "professional";
+      const navSelector = isPro ? "#tabsPro .tab" : "#tabs .tab";
+      const tabButtons = [...document.querySelectorAll(navSelector)].filter(el => !el.hidden);
+      const settingsViewId = isPro ? "pro-params" : "params";
+      const itemsHtml = tabButtons.map(tb => {
+        const vid = isPro ? tb.dataset.proView : tb.dataset.view;
+        const isCur = vid === currentActiveViewId;
+        const lbl = tb.querySelector(".tab-lbl")?.textContent?.trim() || tb.dataset.sbTip || tb.textContent.trim();
+        let icoHtml = "";
+        if (isPro && icons && PRO_TAB_ICON_MAP[vid]) {
+          icoHtml = `<span class="ctx-menu-ico" aria-hidden="true">${icons.icon(PRO_TAB_ICON_MAP[vid], 14)}</span>`;
+        } else {
+          const emo = tb.querySelector(".tab-ico")?.textContent?.trim() || "";
+          if (emo) icoHtml = `<span class="ctx-menu-ico" aria-hidden="true">${esc(emo)}</span>`;
+        }
+        return `<button type="button" class="${isCur ? "is-current" : ""}" data-ctx-view="${esc(vid)}" role="menuitem">
+          <span class="ctx-menu-item-main">${icoHtml}<span>${esc(lbl)}</span></span>
+          ${isCur ? '<span class="ctx-menu-check" aria-hidden="true">✓</span>' : ""}
+        </button>`;
+      }).join("");
+      const settingsIco = icons ? `<span class="ctx-menu-ico" aria-hidden="true">${icons.icon("settings", 14)}</span>` : "⚙️";
+      const settingsLbl = tr("nav.tabNames.params", "Configurações");
+      const isSettingsCur = currentActiveViewId === settingsViewId;
+      tabMenu.innerHTML = itemsHtml + `<hr class="ctx-menu-sep">
+        <button type="button" class="${isSettingsCur ? "is-current" : ""}" data-ctx-view="${esc(settingsViewId)}" role="menuitem">
+          <span class="ctx-menu-item-main">${settingsIco}<span>${esc(settingsLbl)}</span></span>
+          ${isSettingsCur ? '<span class="ctx-menu-check" aria-hidden="true">✓</span>' : ""}
+        </button>`;
+      tabMenu.querySelectorAll("[data-ctx-view]").forEach(btn => {
+        btn.onclick = () => {
+          const vid = btn.dataset.ctxView;
+          closeAllCrumbMenus();
+          if (!vid) return;
+          if (vid === "pro-params" || vid === "params") {
+            $("#btnMenuParams")?.click();
+          } else {
+            const targetTab = document.querySelector(isPro ? `#tabsPro .tab[data-pro-view="${vid}"]` : `#tabs .tab[data-view="${vid}"]`);
+            if (targetTab) targetTab.click();
+          }
+        };
+      });
+      tabMenu.hidden = false;
+      tabBtn.setAttribute("aria-expanded", "true");
+      clampMenuToViewport(tabMenu);
+      requestAnimationFrame(() => tabMenu.querySelector(".is-current, button")?.focus());
+    };
+  }
+
+  if (!document.body.dataset.boundCrumbGlobal) {
+    document.body.dataset.boundCrumbGlobal = "1";
     document.addEventListener("click", e => {
-      if (!projMenu.hidden && !projMenu.contains(e.target) && !projBtn.contains(e.target)) closeProjMenu();
+      if (!e.target.closest(".ctx-crumb-wrap")) closeAllCrumbMenus();
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") closeAllCrumbMenus();
     });
   }
 }
@@ -2313,6 +2787,7 @@ function applyTheme(theme) {
   if (icon) icon.textContent = t === "dark" ? "☀️" : "🌙";
   if (authBtn) authBtn.textContent = t === "dark" ? "☀️" : "🌙";
   applyCurrentAppearance();
+  applyProMinimalIcons();
   if ($("#view-params")?.classList.contains("active")) renderAppearancePanel($("#personalAppearanceHost"), "personal");
   if ($("#view-pro-params")?.classList.contains("active")) renderAppearancePanel($("#proAppearanceHost"), "professional");
 }
@@ -3811,7 +4286,7 @@ function buildGanttScale(rows, zoomPx, isMobile, opts = {}) {
         sundayISO,
         week: wi.week,
         isoYear: wi.isoYear,
-        weekLabel: colW < 48 ? String(wi.week) : `Sem ${wi.week}`,
+        weekLabel: colW < 48 ? String(wi.week) : `${window.MyPlanI18n?.t?.("gantt.weekAbbr", null, "Sem") || "Sem"} ${wi.week}`,
         key: wi.key,
         wOdd,
         mOdd,
@@ -3924,7 +4399,8 @@ function buildGanttScale(rows, zoomPx, isMobile, opts = {}) {
   });
   weekSpans.forEach(ws => {
     const widthPx = ws.span * DW;
-    ws.weekLabel = widthPx < 48 ? String(ws.week) : `Sem ${ws.week}`;
+    const wkAbbr = window.MyPlanI18n?.t?.("gantt.weekAbbr", null, "Sem") || "Sem";
+    ws.weekLabel = widthPx < 48 ? String(ws.week) : `${wkAbbr} ${ws.week}`;
   });
 
   return {
@@ -4180,11 +4656,13 @@ function renderGantt(allSorted) {
 
   if (scale.isWeekOnly) {
     scale.weekSpans.forEach(ws => {
-      h += `<div class="g-week-head ${ws.wOdd ? "w-odd" : "w-even"} ${ws.isCurrentWeek ? "today" : ""}" style="grid-column:${ws.col};grid-row:2" data-date="${ws.mondayISO}" data-end-date="${ws.sundayISO}" title="Semana ${ws.week} (${fmtShortBR(ws.mondayISO)}–${fmtShortBR(ws.sundayISO)})">${ws.weekLabel}</div>`;
+      const wkTip = window.MyPlanI18n?.t?.("gantt.weekRange", { week: ws.week, start: fmtShortBR(ws.mondayISO), end: fmtShortBR(ws.sundayISO) }, `Semana ${ws.week} (${fmtShortBR(ws.mondayISO)}–${fmtShortBR(ws.sundayISO)})`) || `Semana ${ws.week}`;
+      h += `<div class="g-week-head ${ws.wOdd ? "w-odd" : "w-even"} ${ws.isCurrentWeek ? "today" : ""}" style="grid-column:${ws.col};grid-row:2" data-date="${ws.mondayISO}" data-end-date="${ws.sundayISO}" title="${esc(wkTip)}">${ws.weekLabel}</div>`;
     });
   } else {
     scale.weekSpans.forEach(ws => {
-      h += `<div class="g-week-head ${ws.wOdd ? "w-odd" : "w-even"} ${ws.isCurrentWeek ? "today" : ""}" style="grid-column:${ws.startCol} / span ${ws.span};grid-row:2" title="Semana ${ws.week} de ${ws.isoYear}">${ws.weekLabel}</div>`;
+      const wkTip = window.MyPlanI18n?.t?.("gantt.weekOfYear", { week: ws.week, year: ws.isoYear }, `Semana ${ws.week} de ${ws.isoYear}`) || `Semana ${ws.week}`;
+      h += `<div class="g-week-head ${ws.wOdd ? "w-odd" : "w-even"} ${ws.isCurrentWeek ? "today" : ""}" style="grid-column:${ws.startCol} / span ${ws.span};grid-row:2" title="${esc(wkTip)}">${ws.weekLabel}</div>`;
     });
     const numStep = DW <= 24 ? 2 : 1;
     scale.dates.forEach((d, i) => {
@@ -8240,16 +8718,27 @@ async function enterApp() {
   );
 }
 
+let lastSyncInfo = { status: "local_only" };
 function updateSyncBadge(info) {
+  if (info && typeof info === "object") lastSyncInfo = info;
+  const cur = lastSyncInfo;
   const pill = $("#syncBadge"), txt = $("#syncText"), menuSync = $("#menuSyncStatus");
   if (!pill) return;
-  pill.setAttribute("data-status", info.status);
-  const map = { checking: "Conectando...", synced: "Sincronizado na nuvem", syncing: "Salvando...", offline: "Sem rede", local_only: "Local", unauth: "Desconectado" };
-  const labelTxt = map[info.status] || "Local";
+  pill.setAttribute("data-status", cur.status);
+  const tr = (k, fb) => (window.MyPlanI18n ? window.MyPlanI18n.t(k, null, fb) : fb);
+  const map = {
+    checking: tr("common.syncChecking", "Conectando..."),
+    synced: tr("common.syncSynced", "Sincronizado na nuvem"),
+    syncing: tr("common.syncSaving", "Salvando..."),
+    offline: tr("common.syncOffline", "Sem rede"),
+    local_only: tr("common.syncLocal", "Local"),
+    unauth: tr("common.syncUnauth", "Desconectado")
+  };
+  const labelTxt = map[cur.status] || tr("common.syncLocal", "Local");
   if (txt) txt.textContent = labelTxt;
   pill.title = `Status: ${labelTxt}`;
   if (menuSync) {
-    const dot = info.status === "synced" ? "🟢" : (info.status === "syncing" ? "🔵" : "🟡");
+    const dot = cur.status === "synced" ? "🟢" : (cur.status === "syncing" ? "🔵" : "🟡");
     menuSync.textContent = `${dot} ${labelTxt}`;
   }
 }
@@ -8379,10 +8868,17 @@ async function boot() {
         $("#ganttViewPopLabel").textContent = i18n.t(gKey, null, $("#ganttViewPopLabel").textContent);
       }
       updateContextBar();
-      if ($("#view-params")?.classList.contains("active")) renderRegionSettingsPanel($("#personalRegionHost"), "personal");
-      if ($("#view-pro-params")?.classList.contains("active")) renderRegionSettingsPanel($("#proRegionHost"), "professional");
+      updateSyncBadge();
+      if ($("#view-params")?.classList.contains("active")) {
+        renderRegionSettingsPanel($("#personalRegionHost"), "personal");
+        renderAppearancePanel($("#personalAppearanceHost"), "personal");
+      }
+      if ($("#view-pro-params")?.classList.contains("active")) {
+        renderRegionSettingsPanel($("#proRegionHost"), "professional");
+        renderAppearancePanel($("#proAppearanceHost"), "professional");
+      }
       if (reason !== "init" && !$("#appShell")?.hidden) {
-        if (isPro) window.MyPlanPro?.renderProAll?.();
+        if (isPro) window.MyPlanPro?.renderAll?.();
         else render();
       }
     });

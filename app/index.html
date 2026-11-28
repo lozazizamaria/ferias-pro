@@ -11,12 +11,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="My Plan">
-<link rel="manifest" href="/manifest.webmanifest?v=70">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=70">
-<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=70">
+<link rel="manifest" href="/manifest.webmanifest?v=72">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=72">
+<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=72">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=70">
+<link rel="stylesheet" href="styles.css?v=72">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 </head>
 <body>
@@ -28,7 +28,7 @@
     <div class="auth-top">
       <div class="brand">
         <span class="logo" aria-hidden="true">
-          <img src="icons/icon.svg?v=70" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
+          <img src="icons/icon.svg?v=72" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
         </span>
         <h1 id="authBrandName">My Plan</h1>
       </div>
@@ -86,26 +86,26 @@
     </div>
 
     <div id="forgotBox" class="auth-subpanel" hidden>
-      <h2 class="auth-sub-title">🔒 Esqueci minha senha</h2>
-      <p class="muted small" style="margin:0">Informe seu e-mail cadastrado. Enviaremos um link válido por 30 minutos para você redefinir sua senha.</p>
+      <h2 class="auth-sub-title" data-i18n="auth.forgotTitle">Esqueci minha senha</h2>
+      <p class="muted small" style="margin:0" data-i18n="auth.forgotDesc">Informe seu e-mail cadastrado. Enviaremos um link válido por 30 minutos para você redefinir sua senha.</p>
       <form id="forgotForm" class="auth-form">
-        <label>E-mail da conta
+        <label><span data-i18n="auth.accountEmail">E-mail da conta</span>
           <input type="email" id="forgotEmail" required placeholder="seu@email.com" autocomplete="email">
         </label>
         <div id="forgotFeedback" class="auth-error" hidden></div>
-        <button type="submit" class="btn primary auth-submit" id="btnSendForgot">📩 Enviar link de redefinição</button>
+        <button type="submit" class="btn primary auth-submit" id="btnSendForgot" data-i18n="auth.sendResetLink">Enviar link de redefinição</button>
       </form>
-      <button type="button" class="link-btn" id="btnBackToLogin">← Voltar para entrar</button>
+      <button type="button" class="link-btn" id="btnBackToLogin" data-i18n="auth.backToLogin">← Voltar para entrar</button>
     </div>
 
     <div id="resetBox" class="auth-subpanel" hidden>
-      <h2 class="auth-sub-title">🔐 Criar nova senha</h2>
+      <h2 class="auth-sub-title" data-i18n="auth.resetTitle">Criar nova senha</h2>
       <p id="resetEmailHint" class="muted small" style="margin:0"></p>
       <form id="resetForm" class="auth-form">
         <div class="auth-field">
-          <label for="resetNewPassword">Nova senha forte</label>
+          <label for="resetNewPassword" data-i18n="auth.newStrongPw">Nova senha forte</label>
           <div class="password-wrap">
-            <input type="password" id="resetNewPassword" required minlength="8" placeholder="Mínimo 8 caracteres (Aa1!)" autocomplete="new-password">
+            <input type="password" id="resetNewPassword" required minlength="8" placeholder="Mínimo 8 caracteres (Aa1!)" data-i18n-placeholder="auth.newPwPlaceholder" autocomplete="new-password">
             <button type="button" class="pw-toggle" data-pw-target="resetNewPassword" aria-label="Mostrar senha" aria-pressed="false" title="Mostrar ou ocultar senha">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
@@ -113,18 +113,18 @@
           <div id="resetPwChecklist" class="pw-rules"></div>
         </div>
         <div class="auth-field">
-          <label for="resetConfirmPassword">Confirmar nova senha</label>
+          <label for="resetConfirmPassword" data-i18n="auth.confirmNewPw">Confirmar nova senha</label>
           <div class="password-wrap">
-            <input type="password" id="resetConfirmPassword" required minlength="8" placeholder="Digite a nova senha novamente" autocomplete="new-password">
+            <input type="password" id="resetConfirmPassword" required minlength="8" placeholder="Digite a nova senha novamente" data-i18n-placeholder="auth.confirmPwPlaceholder" autocomplete="new-password">
             <button type="button" class="pw-toggle" data-pw-target="resetConfirmPassword" aria-label="Mostrar confirmação de senha" aria-pressed="false" title="Mostrar ou ocultar senha">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
           </div>
         </div>
         <div id="resetFeedback" class="auth-error" hidden></div>
-        <button type="submit" class="btn primary auth-submit" id="btnResetSubmit">🔒 Salvar nova senha e entrar</button>
+        <button type="submit" class="btn primary auth-submit" id="btnResetSubmit" data-i18n="auth.saveNewPwLogin">Salvar nova senha e entrar</button>
       </form>
-      <button type="button" class="link-btn" id="btnResetBackLogin">← Voltar para entrar</button>
+      <button type="button" class="link-btn" id="btnResetBackLogin" data-i18n="auth.backToLogin">← Voltar para entrar</button>
     </div>
   </div>
 </section>
@@ -136,7 +136,7 @@
       <div class="brand-group">
         <div class="brand">
           <span class="logo" id="appBrandLogoWrap" aria-hidden="true">
-            <img src="icons/icon.svg?v=70" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
+            <img src="icons/icon.svg?v=72" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
           </span>
           <h1 id="appBrand"><span id="appBrandName">My Plan</span> <span class="brand-mode-tag" id="brandModeTag" data-i18n="nav.modePersonal">Pessoal</span></h1>
           <button type="button" class="btn ghost icon-only sb-collapse-btn" id="btnSidebarCollapse" title="Recolher/expandir barra lateral" aria-label="Recolher ou expandir barra lateral" aria-expanded="true">
@@ -153,7 +153,7 @@
       </div>
 
       <div class="global-search-wrap" id="globalCardSearchWrap">
-        <span class="global-search-ico" aria-hidden="true">🔎</span>
+        <span class="global-search-ico" aria-hidden="true" data-pro-ico="search">🔎</span>
         <input type="search" id="globalCardSearchInput" placeholder="Buscar cartão... (Ctrl+K)" data-i18n-placeholder="nav.searchCardPlaceholder" autocomplete="off" aria-label="Buscar cartão em todo o sistema">
         <button type="button" class="cmdk-kbd-hint" id="btnCmdkHint" title="Abrir Command Palette (Ctrl+K)" aria-label="Abrir paleta de comandos (Ctrl+K)">Ctrl K</button>
         <button type="button" class="global-search-close" id="btnMobileSearchClose" aria-label="Fechar busca" title="Fechar busca">✕</button>
@@ -161,29 +161,29 @@
       </div>
 
       <button type="button" class="sb-cmdk-btn" id="btnSidebarCmdk" data-sb-tip="Buscar ou comandos (Ctrl+K)" title="Buscar ou executar comando (Ctrl+K)" aria-label="Buscar ou executar comando (Ctrl+K)">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <span class="sb-cmdk-label" data-i18n="common.search">Buscar...</span>
         <kbd class="sb-cmdk-kbd">Ctrl K</kbd>
       </button>
 
       <div class="actions">
         <button type="button" class="btn ghost icon-only nav-pos-quick-btn" id="btnQuickNavPos" data-sb-tip="Posição do menu" title="Alternar posição do menu (Lateral Esquerda / Direita / Superior)" aria-label="Alternar posição do menu">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg>
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg>
         </button>
         <button type="button" class="btn ghost small btn-learn-more mode-switch-btn" id="btnModeSwitch" data-sb-tip="Alternar modo Pessoal / Profissional" title="Alternar entre Modo Pessoal e Modo Profissional">
           <span class="mode-switch-full" data-i18n="nav.switchToPro">Mudar para Profissional</span>
           <span class="mode-switch-short" data-i18n="nav.proShort">Pro</span>
         </button>
         <button class="btn ghost icon-only mobile-search-trigger" id="btnMobileSearchToggle" type="button" title="Buscar cartão" aria-label="Buscar cartão" aria-expanded="false" aria-controls="globalCardSearchWrap">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         </button>
         <button type="button" class="btn ghost small i18n-lang-trigger top-lang-btn" id="btnTopLang" data-i18n-lang-btn data-sb-tip="Idioma / Language" title="Alterar Idioma / Change Language" aria-label="Language">
-          <span aria-hidden="true">🌐</span>
+          <span aria-hidden="true" data-pro-ico="globe">🌐</span>
           <span class="lang-code-pill" data-lang-code>EN</span>
         </button>
-        <button class="btn ghost small invite-pill" id="btnPendingInvites" type="button" hidden>📩 <span id="inviteCount">0</span></button>
-        <a class="btn ghost small btn-learn-more" id="btnTopLearnMore" href="/como-usar.html" data-sb-tip="Saiba mais" title="Conheça todas as funções e saiba como usar o aplicativo">📖 <span class="hide-sm" data-i18n="nav.learnMore">Saiba mais</span></a>
-        <button class="btn ai-pill small" id="btnAiPlan" type="button" data-sb-tip="Planejar com IA" title="Planejar com IA (Áudio, Imagens e Texto)">✨ <span class="hide-sm" data-i18n="nav.ai">IA</span></button>
+        <button class="btn ghost small invite-pill" id="btnPendingInvites" type="button" hidden><span aria-hidden="true" data-pro-ico="message">📩</span> <span id="inviteCount">0</span></button>
+        <a class="btn ghost small btn-learn-more" id="btnTopLearnMore" href="/como-usar.html" data-sb-tip="Saiba mais" title="Conheça todas as funções e saiba como usar o aplicativo"><span aria-hidden="true" data-pro-ico="book">📖</span> <span class="hide-sm" data-i18n="nav.learnMore">Saiba mais</span></a>
+        <button class="btn ai-pill small" id="btnAiPlan" type="button" data-sb-tip="Planejar com IA" title="Planejar com IA (Áudio, Imagens e Texto)"><span aria-hidden="true" data-pro-ico="sparkles">✨</span> <span class="hide-sm" data-i18n="nav.ai">IA</span></button>
         <button class="btn ghost sync-pill sync-dot-only" id="syncBadge" type="button" data-sb-tip="Status da sincronização" title="Sincronizado com a nuvem" aria-label="Status da sincronização">
           <span class="sync-dot" aria-hidden="true"></span>
           <span class="sync-text" id="syncText" hidden data-i18n="common.synced">Sincronizado</span>
@@ -270,17 +270,17 @@
 
     <div class="sb-footer" id="sidebarFooter">
       <button type="button" class="sb-foot-btn i18n-lang-trigger" id="btnSidebarLang" data-i18n-lang-btn data-sb-tip="Idioma / Language" title="Alterar Idioma / Change Language">
-        <span class="sb-foot-ico" aria-hidden="true">🌐</span>
+        <span class="sb-foot-ico" aria-hidden="true" data-pro-ico="globe">🌐</span>
         <span class="sb-foot-lbl" data-lang-native>English</span>
         <span class="sb-foot-pill" data-lang-code>EN</span>
       </button>
       <button type="button" class="sb-foot-btn" id="btnSidebarAutoCollapse" data-sb-tip="Auto-recolher em Gantt / Mapa" title="Recolher barra lateral automaticamente ao abrir Gantt, Calendário Anual ou Mapa" aria-pressed="false">
-        <span class="sb-foot-ico" aria-hidden="true">⚡</span>
+        <span class="sb-foot-ico" aria-hidden="true" data-pro-ico="zap">⚡</span>
         <span class="sb-foot-lbl" data-i18n="nav.autoCollapse">Auto-recolher</span>
         <span class="sb-foot-pill" id="sbAutoCollapseState">OFF</span>
       </button>
       <button type="button" class="sb-foot-btn" id="btnSidebarPosCycle" data-sb-tip="Alternar posição do menu" title="Alternar entre Lateral Esquerda, Lateral Direita e Barra Superior">
-        <span class="sb-foot-ico" aria-hidden="true">⇄</span>
+        <span class="sb-foot-ico" aria-hidden="true" data-pro-ico="panelLeft">⇄</span>
         <span class="sb-foot-lbl" id="sbPosCycleLabel" data-i18n="nav.posLeft">Lateral Esq.</span>
       </button>
     </div>
@@ -288,32 +288,44 @@
 
   <!-- ÁREA PRINCIPAL (flex-1 min-w-0 overflow-y-auto) -->
   <div class="app-main-wrap" id="appMainWrap">
-    <!-- BARRA DE CONTEXTO / BREADCRUMB SUTIL -->
-    <div class="context-bar" id="appContextBar" aria-label="Contexto de navegação">
+    <!-- BARRA DE CONTEXTO / BREADCRUMB INTERATIVO -->
+    <nav class="context-bar" id="appContextBar" aria-label="Breadcrumb">
       <div class="ctx-left">
-        <span class="ctx-mode-pill" id="ctxModePill">Pessoal</span>
+        <div class="ctx-crumb-wrap ctx-mode-wrap">
+          <button type="button" class="ctx-mode-pill ctx-crumb-btn" id="ctxModeBtn" aria-haspopup="menu" aria-expanded="false" data-i18n-title="nav.breadcrumb.switchMode" title="Alternar modo">
+            <span id="ctxModePill">Pessoal</span>
+            <span class="ctx-caret" aria-hidden="true">▾</span>
+          </button>
+          <div class="ctx-project-menu ctx-crumb-menu" id="ctxModeMenu" hidden role="menu"></div>
+        </div>
         <span class="ctx-sep" aria-hidden="true">›</span>
-        <div class="ctx-project-wrap">
-          <button type="button" class="ctx-project-btn" id="ctxProjectBtn" aria-haspopup="menu" aria-expanded="false" title="Trocar de projeto/planejamento em 1 clique">
+        <div class="ctx-project-wrap ctx-crumb-wrap">
+          <button type="button" class="ctx-project-btn ctx-crumb-btn" id="ctxProjectBtn" aria-haspopup="menu" aria-expanded="false" data-i18n-title="nav.breadcrumb.switchProject" title="Trocar de projeto/planejamento em 1 clique">
             <span id="ctxProjectName">Carregando...</span>
             <span class="ctx-caret" aria-hidden="true">▾</span>
           </button>
-          <div class="ctx-project-menu" id="ctxProjectMenu" hidden role="menu"></div>
+          <div class="ctx-project-menu ctx-crumb-menu" id="ctxProjectMenu" hidden role="menu"></div>
         </div>
         <span class="ctx-sep" aria-hidden="true">›</span>
-        <span class="ctx-tab-name" id="ctxTabName">Cronograma</span>
+        <div class="ctx-tab-wrap ctx-crumb-wrap">
+          <button type="button" class="ctx-tab-btn ctx-crumb-btn" id="ctxTabBtn" aria-haspopup="menu" aria-expanded="false" data-i18n-title="nav.breadcrumb.switchView" title="Navegar para outro menu">
+            <span class="ctx-tab-name" id="ctxTabName">Cronograma</span>
+            <span class="ctx-caret" aria-hidden="true">▾</span>
+          </button>
+          <div class="ctx-project-menu ctx-crumb-menu" id="ctxTabMenu" hidden role="menu"></div>
+        </div>
       </div>
       <div class="ctx-right">
         <button type="button" class="ctx-cmdk-trigger" id="ctxBtnCmdk" title="Abrir Command Palette (Ctrl+K ou /)">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <span class="ctx-cmdk-text" data-i18n="nav.searchOrCmd">Buscar ou comando...</span>
           <kbd>Ctrl K</kbd>
         </button>
         <button type="button" class="ctx-icon-btn" id="ctxBtnNavPos" title="Alternar posição do menu (Esquerda / Direita / Topo)" aria-label="Alternar posição do menu">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg>
         </button>
       </div>
-    </div>
+    </nav>
 
     <!-- PAINEL UNIFICADO E MODULAR DE FILTROS DO MODO PESSOAL (POPOVER DESKTOP / BOTTOM-SHEET MOBILE) -->
   <div class="puf-backdrop" id="pufBackdrop" hidden aria-hidden="true"></div>
@@ -326,7 +338,7 @@
         <span class="gantt-pop-count" id="pufHeaderCount" hidden></span>
       </div>
       <div class="puf-head-actions">
-        <button type="button" class="btn ghost small" id="btnPufHeadClear" hidden title="Limpar todos os filtros">✕ Limpar</button>
+        <button type="button" class="btn ghost small" id="btnPufHeadClear" hidden title="Limpar todos os filtros" data-i18n="common.clearFilters">Limpar</button>
         <button type="button" class="icon-btn" id="btnPufClose" aria-label="Fechar filtros">✕</button>
       </div>
     </div>
@@ -340,7 +352,7 @@
         <label class="puf-field">
           <span>Concluídos / Pendentes</span>
           <select id="pf-doneStatus" aria-label="Filtrar concluídos ou pendentes">
-            <option value="">Todos</option>
+            <option value="" data-i18n="common.all">Todos</option>
             <option value="pending">⏳ Pendentes</option>
             <option value="done">✅ Concluídos</option>
           </select>
@@ -371,11 +383,11 @@
         </label>
         <label class="puf-field">
           <span>Lista / Status</span>
-          <select id="pf-list"><option value="">Todas as listas</option></select>
+          <select id="pf-list"><option value="" data-i18n="pro.docsAllLists">Todas as listas</option></select>
         </label>
         <label class="puf-field">
           <span>Tipo de Cartão / Atividade</span>
-          <select id="pf-type"><option value="">Todos os tipos</option></select>
+          <select id="pf-type"><option value="" data-i18n="pro.docsAllTypes">Todos os tipos</option></select>
         </label>
         <label class="puf-field">
           <span>Pessoas / Participantes</span>
@@ -394,7 +406,7 @@
           <label class="puf-field" data-puf-views="gantt,personal-map,dashboard,table">
             <span>Meio de Locomoção</span>
             <select id="pf-transport">
-              <option value="">Todos</option>
+              <option value="" data-i18n="common.all">Todos</option>
               <option value="Voo">✈️ Avião / Voo</option>
               <option value="Viagem">🚗 Carro</option>
               <option value="Ônibus">🚌 Ônibus</option>
@@ -569,7 +581,7 @@
         </div>
         <div class="pboard-bar-right">
           <button type="button" class="btn ghost small" id="btnPboardAddCol">➕ Nova Lista</button>
-          <button type="button" class="btn primary small" id="btnPboardAddCard">➕ Novo Cartão</button>
+          <button type="button" class="btn primary small" id="btnPboardAddCard">+ <span data-i18n="common.newCard">Novo Cartão</span></button>
         </div>
       </div>
       <div id="personalBoardCols" class="pro-board pboard-cols"></div>
@@ -586,7 +598,7 @@
                 <span class="hide-xs" data-i18n="common.filters">Filtros</span>
                 <span class="gantt-pop-count" id="ganttFilterCount" data-puf-count hidden></span>
               </button>
-              <button type="button" class="btn ghost small puf-quick-clear" id="btnGanttClearFilters" data-puf-quick-clear hidden title="Limpar filtros ativos">✕ Limpar</button>
+              <button type="button" class="btn ghost small puf-quick-clear" id="btnGanttClearFilters" data-puf-quick-clear hidden title="Limpar filtros ativos" data-i18n="common.clearFilters">Limpar</button>
             </div>
 
             <div class="gantt-pop-host">
@@ -1163,7 +1175,7 @@
                 <span data-i18n="common.filters">Filtros</span>
                 <span class="gantt-pop-count" id="chkFilterCount" data-puf-count hidden></span>
               </button>
-              <button type="button" class="btn ghost small puf-quick-clear" id="btnChkClearFilters" data-puf-quick-clear hidden title="Limpar filtros ativos">✕ Limpar</button>
+              <button type="button" class="btn ghost small puf-quick-clear" id="btnChkClearFilters" data-puf-quick-clear hidden title="Limpar filtros ativos" data-i18n="common.clearFilters">Limpar</button>
             </div>
             <select id="chkSortSelect" data-chk-sort class="chk-sort-select" aria-label="Ordenar checklist">
               <option value="manual">↕️ Prioridade (Manual)</option>
@@ -1197,98 +1209,98 @@
             <div class="gantt-pop-panel" id="proBoardFilterPopPanel" hidden>
               <div class="gantt-pop-head">
                 <strong>Filtros do Quadro</strong>
-                <button type="button" class="btn ghost small" id="btnProBoardClearFilters" hidden>✕ Limpar</button>
+                <button type="button" class="btn ghost small" id="btnProBoardClearFilters" hidden data-i18n="common.clearFilters">Limpar</button>
               </div>
               <div class="gantt-pop-grid">
                 <div class="gantt-pop-field span2">
-                  <span class="gantt-pop-lbl">Buscar (Título, Notas, Local)</span>
-                  <input type="search" id="proBoardSearch" placeholder="🔎 Buscar cartão, cliente, local ou nota...">
+                  <span class="gantt-pop-lbl" data-i18n="filters.searchLabel">Buscar (Título, Notas, Local)</span>
+                  <input type="search" id="proBoardSearch" placeholder="Buscar cartão, cliente, local ou nota..." data-i18n-placeholder="filters.searchPlaceholder">
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Lista</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.list">Lista</span>
                   <div id="proBoardColFilter" class="msel-host msel-compact" aria-label="Filtrar listas no quadro"></div>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Tipo</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.type">Tipo</span>
                   <div id="proBoardTypeFilter" class="msel-host msel-compact" aria-label="Filtrar tipos no quadro"></div>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Etiqueta</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.label">Etiqueta</span>
                   <div id="proBoardLabelFilter" class="msel-host msel-compact" aria-label="Filtrar etiquetas no quadro"></div>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Tags</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.tags">Tags</span>
                   <div id="proBoardTagFilter" class="msel-host msel-compact" aria-label="Filtrar tags no quadro"></div>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Prioridade</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.priority">Prioridade</span>
                   <select id="proBoardPrioFilter" aria-label="Filtrar prioridade no quadro">
-                    <option value="">Todas prioridades</option>
-                    <option value="Crítica">Crítica</option>
-                    <option value="Alta">Alta</option>
-                    <option value="Média">Média</option>
-                    <option value="Baixa">Baixa</option>
+                    <option value="" data-i18n="filters.allPriorities">Todas prioridades</option>
+                    <option value="Crítica" data-i18n="filters.prioCritical">Crítica</option>
+                    <option value="Alta" data-i18n="filters.prioHigh">Alta</option>
+                    <option value="Média" data-i18n="filters.prioMedium">Média</option>
+                    <option value="Baixa" data-i18n="filters.prioLow">Baixa</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Responsável</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.assignee">Responsável</span>
                   <select id="proBoardAssigneeFilter" aria-label="Filtrar responsável no quadro">
-                    <option value="">Todos</option>
+                    <option value="" data-i18n="common.all">Todos</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Deslocamento / Viagem</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.travel">Deslocamento / Viagem</span>
                   <select id="proBoardTravelFilter" aria-label="Filtrar responsáveis que viajam no quadro">
-                    <option value="">Todos</option>
-                    <option value="travels">✈️ Com responsável que viaja</option>
-                    <option value="local">🏢 Sem viagem</option>
+                    <option value="" data-i18n="common.all">Todos</option>
+                    <option value="travels" data-i18n="filters.withTraveler">Com responsável que viaja</option>
+                    <option value="local" data-i18n="filters.noTravel">Sem viagem</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Cliente / Conta</span>
-                  <input type="search" id="proBoardClientFilter" placeholder="Filtrar cliente...">
+                  <span class="gantt-pop-lbl" data-i18n="filters.clientAccount">Cliente / Conta</span>
+                  <input type="search" id="proBoardClientFilter" placeholder="Filtrar cliente..." data-i18n-placeholder="filters.filterClient">
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Local</span>
-                  <input type="search" id="proBoardLocationFilter" placeholder="Filtrar local...">
+                  <span class="gantt-pop-lbl" data-i18n="filters.location">Local</span>
+                  <input type="search" id="proBoardLocationFilter" placeholder="Filtrar local..." data-i18n-placeholder="filters.filterLocation">
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Progresso / Conclusão</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.progressDone">Progresso / Conclusão</span>
                   <select id="proBoardDoneFilter" aria-label="Filtrar conclusão no quadro">
-                    <option value="">Todos</option>
-                    <option value="pending">Pendentes (&lt; 100%)</option>
-                    <option value="done">Concluídos (100%)</option>
-                    <option value="nodate">Sem data / Sem prazo</option>
+                    <option value="" data-i18n="common.all">Todos</option>
+                    <option value="pending" data-i18n="filters.pending">Pendentes (&lt; 100%)</option>
+                    <option value="done" data-i18n="filters.done">Concluídos (100%)</option>
+                    <option value="nodate" data-i18n="filters.noDateNoDue">Sem data / Sem prazo</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Movimento Fin.</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.finDir">Movimento Fin.</span>
                   <select id="proBoardFinDirFilter" aria-label="Filtrar movimento financeiro no quadro">
-                    <option value="">Todos</option>
-                    <option value="income">💵 Recebimento (+)</option>
-                    <option value="expense">💳 Despesa (−)</option>
-                    <option value="none">Sem lançamento</option>
+                    <option value="" data-i18n="common.all">Todos</option>
+                    <option value="income" data-i18n="filters.income">Recebimento (+)</option>
+                    <option value="expense" data-i18n="filters.expense">Despesa (−)</option>
+                    <option value="none" data-i18n="filters.noEntry">Sem lançamento</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Status Financeiro</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.finStatus">Status Financeiro</span>
                   <select id="proBoardFinStatusFilter" aria-label="Filtrar status financeiro no quadro">
-                    <option value="">Todos</option>
-                    <option value="Previsto">⏳ Previsto</option>
-                    <option value="Liquidado">✅ Liquidado</option>
+                    <option value="" data-i18n="common.all">Todos</option>
+                    <option value="Previsto" data-i18n="filters.planned">Previsto</option>
+                    <option value="Liquidado" data-i18n="filters.settled">Liquidado</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">De</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.from">De</span>
                   <input type="date" id="proBoardDateFrom" aria-label="Data inicial no quadro">
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Até</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.to">Até</span>
                   <input type="date" id="proBoardDateTo" aria-label="Data final no quadro">
                 </div>
                 <label class="gantt-pop-check-row span2">
                   <input type="checkbox" id="proBoardTripsOnlyFilter">
-                  <span>✈️ Mostrar apenas viagens (Data de Ida e Regresso)</span>
+                  <span data-i18n="filters.onlyTripsCheck">Mostrar apenas viagens (Data de Ida e Regresso)</span>
                 </label>
               </div>
             </div>
@@ -1299,9 +1311,9 @@
             <button type="button" class="btn ghost small icon-compact" id="btnProBoardZoomIn" title="Zoom In (aumentar listas)">+</button>
           </div>
           <div class="gantt-toolbar-right">
-            <span class="pill gantt-shared-pill" id="proBoardRoleBadge" hidden>Compartilhado</span>
-            <button type="button" class="btn ghost small" id="btnProBoardAddCol">➕ Nova Lista</button>
-            <button type="button" class="btn primary small" id="btnProBoardAdd">➕ Novo Cartão</button>
+            <span class="pill gantt-shared-pill" id="proBoardRoleBadge" hidden data-i18n="common.shared">Compartilhado</span>
+            <button type="button" class="btn ghost small" id="btnProBoardAddCol">+ <span data-i18n="common.newList">Nova Lista</span></button>
+            <button type="button" class="btn primary small" id="btnProBoardAdd">+ <span data-i18n="common.newCard">Novo Cartão</span></button>
           </div>
         </div>
       </div>
@@ -1323,99 +1335,99 @@
               </button>
               <div class="gantt-pop-panel" id="proGanttFilterPopPanel" hidden>
                 <div class="gantt-pop-head">
-                  <strong>Filtros</strong>
-                  <button type="button" class="btn ghost small" id="btnProGanttClearFilters" hidden>✕ Limpar</button>
+                  <strong data-i18n="common.filters">Filtros</strong>
+                  <button type="button" class="btn ghost small" id="btnProGanttClearFilters" hidden data-i18n="common.clearFilters">Limpar</button>
                 </div>
                 <div class="gantt-pop-grid">
                   <div class="gantt-pop-field span2">
-                    <span class="gantt-pop-lbl">Buscar (Título, Notas, Local)</span>
-                    <input type="search" id="proGanttSearch" placeholder="🔎 Buscar cartão, cliente, local ou nota...">
+                    <span class="gantt-pop-lbl" data-i18n="filters.searchLabel">Buscar (Título, Notas, Local)</span>
+                    <input type="search" id="proGanttSearch" placeholder="Buscar cartão, cliente, local ou nota..." data-i18n-placeholder="filters.searchPlaceholder">
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Lista</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.list">Lista</span>
                     <div id="proGanttColFilter" class="msel-host msel-compact" aria-label="Filtrar listas no Gantt profissional"></div>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Tipo</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.type">Tipo</span>
                     <div id="proGanttTypeFilter" class="msel-host msel-compact" aria-label="Filtrar tipos no Gantt profissional"></div>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Etiqueta</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.label">Etiqueta</span>
                     <div id="proGanttLabelFilter" class="msel-host msel-compact" aria-label="Filtrar etiquetas no Gantt profissional"></div>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Tags</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.tags">Tags</span>
                     <div id="proGanttTagFilter" class="msel-host msel-compact" aria-label="Filtrar tags no Gantt profissional"></div>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Prioridade</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.priority">Prioridade</span>
                     <select id="proGanttPrioFilter" aria-label="Filtrar prioridade no Gantt profissional">
-                      <option value="">Todas prioridades</option>
-                      <option value="Crítica">Crítica</option>
-                      <option value="Alta">Alta</option>
-                      <option value="Média">Média</option>
-                      <option value="Baixa">Baixa</option>
+                      <option value="" data-i18n="filters.allPriorities">Todas prioridades</option>
+                      <option value="Crítica" data-i18n="filters.prioCritical">Crítica</option>
+                      <option value="Alta" data-i18n="filters.prioHigh">Alta</option>
+                      <option value="Média" data-i18n="filters.prioMedium">Média</option>
+                      <option value="Baixa" data-i18n="filters.prioLow">Baixa</option>
                     </select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Responsável</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.assignee">Responsável</span>
                     <select id="proGanttAssigneeFilter" aria-label="Filtrar responsável no Gantt profissional">
-                      <option value="">Todos</option>
+                      <option value="" data-i18n="common.all">Todos</option>
                     </select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Deslocamento / Viagem</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.travel">Deslocamento / Viagem</span>
                     <select id="proGanttTravelFilter" aria-label="Filtrar responsáveis que viajam no Gantt">
-                      <option value="">Todos</option>
-                      <option value="travels">✈️ Com responsável que viaja</option>
-                      <option value="local">🏢 Sem viagem</option>
+                      <option value="" data-i18n="common.all">Todos</option>
+                      <option value="travels" data-i18n="filters.withTraveler">Com responsável que viaja</option>
+                      <option value="local" data-i18n="filters.noTravel">Sem viagem</option>
                     </select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Cliente / Conta</span>
-                    <input type="search" id="proGanttClientFilter" placeholder="Filtrar cliente...">
+                    <span class="gantt-pop-lbl" data-i18n="filters.clientAccount">Cliente / Conta</span>
+                    <input type="search" id="proGanttClientFilter" placeholder="Filtrar cliente..." data-i18n-placeholder="filters.filterClient">
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Local</span>
-                    <input type="search" id="proGanttLocationFilter" placeholder="Filtrar local...">
+                    <span class="gantt-pop-lbl" data-i18n="filters.location">Local</span>
+                    <input type="search" id="proGanttLocationFilter" placeholder="Filtrar local..." data-i18n-placeholder="filters.filterLocation">
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Progresso / Conclusão</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.progressDone">Progresso / Conclusão</span>
                     <select id="proGanttDoneFilter" aria-label="Filtrar conclusão no Gantt profissional">
-                      <option value="">Todos</option>
-                      <option value="pending">Pendentes (&lt; 100%)</option>
-                      <option value="done">Concluídos (100%)</option>
-                      <option value="nodate">Sem data / Sem prazo</option>
+                      <option value="" data-i18n="common.all">Todos</option>
+                      <option value="pending" data-i18n="filters.pending">Pendentes (&lt; 100%)</option>
+                      <option value="done" data-i18n="filters.done">Concluídos (100%)</option>
+                      <option value="nodate" data-i18n="filters.noDateNoDue">Sem data / Sem prazo</option>
                     </select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Movimento Fin.</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.finDir">Movimento Fin.</span>
                     <select id="proGanttFinDirFilter" aria-label="Filtrar movimento financeiro no Gantt profissional">
-                      <option value="">Todos</option>
-                      <option value="income">💵 Recebimento (+)</option>
-                      <option value="expense">💳 Despesa (−)</option>
-                      <option value="none">Sem lançamento</option>
+                      <option value="" data-i18n="common.all">Todos</option>
+                      <option value="income" data-i18n="filters.income">Recebimento (+)</option>
+                      <option value="expense" data-i18n="filters.expense">Despesa (−)</option>
+                      <option value="none" data-i18n="filters.noEntry">Sem lançamento</option>
                     </select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Status Financeiro</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.finStatus">Status Financeiro</span>
                     <select id="proGanttFinStatusFilter" aria-label="Filtrar status financeiro no Gantt profissional">
-                      <option value="">Todos</option>
-                      <option value="Previsto">⏳ Previsto</option>
-                      <option value="Liquidado">✅ Liquidado</option>
+                      <option value="" data-i18n="common.all">Todos</option>
+                      <option value="Previsto" data-i18n="filters.planned">Previsto</option>
+                      <option value="Liquidado" data-i18n="filters.settled">Liquidado</option>
                     </select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">De</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.from">De</span>
                     <input type="date" id="proGanttDateFrom" aria-label="Data inicial no Gantt profissional">
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Até</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.to">Até</span>
                     <input type="date" id="proGanttDateTo" aria-label="Data final no Gantt profissional">
                   </div>
                   <label class="gantt-pop-check-row span2">
                     <input type="checkbox" id="proGanttTripsOnlyFilter">
-                    <span>✈️ Mostrar apenas viagens (Data de Ida e Regresso)</span>
+                    <span data-i18n="filters.onlyTripsCheck">Mostrar apenas viagens (Data de Ida e Regresso)</span>
                   </label>
                 </div>
               </div>
@@ -1430,27 +1442,27 @@
               </button>
               <div class="gantt-pop-panel gantt-view-pop" id="proGanttViewPopPanel" hidden>
                 <div class="gantt-pop-section">
-                  <span class="gantt-pop-lbl">Visualização</span>
+                  <span class="gantt-pop-lbl" data-i18n="gantt.viewMode">Visualização</span>
                   <div class="seg" id="proGanttModeSeg" role="group" aria-label="Modo de visualização">
-                    <button type="button" class="active" data-pgmode="gantt">Gantt</button>
-                    <button type="button" data-pgmode="timeline">Linha do Tempo</button>
-                    <button type="button" data-pgmode="annual">Calendário Anual</button>
+                    <button type="button" class="active" data-pgmode="gantt" data-i18n="gantt.gantt">Gantt</button>
+                    <button type="button" data-pgmode="timeline" data-i18n="gantt.timeline">Linha do Tempo</button>
+                    <button type="button" data-pgmode="annual" data-i18n="gantt.annual">Calendário Anual</button>
                   </div>
                 </div>
                 <div class="gantt-pop-section">
-                  <span class="gantt-pop-lbl">Agrupamento</span>
+                  <span class="gantt-pop-lbl" data-i18n="gantt.grouping">Agrupamento</span>
                   <div class="seg" id="proGanttGroupSeg" role="group" aria-label="Agrupamento no Gantt">
-                    <button type="button" class="active" data-pgroup="none" title="Ordem cronológica">Crono</button>
-                    <button type="button" data-pgroup="column" title="Agrupar por Lista Trello">Por Lista</button>
-                    <button type="button" data-pgroup="type" title="Dividir por Tipo de Cartão">Tipo de Cartão</button>
+                    <button type="button" class="active" data-pgroup="none" data-i18n="gantt.groupChrono" title="Ordem cronológica">Crono</button>
+                    <button type="button" data-pgroup="column" data-i18n="gantt.groupByList" title="Agrupar por Lista">Por Lista</button>
+                    <button type="button" data-pgroup="type" data-i18n="gantt.groupByType" title="Dividir por Tipo de Cartão">Tipo de Cartão</button>
                   </div>
-                  <button type="button" class="btn ghost small" id="btnProGanttResetTypeOrder" hidden style="margin-top:4px;width:100%">↺ Ordem automática por Tipo de Cartão</button>
+                  <button type="button" class="btn ghost small" id="btnProGanttResetTypeOrder" hidden style="margin-top:4px;width:100%" data-i18n="gantt.resetTypeOrder">↺ Ordem automática por Tipo de Cartão</button>
                 </div>
                 <div class="gantt-pop-section">
-                  <span class="gantt-pop-lbl">Calendários &amp; Atalhos</span>
+                  <span class="gantt-pop-lbl" data-i18n="gantt.calendarsShortcuts">Calendários &amp; Atalhos</span>
                   <div class="gantt-pop-actions">
-                    <button type="button" class="btn ghost small unified-toggle-btn" id="btnProGanttUnified" aria-pressed="false" title="Ver calendário Profissional + Pessoal juntos">🔀 Agenda Completa</button>
-                    <button type="button" class="btn ghost small" id="btnProGanttToday" title="Ir para hoje">🎯 Hoje</button>
+                    <button type="button" class="btn ghost small unified-toggle-btn" id="btnProGanttUnified" aria-pressed="false" data-i18n="gantt.fullAgenda" title="Ver calendário Profissional + Pessoal juntos">Agenda Completa</button>
+                    <button type="button" class="btn ghost small" id="btnProGanttToday" data-i18n="gantt.today" title="Ir para hoje">Hoje</button>
                   </div>
                 </div>
               </div>
@@ -1465,16 +1477,16 @@
 
             <button type="button" class="btn ghost small gantt-fit-events-btn" id="btnProGanttFitEvents" aria-pressed="false" title="Ajustar janela de datas apenas ao período com eventos cadastrados">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4"/><path d="M20 9V5a1 1 0 0 0-1-1h-4"/><path d="M4 15v4a1 1 0 0 0 1 1h4"/><path d="M20 15v4a1 1 0 0 1-1 1h-4"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-              <span class="gantt-fit-lbl">Ajustar aos eventos</span>
+              <span class="gantt-fit-lbl" data-i18n="gantt.fitEvents">Ajustar aos eventos</span>
             </button>
 
             <div class="gantt-toolbar-right">
-              <span class="pill gantt-shared-pill" id="proTripRoleBadge" hidden>Compartilhado</span>
-              <button type="button" class="btn ghost small gantt-print-btn" id="btnProPrintGantt" title="Imprimir / PDF">🖨️<span class="gantt-pdf-lbl"> PDF</span></button>
+              <span class="pill gantt-shared-pill" id="proTripRoleBadge" hidden data-i18n="common.shared">Compartilhado</span>
+              <button type="button" class="btn ghost small gantt-print-btn" id="btnProPrintGantt" data-i18n-title="common.print" title="Imprimir / PDF"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span class="gantt-pdf-lbl"> PDF</span></button>
               <button type="button" class="btn ghost small gantt-fs-btn" id="btnProGanttFullscreen" title="Ampliar Gantt em tela inteira" aria-pressed="false">⛶</button>
               <button type="button" class="btn primary small btn-add-event-gantt" id="btnProAddCardGantt" title="Adicionar novo cartão profissional">
                 <svg class="plus-ico" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
-                <span class="hide-sm">Cartão</span>
+                <span class="hide-sm" data-i18n="nav.addCard">Cartão</span>
               </button>
             </div>
           </div>
@@ -1500,99 +1512,99 @@
             </button>
             <div class="gantt-pop-panel" id="proMapFilterPopPanel" hidden>
               <div class="gantt-pop-head">
-                <strong>Filtros do Mapa</strong>
-                <button type="button" class="btn ghost small" id="btnProMapClearFilters" hidden>✕ Limpar</button>
+                <strong data-i18n="map.filtersTitle">Filtros do Mapa</strong>
+                <button type="button" class="btn ghost small" id="btnProMapClearFilters" hidden data-i18n="common.clearFilters">Limpar</button>
               </div>
               <div class="gantt-pop-grid">
                 <div class="gantt-pop-field span2">
-                  <span class="gantt-pop-lbl">Buscar (Título, Notas, Local)</span>
-                  <input type="search" id="proMapSearch" placeholder="🔎 Buscar cartão, cliente, local ou nota...">
+                  <span class="gantt-pop-lbl" data-i18n="filters.searchLabel">Buscar (Título, Notas, Local)</span>
+                  <input type="search" id="proMapSearch" placeholder="Buscar cartão, cliente, local ou nota..." data-i18n-placeholder="filters.searchPlaceholder">
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Lista</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.list">Lista</span>
                   <div id="proMapColFilter" class="msel-host msel-compact" aria-label="Filtrar listas no mapa"></div>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Tipo</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.type">Tipo</span>
                   <div id="proMapTypeFilter" class="msel-host msel-compact" aria-label="Filtrar tipos no mapa"></div>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Etiqueta</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.label">Etiqueta</span>
                   <div id="proMapLabelFilter" class="msel-host msel-compact" aria-label="Filtrar etiquetas no mapa"></div>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Tags</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.tags">Tags</span>
                   <div id="proMapTagFilter" class="msel-host msel-compact" aria-label="Filtrar tags no mapa"></div>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Prioridade</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.priority">Prioridade</span>
                   <select id="proMapPrioFilter" aria-label="Filtrar prioridade no mapa">
-                    <option value="">Todas prioridades</option>
-                    <option value="Crítica">Crítica</option>
-                    <option value="Alta">Alta</option>
-                    <option value="Média">Média</option>
-                    <option value="Baixa">Baixa</option>
+                    <option value="" data-i18n="filters.allPriorities">Todas prioridades</option>
+                    <option value="Crítica" data-i18n="filters.prioCritical">Crítica</option>
+                    <option value="Alta" data-i18n="filters.prioHigh">Alta</option>
+                    <option value="Média" data-i18n="filters.prioMedium">Média</option>
+                    <option value="Baixa" data-i18n="filters.prioLow">Baixa</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Responsável</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.assignee">Responsável</span>
                   <select id="proMapAssigneeFilter" aria-label="Filtrar responsável no mapa">
-                    <option value="">Todos</option>
+                    <option value="" data-i18n="common.all">Todos</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Deslocamento / Viagem</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.travel">Deslocamento / Viagem</span>
                   <select id="proMapTravelFilter" aria-label="Filtrar responsáveis que viajam no mapa">
-                    <option value="">Todos</option>
-                    <option value="travels">✈️ Com responsável que viaja</option>
-                    <option value="local">🏢 Sem viagem</option>
+                    <option value="" data-i18n="common.all">Todos</option>
+                    <option value="travels" data-i18n="filters.withTraveler">Com responsável que viaja</option>
+                    <option value="local" data-i18n="filters.noTravel">Sem viagem</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Cliente / Conta</span>
-                  <input type="search" id="proMapClientFilter" placeholder="Filtrar cliente...">
+                  <span class="gantt-pop-lbl" data-i18n="filters.clientAccount">Cliente / Conta</span>
+                  <input type="search" id="proMapClientFilter" placeholder="Filtrar cliente..." data-i18n-placeholder="filters.filterClient">
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Local</span>
-                  <input type="search" id="proMapLocationFilter" placeholder="Filtrar local...">
+                  <span class="gantt-pop-lbl" data-i18n="filters.location">Local</span>
+                  <input type="search" id="proMapLocationFilter" placeholder="Filtrar local..." data-i18n-placeholder="filters.filterLocation">
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Progresso / Conclusão</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.progressDone">Progresso / Conclusão</span>
                   <select id="proMapDoneFilter" aria-label="Filtrar conclusão no mapa">
-                    <option value="">Todos</option>
-                    <option value="pending">Pendentes (&lt; 100%)</option>
-                    <option value="done">Concluídos (100%)</option>
-                    <option value="nodate">Sem data / Sem prazo</option>
+                    <option value="" data-i18n="common.all">Todos</option>
+                    <option value="pending" data-i18n="filters.pending">Pendentes (&lt; 100%)</option>
+                    <option value="done" data-i18n="filters.done">Concluídos (100%)</option>
+                    <option value="nodate" data-i18n="filters.noDateNoDue">Sem data / Sem prazo</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Movimento Fin.</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.finDir">Movimento Fin.</span>
                   <select id="proMapFinDirFilter" aria-label="Filtrar movimento financeiro no mapa">
-                    <option value="">Todos</option>
-                    <option value="income">💵 Recebimento (+)</option>
-                    <option value="expense">💳 Despesa (−)</option>
-                    <option value="none">Sem lançamento</option>
+                    <option value="" data-i18n="common.all">Todos</option>
+                    <option value="income" data-i18n="filters.income">Recebimento (+)</option>
+                    <option value="expense" data-i18n="filters.expense">Despesa (−)</option>
+                    <option value="none" data-i18n="filters.noEntry">Sem lançamento</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Status Financeiro</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.finStatus">Status Financeiro</span>
                   <select id="proMapFinStatusFilter" aria-label="Filtrar status financeiro no mapa">
-                    <option value="">Todos</option>
-                    <option value="Previsto">⏳ Previsto</option>
-                    <option value="Liquidado">✅ Liquidado</option>
+                    <option value="" data-i18n="common.all">Todos</option>
+                    <option value="Previsto" data-i18n="filters.planned">Previsto</option>
+                    <option value="Liquidado" data-i18n="filters.settled">Liquidado</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">De</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.from">De</span>
                   <input type="date" id="proMapDateFrom" aria-label="Data inicial no mapa">
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Até</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.to">Até</span>
                   <input type="date" id="proMapDateTo" aria-label="Data final no mapa">
                 </div>
                 <label class="gantt-pop-check-row span2">
                   <input type="checkbox" id="proMapTripsOnlyFilter">
-                  <span>✈️ Mostrar apenas viagens (Data de Ida e Regresso)</span>
+                  <span data-i18n="filters.onlyTripsCheck">Mostrar apenas viagens (Data de Ida e Regresso)</span>
                 </label>
               </div>
             </div>
@@ -1600,17 +1612,17 @@
 
           <div class="pro-map-quick-filters">
             <select id="proMapQuickAssignee" class="pro-map-quick-sel" aria-label="Ver viagens por pessoa no mapa">
-              <option value="">👤 Todas as pessoas</option>
+              <option value="" data-i18n="map.allPeople">Todas as pessoas</option>
             </select>
             <select id="proMapQuickTravel" class="pro-map-quick-sel" aria-label="Filtrar apenas quem viaja">
-              <option value="">📍 Todos os locais com cartão</option>
-              <option value="travels">✈️ Apenas onde há pessoa viajando</option>
+              <option value="" data-i18n="map.allLocationsWithCard">Todos os locais com cartão</option>
+              <option value="travels" data-i18n="map.onlyTravels">Apenas onde há pessoa viajando</option>
             </select>
           </div>
 
           <div class="gantt-toolbar-right pro-map-hdr-right">
-            <span class="pill pro-map-count-pill" id="proMapCountBadge">Exibindo 0 cartões em 0 locais</span>
-            <button type="button" class="btn primary small pro-map-add-btn" id="btnProMapAddCard">➕ Novo Cartão</button>
+            <span class="pill pro-map-count-pill" id="proMapCountBadge" data-i18n="map.showingCount">Exibindo 0 cartões em 0 locais</span>
+            <button type="button" class="btn primary small pro-map-add-btn" id="btnProMapAddCard">+ <span data-i18n="common.newCard">Novo Cartão</span></button>
           </div>
         </div>
       </div>
@@ -1619,8 +1631,7 @@
         <div class="pro-map-stage">
           <div class="pro-map-float-controls" id="proMapFloatControls" hidden>
             <button type="button" class="pro-map-explode-btn" id="btnProMapExplode" aria-pressed="false" title="Expandir e mostrar todas as missões separadas no mapa de uma só vez">
-              <span class="pro-map-explode-ico" aria-hidden="true">💥</span>
-              <span class="pro-map-explode-lbl">Explodir mapa</span>
+              <span class="pro-map-explode-lbl" data-i18n="map.explodeMap">Explodir mapa</span>
               <span class="pro-map-explode-badge" id="proMapExplodeBadge" hidden></span>
             </button>
           </div>
@@ -1640,40 +1651,40 @@
         <div class="pro-map-charts-grid">
           <div class="card pro-map-chart-card">
             <div class="card-head">
-              <h2>📍 Número de Viagens por Localidade</h2>
-              <span class="muted small">Toque ou passe o mouse</span>
+              <h2 data-i18n="map.tripsByLoc">Número de Viagens por Localidade</h2>
+              <span class="muted small" data-i18n="map.hoverHint">Toque ou passe o mouse</span>
             </div>
             <div id="proMapChartTripsByLoc" class="pro-map-chart-body"></div>
           </div>
 
           <div class="card pro-map-chart-card">
             <div class="card-head">
-              <h2>🗓️ Total de Dias por Localidade</h2>
-              <span class="muted small">Concentração de permanência</span>
+              <h2 data-i18n="map.daysByLoc">Total de Dias por Localidade</h2>
+              <span class="muted small" data-i18n="map.stayConcentration">Concentração de permanência</span>
             </div>
             <div id="proMapChartDaysByLoc" class="pro-map-chart-body"></div>
           </div>
 
           <div class="card pro-map-chart-card">
             <div class="card-head">
-              <h2>👤 Número de Viagens por Responsável</h2>
-              <span class="muted small">Quantidade por pessoa</span>
+              <h2 data-i18n="map.tripsByPerson">Número de Viagens por Responsável</h2>
+              <span class="muted small" data-i18n="map.qtyByPerson">Quantidade por pessoa</span>
             </div>
             <div id="proMapChartTripsByPerson" class="pro-map-chart-body"></div>
           </div>
 
           <div class="card pro-map-chart-card">
             <div class="card-head">
-              <h2>⏱️ Total de Dias por Responsável</h2>
-              <span class="muted small">Carga acumulada de dias</span>
+              <h2 data-i18n="map.daysByPerson">Total de Dias por Responsável</h2>
+              <span class="muted small" data-i18n="map.accumulatedDays">Carga acumulada de dias</span>
             </div>
             <div id="proMapChartDaysByPerson" class="pro-map-chart-body"></div>
           </div>
 
           <div class="card pro-map-chart-card pro-map-chart-span2">
             <div class="card-head">
-              <h2>📈 Distribuição Temporal (Mensal)</h2>
-              <span class="muted small">Volume de viagens e dias ao longo dos meses</span>
+              <h2 data-i18n="map.monthlyDist">Distribuição Temporal (Mensal)</h2>
+              <span class="muted small" data-i18n="map.monthlyVolumeSub">Volume de viagens e dias ao longo dos meses</span>
             </div>
             <div id="proMapChartMonthly" class="pro-map-chart-body"></div>
           </div>
@@ -1683,8 +1694,8 @@
         <div class="card pro-map-table-card">
           <div class="card-head">
             <div>
-              <h2>📋 Viagens &amp; Eventos no Mapa</h2>
-              <span class="muted small">Clique em qualquer item para centralizar o mapa e abrir o resumo do cartão</span>
+              <h2 data-i18n="map.tableTitle">Viagens &amp; Eventos no Mapa</h2>
+              <span class="muted small" data-i18n="map.clickToCenter">Clique em qualquer item para centralizar o mapa e abrir o resumo do cartão</span>
             </div>
             <span class="pill" id="proMapTableCountBadge">0 itens</span>
           </div>
@@ -1709,98 +1720,98 @@
             <div class="gantt-pop-panel" id="proTravelsFilterPopPanel" hidden>
               <div class="gantt-pop-head">
                 <strong>Filtros de Deslocamentos</strong>
-                <button type="button" class="btn ghost small" id="btnProTravelsClearFilters" hidden>✕ Limpar</button>
+                <button type="button" class="btn ghost small" id="btnProTravelsClearFilters" hidden data-i18n="common.clearFilters">Limpar</button>
               </div>
               <div class="gantt-pop-grid">
                 <div class="gantt-pop-field span2">
-                  <span class="gantt-pop-lbl">Buscar (Título, Notas, Local)</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.searchLabel">Buscar (Título, Notas, Local)</span>
                   <input type="search" id="proTravelsSearch" placeholder="🔎 Buscar missão, cliente, local ou nota...">
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Lista</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.list">Lista</span>
                   <div id="proTravelsColFilter" class="msel-host msel-compact" aria-label="Filtrar listas em deslocamentos"></div>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Tipo</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.type">Tipo</span>
                   <div id="proTravelsTypeFilter" class="msel-host msel-compact" aria-label="Filtrar tipos em deslocamentos"></div>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Etiqueta</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.label">Etiqueta</span>
                   <div id="proTravelsLabelFilter" class="msel-host msel-compact" aria-label="Filtrar etiquetas em deslocamentos"></div>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Tags</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.tags">Tags</span>
                   <div id="proTravelsTagFilter" class="msel-host msel-compact" aria-label="Filtrar tags em deslocamentos"></div>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Prioridade</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.priority">Prioridade</span>
                   <select id="proTravelsPrioFilter" aria-label="Filtrar prioridade em deslocamentos">
-                    <option value="">Todas prioridades</option>
-                    <option value="Crítica">Crítica</option>
-                    <option value="Alta">Alta</option>
-                    <option value="Média">Média</option>
-                    <option value="Baixa">Baixa</option>
+                    <option value="" data-i18n="filters.allPriorities">Todas prioridades</option>
+                    <option value="Crítica" data-i18n="filters.prioCritical">Crítica</option>
+                    <option value="Alta" data-i18n="filters.prioHigh">Alta</option>
+                    <option value="Média" data-i18n="filters.prioMedium">Média</option>
+                    <option value="Baixa" data-i18n="filters.prioLow">Baixa</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Responsável</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.assignee">Responsável</span>
                   <select id="proTravelsAssigneeFilter" aria-label="Filtrar responsável em deslocamentos">
-                    <option value="">Todos</option>
+                    <option value="" data-i18n="common.all">Todos</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Deslocamento / Viagem</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.travel">Deslocamento / Viagem</span>
                   <select id="proTravelsTravelFilter" aria-label="Filtrar viagem em deslocamentos">
-                    <option value="">Todos</option>
-                    <option value="travels">✈️ Com responsável que viaja</option>
-                    <option value="local">🏢 Sem viagem</option>
+                    <option value="" data-i18n="common.all">Todos</option>
+                    <option value="travels" data-i18n="filters.withTraveler">Com responsável que viaja</option>
+                    <option value="local" data-i18n="filters.noTravel">Sem viagem</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Cliente / Conta</span>
-                  <input type="search" id="proTravelsClientFilter" placeholder="Filtrar cliente...">
+                  <span class="gantt-pop-lbl" data-i18n="filters.clientAccount">Cliente / Conta</span>
+                  <input type="search" id="proTravelsClientFilter" placeholder="Filtrar cliente..." data-i18n-placeholder="filters.filterClient">
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Local</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.location">Local</span>
                   <input type="search" id="proTravelsLocationFilter" placeholder="Filtrar cidade ou local...">
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Progresso / Conclusão</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.progressDone">Progresso / Conclusão</span>
                   <select id="proTravelsDoneFilter" aria-label="Filtrar conclusão em deslocamentos">
-                    <option value="">Todos</option>
-                    <option value="pending">Pendentes (&lt; 100%)</option>
-                    <option value="done">Concluídos (100%)</option>
-                    <option value="nodate">Sem data / Sem prazo</option>
+                    <option value="" data-i18n="common.all">Todos</option>
+                    <option value="pending" data-i18n="filters.pending">Pendentes (&lt; 100%)</option>
+                    <option value="done" data-i18n="filters.done">Concluídos (100%)</option>
+                    <option value="nodate" data-i18n="filters.noDateNoDue">Sem data / Sem prazo</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Movimento Fin.</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.finDir">Movimento Fin.</span>
                   <select id="proTravelsFinDirFilter" aria-label="Filtrar movimento financeiro em deslocamentos">
-                    <option value="">Todos</option>
-                    <option value="income">💵 Recebimento (+)</option>
-                    <option value="expense">💳 Despesa (−)</option>
-                    <option value="none">Sem lançamento</option>
+                    <option value="" data-i18n="common.all">Todos</option>
+                    <option value="income" data-i18n="filters.income">Recebimento (+)</option>
+                    <option value="expense" data-i18n="filters.expense">Despesa (−)</option>
+                    <option value="none" data-i18n="filters.noEntry">Sem lançamento</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Status Financeiro</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.finStatus">Status Financeiro</span>
                   <select id="proTravelsFinStatusFilter" aria-label="Filtrar status financeiro em deslocamentos">
-                    <option value="">Todos</option>
-                    <option value="Previsto">⏳ Previsto</option>
-                    <option value="Liquidado">✅ Liquidado</option>
+                    <option value="" data-i18n="common.all">Todos</option>
+                    <option value="Previsto" data-i18n="filters.planned">Previsto</option>
+                    <option value="Liquidado" data-i18n="filters.settled">Liquidado</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">De</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.from">De</span>
                   <input type="date" id="proTravelsDateFrom" aria-label="Data inicial em deslocamentos">
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Até</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.to">Até</span>
                   <input type="date" id="proTravelsDateTo" aria-label="Data final em deslocamentos">
                 </div>
                 <label class="gantt-pop-check-row span2">
                   <input type="checkbox" id="proTravelsTripsOnlyFilter">
-                  <span>✈️ Mostrar apenas viagens (Data de Ida e Regresso)</span>
+                  <span data-i18n="filters.onlyTripsCheck">Mostrar apenas viagens (Data de Ida e Regresso)</span>
                 </label>
               </div>
             </div>
@@ -1812,15 +1823,15 @@
             </select>
             <select id="proTravelsScopeSel" class="pro-map-quick-sel" aria-label="Escopo dos deslocamentos">
               <option value="travels">✈️ Apenas marcados como "Viaja"</option>
-              <option value="with_location">📍 Todos os cartões com Local</option>
-              <option value="all">🗂️ Todos os cartões com responsável</option>
+              <option value="with_location" data-i18n="pro.travelsScopeWithLoc">Todos os cartões com Local</option>
+              <option value="all" data-i18n="pro.travelsScopeAllAsg">Todos os cartões com responsável</option>
             </select>
           </div>
 
           <div class="gantt-toolbar-right pro-travels-hdr-right">
             <span class="pill pro-travels-count-pill" id="proTravelsCountBadge">0 deslocamentos · 0 pessoas</span>
             <button type="button" class="btn ghost small pro-travels-print-btn" id="btnProTravelsPrint" title="Imprimir relatório de deslocamentos em PDF">🖨️ <span class="hide-xs">Relatório</span></button>
-            <button type="button" class="btn primary small pro-travels-add-btn" id="btnProTravelsAddCard">➕ Novo Cartão</button>
+            <button type="button" class="btn primary small pro-travels-add-btn" id="btnProTravelsAddCard">+ <span data-i18n="common.newCard">Novo Cartão</span></button>
           </div>
         </div>
       </div>
@@ -1909,7 +1920,7 @@
         <div class="card-head">
           <div>
             <h2>📋 Relatório Completo de Deslocamentos</h2>
-            <span class="muted small">Todas as viagens por responsável — clique nos títulos para ordenar ou abra o cartão para editar</span>
+            <span class="muted small" data-i18n="pro.travelsAllSub">Todas as viagens por responsável — clique nos títulos para ordenar ou abra o cartão para editar</span>
           </div>
           <span class="pill" id="proTravelsTableCountBadge">0 registros</span>
         </div>
@@ -1933,98 +1944,98 @@
             <div class="gantt-pop-panel" id="proControlFilterPopPanel" hidden>
               <div class="gantt-pop-head">
                 <strong>Filtros de Controle</strong>
-                <button type="button" class="btn ghost small" id="btnProControlClearFilters" hidden>✕ Limpar</button>
+                <button type="button" class="btn ghost small" id="btnProControlClearFilters" hidden data-i18n="common.clearFilters">Limpar</button>
               </div>
               <div class="gantt-pop-grid">
                 <div class="gantt-pop-field span2">
-                  <span class="gantt-pop-lbl">Buscar (Título, Notas, Local)</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.searchLabel">Buscar (Título, Notas, Local)</span>
                   <input type="search" id="proControlSearch" placeholder="🔎 Buscar viagem, cliente, local ou nota...">
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Lista</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.list">Lista</span>
                   <div id="proControlColFilter" class="msel-host msel-compact" aria-label="Filtrar listas no controle"></div>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Tipo</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.type">Tipo</span>
                   <div id="proControlTypeFilter" class="msel-host msel-compact" aria-label="Filtrar tipos no controle"></div>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Etiqueta</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.label">Etiqueta</span>
                   <div id="proControlLabelFilter" class="msel-host msel-compact" aria-label="Filtrar etiquetas no controle"></div>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Tags</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.tags">Tags</span>
                   <div id="proControlTagFilter" class="msel-host msel-compact" aria-label="Filtrar tags no controle"></div>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Prioridade</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.priority">Prioridade</span>
                   <select id="proControlPrioFilter" aria-label="Filtrar prioridade no controle">
-                    <option value="">Todas prioridades</option>
-                    <option value="Crítica">Crítica</option>
-                    <option value="Alta">Alta</option>
-                    <option value="Média">Média</option>
-                    <option value="Baixa">Baixa</option>
+                    <option value="" data-i18n="filters.allPriorities">Todas prioridades</option>
+                    <option value="Crítica" data-i18n="filters.prioCritical">Crítica</option>
+                    <option value="Alta" data-i18n="filters.prioHigh">Alta</option>
+                    <option value="Média" data-i18n="filters.prioMedium">Média</option>
+                    <option value="Baixa" data-i18n="filters.prioLow">Baixa</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Responsável</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.assignee">Responsável</span>
                   <select id="proControlAssigneeFilter" aria-label="Filtrar responsável no controle">
-                    <option value="">Todos</option>
+                    <option value="" data-i18n="common.all">Todos</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Deslocamento / Viagem</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.travel">Deslocamento / Viagem</span>
                   <select id="proControlTravelFilter" aria-label="Filtrar viagem no controle">
-                    <option value="">Todos</option>
-                    <option value="travels">✈️ Com responsável que viaja</option>
-                    <option value="local">🏢 Sem viagem</option>
+                    <option value="" data-i18n="common.all">Todos</option>
+                    <option value="travels" data-i18n="filters.withTraveler">Com responsável que viaja</option>
+                    <option value="local" data-i18n="filters.noTravel">Sem viagem</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Cliente / Conta</span>
-                  <input type="search" id="proControlClientFilter" placeholder="Filtrar cliente...">
+                  <span class="gantt-pop-lbl" data-i18n="filters.clientAccount">Cliente / Conta</span>
+                  <input type="search" id="proControlClientFilter" placeholder="Filtrar cliente..." data-i18n-placeholder="filters.filterClient">
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Local</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.location">Local</span>
                   <input type="search" id="proControlLocationFilter" placeholder="Filtrar cidade ou local...">
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Progresso / Conclusão</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.progressDone">Progresso / Conclusão</span>
                   <select id="proControlDoneFilter" aria-label="Filtrar conclusão no controle">
-                    <option value="">Todos</option>
-                    <option value="pending">Pendentes (&lt; 100%)</option>
-                    <option value="done">Concluídos (100%)</option>
-                    <option value="nodate">Sem data / Sem prazo</option>
+                    <option value="" data-i18n="common.all">Todos</option>
+                    <option value="pending" data-i18n="filters.pending">Pendentes (&lt; 100%)</option>
+                    <option value="done" data-i18n="filters.done">Concluídos (100%)</option>
+                    <option value="nodate" data-i18n="filters.noDateNoDue">Sem data / Sem prazo</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Movimento Fin.</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.finDir">Movimento Fin.</span>
                   <select id="proControlFinDirFilter" aria-label="Filtrar movimento financeiro no controle">
-                    <option value="">Todos</option>
-                    <option value="income">💵 Recebimento (+)</option>
-                    <option value="expense">💳 Despesa (−)</option>
-                    <option value="none">Sem lançamento</option>
+                    <option value="" data-i18n="common.all">Todos</option>
+                    <option value="income" data-i18n="filters.income">Recebimento (+)</option>
+                    <option value="expense" data-i18n="filters.expense">Despesa (−)</option>
+                    <option value="none" data-i18n="filters.noEntry">Sem lançamento</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Status Financeiro</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.finStatus">Status Financeiro</span>
                   <select id="proControlFinStatusFilter" aria-label="Filtrar status financeiro no controle">
-                    <option value="">Todos</option>
-                    <option value="Previsto">⏳ Previsto</option>
-                    <option value="Liquidado">✅ Liquidado</option>
+                    <option value="" data-i18n="common.all">Todos</option>
+                    <option value="Previsto" data-i18n="filters.planned">Previsto</option>
+                    <option value="Liquidado" data-i18n="filters.settled">Liquidado</option>
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">De</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.from">De</span>
                   <input type="date" id="proControlDateFrom" aria-label="Data inicial no controle">
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl">Até</span>
+                  <span class="gantt-pop-lbl" data-i18n="filters.to">Até</span>
                   <input type="date" id="proControlDateTo" aria-label="Data final no controle">
                 </div>
                 <label class="gantt-pop-check-row span2">
                   <input type="checkbox" id="proControlTripsOnlyFilter">
-                  <span>✈️ Mostrar apenas viagens (Data de Ida e Regresso)</span>
+                  <span data-i18n="filters.onlyTripsCheck">Mostrar apenas viagens (Data de Ida e Regresso)</span>
                 </label>
               </div>
             </div>
@@ -2032,7 +2043,7 @@
 
           <div class="pro-control-quick-filters">
             <select id="proControlQuickAssignee" class="pro-map-quick-sel" aria-label="Filtrar pessoa no controle financeiro">
-              <option value="">👤 Todas as pessoas</option>
+              <option value="" data-i18n="map.allPeople">Todas as pessoas</option>
             </select>
             <select id="proControlQuickMode" class="pro-map-quick-sel" aria-label="Filtrar modalidade financeira">
               <option value="">💼 Todas modalidades</option>
@@ -2055,7 +2066,7 @@
           <div class="gantt-toolbar-right pro-control-hdr-right">
             <span class="pill pro-control-count-pill" id="proControlCountBadge">0 viagens · R$ 0,00</span>
             <button type="button" class="btn ghost small pro-control-params-btn" id="btnProControlGoParams" title="Configurar Postos, Soldos e Diárias em Parâmetros">⚙️ <span class="hide-xs">Tabelas</span></button>
-            <button type="button" class="btn primary small pro-control-add-btn" id="btnProControlAddCard">➕ Novo Cartão</button>
+            <button type="button" class="btn primary small pro-control-add-btn" id="btnProControlAddCard">+ <span data-i18n="common.newCard">Novo Cartão</span></button>
           </div>
         </div>
       </div>
@@ -2172,7 +2183,7 @@
         <!-- Barra Principal (sempre visível, altura uniforme 40px) -->
         <div class="pro-docs-toolbar-top">
           <div class="pro-docs-search-wrap">
-            <input type="search" id="proDocsSearch" placeholder="🔎 Buscar por arquivo, cartão, assunto, localizador ou observação..." autocomplete="off">
+            <input type="search" id="proDocsSearch" placeholder="Buscar por arquivo, cartão, assunto, localizador ou observação..." data-i18n-placeholder="pro.docsSearchPlaceholder" autocomplete="off">
           </div>
           <select id="proDocsOriginFilter" class="pro-docs-main-sel" aria-label="Origem do documento">
             <option value="">Origem: Todos</option>
@@ -2195,7 +2206,7 @@
             <span>Mais Filtros</span>
             <span class="gantt-pop-count" id="proDocsFilterCount" hidden></span>
           </button>
-          <button type="button" class="btn ghost pro-docs-main-btn pro-docs-clear-btn" id="btnProDocsClearFilters" hidden>✕ Limpar</button>
+          <button type="button" class="btn ghost pro-docs-main-btn pro-docs-clear-btn" id="btnProDocsClearFilters" hidden data-i18n="common.clearFilters">Limpar</button>
         </div>
 
         <!-- Painel Expansível ("Mais Filtros") em Grid Uniforme 1/2/3/4 Colunas -->
@@ -2229,12 +2240,12 @@
               <input type="date" id="proDocsDateTo" aria-label="Data final">
             </label>
             <label class="pro-docs-field">
-              <span>Lista / Status do Cartão</span>
-              <select id="proDocsColFilter" aria-label="Lista do cartão"><option value="">Todas as listas</option></select>
+              <span data-i18n="pro.docsListLabel">Lista / Status do Cartão</span>
+              <select id="proDocsColFilter" aria-label="Lista do cartão"><option value="" data-i18n="pro.docsAllLists">Todas as listas</option></select>
             </label>
             <label class="pro-docs-field">
-              <span>Tipo de Cartão</span>
-              <select id="proDocsCardTypeFilter" aria-label="Tipo de cartão"><option value="">Todos os tipos</option></select>
+              <span data-i18n="pro.docsCardTypeLabel">Tipo de Cartão</span>
+              <select id="proDocsCardTypeFilter" aria-label="Tipo de cartão"><option value="" data-i18n="pro.docsAllTypes">Todos os tipos</option></select>
             </label>
             <label class="pro-docs-field">
               <span>Prioridade</span>
@@ -2255,11 +2266,11 @@
               <select id="proDocsClientFilter" aria-label="Cliente"><option value="">Todos os clientes</option></select>
             </label>
             <label class="pro-docs-field">
-              <span>Cartão possui Viagem?</span>
+              <span data-i18n="pro.docsHasTravelLabel">Cartão possui Viagem?</span>
               <select id="proDocsHasTravelFilter" aria-label="Cartão possui viagem">
-                <option value="">Todos</option>
+                <option value="" data-i18n="common.all">Todos</option>
                 <option value="yes">✈️ Com viagem</option>
-                <option value="no">🏢 Sem viagem</option>
+                <option value="no" data-i18n="filters.noTravel">Sem viagem</option>
               </select>
             </label>
             <label class="pro-docs-field">
@@ -2282,7 +2293,7 @@
                 <option value="grat_rep">🎖️ Gratificação de Representação</option>
                 <option value="comissionamento">📋 Comissionamento</option>
                 <option value="has_cost">💸 Com custo financeiro</option>
-                <option value="no_cost">✅ Sem custo financeiro</option>
+                <option value="no_cost" data-i18n="pro.docsNoCost">Sem custo financeiro</option>
               </select>
             </label>
           </div>
@@ -2335,98 +2346,98 @@
           <div class="gantt-pop-panel" id="proDashFilterPopPanel" hidden>
             <div class="gantt-pop-head">
               <strong>Filtros do Dashboard</strong>
-              <button type="button" class="btn ghost small" id="btnProDashClearFilters" hidden>✕ Limpar</button>
+              <button type="button" class="btn ghost small" id="btnProDashClearFilters" hidden data-i18n="common.clearFilters">Limpar</button>
             </div>
             <div class="gantt-pop-grid">
               <div class="gantt-pop-field span2">
-                <span class="gantt-pop-lbl">Buscar (Título, Notas, Local)</span>
-                <input type="search" id="proDashSearch" placeholder="🔎 Buscar cartão, cliente, local ou nota...">
+                <span class="gantt-pop-lbl" data-i18n="filters.searchLabel">Buscar (Título, Notas, Local)</span>
+                <input type="search" id="proDashSearch" placeholder="Buscar cartão, cliente, local ou nota..." data-i18n-placeholder="filters.searchPlaceholder">
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Lista</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.list">Lista</span>
                 <div id="proDashColFilter" class="msel-host msel-compact" aria-label="Filtrar listas no dashboard profissional"></div>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Tipo</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.type">Tipo</span>
                 <div id="proDashTypeFilter" class="msel-host msel-compact" aria-label="Filtrar tipos no dashboard profissional"></div>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Etiqueta</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.label">Etiqueta</span>
                 <div id="proDashLabelFilter" class="msel-host msel-compact" aria-label="Filtrar etiquetas no dashboard profissional"></div>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Tags</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.tags">Tags</span>
                 <div id="proDashTagFilter" class="msel-host msel-compact" aria-label="Filtrar tags no dashboard profissional"></div>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Prioridade</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.priority">Prioridade</span>
                 <select id="proDashPrioFilter" aria-label="Filtrar prioridade no dashboard profissional">
-                  <option value="">Todas prioridades</option>
-                  <option value="Crítica">Crítica</option>
-                  <option value="Alta">Alta</option>
-                  <option value="Média">Média</option>
-                  <option value="Baixa">Baixa</option>
+                  <option value="" data-i18n="filters.allPriorities">Todas prioridades</option>
+                  <option value="Crítica" data-i18n="filters.prioCritical">Crítica</option>
+                  <option value="Alta" data-i18n="filters.prioHigh">Alta</option>
+                  <option value="Média" data-i18n="filters.prioMedium">Média</option>
+                  <option value="Baixa" data-i18n="filters.prioLow">Baixa</option>
                 </select>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Responsável</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.assignee">Responsável</span>
                 <select id="proDashAssigneeFilter" aria-label="Filtrar responsável no dashboard profissional">
-                  <option value="">Todos</option>
+                  <option value="" data-i18n="common.all">Todos</option>
                 </select>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Deslocamento / Viagem</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.travel">Deslocamento / Viagem</span>
                 <select id="proDashTravelFilter" aria-label="Filtrar responsáveis que viajam no dashboard">
-                  <option value="">Todos</option>
-                  <option value="travels">✈️ Com responsável que viaja</option>
-                  <option value="local">🏢 Sem viagem</option>
+                  <option value="" data-i18n="common.all">Todos</option>
+                  <option value="travels" data-i18n="filters.withTraveler">Com responsável que viaja</option>
+                  <option value="local" data-i18n="filters.noTravel">Sem viagem</option>
                 </select>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Cliente / Conta</span>
-                <input type="search" id="proDashClientFilter" placeholder="Filtrar cliente...">
+                <span class="gantt-pop-lbl" data-i18n="filters.clientAccount">Cliente / Conta</span>
+                <input type="search" id="proDashClientFilter" placeholder="Filtrar cliente..." data-i18n-placeholder="filters.filterClient">
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Local</span>
-                <input type="search" id="proDashLocationFilter" placeholder="Filtrar local...">
+                <span class="gantt-pop-lbl" data-i18n="filters.location">Local</span>
+                <input type="search" id="proDashLocationFilter" placeholder="Filtrar local..." data-i18n-placeholder="filters.filterLocation">
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Progresso / Conclusão</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.progressDone">Progresso / Conclusão</span>
                 <select id="proDashDoneFilter" aria-label="Filtrar conclusão no dashboard profissional">
-                  <option value="">Todos</option>
-                  <option value="pending">Pendentes (&lt; 100%)</option>
-                  <option value="done">Concluídos (100%)</option>
-                  <option value="nodate">Sem data / Sem prazo</option>
+                  <option value="" data-i18n="common.all">Todos</option>
+                  <option value="pending" data-i18n="filters.pending">Pendentes (&lt; 100%)</option>
+                  <option value="done" data-i18n="filters.done">Concluídos (100%)</option>
+                  <option value="nodate" data-i18n="filters.noDateNoDue">Sem data / Sem prazo</option>
                 </select>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Movimento Fin.</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.finDir">Movimento Fin.</span>
                 <select id="proDashFinDirFilter" aria-label="Filtrar movimento financeiro no dashboard profissional">
-                  <option value="">Todos</option>
-                  <option value="income">💵 Recebimento (+)</option>
-                  <option value="expense">💳 Despesa (−)</option>
-                  <option value="none">Sem lançamento</option>
+                  <option value="" data-i18n="common.all">Todos</option>
+                  <option value="income" data-i18n="filters.income">Recebimento (+)</option>
+                  <option value="expense" data-i18n="filters.expense">Despesa (−)</option>
+                  <option value="none" data-i18n="filters.noEntry">Sem lançamento</option>
                 </select>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Status Financeiro</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.finStatus">Status Financeiro</span>
                 <select id="proDashFinStatusFilter" aria-label="Filtrar status financeiro no dashboard profissional">
-                  <option value="">Todos</option>
-                  <option value="Previsto">⏳ Previsto</option>
-                  <option value="Liquidado">✅ Liquidado</option>
+                  <option value="" data-i18n="common.all">Todos</option>
+                  <option value="Previsto" data-i18n="filters.planned">Previsto</option>
+                  <option value="Liquidado" data-i18n="filters.settled">Liquidado</option>
                 </select>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">De</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.from">De</span>
                 <input type="date" id="proDashDateFrom" aria-label="Data inicial no dashboard profissional">
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Até</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.to">Até</span>
                 <input type="date" id="proDashDateTo" aria-label="Data final no dashboard profissional">
               </div>
               <label class="gantt-pop-check-row span2">
                 <input type="checkbox" id="proDashTripsOnlyFilter">
-                <span>✈️ Mostrar apenas viagens (Data de Ida e Regresso)</span>
+                <span data-i18n="filters.onlyTripsCheck">Mostrar apenas viagens (Data de Ida e Regresso)</span>
               </label>
             </div>
           </div>
@@ -2437,7 +2448,7 @@
         <div class="card" id="proDashUpcomingCard">
           <div class="card-head">
             <h2>📅 Próximos Compromissos &amp; Prazos</h2>
-            <button type="button" class="btn ghost small" id="btnProDashAddCard">➕ Novo Cartão</button>
+            <button type="button" class="btn ghost small" id="btnProDashAddCard">+ <span data-i18n="common.newCard">Novo Cartão</span></button>
           </div>
           <ul class="upcoming" id="proUpcoming"></ul>
         </div>
@@ -2478,7 +2489,7 @@
         <div class="card" id="proDashChartAssigneeCard">
           <div class="card-head">
             <h2>👤 Carga por Responsável &amp; Viagens</h2>
-            <span class="muted small">Cartões, concluídos e deslocamentos</span>
+            <span class="muted small" data-i18n="pro.dashSubSummary">Cartões, concluídos e deslocamentos</span>
           </div>
           <div id="proAssigneeBars" class="tripbars"></div>
         </div>
@@ -2492,7 +2503,7 @@
         <div class="card" id="proDashChartMonthlyCard">
           <div class="card-head">
             <h2>📈 Evolução Mensal de Entregas</h2>
-            <span class="muted small">Volume de cartões por mês</span>
+            <span class="muted small" data-i18n="pro.dashMonthlyVolume">Volume de cartões por mês</span>
           </div>
           <div id="proMonthlyChart"></div>
         </div>
@@ -2511,98 +2522,98 @@
           <div class="gantt-pop-panel" id="proFinFilterPopPanel" hidden>
             <div class="gantt-pop-head">
               <strong>Filtros do Financeiro</strong>
-              <button type="button" class="btn ghost small" id="btnProFinClearFilters" hidden>✕ Limpar</button>
+              <button type="button" class="btn ghost small" id="btnProFinClearFilters" hidden data-i18n="common.clearFilters">Limpar</button>
             </div>
             <div class="gantt-pop-grid">
               <div class="gantt-pop-field span2">
-                <span class="gantt-pop-lbl">Buscar (Título, Notas, Local)</span>
-                <input type="search" id="proFinSearch" placeholder="🔎 Buscar cartão, cliente, local ou nota...">
+                <span class="gantt-pop-lbl" data-i18n="filters.searchLabel">Buscar (Título, Notas, Local)</span>
+                <input type="search" id="proFinSearch" placeholder="Buscar cartão, cliente, local ou nota..." data-i18n-placeholder="filters.searchPlaceholder">
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Lista</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.list">Lista</span>
                 <div id="proFinColFilter" class="msel-host msel-compact" aria-label="Filtrar listas no financeiro profissional"></div>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Tipo</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.type">Tipo</span>
                 <div id="proFinTypeFilter" class="msel-host msel-compact" aria-label="Filtrar tipos no financeiro profissional"></div>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Etiqueta</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.label">Etiqueta</span>
                 <div id="proFinLabelFilter" class="msel-host msel-compact" aria-label="Filtrar etiquetas no financeiro profissional"></div>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Tags</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.tags">Tags</span>
                 <div id="proFinTagFilter" class="msel-host msel-compact" aria-label="Filtrar tags no financeiro profissional"></div>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Prioridade</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.priority">Prioridade</span>
                 <select id="proFinPrioFilter" aria-label="Filtrar prioridade no financeiro profissional">
-                  <option value="">Todas prioridades</option>
-                  <option value="Crítica">Crítica</option>
-                  <option value="Alta">Alta</option>
-                  <option value="Média">Média</option>
-                  <option value="Baixa">Baixa</option>
+                  <option value="" data-i18n="filters.allPriorities">Todas prioridades</option>
+                  <option value="Crítica" data-i18n="filters.prioCritical">Crítica</option>
+                  <option value="Alta" data-i18n="filters.prioHigh">Alta</option>
+                  <option value="Média" data-i18n="filters.prioMedium">Média</option>
+                  <option value="Baixa" data-i18n="filters.prioLow">Baixa</option>
                 </select>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Responsável</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.assignee">Responsável</span>
                 <select id="proFinAssigneeFilter" aria-label="Filtrar responsável no financeiro profissional">
-                  <option value="">Todos</option>
+                  <option value="" data-i18n="common.all">Todos</option>
                 </select>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Deslocamento / Viagem</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.travel">Deslocamento / Viagem</span>
                 <select id="proFinTravelFilter" aria-label="Filtrar responsáveis que viajam no financeiro">
-                  <option value="">Todos</option>
-                  <option value="travels">✈️ Com responsável que viaja</option>
-                  <option value="local">🏢 Sem viagem</option>
+                  <option value="" data-i18n="common.all">Todos</option>
+                  <option value="travels" data-i18n="filters.withTraveler">Com responsável que viaja</option>
+                  <option value="local" data-i18n="filters.noTravel">Sem viagem</option>
                 </select>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Cliente / Conta</span>
-                <input type="search" id="proFinClientFilter" placeholder="Filtrar cliente...">
+                <span class="gantt-pop-lbl" data-i18n="filters.clientAccount">Cliente / Conta</span>
+                <input type="search" id="proFinClientFilter" placeholder="Filtrar cliente..." data-i18n-placeholder="filters.filterClient">
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Local</span>
-                <input type="search" id="proFinLocationFilter" placeholder="Filtrar local...">
+                <span class="gantt-pop-lbl" data-i18n="filters.location">Local</span>
+                <input type="search" id="proFinLocationFilter" placeholder="Filtrar local..." data-i18n-placeholder="filters.filterLocation">
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Progresso / Conclusão</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.progressDone">Progresso / Conclusão</span>
                 <select id="proFinDoneFilter" aria-label="Filtrar conclusão no financeiro profissional">
-                  <option value="">Todos</option>
-                  <option value="pending">Pendentes (&lt; 100%)</option>
-                  <option value="done">Concluídos (100%)</option>
-                  <option value="nodate">Sem data / Sem prazo</option>
+                  <option value="" data-i18n="common.all">Todos</option>
+                  <option value="pending" data-i18n="filters.pending">Pendentes (&lt; 100%)</option>
+                  <option value="done" data-i18n="filters.done">Concluídos (100%)</option>
+                  <option value="nodate" data-i18n="filters.noDateNoDue">Sem data / Sem prazo</option>
                 </select>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Movimento Fin.</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.finDir">Movimento Fin.</span>
                 <select id="proFinFinDirFilter" aria-label="Filtrar movimento financeiro no financeiro profissional">
-                  <option value="">Todos</option>
-                  <option value="income">💵 Recebimento (+)</option>
-                  <option value="expense">💳 Despesa (−)</option>
-                  <option value="none">Sem lançamento</option>
+                  <option value="" data-i18n="common.all">Todos</option>
+                  <option value="income" data-i18n="filters.income">Recebimento (+)</option>
+                  <option value="expense" data-i18n="filters.expense">Despesa (−)</option>
+                  <option value="none" data-i18n="filters.noEntry">Sem lançamento</option>
                 </select>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Status Financeiro</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.finStatus">Status Financeiro</span>
                 <select id="proFinFinStatusFilter" aria-label="Filtrar status financeiro no financeiro profissional">
-                  <option value="">Todos</option>
-                  <option value="Previsto">⏳ Previsto</option>
-                  <option value="Liquidado">✅ Liquidado</option>
+                  <option value="" data-i18n="common.all">Todos</option>
+                  <option value="Previsto" data-i18n="filters.planned">Previsto</option>
+                  <option value="Liquidado" data-i18n="filters.settled">Liquidado</option>
                 </select>
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">De</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.from">De</span>
                 <input type="date" id="proFinDateFrom" aria-label="Data inicial no financeiro profissional">
               </div>
               <div class="gantt-pop-field">
-                <span class="gantt-pop-lbl">Até</span>
+                <span class="gantt-pop-lbl" data-i18n="filters.to">Até</span>
                 <input type="date" id="proFinDateTo" aria-label="Data final no financeiro profissional">
               </div>
               <label class="gantt-pop-check-row span2">
                 <input type="checkbox" id="proFinTripsOnlyFilter">
-                <span>✈️ Mostrar apenas viagens (Data de Ida e Regresso)</span>
+                <span data-i18n="filters.onlyTripsCheck">Mostrar apenas viagens (Data de Ida e Regresso)</span>
               </label>
             </div>
           </div>
@@ -2666,98 +2677,98 @@
               <div class="gantt-pop-panel" id="proTableFilterPopPanel" hidden>
                 <div class="gantt-pop-head">
                   <strong>Filtros da Tabela</strong>
-                  <button type="button" class="btn ghost small" id="btnProTableClearFilters" hidden>✕ Limpar</button>
+                  <button type="button" class="btn ghost small" id="btnProTableClearFilters" hidden data-i18n="common.clearFilters">Limpar</button>
                 </div>
                 <div class="gantt-pop-grid">
                   <div class="gantt-pop-field span2">
-                    <span class="gantt-pop-lbl">Buscar (Título, Notas, Local)</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.searchLabel">Buscar (Título, Notas, Local)</span>
                     <input type="search" id="proSearch" placeholder="🔎 Buscar cartão, cliente, local, nota...">
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Lista</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.list">Lista</span>
                     <div id="proFilterCol" class="msel-host msel-compact" aria-label="Filtrar listas na tabela"></div>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Tipo</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.type">Tipo</span>
                     <div id="proFilterType" class="msel-host msel-compact" aria-label="Filtrar tipos na tabela"></div>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Etiqueta</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.label">Etiqueta</span>
                     <div id="proFilterLabel" class="msel-host msel-compact" aria-label="Filtrar etiquetas na tabela"></div>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Tags</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.tags">Tags</span>
                     <div id="proFilterTag" class="msel-host msel-compact" aria-label="Filtrar tags na tabela"></div>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Prioridade</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.priority">Prioridade</span>
                     <select id="proFilterPrio" aria-label="Filtrar prioridade na tabela">
                       <option value="">Todas</option>
-                      <option value="Crítica">Crítica</option>
-                      <option value="Alta">Alta</option>
-                      <option value="Média">Média</option>
-                      <option value="Baixa">Baixa</option>
+                      <option value="Crítica" data-i18n="filters.prioCritical">Crítica</option>
+                      <option value="Alta" data-i18n="filters.prioHigh">Alta</option>
+                      <option value="Média" data-i18n="filters.prioMedium">Média</option>
+                      <option value="Baixa" data-i18n="filters.prioLow">Baixa</option>
                     </select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Responsável</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.assignee">Responsável</span>
                     <select id="proFilterAssignee" aria-label="Filtrar responsável na tabela">
-                      <option value="">Todos</option>
+                      <option value="" data-i18n="common.all">Todos</option>
                     </select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Deslocamento / Viagem</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.travel">Deslocamento / Viagem</span>
                     <select id="proFilterTravel" aria-label="Filtrar responsáveis que viajam na tabela">
-                      <option value="">Todos</option>
-                      <option value="travels">✈️ Com responsável que viaja</option>
-                      <option value="local">🏢 Sem viagem</option>
+                      <option value="" data-i18n="common.all">Todos</option>
+                      <option value="travels" data-i18n="filters.withTraveler">Com responsável que viaja</option>
+                      <option value="local" data-i18n="filters.noTravel">Sem viagem</option>
                     </select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Cliente / Conta</span>
-                    <input type="search" id="proFilterClient" placeholder="Filtrar cliente...">
+                    <span class="gantt-pop-lbl" data-i18n="filters.clientAccount">Cliente / Conta</span>
+                    <input type="search" id="proFilterClient" placeholder="Filtrar cliente..." data-i18n-placeholder="filters.filterClient">
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Local</span>
-                    <input type="search" id="proFilterLocation" placeholder="Filtrar local...">
+                    <span class="gantt-pop-lbl" data-i18n="filters.location">Local</span>
+                    <input type="search" id="proFilterLocation" placeholder="Filtrar local..." data-i18n-placeholder="filters.filterLocation">
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Progresso / Conclusão</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.progressDone">Progresso / Conclusão</span>
                     <select id="proFilterDone" aria-label="Filtrar conclusão na tabela">
-                      <option value="">Todos</option>
-                      <option value="pending">Pendentes (&lt; 100%)</option>
-                      <option value="done">Concluídos (100%)</option>
-                      <option value="nodate">Sem data / Sem prazo</option>
+                      <option value="" data-i18n="common.all">Todos</option>
+                      <option value="pending" data-i18n="filters.pending">Pendentes (&lt; 100%)</option>
+                      <option value="done" data-i18n="filters.done">Concluídos (100%)</option>
+                      <option value="nodate" data-i18n="filters.noDateNoDue">Sem data / Sem prazo</option>
                     </select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Movimento Fin.</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.finDir">Movimento Fin.</span>
                     <select id="proFilterFinDir" aria-label="Filtrar movimento financeiro na tabela">
-                      <option value="">Todos</option>
-                      <option value="income">💵 Recebimento (+)</option>
-                      <option value="expense">💳 Despesa (−)</option>
-                      <option value="none">Sem lançamento</option>
+                      <option value="" data-i18n="common.all">Todos</option>
+                      <option value="income" data-i18n="filters.income">Recebimento (+)</option>
+                      <option value="expense" data-i18n="filters.expense">Despesa (−)</option>
+                      <option value="none" data-i18n="filters.noEntry">Sem lançamento</option>
                     </select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Status Financeiro</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.finStatus">Status Financeiro</span>
                     <select id="proFilterFinStatus" aria-label="Filtrar status financeiro na tabela">
-                      <option value="">Todos</option>
-                      <option value="Previsto">⏳ Previsto</option>
-                      <option value="Liquidado">✅ Liquidado</option>
+                      <option value="" data-i18n="common.all">Todos</option>
+                      <option value="Previsto" data-i18n="filters.planned">Previsto</option>
+                      <option value="Liquidado" data-i18n="filters.settled">Liquidado</option>
                     </select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">De</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.from">De</span>
                     <input type="date" id="proFilterDateFrom" aria-label="Data inicial na tabela">
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Até</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.to">Até</span>
                     <input type="date" id="proFilterDateTo" aria-label="Data final na tabela">
                   </div>
                   <label class="gantt-pop-check-row span2">
                     <input type="checkbox" id="proFilterTripsOnly">
-                    <span>✈️ Mostrar apenas viagens (Data de Ida e Regresso)</span>
+                    <span data-i18n="filters.onlyTripsCheck">Mostrar apenas viagens (Data de Ida e Regresso)</span>
                   </label>
                 </div>
               </div>
@@ -3119,7 +3130,7 @@
               <div class="gantt-pop-panel chk-filter-panel" id="proChkFilterPopPanel" data-chk-filter-panel hidden>
                 <div class="gantt-pop-head">
                   <strong>Filtros do Checklist</strong>
-                  <button type="button" class="btn ghost small" id="btnProChkClearFilters" data-chk-clear-filters hidden>✕ Limpar</button>
+                  <button type="button" class="btn ghost small" id="btnProChkClearFilters" data-chk-clear-filters hidden data-i18n="common.clearFilters">Limpar</button>
                 </div>
                 <div class="gantt-pop-grid">
                   <div class="gantt-pop-field span2">
@@ -3129,13 +3140,13 @@
                   <div class="gantt-pop-field">
                     <span class="gantt-pop-lbl">Status</span>
                     <select id="proChkFilterStatus" data-chk-f="status" aria-label="Filtrar status">
-                      <option value="">Todos</option>
+                      <option value="" data-i18n="common.all">Todos</option>
                       <option value="pending">Pendentes</option>
                       <option value="done">Concluídos</option>
                     </select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Prioridade</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.priority">Prioridade</span>
                     <select id="proChkFilterPrio" data-chk-f="prio" aria-label="Filtrar prioridade">
                       <option value="">Todas</option>
                       <option value="Alta">🔴 Alta</option>
@@ -3145,26 +3156,26 @@
                   </div>
                   <div class="gantt-pop-field">
                     <span class="gantt-pop-lbl">Tipo de Cartão</span>
-                    <select id="proChkFilterType" data-chk-f="type" aria-label="Filtrar tipo de cartão"><option value="">Todos os tipos</option></select>
+                    <select id="proChkFilterType" data-chk-f="type" aria-label="Filtrar tipo de cartão"><option value="" data-i18n="pro.docsAllTypes">Todos os tipos</option></select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Lista</span>
-                    <select id="proChkFilterList" data-chk-f="list" aria-label="Filtrar lista"><option value="">Todas as listas</option></select>
+                    <span class="gantt-pop-lbl" data-i18n="filters.list">Lista</span>
+                    <select id="proChkFilterList" data-chk-f="list" aria-label="Filtrar lista"><option value="" data-i18n="pro.docsAllLists">Todas as listas</option></select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Responsável</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.assignee">Responsável</span>
                     <select id="proChkFilterAssignee" data-chk-f="assignee" aria-label="Filtrar responsável"><option value="">Todos os responsáveis</option></select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Tags</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.tags">Tags</span>
                     <select id="proChkFilterTag" data-chk-f="tag" aria-label="Filtrar tags"><option value="">Todas as tags</option></select>
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">De</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.from">De</span>
                     <input type="date" id="proChkFilterDateFrom" data-chk-f="dateFrom" aria-label="Data inicial">
                   </div>
                   <div class="gantt-pop-field">
-                    <span class="gantt-pop-lbl">Até</span>
+                    <span class="gantt-pop-lbl" data-i18n="filters.to">Até</span>
                     <input type="date" id="proChkFilterDateTo" data-chk-f="dateTo" aria-label="Data final">
                   </div>
                 </div>
@@ -4796,7 +4807,7 @@
               </label>
               <label>Status
                 <select id="pc-finStatus">
-                  <option value="Previsto">⏳ Previsto</option>
+                  <option value="Previsto" data-i18n="filters.planned">Previsto</option>
                   <option value="Liquidado">✅ Liquidado (Recebido/Pago)</option>
                 </select>
               </label>
@@ -5422,24 +5433,24 @@
 <input type="file" id="fileXlsx" accept=".xlsx,.xls" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="i18n.js?v=70"></script>
-<script src="shared-utils.js?v=70"></script>
-<script src="config.example.js?v=70"></script>
-<script src="vehicles.js?v=70"></script>
-<script src="countries.js?v=70"></script>
-<script src="data.js?v=70"></script>
-<script src="maps.js?v=70"></script>
-<script src="calendar.js?v=70"></script>
-<script src="drive.js?v=70"></script>
-<script src="report.js?v=70"></script>
-<script src="api.js?v=70"></script>
-<script src="minutes.js?v=70"></script>
-<script src="pro-annual.js?v=70"></script>
-<script src="checklists.js?v=70"></script>
-<script src="pro.js?v=70"></script>
-<script src="personal-map.js?v=70"></script>
-<script src="splitwise.js?v=70"></script>
-<script src="journey.js?v=70"></script>
-<script src="app.js?v=70"></script>
+<script src="i18n.js?v=72"></script>
+<script src="shared-utils.js?v=72"></script>
+<script src="config.example.js?v=72"></script>
+<script src="vehicles.js?v=72"></script>
+<script src="countries.js?v=72"></script>
+<script src="data.js?v=72"></script>
+<script src="maps.js?v=72"></script>
+<script src="calendar.js?v=72"></script>
+<script src="drive.js?v=72"></script>
+<script src="report.js?v=72"></script>
+<script src="api.js?v=72"></script>
+<script src="minutes.js?v=72"></script>
+<script src="pro-annual.js?v=72"></script>
+<script src="checklists.js?v=72"></script>
+<script src="pro.js?v=72"></script>
+<script src="personal-map.js?v=72"></script>
+<script src="splitwise.js?v=72"></script>
+<script src="journey.js?v=72"></script>
+<script src="app.js?v=72"></script>
 </body>
 </html>
