@@ -2807,10 +2807,10 @@
     const primaryAsg = asgList.find(e => e.travels) || asgList[0];
     const hasTraveler = asgList.some(e => e.travels);
     const tagCol = primaryAsg ? colorForAssignee(primaryAsg.name).hex : (getProTypeInfo(card?.type).color || "#38bdf8");
-    const maxLen = isMobile ? 16 : 24;
+    const maxLen = isMobile ? 15 : 24;
     const rawName = String(card?.name || "Sem título");
     const shortName = rawName.length > maxLen ? rawName.slice(0, maxLen - 1) + "…" : rawName;
-    const dtChip = (!isMobile && card?.start)
+    const dtChip = card?.start
       ? `<span class="pro-map-mission-dt">${core.esc(core.fmtShortBR(card.start))}</span>`
       : "";
     const pinIcon = hasTraveler ? "✈️" : "📍";
@@ -2831,10 +2831,10 @@
     const anchors = [];
     const items = [];
     const columns = [];
-    const cardH = isMobile ? 32 : 35;
-    const gapY = isMobile ? 7 : 8;
+    const cardH = isMobile ? 31 : 35;
+    const gapY = isMobile ? 6 : 8;
     const stepY = cardH + gapY;
-    const stemGapX = isMobile ? 36 : 50;
+    const stemGapX = isMobile ? 24 : 50;
 
     // 1. Monta uma coluna vertical coesa e ordenada cronologicamente por região/cidade
     const rawAnchors = groups.map(g => {
@@ -2843,7 +2843,7 @@
     });
     const avgAx = rawAnchors.length ? rawAnchors.reduce((s, r) => s + r.ax, 0) / rawAnchors.length : 0;
 
-    rawAnchors.forEach(({ g, ax, ay }) => {
+    rawAnchors.forEach(({ g, ax, ay }, anchorIdx) => {
       // Ordem cronológica crescente obrigatória; cartões sem data vão para o final da coluna
       const sortedCards = g.cards.slice().sort((a, b) => {
         const aHas = Boolean(a && a.start);
@@ -2863,25 +2863,40 @@
       const metas = sortedCards.map(card => {
         const meta = createExplodedMissionInnerHTML(card, g, isMobile);
         const estW = isMobile
-          ? Math.min(168, Math.max(114, Math.ceil(meta.shortName.length * 7.1 + 42)))
+          ? Math.min(204, Math.max(134, Math.ceil(meta.shortName.length * 6.8 + 40 + (meta.hasDt ? 46 : 0))))
           : Math.min(232, Math.max(150, Math.ceil(meta.shortName.length * 7.5 + 48 + (meta.hasDt ? 52 : 0))));
         return { card, meta, estW };
       });
-      const colW = metas.reduce((m, x) => Math.max(m, x.estW), isMobile ? 124 : 162);
+      const colW = metas.reduce((m, x) => Math.max(m, x.estW), isMobile ? 140 : 162);
       const colH = n * cardH + Math.max(0, n - 1) * gapY;
 
-      // Escolhe lado único para toda a coluna da cidade (direita por padrão; esquerda se próximo à borda direita)
+      // Escolhe lado equilibrado para a coluna da cidade (evita empilhar tudo à direita no celular)
       let side = 1;
       if (boundsBox) {
-        const rightOverflow = (ax + stemGapX + colW) - boundsBox.maxX;
-        const leftOverflow = boundsBox.minX - (ax - stemGapX - colW);
-        if (rightOverflow > 0 && leftOverflow < rightOverflow) side = -1;
-      } else if (rawAnchors.length > 1 && ax > avgAx + 110) {
-        side = -1;
+        const midX = (boundsBox.minX + boundsBox.maxX) / 2;
+        const rightRoom = boundsBox.maxX - (ax + stemGapX + colW);
+        const leftRoom = (ax - stemGapX - colW) - boundsBox.minX;
+        if (isMobile) {
+          if (rightRoom < 0 && leftRoom > rightRoom) side = -1;
+          else if (leftRoom < 0 && rightRoom >= leftRoom) side = 1;
+          else side = ax >= midX ? -1 : 1;
+        } else {
+          const rightOverflow = (ax + stemGapX + colW) - boundsBox.maxX;
+          const leftOverflow = boundsBox.minX - (ax - stemGapX - colW);
+          if (rightOverflow > 0 && leftOverflow < rightOverflow) side = -1;
+        }
+      } else if (rawAnchors.length > 1) {
+        const threshold = isMobile ? 18 : 110;
+        if (ax > avgAx + threshold) side = -1;
+        else if (ax < avgAx - threshold) side = 1;
+        else if (isMobile) side = (anchorIdx % 2 === 0) ? -1 : 1;
+      } else if (isMobile) {
+        // Cidade única no celular: posiciona centralizada acima/abaixo com linha conectora limpa
+        side = 0;
       }
 
-      const cx = ax + side * (stemGapX + colW / 2);
-      const cy = ay;
+      const cx = side === 0 ? ax : (ax + side * (stemGapX + colW / 2));
+      const cy = side === 0 ? (ay - (colH / 2 + 26)) : ay;
       columns.push({ group: g, anchorRec, ax, ay, side, w: colW, h: colH, cx, cy, metas });
     });
 
@@ -13048,6 +13063,12 @@
     applyDefaultFilters: applyProDefaultFilters,
     applyStartupTimelinePrefs: applyProStartupTimelinePrefs,
     getProReportContext,
-    clearProDashCross
+    clearProDashCross,
+    getProMapCachedGroups: () => proMapCachedGroups,
+    buildProTravelsAnalytics,
+    shortLocationCityName,
+    getCardAssigneesList,
+    isCardDone,
+    getMergedColumns
   };
 })();

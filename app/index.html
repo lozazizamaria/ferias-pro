@@ -11,12 +11,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="My Plan">
-<link rel="manifest" href="/manifest.webmanifest?v=74">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=74">
-<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=74">
+<link rel="manifest" href="/manifest.webmanifest?v=75">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=75">
+<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=75">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=74">
+<link rel="stylesheet" href="styles.css?v=75">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 </head>
 <body>
@@ -28,7 +28,7 @@
     <div class="auth-top">
       <div class="brand">
         <span class="logo" aria-hidden="true">
-          <img src="icons/icon.svg?v=74" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
+          <img src="icons/icon.svg?v=75" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
         </span>
         <h1 id="authBrandName">My Plan</h1>
       </div>
@@ -136,7 +136,7 @@
       <div class="brand-group">
         <div class="brand">
           <span class="logo" id="appBrandLogoWrap" aria-hidden="true">
-            <img src="icons/icon.svg?v=74" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
+            <img src="icons/icon.svg?v=75" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
           </span>
           <h1 id="appBrand"><span id="appBrandName">My Plan</span> <span class="brand-mode-tag" id="brandModeTag" data-i18n="nav.modePersonal">Pessoal</span></h1>
           <button type="button" class="btn ghost icon-only sb-collapse-btn" id="btnSidebarCollapse" title="Recolher/expandir barra lateral" aria-label="Recolher ou expandir barra lateral" aria-expanded="true">
@@ -207,6 +207,7 @@
             <hr>
             <button type="button" id="btnMenuParams" class="menu-item-featured" data-i18n="nav.menu.settings">⚙️ Configurações</button>
             <button type="button" id="btnPrintReport" data-i18n="nav.menu.printReport">🖨️ Imprimir relatório completo</button>
+            <button type="button" id="btnMenuMobileExport">📱 Exportar para Celular</button>
             <button type="button" id="btnMenuProfile" class="menu-icon-row">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6"/></svg>
               <span data-i18n="nav.menu.profile">Meu Perfil &amp; Credenciais</span>
@@ -1493,6 +1494,7 @@
             <div class="gantt-toolbar-right">
               <span class="pill gantt-shared-pill" id="proTripRoleBadge" hidden data-i18n="common.shared">Compartilhado</span>
               <button type="button" class="btn ghost small gantt-print-btn" id="btnProPrintGantt" data-i18n-title="common.print" title="Imprimir / PDF"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span class="gantt-pdf-lbl"> PDF</span></button>
+              <button type="button" class="btn ghost small mexp-trigger-btn" id="btnProGanttMobileExport" title="Exportar para Celular (9:16)">📱 <span class="hide-sm">Celular</span></button>
               <button type="button" class="btn ghost small gantt-fs-btn" id="btnProGanttFullscreen" title="Ampliar Gantt em tela inteira" aria-pressed="false">⛶</button>
               <button type="button" class="btn primary small btn-add-event-gantt" id="btnProAddCardGantt" title="Adicionar novo cartão profissional">
                 <svg class="plus-ico" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
@@ -1632,6 +1634,7 @@
 
           <div class="gantt-toolbar-right pro-map-hdr-right">
             <span class="pill pro-map-count-pill" id="proMapCountBadge" data-i18n="map.showingCount">Exibindo 0 cartões em 0 locais</span>
+            <button type="button" class="btn ghost small mexp-trigger-btn" id="btnProMapMobileExport" title="Exportar Mapa e Viagens para Celular (9:16)">📱 <span class="hide-sm">Exportar p/ Celular</span></button>
             <button type="button" class="btn primary small pro-map-add-btn" id="btnProMapAddCard">+ <span data-i18n="common.newCard">Novo Cartão</span></button>
           </div>
         </div>
@@ -2483,6 +2486,7 @@
             </div>
           </div>
         </div>
+        <button type="button" class="btn primary small mexp-trigger-btn" id="btnProDashMobileExport" title="Exportar gráficos, Timeline, Mapa e Relatórios em formato vertical 9:16 para celular">📱 Exportar para Celular</button>
       </div>
       <div id="proDashCrossBar" class="pbi-cross-bar" hidden aria-live="polite"></div>
       <div class="kpis pbi-kpis" id="proDashKpis"></div>
@@ -5523,30 +5527,168 @@
   </div>
 </dialog>
 
+<dialog id="mobileExportModal" class="modal modal-lg mexp-modal">
+  <div class="modal-head">
+    <div>
+      <h3>📱 Central de Exportação para Celular (Vertical 9:16)</h3>
+      <div class="muted small">Monte seu pacote em lote em alta resolução (PNG / ZIP ou PDF único otimizado para tela de celular)</div>
+    </div>
+    <button type="button" class="icon-btn" id="btnMexpClose" aria-label="Fechar">✕</button>
+  </div>
+
+  <div class="mexp-body">
+    <!-- 1. Filtros Integrados (Herdados + Editáveis na Hora) -->
+    <div class="mexp-section">
+      <div class="mexp-sec-head">
+        <h4>🔍 Filtros do Pacote (herdados do app · editáveis na hora)</h4>
+        <button type="button" class="btn ghost small" id="btnMexpClearFilters">✕ Limpar filtros</button>
+      </div>
+      <div class="mexp-filters-grid">
+        <label class="mexp-field">
+          <span>Busca / Palavra-chave</span>
+          <input type="search" id="mexp-search" placeholder="Título, cliente, nota...">
+        </label>
+        <label class="mexp-field">
+          <span>Tipo de Cartão</span>
+          <select id="mexp-type"><option value="">Todos os tipos</option></select>
+        </label>
+        <label class="mexp-field">
+          <span>Responsável</span>
+          <select id="mexp-assignee"><option value="">Todos os responsáveis</option></select>
+        </label>
+        <label class="mexp-field">
+          <span>Cidade / Local</span>
+          <input type="search" id="mexp-location" placeholder="Ex: Brasília, São Paulo...">
+        </label>
+        <label class="mexp-field">
+          <span>Status</span>
+          <select id="mexp-done">
+            <option value="">Todos</option>
+            <option value="pending">⏳ Pendentes</option>
+            <option value="done">✅ Concluídos</option>
+          </select>
+        </label>
+        <label class="mexp-field">
+          <span>Período (De)</span>
+          <input type="date" id="mexp-dateFrom">
+        </label>
+        <label class="mexp-field">
+          <span>Período (Até)</span>
+          <input type="date" id="mexp-dateTo">
+        </label>
+      </div>
+      <div class="mexp-live-summary" id="mexpLiveSummary"></div>
+    </div>
+
+    <!-- 2. Seleção Múltipla em Lote -->
+    <div class="mexp-section">
+      <div class="mexp-sec-head">
+        <h4>☑️ Itens para Exportar (Seleção Múltipla em Lote)</h4>
+        <div class="mexp-sec-actions">
+          <button type="button" class="btn ghost small" id="btnMexpSelectAll">Marcar todos</button>
+          <button type="button" class="btn ghost small" id="btnMexpSelectNone">Desmarcar todos</button>
+        </div>
+      </div>
+
+      <div class="mexp-groups-grid">
+        <div class="mexp-group-card">
+          <div class="mexp-group-title">📅 Timeline (Visualizações)</div>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="tl-gantt" checked><span>Gantt (Vertical)</span></label>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="tl-timeline"><span>Linha do Tempo</span></label>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="tl-annual"><span>Calendário Anual</span></label>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="tl-chrono"><span>Cronológica por Linha</span></label>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="tl-by-type"><span>Agrupada por Tipo de Cartão</span></label>
+        </div>
+
+        <div class="mexp-group-card">
+          <div class="mexp-group-title">🗺️ Mapa Inteligente</div>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="map-smart" checked><span>Mapa com Zoom Automático + Tags (Nome &amp; Data) e Linhas Conectoras</span></label>
+        </div>
+
+        <div class="mexp-group-card">
+          <div class="mexp-group-title">✈️ Relatórios de Viagens</div>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="tr-general" checked><span>Relatório Geral de Viagens do Projeto</span></label>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="tr-people"><span>Relatório Individual por Responsável</span></label>
+          <div class="mexp-people-list" id="mexpPeopleList"></div>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="tr-top-general"><span>Top Destinos (Geral do Projeto)</span></label>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="tr-top-people"><span>Top Destinos (por Responsável)</span></label>
+        </div>
+
+        <div class="mexp-group-card">
+          <div class="mexp-group-title">📊 Cards e Gráficos do Dashboard</div>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="dash-kpis" checked><span>KPIs Executivos</span></label>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="dash-status" checked><span>Status &amp; Saúde dos Prazos</span></label>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="dash-lists"><span>Distribuição por Lista / Funil</span></label>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="dash-types"><span>Distribuição por Tipo de Cartão</span></label>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="dash-monthly"><span>Volume de Atividades por Mês</span></label>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="dash-assignees"><span>Carga por Responsável</span></label>
+          <label class="mexp-chk"><input type="checkbox" name="mexpItem" value="dash-milestones"><span>Cronologia de Marcos &amp; Eventos</span></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Formato de Saída -->
+    <div class="mexp-section">
+      <div class="mexp-sec-head">
+        <h4>📦 Formato de Saída (Proporção 9:16)</h4>
+      </div>
+      <div class="mexp-formats-row">
+        <label class="mexp-format-opt">
+          <input type="radio" name="mexpFormat" value="png" checked>
+          <div>
+            <strong>🖼️ Imagens PNG em Alta Resolução (1080×1920)</strong>
+            <div class="muted small">Download organizado por imagem (ou pacote .ZIP automático para 4+ imagens)</div>
+          </div>
+        </label>
+        <label class="mexp-format-opt">
+          <input type="radio" name="mexpFormat" value="pdf">
+          <div>
+            <strong>📄 PDF Único Vertical (9:16 para Celular)</strong>
+            <div class="muted small">Compila todos os itens selecionados em um único arquivo .PDF pronto para leitura no celular</div>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <!-- Barra de Progresso -->
+    <div class="mexp-progress-wrap" id="mexpProgressWrap" hidden>
+      <div class="mexp-progress-lbl" id="mexpProgressLabel">Preparando renderização…</div>
+      <div class="mexp-progress-track"><div class="mexp-progress-bar" id="mexpProgressBar" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <div class="modal-foot mexp-foot">
+    <button type="button" class="btn ghost" id="btnMexpCancel">Fechar</button>
+    <button type="button" class="btn ghost" id="btnMexpShareNative" hidden>📤 Compartilhar no Celular</button>
+    <button type="button" class="btn primary" id="btnMexpGenerate">📱 Gerar e Baixar Pacote</button>
+  </div>
+</dialog>
+
 <div id="sbFloatingTooltip" class="sb-floating-tooltip" hidden role="tooltip"></div>
 
 <input type="file" id="fileJson" accept=".json" hidden>
 <input type="file" id="fileXlsx" accept=".xlsx,.xls" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="i18n.js?v=74"></script>
-<script src="shared-utils.js?v=74"></script>
-<script src="config.example.js?v=74"></script>
-<script src="vehicles.js?v=74"></script>
-<script src="countries.js?v=74"></script>
-<script src="data.js?v=74"></script>
-<script src="maps.js?v=74"></script>
-<script src="calendar.js?v=74"></script>
-<script src="drive.js?v=74"></script>
-<script src="report.js?v=74"></script>
-<script src="api.js?v=74"></script>
-<script src="minutes.js?v=74"></script>
-<script src="pro-annual.js?v=74"></script>
-<script src="checklists.js?v=74"></script>
-<script src="pro.js?v=74"></script>
-<script src="personal-map.js?v=74"></script>
-<script src="splitwise.js?v=74"></script>
-<script src="journey.js?v=74"></script>
-<script src="app.js?v=74"></script>
+<script src="i18n.js?v=75"></script>
+<script src="shared-utils.js?v=75"></script>
+<script src="config.example.js?v=75"></script>
+<script src="vehicles.js?v=75"></script>
+<script src="countries.js?v=75"></script>
+<script src="data.js?v=75"></script>
+<script src="maps.js?v=75"></script>
+<script src="calendar.js?v=75"></script>
+<script src="drive.js?v=75"></script>
+<script src="report.js?v=75"></script>
+<script src="api.js?v=75"></script>
+<script src="minutes.js?v=75"></script>
+<script src="pro-annual.js?v=75"></script>
+<script src="checklists.js?v=75"></script>
+<script src="pro.js?v=75"></script>
+<script src="personal-map.js?v=75"></script>
+<script src="splitwise.js?v=75"></script>
+<script src="journey.js?v=75"></script>
+<script src="mobile-export.js?v=75"></script>
+<script src="app.js?v=75"></script>
 </body>
 </html>
