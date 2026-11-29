@@ -992,7 +992,7 @@
     let cx = 56;
     ctx.font = "600 20px Outfit, Arial, sans-serif";
     cities.slice(0, 10).forEach(ct => {
-      const label = `📍 ${ct.city} ${ct.trips}× (${ct.days}d)`;
+      const label = `${ct.city} ${ct.trips}× (${ct.days}d)`;
       const tw = ctx.measureText(label).width + 28;
       if (cx + tw > W - 56) { cx = 56; y += 48; }
       rrect(ctx, cx, y, tw, 38, 19);
@@ -1030,7 +1030,7 @@
 
       ctx.font = "500 20px Outfit, Arial, sans-serif";
       ctx.fillStyle = "#64748b";
-      ctx.fillText(truncText(ctx, `📍 ${e.city || "Sem local"}${e.travelers?.length ? ` · ${e.travelers.join(", ")}` : ""}`, W - 430), 220, y + 68);
+      ctx.fillText(truncText(ctx, `${e.city || "Sem local"}${e.travelers?.length ? ` · ${e.travelers.join(", ")}` : ""}`, W - 430), 220, y + 68);
 
       // Pílulas à direita: dias + percentual
       rrect(ctx, W - 210, y + 24, 68, 40, 20);
@@ -1127,7 +1127,7 @@
     const ds = buildFilteredExportDataset();
     const sumEl = $("#mexpLiveSummary");
     if (sumEl) {
-      sumEl.innerHTML = `📊 <b>${ds.cards.length}</b> cartão(ões) · ✈️ <b>${ds.travelRep.projectTotalTrips}</b> viagem(ns) · 📍 <b>${ds.travelRep.projectUniqueCitiesCount}</b> destino(s)${ds.filterSummary.length ? ` · <span class="mexp-filter-tag">${esc(ds.filterSummary.join(" · "))}</span>` : ""}`;
+      sumEl.innerHTML = `<b>${ds.cards.length}</b> cartão(ões) · <b>${ds.travelRep.projectTotalTrips}</b> viagem(ns) · <b>${ds.travelRep.projectUniqueCitiesCount}</b> destino(s)${ds.filterSummary.length ? ` · <span class="mexp-filter-tag">${esc(ds.filterSummary.join(" · "))}</span>` : ""}`;
     }
 
     // Atualizar lista dinâmica de responsáveis para o Relatório Individual
@@ -1293,14 +1293,14 @@
           case "tr-top-general": {
             const rows = (ds.travelRep.projectTopCities || [])
               .filter(c => c.city !== "Sem local definido")
-              .map(c => ({ label: `📍 ${c.city}`, val: c.trips, valText: `${c.trips}× · ${c.days}d (${c.pctDays}%)` }));
+              .map(c => ({ label: `${c.city}`, val: c.trips, valText: `${c.trips}× · ${c.days}d (${c.pctDays}%)` }));
             cv = renderHorizontalBarsSlide("Top Destinos — Geral do Projeto", "Viagens · Ranking de Destinos", rows, meta);
             break;
           }
           case "tr-top-people": {
             const rows = (ds.travelRep.destStacked || []).map(d => {
               const who = [...d.byPerson.values()].sort((a, b) => b.trips - a.trips).slice(0, 3).map(x => `${x.name} ${x.trips}×`).join(", ");
-              return { label: `📍 ${d.city} (${who})`, val: d.trips, valText: `${d.trips}× · ${d.days}d` };
+              return { label: `${d.city} (${who})`, val: d.trips, valText: `${d.trips}× · ${d.days}d` };
             });
             cv = renderHorizontalBarsSlide("Top Destinos por Responsável", "Viagens · Destinos × Equipe", rows, meta);
             break;
@@ -1324,7 +1324,7 @@
               const list = window.MyPlanPro?.getCardAssigneesList ? window.MyPlanPro.getCardAssigneesList(c) : [];
               (list.length ? list.map(x => x.name) : ["Sem responsável"]).forEach(n => mapA.set(n, (mapA.get(n) || 0) + 1));
             });
-            const rows = [...mapA.entries()].sort((a, b) => b[1] - a[1]).map(([n, v]) => ({ label: `👤 ${n}`, val: v }));
+            const rows = [...mapA.entries()].sort((a, b) => b[1] - a[1]).map(([n, v]) => ({ label: `${n}`, val: v }));
             cv = renderHorizontalBarsSlide("Carga por Responsável", "Dashboard Executivo", rows, meta);
             break;
           }
@@ -1342,7 +1342,7 @@
       }
 
       if (progBar) progBar.style.width = "100%";
-      if (progLbl) progLbl.textContent = `✅ ${canvases.length} lâmina(s) pronta(s)! Iniciando download…`;
+      if (progLbl) progLbl.textContent = `${canvases.length} lâmina(s) pronta(s)! Iniciando download…`;
 
       const triggerDownload = (blob, filename) => {
         const url = URL.createObjectURL(blob);

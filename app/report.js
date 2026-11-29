@@ -249,7 +249,7 @@
           ? ([a.columnTitle || colMap.get(a.columnId), a.client, a.progress > 0 ? `${a.progress}%` : "", finBadge].filter(Boolean).join(" · ") || fmtShortBR(a.start))
           : (a.type === "Viagem" ? `${a.from || "?"}➔${a.to || "?"}` : `${fmtShortBR(a.start)}${costVal > 0 ? ` · ${money(costVal)}` : ""}`);
         const uPrefix = um
-          ? `<span class="pg-u-pill ${effPro ? "pro" : "per"}">${effPro ? "PRO" : "PES"}</span>${um.conflict ? "⚠️ " : ""}`
+          ? `<span class="pg-u-pill ${effPro ? "pro" : "per"}">${effPro ? "PRO" : "PES"}</span>${um.conflict ? "" : ""}`
           : "";
 
         cells += `<div class="pg-name" style="grid-column:1;grid-row:${row}${um?.calColor ? `;border-left:3px solid ${esc(um.calColor)}` : ""}">
@@ -339,7 +339,7 @@
     let rowOffset = 4;
     const citySpans = !isPro && !isUnified && opts.showCityRow && Array.isArray(opts.cityTrack?.spans) ? opts.cityTrack.spans : [];
     if (citySpans.length) {
-      cells += `<div class="pg-city-corner" style="grid-column:1;grid-row:4">📍 Cidade</div>`;
+      cells += `<div class="pg-city-corner" style="grid-column:1;grid-row:4"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> Cidade</div>`;
       citySpans.forEach(sp => {
         const bg = sp.color?.lightBg || "rgba(2,132,199,0.12)";
         const bd = sp.color?.lightBd || "rgba(2,132,199,0.4)";
@@ -374,7 +374,7 @@
           : `${fmtShortBR(a.start)}${costVal > 0 ? ` · ${money(costVal)}` : ""}`;
       }
       const uPrefix = um
-        ? `<span class="pg-u-pill ${effPro ? "pro" : "per"}">${effPro ? "PRO" : "PES"}</span>${um.conflict ? "⚠️ " : ""}`
+        ? `<span class="pg-u-pill ${effPro ? "pro" : "per"}">${effPro ? "PRO" : "PES"}</span>${um.conflict ? "" : ""}`
         : "";
 
       cells += `<div class="pg-name" style="grid-column:1;grid-row:${row}${um?.calColor ? `;border-left:3px solid ${esc(um.calColor)}` : ""}">
@@ -614,7 +614,7 @@
       ctx.fillRect(padX, cy, W - padX * 2, cityH);
       ctx.fillStyle = "#475569";
       ctx.font = "700 12px Outfit, sans-serif";
-      ctx.fillText("📍 CIDADE", padX + 12, cy + 18);
+      ctx.fillText("CIDADE", padX + 12, cy + 18);
       opts.cityTrack.spans.forEach(sp => {
         const sx = padX + leftW + sp.startIdx * colW + 2;
         const sw = Math.max(18, sp.span * colW - 4);
@@ -662,7 +662,7 @@
 
       ctx.fillStyle = "#0f172a";
       ctx.font = "700 15px Outfit, sans-serif";
-      const nmTxt = `${a.name}${um?.conflict ? " ⚠️" : ""}`;
+      const nmTxt = `${a.name}${um?.conflict ? " " : ""}`;
       ctx.fillText(nmTxt.slice(0, opts.slimRail ? 18 : 32), padX + 44, y + rowH / 2 - 2);
       ctx.fillStyle = "#64748b";
       ctx.font = "500 12px Outfit, sans-serif";
@@ -766,7 +766,7 @@
       <div class="sheet">
         <div class="sheet-head">
           <div>
-            <h1>📅 Cronograma Gantt — ${esc(state.title || "My Plan")}</h1>
+            <h1><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> Cronograma Gantt — ${esc(state.title || "My Plan")}</h1>
             <div class="sub">${opts.isUnified ? "Agenda Completa (Pessoal + Profissional) · " : (isPro ? "My Plan Profissional · " : "My Plan · ")}Período: ${fmtBR(fromISO)} a ${fmtBR(toISO)} · Visão capturada em 1 página A4 horizontal</div>
           </div>
           <div class="sub">${opts.filterLabel ? esc(opts.filterLabel) : ""}</div>
@@ -829,7 +829,7 @@
       </style></head><body>
       <div class="rhead">
         <div>
-          <h1>📌 Linha do Tempo — ${esc(state.title || "My Plan")}</h1>
+          <h1><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='12' y1='17' x2='12' y2='22'/><path d='M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z'/></svg> Linha do Tempo — ${esc(state.title || "My Plan")}</h1>
           <div class="rhead-sub">My Plan${isPro ? " Profissional" : ""} · ${rows.length} item(ns) visíveis</div>
         </div>
         <div class="rhead-sub">${new Date().toLocaleDateString("pt-BR")}</div>
@@ -925,7 +925,7 @@
         .a4-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
         .a4-table tfoot td { background: #eef2ff; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       </style></head><body>
-      <h1>🧾 Planilha Completa — ${esc(state.title || "My Plan")}</h1>
+      <h1>Planilha Completa — ${esc(state.title || "My Plan")}</h1>
       <div class="sub">Largura ajustada à página A4 horizontal (${rows.length} registros)</div>
       ${tblHtml}
       </body></html>`;
@@ -995,7 +995,7 @@
     ctx.stroke();
     ctx.fillStyle = "#0f172a";
     ctx.font = "700 18px Outfit, sans-serif";
-    ctx.fillText(`🗺️ Trajeto Rodoviário — ${String(stateTitle || "My Plan").slice(0, 28)} (${num(totalKm)} km)`, 40, 46);
+    ctx.fillText(`Trajeto Rodoviário — ${String(stateTitle || "My Plan").slice(0, 28)} (${num(totalKm)} km)`, 40, 46);
 
     if (stops.length < 2) {
       ctx.fillStyle = "#475569";
@@ -1222,13 +1222,13 @@
 
     const savingsGoal = Number(state.finance?.savingsGoal) || 0;
     const paramsHtml = `<div class="rparams-grid">
-      <div class="rbox"><h3>🚗 Veículo &amp; Motorização</h3>
+      <div class="rbox"><h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2'/><circle cx='7' cy='17' r='2'/><path d='M9 17h6'/><circle cx='17' cy='17' r='2'/></svg> Veículo &amp; Motorização</h3>
         <div><b>Modelo:</b> ${esc(state.vehicle.name)} (${esc(state.vehicle.powertrain)})</div>
         <div><b>Autonomia EV:</b> ${state.vehicle.evRange} km · <b>Consumo HEV:</b> ${state.vehicle.hevKmL} km/L</div>
         <div><b>Tanque:</b> ${state.vehicle.tank} L · <b>Bateria:</b> ${state.vehicle.battery} kWh (${state.vehicle.kwhPerCharge} kWh/recarga)</div>
         <div><b>Tarifas:</b> Gasolina ${money(state.vehicle.fuelPrice)}/L · Energia ${money(state.vehicle.kwhPrice)}/kWh</div>
       </div>
-      <div class="rbox"><h3>💰 Regras, Economia &amp; Cenários</h3>
+      <div class="rbox"><h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='12' y1='2' x2='12' y2='22'/><path d='M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6'/></svg> Regras, Economia &amp; Cenários</h3>
         <div><b>Viajantes:</b> ${state.params.travelers} · <b>Hospedagem base:</b> ${money(state.params.lodgingPerNight)}/noite (${t.lodgingNights} noites)</div>
         <div><b>Alimentação/pessoa:</b> ${money(state.params.dailyFoodPerPerson)}/dia · <b>Reserva:</b> ${state.params.contingencyPct || 0}%${savingsGoal > 0 ? ` · <b>Meta Economia:</b> -${money(savingsGoal)}` : ""}</div>
         <div><b>Paradas auto:</b> 1 a cada ${state.params.stopIntervalHours}h (${state.params.stopDurationMin} min) · <b>Lembrete:</b> ${state.params.calendarReminderTime || "09:00"}</div>
@@ -1310,7 +1310,7 @@
       <div class="rwrap">
         <header class="rhead">
           <div>
-            <h1>✈️ Relatório da Viagem — ${esc(state.title || "My Plan")}</h1>
+            <h1><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'/></svg> Relatório da Viagem — ${esc(state.title || "My Plan")}</h1>
             <div class="rhead-sub">Período: ${minISO} a ${maxISO} · ${t.totalDays || sorted.length} dias planejados · ${state.params?.travelers || 1} viajante(s)</div>
           </div>
           <div class="rhead-meta">Gerado em ${new Date().toLocaleDateString("pt-BR")}<br>${sorted.length} atividades · My Plan</div>
@@ -1426,19 +1426,19 @@
       ? `${fmtBR(activity.start)} ➔ ${fmtBR(activity.end)}`
       : fmtBR(activity.start);
     const timePart = activity.startTime ? ` · ${String(activity.startTime).slice(0, 5)}` : "";
-    ctx.fillText(`📅 ${dt}${timePart}   ·   ${activity.type}`, 32, 168);
+    ctx.fillText(`${dt}${timePart}   ·   ${activity.type}`, 32, 168);
 
     let lineY = 204;
     if (activity.from || activity.to) {
-      ctx.fillText(`📍 ${activity.from || "?"} ➔ ${activity.to || "?"}`.slice(0, 44), 32, lineY);
+      ctx.fillText(`${activity.from || "?"} ➔ ${activity.to || "?"}`.slice(0, 44), 32, lineY);
       lineY += 30;
     }
     if (activity.airline) {
-      ctx.fillText(`🛫 ${activity.airline}`.slice(0, 44), 32, lineY);
+      ctx.fillText(`${activity.airline}`.slice(0, 44), 32, lineY);
       lineY += 30;
     }
     if (activity.bookingRef) {
-      ctx.fillText(`🔖 Localizador / Código: ${activity.bookingRef}`.slice(0, 44), 32, lineY);
+      ctx.fillText(`Localizador / Código: ${activity.bookingRef}`.slice(0, 44), 32, lineY);
       lineY += 30;
     }
     const tktArr = Array.isArray(activity.tickets) ? activity.tickets.filter(t => (Number(t.qty) || 0) > 0 && (Number(t.unitPrice) || 0) > 0) : [];
@@ -1446,7 +1446,7 @@
     if (activity.extraCost > 0 || totalTkts > 0) {
       const valStr = activity.extraCost > 0 ? money(activity.extraCost) : "";
       const qtyStr = totalTkts > 0 ? ` (${totalTkts} un.)` : "";
-      ctx.fillText(`💳 Valor: ${valStr}${qtyStr}`.trim(), 32, lineY);
+      ctx.fillText(`Valor: ${valStr}${qtyStr}`.trim(), 32, lineY);
       lineY += 30;
     }
     if (activity.notes) {
@@ -1544,7 +1544,7 @@
       </style></head><body>
       <div class="rhead">
         <div>
-          <h1>🧾 Planilha Executiva — ${esc(state.title || "My Plan")}</h1>
+          <h1>Planilha Executiva — ${esc(state.title || "My Plan")}</h1>
           <div class="sub">My Plan Profissional · Largura ajustada à página A4 horizontal (${rows.length} cartões)</div>
         </div>
         <div class="sub">${new Date().toLocaleDateString("pt-BR")}</div>
@@ -1702,7 +1702,7 @@
     const asgBarsHtml = asgArr.map(([name, cnt]) => {
       const w = Math.max(5, Math.round((cnt / maxAsg) * 100));
       return `<div class="rbar">
-        <div class="rbar-top"><span>👤 ${esc(name)}</span><b>${cnt}</b></div>
+        <div class="rbar-top"><span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${esc(name)}</span><b>${cnt}</b></div>
         <div class="rbar-track"><div style="width:${w}%;background:#0ea5e9"></div></div>
       </div>`;
     }).join("") || `<p class="rmuted">Sem responsáveis atribuídos.</p>`;
@@ -1713,12 +1713,12 @@
       const topGenCities = (travelRep.projectTopCities || []).filter(c => c.city !== "Sem local definido").slice(0, 8);
       const maxGenC = Math.max(1, ...topGenCities.map(c => c.trips));
       const genCitiesChips = (travelRep.projectTopCities || []).slice(0, 12).map(c =>
-        `<span class="rcity-chip">📍 ${esc(c.city)} <b>${c.trips}×</b> <small>(${c.days}d)</small></span>`
+        `<span class="rcity-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${esc(c.city)} <b>${c.trips}×</b> <small>(${c.days}d)</small></span>`
       ).join("");
       const genDestBars = topGenCities.map(c => {
         const w = Math.max(8, Math.round((c.trips / maxGenC) * 100));
         return `<div class="rbar">
-          <div class="rbar-top"><span>📍 ${esc(c.city)}</span><b>${c.trips}× · ${c.days}d (${c.pctDays}%)</b></div>
+          <div class="rbar-top"><span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${esc(c.city)}</span><b>${c.trips}× · ${c.days}d (${c.pctDays}%)</b></div>
           <div class="rbar-track"><div style="width:${w}%;background:#2563eb"></div></div>
         </div>`;
       }).join("") || `<p class="rmuted">Sem destinos definidos.</p>`;
@@ -1748,11 +1748,11 @@
         </div>
         <div class="rgrid2" style="margin-top:10px">
           <div class="rchart-card">
-            <h3>🌍 Top Destinos — Geral do Projeto</h3>
+            <h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><line x1='2' y1='12' x2='22' y2='12'/><path d='M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z'/></svg> Top Destinos — Geral do Projeto</h3>
             ${genDestBars}
           </div>
           <div class="rchart-card">
-            <h3>👥 Resumo de Viagens por Responsável</h3>
+            <h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/><circle cx='9' cy='7' r='3.5'/><path d='M22 21v-2a4 4 0 0 0-3-3.87'/><path d='M16 3.25a3.5 3.5 0 0 1 0 6.5'/></svg> Resumo de Viagens por Responsável</h3>
             <table class="a4-table">
               <thead><tr><th>Responsável</th><th style="width:11%">Viagens</th><th style="width:11%">Dias</th><th style="width:12%">Média</th><th style="width:12%">Destinos</th><th>Principais Cidades</th></tr></thead>
               <tbody>${personSummaryRows}</tbody>
@@ -1895,12 +1895,12 @@
       <section class="rsec">
         <h2><span class="rsec-num">2</span> Análises Visuais do Projeto</h2>
         <div class="rgrid2">
-          <div class="rchart-card"><h3>🗂️ Distribuição por Lista / Status</h3>${stageBarsHtml}</div>
-          <div class="rchart-card"><h3>📊 Distribuição por Tipo de Cartão</h3>${typeBarsHtml}</div>
-          <div class="rchart-card"><h3>🎯 Status &amp; Saúde dos Prazos</h3>${statusDonutHtml}</div>
-          <div class="rchart-card"><h3>🚦 Distribuição por Prioridade</h3>${prioBarsHtml}</div>
-          <div class="rchart-card"><h3>📈 Volume de Atividades por Mês</h3>${monthlyHtml}</div>
-          <div class="rchart-card"><h3>👤 Carga por Responsável</h3>${asgBarsHtml}</div>
+          <div class="rchart-card"><h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='M9 3v18'/><path d='M15 3v12'/></svg> Distribuição por Lista / Status</h3>${stageBarsHtml}</div>
+          <div class="rchart-card"><h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3 3v18h18'/><path d='M18 17V9'/><path d='M13 17V5'/><path d='M8 17v-3'/></svg> Distribuição por Tipo de Cartão</h3>${typeBarsHtml}</div>
+          <div class="rchart-card"><h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><circle cx='12' cy='12' r='6'/><circle cx='12' cy='12' r='2'/></svg> Status &amp; Saúde dos Prazos</h3>${statusDonutHtml}</div>
+          <div class="rchart-card"><h3>Distribuição por Prioridade</h3>${prioBarsHtml}</div>
+          <div class="rchart-card"><h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='22 7 13.5 15.5 8.5 10.5 2 17'/><polyline points='16 7 22 7 22 13'/></svg> Volume de Atividades por Mês</h3>${monthlyHtml}</div>
+          <div class="rchart-card"><h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> Carga por Responsável</h3>${asgBarsHtml}</div>
         </div>
       </section>
 

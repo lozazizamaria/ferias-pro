@@ -587,14 +587,14 @@
   function buildWhatsAppBillingUrl({ fromName, toName, amountCents, pixCode, paymentInfo, tripTitle }) {
     const pix = isPixMode();
     const lines = [
-      `🤝 *${tSw("splitwise.title", null, "Split Expenses").replace(/^[^\s]+\s*/, "")} — ${tripTitle || "My Plan"}*`,
-      `👤 *${tSw("splitwise.paysTo", { from: fromName, amount: formatCents(amountCents), to: toName }, `${fromName} pays ${formatCents(amountCents)} to ${toName}`)}*`
+      `*${tSw("splitwise.title", null, "Split Expenses").replace(/^[^\s]+\s*/, "")} — ${tripTitle || "My Plan"}*`,
+      `*${tSw("splitwise.paysTo", { from: fromName, amount: formatCents(amountCents), to: toName }, `${fromName} pays ${formatCents(amountCents)} to ${toName}`)}*`
     ];
     if (pix && pixCode) {
-      lines.push(`📱 *Pix Copia e Cola:*`);
+      lines.push(`*Pix Copia e Cola:*`);
       lines.push(pixCode);
     } else if (!pix && paymentInfo) {
-      lines.push(`💳 *${tSw("splitwise.viewPaymentInfo", null, "Payment Info")}:* ${paymentInfo}`);
+      lines.push(`*${tSw("splitwise.viewPaymentInfo", null, "Payment Info")}:* ${paymentInfo}`);
     }
     return `https://wa.me/?text=${encodeURIComponent(lines.join("\n\n"))}`;
   }
@@ -621,16 +621,16 @@
     if (qrHost) qrHost.innerHTML = renderQrSvg(pixCode, 232);
     if (codeEl) codeEl.value = pixCode;
     if (copyBtn) {
-      copyBtn.textContent = "📋 Copiar Pix Copia e Cola";
+      copyBtn.textContent = "Copiar Pix Copia e Cola";
       copyBtn.onclick = async () => {
         try {
           await navigator.clipboard.writeText(pixCode);
         } catch {
           if (codeEl) { codeEl.select(); document.execCommand("copy"); }
         }
-        copyBtn.textContent = "✅ Copiado!";
-        toast?.("📋 Código Pix Copia e Cola copiado!");
-        setTimeout(() => { copyBtn.textContent = "📋 Copiar Pix Copia e Cola"; }, 2200);
+        copyBtn.textContent = "Copiado!";
+        toast?.("Código Pix Copia e Cola copiado!");
+        setTimeout(() => { copyBtn.textContent = "Copiar Pix Copia e Cola"; }, 2200);
       };
     }
     if (waBtn) {
@@ -687,7 +687,7 @@
         if (used && !confirm(`"${participant.name}" participa de despesas lançadas. Remover mesmo assim?`)) return;
         sw.participants = sw.participants.filter(p => p.id !== participant.id);
         dlg.close();
-        onSave?.("🗑️ Participante removido.");
+        onSave?.("Participante removido.");
       };
     }
 
@@ -705,7 +705,7 @@
       };
       if (guestMode && onGuestAction) {
         dlg.close();
-        await onGuestAction({ action: "save_participant", participant: data }, isEdit ? "✔️ Participante atualizado!" : "👤 Participante adicionado!");
+        await onGuestAction({ action: "save_participant", participant: data }, isEdit ? "Participante atualizado!" : "Participante adicionado!");
         return;
       }
       if (isEdit) {
@@ -715,7 +715,7 @@
         sw.participants.push(data);
       }
       dlg.close();
-      onSave?.(isEdit ? "✔️ Participante atualizado!" : "👤 Participante adicionado!");
+      onSave?.(isEdit ? "Participante atualizado!" : "Participante adicionado!");
     };
     if (!dlg.open) dlg.showModal();
     setTimeout(() => nameIn.focus(), 40);
@@ -918,7 +918,7 @@
       }
 
       valStatus.className = `sw-val-status ${ok ? "is-ok" : "is-warn"}`;
-      valStatus.textContent = ok ? "✅ Divisão balanceada com precisão exata em centavos." : "⚠️ " + msgs.join(" ");
+      valStatus.textContent = ok ? "Divisão balanceada com precisão exata em centavos." : "" + msgs.join(" ");
       return ok;
     };
 
@@ -947,7 +947,7 @@
         if (!expense || !confirm(`Excluir a despesa "${expense.desc}"?`)) return;
         sw.expenses = sw.expenses.filter(x => x.id !== expense.id);
         dlg.close();
-        onSave?.("🗑️ Despesa removida.");
+        onSave?.("Despesa removida.");
       };
     }
 
@@ -988,7 +988,7 @@
 
       if (guestMode && onGuestAction) {
         dlg.close();
-        await onGuestAction({ action: "save_expense", expense: rec }, isEdit ? "✔️ Despesa atualizada!" : "💸 Despesa adicionada!");
+        await onGuestAction({ action: "save_expense", expense: rec }, isEdit ? "Despesa atualizada!" : "Despesa adicionada!");
         return;
       }
 
@@ -999,7 +999,7 @@
         sw.expenses.unshift(rec);
       }
       dlg.close();
-      onSave?.(isEdit ? "✔️ Despesa atualizada!" : "💸 Despesa adicionada e divisão recalculada!");
+      onSave?.(isEdit ? "Despesa atualizada!" : "Despesa adicionada e divisão recalculada!");
     };
 
     renderPayers();
@@ -1109,7 +1109,7 @@
             </div>
             <div class="sw-imp-right">
               <strong>${esc(formatCents(costCents))}</strong>
-              ${already ? `<span class="sw-pix-tag">✅ Vinculado</span>` : ""}
+              ${already ? `<span class="sw-pix-tag"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='20 6 9 17 4 12'/></svg> Vinculado</span>` : ""}
             </div>
           </label>`;
         }).join("");
@@ -1148,7 +1148,7 @@
         added++;
       });
       dlg.close();
-      onSave?.(`📅 ${added} despesa(s) importada(s) dos cartões para a divisão!`);
+      onSave?.(`${added} despesa(s) importada(s) dos cartões para a divisão!`);
     };
 
     renderList();
@@ -1177,14 +1177,14 @@
       if (active) {
         const url = `${window.location.origin}/?splitwiseInvite=${encodeURIComponent(data.token)}`;
         linkInput.value = url;
-        const msg = `🤝 *Convite — Dividir Despesas*\n\nVocê foi convidado(a) para acompanhar e dividir os gastos de *${tripTitle || "nosso planejamento"}*:\n\n${url}\n\nPelo link você pode ver os gastos, lançar suas despesas e consultar os acertos/Pix.`;
+        const msg = `*Convite — Dividir Despesas*\n\nVocê foi convidado(a) para acompanhar e dividir os gastos de *${tripTitle || "nosso planejamento"}*:\n\n${url}\n\nPelo link você pode ver os gastos, lançar suas despesas e consultar os acertos/Pix.`;
         waBtn.href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
-        statusEl.innerHTML = `<span class="sw-pix-tag">🟢 Link ativo — restrito apenas ao Dividir Despesas deste projeto</span>`;
+        statusEl.innerHTML = `<span class="sw-pix-tag">Link ativo — restrito apenas ao Dividir Despesas deste projeto</span>`;
         linkWrap.hidden = false;
         createWrap.hidden = true;
       } else {
         linkInput.value = "";
-        statusEl.innerHTML = `<span class="sw-pix-tag is-empty">⚪ Nenhum link ativo no momento</span>`;
+        statusEl.innerHTML = `<span class="sw-pix-tag is-empty">Nenhum link ativo no momento</span>`;
         linkWrap.hidden = true;
         createWrap.hidden = false;
       }
@@ -1199,7 +1199,7 @@
       const res = await window.FeriasApi.getSplitwiseInvite(tripId);
       applyInviteState(res);
     } catch (err) {
-      statusEl.innerHTML = `<span class="muted small">❌ ${esc(err.message || err)}</span>`;
+      statusEl.innerHTML = `<span class="muted small">${esc(err.message || err)}</span>`;
       createWrap.hidden = false;
     }
 
@@ -1207,31 +1207,31 @@
       try {
         const res = await window.FeriasApi.createSplitwiseInvite(tripId, false);
         applyInviteState(res);
-        toast?.("🔗 Link de convite gerado!");
-      } catch (err) { toast?.("❌ " + (err.message || err)); }
+        toast?.("Link de convite gerado!");
+      } catch (err) { toast?.("" + (err.message || err)); }
     };
     regenBtn.onclick = async () => {
       if (!confirm("Gerar um novo link invalidará o link anterior. Continuar?")) return;
       try {
         const res = await window.FeriasApi.createSplitwiseInvite(tripId, true);
         applyInviteState(res);
-        toast?.("🔄 Novo link gerado!");
-      } catch (err) { toast?.("❌ " + (err.message || err)); }
+        toast?.("Novo link gerado!");
+      } catch (err) { toast?.("" + (err.message || err)); }
     };
     revokeBtn.onclick = async () => {
       if (!confirm("Revogar o link encerrará imediatamente o acesso externo ao Dividir Despesas deste projeto. Confirmar?")) return;
       try {
         const res = await window.FeriasApi.revokeSplitwiseInvite(tripId);
         applyInviteState(res);
-        toast?.("🚫 Link de convite revogado!");
-      } catch (err) { toast?.("❌ " + (err.message || err)); }
+        toast?.("Link de convite revogado!");
+      } catch (err) { toast?.("" + (err.message || err)); }
     };
     copyBtn.onclick = async () => {
       try { await navigator.clipboard.writeText(linkInput.value); }
       catch { linkInput.select(); document.execCommand("copy"); }
-      copyBtn.textContent = "✅ Copiado!";
-      toast?.("📋 Link de convite copiado!");
-      setTimeout(() => { copyBtn.textContent = "📋 Copiar link"; }, 2000);
+      copyBtn.textContent = "Copiado!";
+      toast?.("Link de convite copiado!");
+      setTimeout(() => { copyBtn.textContent = "Copiar link"; }, 2000);
     };
   }
 
@@ -1293,8 +1293,8 @@
               : tSw("splitwise.even", null, "Quitado");
           const hasPay = Boolean(String(b.participant.pixKey || "").trim());
           const payBadge = pixEnabled
-            ? (hasPay ? `<span class="sw-pix-tag" title="Chave Pix cadastrada">🔑 Pix</span>` : `<span class="sw-pix-tag is-empty">${esc(tSw("splitwise.noPixKey", null, "Sem Pix"))}</span>`)
-            : (hasPay ? `<span class="sw-pix-tag" title="${esc(b.participant.pixKey)}">💳 ${esc(tSw("splitwise.viewPaymentInfo", null, "Payment Info").replace(/^[^\s]+\s*/, ""))}</span>` : `<span class="sw-pix-tag is-empty">${esc(tSw("splitwise.noPaymentInfo", null, "No payment info"))}</span>`);
+            ? (hasPay ? `<span class="sw-pix-tag" title="Chave Pix cadastrada"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='7.5' cy='15.5' r='5.5'/><path d='m21 2-9.6 9.6'/><path d='m15.5 7.5 3 3L22 7l-3-3'/></svg> Pix</span>` : `<span class="sw-pix-tag is-empty">${esc(tSw("splitwise.noPixKey", null, "Sem Pix"))}</span>`)
+            : (hasPay ? `<span class="sw-pix-tag" title="${esc(b.participant.pixKey)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='2' y='5' width='20' height='14' rx='2'/><line x1='2' y1='10' x2='22' y2='10'/></svg> ${esc(tSw("splitwise.viewPaymentInfo", null, "Payment Info").replace(/^[^\s]+\s*/, ""))}</span>` : `<span class="sw-pix-tag is-empty">${esc(tSw("splitwise.noPaymentInfo", null, "No payment info"))}</span>`);
           return `<div class="sw-part-card ${cls}" data-sw-edit-part="${esc(b.participant.id)}" role="button" tabindex="0">
             <div class="sw-part-top">
               <strong>${esc(b.participant.name)}</strong>
@@ -1331,11 +1331,11 @@
           });
           const payActionBtn = hasPay
             ? (pixEnabled
-              ? `<button type="button" class="btn primary small" data-sw-pix="${idx}">${esc(tSw("splitwise.payWithPix", null, "📱 Pagar com Pix"))}</button>`
-              : `<button type="button" class="btn primary small" data-sw-copy-pay="${idx}" title="${esc(payVal)}">${esc(tSw("splitwise.copyPaymentInfo", null, "📋 Copy payment info"))}</button>`)
+              ? `<button type="button" class="btn primary small" data-sw-pix="${idx}">${esc(tSw("splitwise.payWithPix", null, "Pagar com Pix"))}</button>`
+              : `<button type="button" class="btn primary small" data-sw-copy-pay="${idx}" title="${esc(payVal)}">${esc(tSw("splitwise.copyPaymentInfo", null, "Copy payment info"))}</button>`)
             : "";
           const paySubHint = !pixEnabled && hasPay
-            ? `<div class="muted small">💳 <code>${esc(payVal)}</code></div>`
+            ? `<div class="muted small"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='2' y='5' width='20' height='14' rx='2'/><line x1='2' y1='10' x2='22' y2='10'/></svg> <code>${esc(payVal)}</code></div>`
             : (!hasPay ? `<div class="muted small">${esc(pixEnabled ? tSw("splitwise.paymentHintPix", null, "Cadastre a chave Pix para gerar QR Code.") : tSw("splitwise.paymentHintGlobal", null, "Add payment info (IBAN, PayPal, Zelle, Venmo) on the recipient card."))}</div>` : "");
           return `<div class="sw-transfer-card">
             <div class="sw-transfer-main">
@@ -1346,12 +1346,12 @@
             </div>
             <div class="sw-transfer-actions">
               ${payActionBtn}
-              <a class="btn ghost small sw-wa-btn" href="${esc(waUrl)}" target="_blank" rel="noopener">${esc(tSw("splitwise.shareWhatsApp", null, "💬 WhatsApp"))}</a>
-              <button type="button" class="btn ghost small sw-settle-btn" data-sw-settle="${idx}">${esc(tSw("splitwise.markSettled", null, "✅ Quitar acerto"))}</button>
+              <a class="btn ghost small sw-wa-btn" href="${esc(waUrl)}" target="_blank" rel="noopener">${esc(tSw("splitwise.shareWhatsApp", null, "WhatsApp"))}</a>
+              <button type="button" class="btn ghost small sw-settle-btn" data-sw-settle="${idx}">${esc(tSw("splitwise.markSettled", null, "Quitar acerto"))}</button>
             </div>
           </div>`;
         }).join("")
-      : `<div class="sw-all-settled">${esc(tSw("splitwise.settled", null, "🎉 Tudo acertado! Nenhuma pendência no grupo."))}</div>`;
+      : `<div class="sw-all-settled">${esc(tSw("splitwise.settled", null, "Tudo acertado! Nenhuma pendência no grupo."))}</div>`;
 
     const modeLabels = { equal: "Igualmente", exact: "Valores exatos", percent: "Porcentagem", shares: "Cotas" };
     const expensesHtml = filteredExpenses.length
@@ -1360,20 +1360,20 @@
             const p = pById.get(py.participantId);
             return p ? (exp.payers.length > 1 ? `${p.name} (${formatCents(py.amountCents)})` : p.name) : "—";
           }).join(", ");
-          const linkedBadge = exp.sourceActivityId ? `<span class="sw-linked-chip" title="Sincronizado com o cartão do calendário">📅 Cartão</span>` : "";
+          const linkedBadge = exp.sourceActivityId ? `<span class="sw-linked-chip" title="Sincronizado com o cartão do calendário"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> Cartão</span>` : "";
           return `<div class="sw-exp-row" data-sw-edit-exp="${esc(exp.id)}" role="button" tabindex="0">
             <div class="sw-exp-main">
               <div class="sw-exp-title">${esc(exp.desc)} ${linkedBadge}</div>
               <div class="sw-exp-meta muted small">
-                <span>📅 ${esc(fmtDate(exp.date))}</span> ·
-                <span>🏷️ ${esc(exp.cat || "Outros")}</span> ·
-                <span>💳 Pago por <b>${esc(payerNames || "—")}</b></span> ·
-                <span>⚖️ ${esc(modeLabels[exp.splitMode] || "Igualmente")}</span>
+                <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> ${esc(fmtDate(exp.date))}</span> ·
+                <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z'/><path d='M7 7h.01'/></svg> ${esc(exp.cat || "Outros")}</span> ·
+                <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='2' y='5' width='20' height='14' rx='2'/><line x1='2' y1='10' x2='22' y2='10'/></svg> Pago por <b>${esc(payerNames || "—")}</b></span> ·
+                <span>${esc(modeLabels[exp.splitMode] || "Igualmente")}</span>
               </div>
             </div>
             <div class="sw-exp-right">
               <strong>${esc(formatCents(exp.amountCents))}</strong>
-              <span class="muted small">✏️</span>
+              <span class="muted small"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></span>
             </div>
           </div>`;
         }).join("")
@@ -1382,14 +1382,14 @@
     const historyHtml = sw.settlements.length
       ? `<div class="card sw-section-card">
           <div class="card-head">
-            <h2>📜 Histórico de Acertos Quitados <span class="pill">${sw.settlements.length}</span></h2>
+            <h2>Histórico de Acertos Quitados <span class="pill">${sw.settlements.length}</span></h2>
           </div>
           <div class="sw-history-list">${sw.settlements.map(st => {
             const from = pById.get(st.fromId)?.name || "Participante";
             const to = pById.get(st.toId)?.name || "Participante";
             return `<div class="sw-history-row">
-              <span>✅ <b>${esc(from)}</b> pagou <b>${esc(formatCents(st.amountCents))}</b> para <b>${esc(to)}</b> <small class="muted">(${esc(fmtDate(st.date))})</small></span>
-              ${guestMode ? "" : `<button type="button" class="icon-btn" data-sw-undo-settle="${esc(st.id)}" title="Desfazer quitação">↩️</button>`}
+              <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='20 6 9 17 4 12'/></svg> <b>${esc(from)}</b> pagou <b>${esc(formatCents(st.amountCents))}</b> para <b>${esc(to)}</b> <small class="muted">(${esc(fmtDate(st.date))})</small></span>
+              ${guestMode ? "" : `<button type="button" class="icon-btn" data-sw-undo-settle="${esc(st.id)}" title="Desfazer quitação"></button>`}
             </div>`;
           }).join("")}</div>
         </div>`
@@ -1404,12 +1404,12 @@
 
       <div class="card sw-section-card">
         <div class="card-head">
-          <h2>${esc(pixEnabled ? `${tSw("splitwise.participants", null, "👥 Participantes")} & Pix` : `${tSw("splitwise.participants", null, "👥 Participants")} & ${tSw("splitwise.viewPaymentInfo", null, "Payment Info").replace(/^[^\s]+\s*/, "")}`)}</h2>
+          <h2>${esc(pixEnabled ? `${tSw("splitwise.participants", null, "Participantes")} & Pix` : `${tSw("splitwise.participants", null, "Participants")} & ${tSw("splitwise.viewPaymentInfo", null, "Payment Info").replace(/^[^\s]+\s*/, "")}`)}</h2>
           <div class="inline-actions">
-            ${!guestMode && tripId ? `<button type="button" class="btn ghost small" id="btnSwInviteWhatsApp">${esc(tSw("splitwise.inviteLink", null, "🔗 Link de Convite"))}</button>` : ""}
-            <button type="button" class="btn ghost small" id="btnSwAddParticipant">${esc(tSw("splitwise.addParticipant", null, "➕ Participante"))}</button>
-            ${!guestMode ? `<button type="button" class="btn ghost small" id="btnSwImportCards" ${sw.participants.length ? "" : "disabled"}>${esc(tSw("splitwise.importFromCards", null, "📥 Importar dos Cartões"))}</button>` : ""}
-            <button type="button" class="btn primary small" id="btnSwAddExpense" ${sw.participants.length ? "" : "disabled"}>${esc(tSw("splitwise.addExpense", null, "➕ Despesa"))}</button>
+            ${!guestMode && tripId ? `<button type="button" class="btn ghost small" id="btnSwInviteWhatsApp">${esc(tSw("splitwise.inviteLink", null, "Link de Convite"))}</button>` : ""}
+            <button type="button" class="btn ghost small" id="btnSwAddParticipant">${esc(tSw("splitwise.addParticipant", null, "Participante"))}</button>
+            ${!guestMode ? `<button type="button" class="btn ghost small" id="btnSwImportCards" ${sw.participants.length ? "" : "disabled"}>${esc(tSw("splitwise.importFromCards", null, "Importar dos Cartões"))}</button>` : ""}
+            <button type="button" class="btn primary small" id="btnSwAddExpense" ${sw.participants.length ? "" : "disabled"}>${esc(tSw("splitwise.addExpense", null, "Despesa"))}</button>
           </div>
         </div>
         <div class="sw-parts-grid">${participantsHtml}</div>
@@ -1417,17 +1417,17 @@
 
       <div class="card sw-section-card">
         <div class="card-head">
-          <h2>${esc(tSw("splitwise.settlements", null, "⚖️ Acertos Sugeridos"))}</h2>
+          <h2>${esc(tSw("splitwise.settlements", null, "Acertos Sugeridos"))}</h2>
         </div>
         <div class="sw-transfers-list">${transfersHtml}</div>
       </div>
 
       <div class="card sw-section-card">
         <div class="card-head">
-          <h2>${esc(tSw("splitwise.expenses", null, "💸 Despesas"))} <span class="pill">${isExpFiltered ? `${filteredExpenses.length}/${sw.expenses.length}` : sw.expenses.length}</span></h2>
+          <h2>${esc(tSw("splitwise.expenses", null, "Despesas"))} <span class="pill">${isExpFiltered ? `${filteredExpenses.length}/${sw.expenses.length}` : sw.expenses.length}</span></h2>
           <div class="inline-actions">
-            ${!guestMode ? `<button type="button" class="btn ghost small" id="btnSwImportCards2" ${sw.participants.length ? "" : "disabled"}>${esc(tSw("splitwise.importFromCards", null, "📥 Importar dos Cartões"))}</button>` : ""}
-            <button type="button" class="btn primary small" id="btnSwAddExpense2" ${sw.participants.length ? "" : "disabled"}>${esc(tSw("splitwise.addExpense", null, "➕ Despesa"))}</button>
+            ${!guestMode ? `<button type="button" class="btn ghost small" id="btnSwImportCards2" ${sw.participants.length ? "" : "disabled"}>${esc(tSw("splitwise.importFromCards", null, "Importar dos Cartões"))}</button>` : ""}
+            <button type="button" class="btn primary small" id="btnSwAddExpense2" ${sw.participants.length ? "" : "disabled"}>${esc(tSw("splitwise.addExpense", null, "Despesa"))}</button>
           </div>
         </div>
         <div class="sw-expenses-list">${expensesHtml}</div>
@@ -1485,7 +1485,7 @@
         const payVal = String(to?.pixKey || "").trim();
         if (!payVal) return;
         try { await navigator.clipboard.writeText(payVal); } catch {}
-        toast?.(`📋 ${tSw("common.copied", null, "Copied!")} (${payVal})`);
+        toast?.(`${tSw("common.copied", null, "Copied!")} (${payVal})`);
       };
     });
 
@@ -1504,11 +1504,11 @@
           date: new Date().toISOString().slice(0, 10)
         };
         if (guestMode && onGuestAction) {
-          await onGuestAction({ action: "settle", settlement }, `✅ Quitado: ${from.name} pagou ${formatCents(tr.amountCents)} para ${to.name}!`);
+          await onGuestAction({ action: "settle", settlement }, `Quitado: ${from.name} pagou ${formatCents(tr.amountCents)} para ${to.name}!`);
           return;
         }
         sw.settlements.unshift(settlement);
-        onSave?.(`✅ Quitado: ${from.name} pagou ${formatCents(tr.amountCents)} para ${to.name}!`);
+        onSave?.(`Quitado: ${from.name} pagou ${formatCents(tr.amountCents)} para ${to.name}!`);
       };
     });
 
@@ -1516,7 +1516,7 @@
       btn.onclick = () => {
         if (!confirm("Desfazer esta quitação e reabrir o saldo?")) return;
         sw.settlements = sw.settlements.filter(s => s.id !== btn.dataset.swUndoSettle);
-        onSave?.("↩️ Quitação desfeita.");
+        onSave?.("Quitação desfeita.");
       };
     });
   }

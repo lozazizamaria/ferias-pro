@@ -225,7 +225,7 @@ function getPersonalActiveFilterChipList() {
   const cols = typeof ensurePersonalBoardColumns === "function" ? ensurePersonalBoardColumns() : [];
   const swParts = Array.isArray(state?.splitwise?.participants) ? state.splitwise.participants : [];
   if (f.search) chips.push({ key: "search", label: `Busca: "${f.search}"` });
-  if (f.doneStatus) chips.push({ key: "doneStatus", label: f.doneStatus === "done" ? "✅ Concluídos" : "⏳ Pendentes" });
+  if (f.doneStatus) chips.push({ key: "doneStatus", label: f.doneStatus === "done" ? "Concluídos" : "Pendentes" });
   if (f.year) chips.push({ key: "year", label: `Ano: ${f.year}` });
   if (f.month) chips.push({ key: "month", label: `Mês: ${f.month}` });
   if (f.dateFrom) chips.push({ key: "dateFrom", label: `De: ${typeof fmtShortBR === "function" ? fmtShortBR(f.dateFrom) : f.dateFrom}` });
@@ -249,9 +249,9 @@ function getPersonalActiveFilterChipList() {
   if (f.swSplitMode) chips.push({ key: "swSplitMode", label: `Divisão: ${f.swSplitMode}` });
   if (f.chkPrio) chips.push({ key: "chkPrio", label: `Prioridade: ${f.chkPrio}` });
   if (f.chkKind) chips.push({ key: "chkKind", label: f.chkKind === "manual" ? "Itens Avulsos" : "Itens de Cartões" });
-  if (f.onlyTravel) chips.push({ key: "onlyTravel", label: "✈️ Com viagem" });
-  if (f.onlyAttach) chips.push({ key: "onlyAttach", label: "📎 Com anexos" });
-  if (f.onlyCost) chips.push({ key: "onlyCost", label: "💰 Com custo" });
+  if (f.onlyTravel) chips.push({ key: "onlyTravel", label: "Com viagem" });
+  if (f.onlyAttach) chips.push({ key: "onlyAttach", label: "Com anexos" });
+  if (f.onlyCost) chips.push({ key: "onlyCost", label: "Com custo" });
   return chips;
 }
 
@@ -689,7 +689,7 @@ function buildPersonalDateRangeISOs(acts, dateFrom, dateTo) {
 function renderPersonalMapSvgFallback(canvas, cityPoints, legSegments = []) {
   if (!cityPoints.length) {
     canvas.innerHTML = `<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;gap:8px">
-      <div style="font-size:2.4rem">🗺️</div>
+      <div style="font-size:2.4rem"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/><line x1='9' y1='3' x2='9' y2='18'/><line x1='15' y1='6' x2='15' y2='21'/></svg></div>
       <strong>Nenhuma cidade encontrada no período selecionado</strong>
       <span class="muted small">Adicione trechos de viagem (Origem ➔ Destino) no Cronograma para visualizar a rota e os dias por cidade.</span>
     </div>`;
@@ -880,22 +880,22 @@ async function renderPersonalMap() {
     const onlyFlights = flightLegsCount > 0 && roadLegsCount === 0;
     const isMixed = flightLegsCount > 0 && roadLegsCount > 0;
     const combinedKm = totalKm + totalFlightKm;
-    const distLbl = onlyFlights ? "✈️ Distância aérea" : "🛣️ Distância total";
+    const distLbl = onlyFlights ? "Distância aérea" : "Distância total";
     const distVal = combinedKm > 0 ? `${num(combinedKm)} km` : "—";
-    let timeLbl = "⏱️ Tempo de estrada";
+    let timeLbl = "Tempo de estrada";
     let timeVal = totalRoadMin > 0 ? hmHuman(totalRoadMin) : "—";
     if (onlyFlights) {
-      timeLbl = "✈️ Tempo de voo estimado";
+      timeLbl = "Tempo de voo estimado";
       timeVal = totalFlightMin > 0 ? hmHuman(totalFlightMin) : "—";
     } else if (isMixed) {
-      timeLbl = "⏱️ Estrada + Voo";
-      timeVal = `${totalRoadMin > 0 ? hmHuman(totalRoadMin) : "0h"} · ✈️ ${totalFlightMin > 0 ? hmHuman(totalFlightMin) : "—"}`;
+      timeLbl = "Estrada + Voo";
+      timeVal = `${totalRoadMin > 0 ? hmHuman(totalRoadMin) : "0h"} · ${totalFlightMin > 0 ? hmHuman(totalFlightMin) : "—"}`;
     }
     const statsList = [
       [distLbl, distVal],
       [timeLbl, timeVal],
-      ["📍 Cidades a visitar", `${visitedCitiesCount} ${visitedCitiesCount === 1 ? "cidade" : "cidades"}`],
-      [flightLegsCount > 0 ? "✈️ Voos / Rota" : "🧭 Total na rota", flightLegsCount > 0 ? `${flightLegsCount} ${flightLegsCount === 1 ? "voo" : "voos"} · ${passedCitiesCount} cid.` : `${passedCitiesCount} ${passedCitiesCount === 1 ? "cidade" : "cidades"}`]
+      ["Cidades a visitar", `${visitedCitiesCount} ${visitedCitiesCount === 1 ? "cidade" : "cidades"}`],
+      [flightLegsCount > 0 ? "Voos / Rota" : "Total na rota", flightLegsCount > 0 ? `${flightLegsCount} ${flightLegsCount === 1 ? "voo" : "voos"} · ${passedCitiesCount} cid.` : `${passedCitiesCount} ${passedCitiesCount === 1 ? "cidade" : "cidades"}`]
     ];
     statsEl.innerHTML = statsList.map(([lbl, val]) => `
       <div class="pmap-stat-box">
@@ -1161,7 +1161,7 @@ async function renderPersonalMap() {
         position: midpoint,
         map: pmapGmapInstance,
         icon: planeIcon,
-        title: `✈️ Voo: ${p1.city} ➔ ${p2.city}`,
+        title: `Voo: ${p1.city} ➔ ${p2.city}`,
         zIndex: 30
       });
       pmapMarkers.push(planeMarker);

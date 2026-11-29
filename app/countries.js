@@ -257,22 +257,22 @@
     const { fmtBR, money, num, hmHuman } = helpers;
     const t = totalsObj;
     const lines = [
-      `✈️ *${state.title || "Planejamento My Plan"}*`,
-      `🚗 Veículo: ${state.vehicle?.name || "-"} (${state.vehicle?.powertrain || "-"})`,
-      `👥 Viajantes: ${state.params?.travelers || 1} · Duração: ${t.totalDays || 0} dia(s)`,
+      `*${state.title || "Planejamento My Plan"}*`,
+      `Veículo: ${state.vehicle?.name || "-"} (${state.vehicle?.powertrain || "-"})`,
+      `Viajantes: ${state.params?.travelers || 1} · Duração: ${t.totalDays || 0} dia(s)`,
       ""
     ];
     if (t.km > 0) {
-      lines.push(`🛣️ *Distância carro:* ${num(t.km)} km (${hmHuman(t.drive)} dir. + ${t.stops} par.)`);
+      lines.push(`*Distância carro:* ${num(t.km)} km (${hmHuman(t.drive)} dir. + ${t.stops} par.)`);
     }
-    lines.push(`💰 *Total geral estimado:* *${money(t.grandTotal)}* (${money(t.grandTotal / Math.max(1, state.params?.travelers || 1))}/pessoa)`);
+    lines.push(`*Total geral estimado:* *${money(t.grandTotal)}* (${money(t.grandTotal / Math.max(1, state.params?.travelers || 1))}/pessoa)`);
     lines.push("");
-    lines.push("💳 *Composição de custos:*");
+    lines.push("*Composição de custos:*");
     (t.costBreakdown || []).forEach(c => {
       if (c.value > 0) lines.push(`• ${c.label}: ${money(c.value)}`);
     });
     lines.push("");
-    lines.push("📅 *Cronograma completo:*");
+    lines.push("*Cronograma completo:*");
     sortedList.forEach(a => {
       const c = calcFn(a);
       const val = c.total + c.extra;
@@ -285,7 +285,7 @@
     const pendingChk = (state.checklist || []).filter(c => c.status !== "Concluído");
     if (pendingChk.length) {
       lines.push("");
-      lines.push(`✅ *Checklist pendente (${pendingChk.length}):*`);
+      lines.push(`*Checklist pendente (${pendingChk.length}):*`);
       pendingChk.slice(0, 12).forEach(c => lines.push(`☐ [${c.prio}] ${c.item}`));
     }
     return lines.join("\n");

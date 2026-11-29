@@ -394,7 +394,7 @@
       });
 
       stScope.sort = "manual";
-      onSave?.("↕️ Prioridade do checklist atualizada!");
+      onSave?.("Prioridade do checklist atualizada!");
     };
 
     const prioClass = p => (p === "Alta" ? "is-alta" : p === "Baixa" ? "is-baixa" : "is-media");
@@ -405,11 +405,11 @@
     if (tb) {
       if (!sorted.length) {
         tb.innerHTML = `<tbody><tr><td colspan="7" class="muted" style="text-align:center;padding:28px">
-          ${totalCount ? "Nenhum item de checklist corresponde aos filtros selecionados." : "Nenhum item de checklist encontrado. Adicione itens dentro dos seus cartões ou clique em ➕ Item."}
+          ${totalCount ? "Nenhum item de checklist corresponde aos filtros selecionados." : "Nenhum item de checklist encontrado. Adicione itens dentro dos seus cartões ou clique em Item."}
         </td></tr></tbody>`;
       } else {
         let html = `<thead><tr>
-          <th style="width:32px" title="Arraste para alterar prioridade">↕</th>
+          <th style="width:32px" title="Arraste para alterar prioridade"></th>
           <th style="width:36px">✓</th>
           <th>Item do Checklist</th>
           <th style="width:112px">Prioridade</th>
@@ -424,18 +424,18 @@
             ? `<button type="button" class="chk-origin-badge" data-chk-open-card="${esc(e.cardId)}" title="Abrir cartão: ${esc(e.cardName)}">
                  <span class="chk-origin-dot" style="background:${esc(e.cardTypeColor)}"></span>
                  <span class="chk-origin-txt">${esc(e.cardName)}</span>
-                 <span class="chk-origin-arrow" aria-hidden="true">↗</span>
+                 <span class="chk-origin-arrow" aria-hidden="true"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='7' y1='17' x2='17' y2='7'/><polyline points='7 7 17 7 17 17'/></svg></span>
                </button>`
             : `<span class="chk-origin-badge is-manual">${esc(e.cardName)}</span>`;
 
           const promoteBtn = onPromoteSubtask
-            ? `<button type="button" class="icon-btn chk-promote-btn" data-chk-promote="${idx}" title="Transformar em cartão" aria-label="Transformar em cartão">↗️</button>`
+            ? `<button type="button" class="icon-btn chk-promote-btn" data-chk-promote="${idx}" title="Transformar em cartão" aria-label="Transformar em cartão"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='7' y1='17' x2='17' y2='7'/><polyline points='7 7 17 7 17 17'/></svg></button>`
             : "";
 
           const manualBtns = e.kind === "manual"
-            ? `<button type="button" class="icon-btn" data-chk-medit="${esc(e.manualId)}" title="Editar">✏️</button>
-               <button type="button" class="icon-btn" data-chk-mdel="${esc(e.manualId)}" title="Excluir">🗑️</button>`
-            : `<button type="button" class="icon-btn" data-chk-sdel="${idx}" title="Remover item do cartão">🗑️</button>`;
+            ? `<button type="button" class="icon-btn" data-chk-medit="${esc(e.manualId)}" title="Editar"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
+               <button type="button" class="icon-btn" data-chk-mdel="${esc(e.manualId)}" title="Excluir"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>`
+            : `<button type="button" class="icon-btn" data-chk-sdel="${idx}" title="Remover item do cartão"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>`;
 
           const dateFallbackHint = (!e.ownDate && e.cardDate)
             ? `<div class="chk-date-inherited" title="Herdado da data do cartão">Cartão: ${esc(fmtDate(e.cardDate))}</div>`
@@ -447,16 +447,16 @@
             <td class="chk-text-cell">
               <input type="text" class="chk-inline-text" data-chk-edit-text="${idx}" value="${esc(e.text)}" aria-label="Editar item do checklist" title="Clique para editar diretamente">
               <div class="chk-inline-meta">
-                ${e.listName ? `<span class="chk-meta-chip">📋 ${esc(e.listName)}</span>` : ""}
-                ${e.assignees.length ? `<span class="chk-meta-chip">👤 ${esc(e.assignees.join(", "))}</span>` : ""}
+                ${e.listName ? `<span class="chk-meta-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='8' y='2' width='8' height='4' rx='1'/><path d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/><path d='M9 12h6'/><path d='M9 16h6'/></svg> ${esc(e.listName)}</span>` : ""}
+                ${e.assignees.length ? `<span class="chk-meta-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${esc(e.assignees.join(", "))}</span>` : ""}
               </div>
               ${e.notes ? `<div class="muted small">${esc(e.notes)}</div>` : ""}
             </td>
             <td>
               <select class="chk-prio-sel ${prioClass(e.prio)}" data-chk-prio="${idx}" aria-label="Prioridade">
-                <option value="Alta" ${e.prio === "Alta" ? "selected" : ""}>🔴 Alta</option>
-                <option value="Média" ${e.prio === "Média" ? "selected" : ""}>🟡 Média</option>
-                <option value="Baixa" ${e.prio === "Baixa" ? "selected" : ""}>🟢 Baixa</option>
+                <option value="Alta" ${e.prio === "Alta" ? "selected" : ""}>Alta</option>
+                <option value="Média" ${e.prio === "Média" ? "selected" : ""}>Média</option>
+                <option value="Baixa" ${e.prio === "Baixa" ? "selected" : ""}>Baixa</option>
               </select>
             </td>
             <td class="chk-date-cell">
@@ -488,16 +488,16 @@
             ? `<button type="button" class="chk-origin-badge" data-chk-open-card="${esc(e.cardId)}">
                  <span class="chk-origin-dot" style="background:${esc(e.cardTypeColor)}"></span>
                  <span class="chk-origin-txt">${esc(e.cardName)}</span>
-                 <span class="chk-origin-arrow">↗</span>
+                 <span class="chk-origin-arrow"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='7' y1='17' x2='17' y2='7'/><polyline points='7 7 17 7 17 17'/></svg></span>
                </button>`
             : `<span class="chk-origin-badge is-manual">${esc(e.cardName)}</span>`;
           const promoteBtn = onPromoteSubtask
-            ? `<button type="button" class="icon-btn chk-promote-btn" data-chk-promote="${idx}" title="Transformar em cartão">↗️</button>`
+            ? `<button type="button" class="icon-btn chk-promote-btn" data-chk-promote="${idx}" title="Transformar em cartão"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='7' y1='17' x2='17' y2='7'/><polyline points='7 7 17 7 17 17'/></svg></button>`
             : "";
           const delBtn = e.kind === "manual"
-            ? `<button type="button" class="icon-btn" data-chk-medit="${esc(e.manualId)}" title="Editar">✏️</button>
-               <button type="button" class="icon-btn" data-chk-mdel="${esc(e.manualId)}" title="Excluir">🗑️</button>`
-            : `<button type="button" class="icon-btn" data-chk-sdel="${idx}" title="Remover item">🗑️</button>`;
+            ? `<button type="button" class="icon-btn" data-chk-medit="${esc(e.manualId)}" title="Editar"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
+               <button type="button" class="icon-btn" data-chk-mdel="${esc(e.manualId)}" title="Excluir"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>`
+            : `<button type="button" class="icon-btn" data-chk-sdel="${idx}" title="Remover item"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>`;
 
           return `<div class="m-card chk-mobile-card ${e.done ? "done" : ""}" data-chk-idx="${idx}">
             <div class="m-card-head">
@@ -515,9 +515,9 @@
             </div>
             <div class="chk-mobile-meta">
               <select class="chk-prio-sel ${prioClass(e.prio)}" data-chk-prio="${idx}" aria-label="Prioridade">
-                <option value="Alta" ${e.prio === "Alta" ? "selected" : ""}>🔴 Alta</option>
-                <option value="Média" ${e.prio === "Média" ? "selected" : ""}>🟡 Média</option>
-                <option value="Baixa" ${e.prio === "Baixa" ? "selected" : ""}>🟢 Baixa</option>
+                <option value="Alta" ${e.prio === "Alta" ? "selected" : ""}>Alta</option>
+                <option value="Média" ${e.prio === "Média" ? "selected" : ""}>Média</option>
+                <option value="Baixa" ${e.prio === "Baixa" ? "selected" : ""}>Baixa</option>
               </select>
               <span class="chk-type-pill" style="--chk-type-c:${esc(e.cardTypeColor)}">${esc(e.cardTypeLabel)}</span>
               <input type="date" class="chk-inline-date ${e.ownDate ? "has-date" : ""}" data-chk-edit-date="${idx}" value="${esc(e.ownDate)}" aria-label="Prazo do item" title="Prazo do item">
@@ -538,10 +538,10 @@
           if (entry.kind === "card-subtask" && entry.subtask) {
             entry.subtask.done = cb.checked;
             onSyncCardProgress?.(entry.card);
-            onSave?.(cb.checked ? "✅ Item concluído e sincronizado com o cartão!" : "↩️ Item reaberto no cartão.");
+            onSave?.(cb.checked ? "Item concluído e sincronizado com o cartão!" : "Item reaberto no cartão.");
           } else if (entry.kind === "manual" && entry.manualItem) {
             entry.manualItem.status = cb.checked ? "Concluído" : "Pendente";
-            onSave?.(cb.checked ? "✅ Item concluído!" : "");
+            onSave?.(cb.checked ? "Item concluído!" : "");
           }
         };
       });
@@ -553,7 +553,7 @@
           const nextPrio = normPrio(sel.value);
           if (entry.kind === "card-subtask" && entry.subtask) entry.subtask.prio = nextPrio;
           else if (entry.kind === "manual" && entry.manualItem) entry.manualItem.prio = nextPrio;
-          onSave?.("🎯 Prioridade atualizada!");
+          onSave?.("Prioridade atualizada!");
         };
       });
 
@@ -582,10 +582,10 @@
           if (nextText === entry.text) return;
           if (entry.kind === "card-subtask" && entry.subtask) {
             entry.subtask.text = nextText;
-            onSave?.("✏️ Item atualizado e sincronizado com o cartão!");
+            onSave?.("Item atualizado e sincronizado com o cartão!");
           } else if (entry.kind === "manual" && entry.manualItem) {
             entry.manualItem.item = nextText;
-            onSave?.("✏️ Item atualizado!");
+            onSave?.("Item atualizado!");
           }
         };
         inp.onchange = commitText;
@@ -601,10 +601,10 @@
           const nextDate = String(inp.value || "").slice(0, 10);
           if (entry.kind === "card-subtask" && entry.subtask) {
             entry.subtask.dueDate = nextDate;
-            onSave?.(nextDate ? "📅 Prazo atualizado e sincronizado com o cartão!" : "📅 Prazo removido do item.");
+            onSave?.(nextDate ? "Prazo atualizado e sincronizado com o cartão!" : "Prazo removido do item.");
           } else if (entry.kind === "manual" && entry.manualItem) {
             entry.manualItem.dueDate = nextDate;
-            onSave?.(nextDate ? "📅 Prazo atualizado!" : "📅 Prazo removido.");
+            onSave?.(nextDate ? "Prazo atualizado!" : "Prazo removido.");
           }
         };
       });
@@ -635,7 +635,7 @@
           if (!confirm(`Remover o item "${entry.text}" do cartão "${entry.cardName}"?`)) return;
           entry.card.subtasks = (entry.card.subtasks || []).filter(s => s.id !== entry.subtaskId);
           onSyncCardProgress?.(entry.card);
-          onSave?.("🗑️ Item removido do checklist do cartão.");
+          onSave?.("Item removido do checklist do cartão.");
         };
       });
 

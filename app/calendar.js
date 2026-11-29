@@ -40,7 +40,7 @@
 
   function formatActivitySummary(a) {
     if ((a.type === "Viagem" || a.type === "Voo" || a.type === "Trem" || a.type === "Ônibus" || a.type === "Navio") && (a.from || a.to)) {
-      const pfx = a.type === "Voo" ? "✈️ " : a.type === "Navio" ? "🚢 " : a.type === "Trem" ? "🚂 " : a.type === "Ônibus" ? "🚌 " : "";
+      const pfx = a.type === "Voo" ? "" : a.type === "Navio" ? "" : a.type === "Trem" ? "" : a.type === "Ônibus" ? "" : "";
       return `${pfx}${a.name} (${a.from || "?"} ➔ ${a.to || "?"})`;
     }
     if (a.columnTitle) return `[${a.columnTitle}] ${a.name}`;
@@ -177,7 +177,7 @@
         `DTSTAMP:${nowStamp}`,
         `DTSTART:${prevDay}T${hh}${mm}00`,
         `DTEND:${prevDay}T${hh}${String(Math.min(59, (parseInt(mm, 10) || 0) + 15)).padStart(2, "0")}00`,
-        `SUMMARY:${escapeIcs("🔔 Lembrete amanhã: " + summary)}`,
+        `SUMMARY:${escapeIcs("Lembrete amanhã: " + summary)}`,
         ...(a.location || a.to || a.from ? [`LOCATION:${escapeIcs(a.location || a.to || a.from)}`] : []),
         `DESCRIPTION:${escapeIcs(desc)}`,
         "BEGIN:VALARM",
@@ -433,7 +433,7 @@
       const descRem = formatActivityDescription(a, tripName, tagRem);
       const endRemMin = Math.min(59, (parseInt(mm, 10) || 0) + 15);
       const payloadRem = {
-        summary: `🔔 Lembrete amanhã: ${summary}`,
+        summary: `Lembrete amanhã: ${summary}`,
         description: descRem,
         location: a.location || a.to || a.from || "",
         start: { dateTime: `${prevDay}T${hh}:${mm}:00`, timeZone: tz },

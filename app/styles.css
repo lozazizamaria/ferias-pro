@@ -14526,3 +14526,29 @@ html[data-theme="light"] .pro-map-mission-dt {
     justify-content: center;
   }
 }
+
+/* ==========================================================================
+   v76 — Padronização Global de Ícones Minimalistas SVG (.mp-ico)
+   ========================================================================== */
+.mp-ico {
+  display: inline-block;
+  vertical-align: -0.16em;
+  flex-shrink: 0;
+  color: currentColor;
+  stroke: currentColor;
+}
+h1 .mp-ico,
+h2 .mp-ico,
+h3 .mp-ico,
+h4 .mp-ico {
+  opacity: 0.78;
+  margin-right: 4px;
+}
+.tab-ico.is-svg-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tab-ico.is-svg-ico .mp-ico {
+  vertical-align: middle;
+}

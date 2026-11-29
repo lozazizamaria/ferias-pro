@@ -731,8 +731,8 @@
     if (!list.length) return "";
     return list.map(entry => {
       const col = colorForAssignee(entry.name);
-      const travelIcon = entry.travels ? `<span class="asg-travel-tag" title="${core.esc(entry.name)} viaja nesta tarefa">✈️</span>` : "";
-      return `<span class="pro-assignee-badge" style="--asg-bg:${col.bg};--asg-fg:${col.fg};--asg-bd:${col.bd}" title="Responsável: ${core.esc(entry.name)}${entry.travels ? " (Viaja)" : ""}">👤 ${core.esc(entry.name)}${travelIcon}</span>`;
+      const travelIcon = entry.travels ? `<span class="asg-travel-tag" title="${core.esc(entry.name)} viaja nesta tarefa"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'/></svg></span>` : "";
+      return `<span class="pro-assignee-badge" style="--asg-bg:${col.bg};--asg-fg:${col.fg};--asg-bd:${col.bd}" title="Responsável: ${core.esc(entry.name)}${entry.travels ? " (Viaja)" : ""}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${core.esc(entry.name)}${travelIcon}</span>`;
     }).join("");
   }
 
@@ -784,13 +784,13 @@
       }
     }
     populateProAssigneeSelect(canonical);
-    if (shouldSave) core.save(`👤 Responsável "${canonical}" adicionado!`);
+    if (shouldSave) core.save(`Responsável "${canonical}" adicionado!`);
     return canonical;
   }
 
   function removeProAssignee(name) {
     const active = core.getActiveTrip();
-    if (active?.role === "viewer") return core.toast("👁️ Projeto compartilhado somente para visualização.");
+    if (active?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
     const st = core.getState();
     const targetKey = String(name || "").toLowerCase();
     st.assignees = (st.assignees || []).filter(a => a.toLowerCase() !== targetKey);
@@ -802,7 +802,7 @@
         a.assigneeTravels = Boolean(a.assigneesList[0]?.travels);
       }
     });
-    core.save(`🗑️ Responsável "${name}" removido`);
+    core.save(`Responsável "${name}" removido`);
   }
 
   function populateProAssigneeSelect(selectedVal = null) {
@@ -861,7 +861,7 @@
   function toggleProCardDone(cardId) {
     const ctx = findProCardContext(cardId);
     if (!ctx) return;
-    if (ctx.trip?.role === "viewer") return core.toast("👁️ Projeto compartilhado somente para visualização.");
+    if (ctx.trip?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
     const a = ctx.activity;
     const cols = ctx.data?.columns || getMergedColumns();
     const params = ctx.data?.params || core.getState()?.params || {};
@@ -877,9 +877,9 @@
       if (validDoneCol) {
         a.columnId = validDoneCol.id;
         a.order = (ctx.data.activities || []).filter(x => x.columnId === validDoneCol.id && x.id !== a.id).length;
-        core.saveTripRecord(ctx.trip, `✅ "${a.name}" concluída e movida para "${validDoneCol.title}"!`);
+        core.saveTripRecord(ctx.trip, `"${a.name}" concluída e movida para "${validDoneCol.title}"!`);
       } else {
-        core.saveTripRecord(ctx.trip, `✅ "${a.name}" marcada como concluída (100%)!`);
+        core.saveTripRecord(ctx.trip, `"${a.name}" marcada como concluída (100%)!`);
       }
       return;
     }
@@ -894,7 +894,7 @@
         if (fallback) a.columnId = fallback.id;
       }
     }
-    core.saveTripRecord(ctx.trip, `↩️ "${a.name}" reaberta (${a.progress}%).`);
+    core.saveTripRecord(ctx.trip, `"${a.name}" reaberta (${a.progress}%).`);
   }
 
   function computeProTotals(cardsOpt) {
@@ -997,7 +997,7 @@
     if (!proBoardColMsel && $("#proBoardColFilter")) {
       proBoardColMsel = core.createMultiSelect($("#proBoardColFilter"), {
         minSelected: 0,
-        allLabel: "☑️ Todas",
+        allLabel: "Todas",
         noneLabel: "✕ Limpar",
         getLabel: sel => sel.length ? `Listas (${sel.length})` : "Lista: Todas",
         isHighlighted: sel => sel.length > 0,
@@ -1007,7 +1007,7 @@
     if (!proBoardTypeMsel && $("#proBoardTypeFilter")) {
       proBoardTypeMsel = core.createMultiSelect($("#proBoardTypeFilter"), {
         minSelected: 0,
-        allLabel: "☑️ Todos",
+        allLabel: "Todos",
         noneLabel: "✕ Nenhum",
         getLabel: (sel, all) => sel.length === 0 ? "Tipo: Nenhum" : (sel.length === all.length ? "Tipo: Todos" : `Tipos (${sel.length})`),
         onChange: ids => { proBoardTypeSet = new Set(ids); onProBoardFilterChanged(); }
@@ -1016,7 +1016,7 @@
     if (!proBoardLabelMsel && $("#proBoardLabelFilter")) {
       proBoardLabelMsel = core.createMultiSelect($("#proBoardLabelFilter"), {
         minSelected: 0,
-        allLabel: "☑️ Todas",
+        allLabel: "Todas",
         noneLabel: "✕ Limpar",
         getLabel: sel => sel.length ? `Etiquetas (${sel.length})` : "Etiqueta: Todas",
         isHighlighted: sel => sel.length > 0,
@@ -1026,7 +1026,7 @@
     if (!proBoardTagMsel && $("#proBoardTagFilter")) {
       proBoardTagMsel = core.createMultiSelect($("#proBoardTagFilter"), {
         minSelected: 0,
-        allLabel: "☑️ Todas",
+        allLabel: "Todas",
         noneLabel: "✕ Limpar",
         getLabel: sel => sel.length ? `Tags (${sel.length})` : "Tag: Todas",
         isHighlighted: sel => sel.length > 0,
@@ -1045,7 +1045,7 @@
     const onTagChange = ids => { proGanttTagSet = new Set(ids); applyAndRenderProFilteredViews(); };
     const colOptCfg = {
       minSelected: 0,
-      allLabel: "☑️ Todas",
+      allLabel: "Todas",
       noneLabel: "✕ Limpar",
       getLabel: sel => sel.length ? `Listas (${sel.length})` : "Lista: Todas",
       isHighlighted: sel => sel.length > 0,
@@ -1053,14 +1053,14 @@
     };
     const typeOptCfg = {
       minSelected: 0,
-      allLabel: "☑️ Todos",
+      allLabel: "Todos",
       noneLabel: "✕ Nenhum",
       getLabel: (sel, all) => sel.length === 0 ? "Tipo: Nenhum" : (sel.length === all.length ? "Tipo: Todos" : `Tipos (${sel.length})`),
       onChange: onTypeChange
     };
     const labelOptCfg = {
       minSelected: 0,
-      allLabel: "☑️ Todas",
+      allLabel: "Todas",
       noneLabel: "✕ Limpar",
       getLabel: sel => sel.length ? `Etiquetas (${sel.length})` : "Etiqueta: Todas",
       isHighlighted: sel => sel.length > 0,
@@ -1068,7 +1068,7 @@
     };
     const tagOptCfg = {
       minSelected: 0,
-      allLabel: "☑️ Todas",
+      allLabel: "Todas",
       noneLabel: "✕ Limpar",
       getLabel: sel => sel.length ? `Tags (${sel.length})` : "Tag: Todas",
       isHighlighted: sel => sel.length > 0,
@@ -1109,7 +1109,7 @@
     if (!proTableColMsel && $("#proFilterCol")) {
       proTableColMsel = core.createMultiSelect($("#proFilterCol"), {
         minSelected: 0,
-        allLabel: "☑️ Todas",
+        allLabel: "Todas",
         noneLabel: "✕ Limpar",
         getLabel: sel => sel.length ? `Listas (${sel.length})` : "Lista: Todas",
         isHighlighted: sel => sel.length > 0,
@@ -1119,7 +1119,7 @@
     if (!proTableTypeMsel && $("#proFilterType")) {
       proTableTypeMsel = core.createMultiSelect($("#proFilterType"), {
         minSelected: 0,
-        allLabel: "☑️ Todos",
+        allLabel: "Todos",
         noneLabel: "✕ Nenhum",
         getLabel: (sel, all) => sel.length === 0 ? "Tipo: Nenhum" : (sel.length === all.length ? "Tipo: Todos" : `Tipos (${sel.length})`),
         onChange: ids => { proTableTypeSet = new Set(ids); renderProTable(); }
@@ -1128,7 +1128,7 @@
     if (!proTableLabelMsel && $("#proFilterLabel")) {
       proTableLabelMsel = core.createMultiSelect($("#proFilterLabel"), {
         minSelected: 0,
-        allLabel: "☑️ Todas",
+        allLabel: "Todas",
         noneLabel: "✕ Limpar",
         getLabel: sel => sel.length ? `Etiquetas (${sel.length})` : "Etiqueta: Todas",
         isHighlighted: sel => sel.length > 0,
@@ -1138,7 +1138,7 @@
     if (!proTableTagMsel && $("#proFilterTag")) {
       proTableTagMsel = core.createMultiSelect($("#proFilterTag"), {
         minSelected: 0,
-        allLabel: "☑️ Todas",
+        allLabel: "Todas",
         noneLabel: "✕ Limpar",
         getLabel: sel => sel.length ? `Tags (${sel.length})` : "Tag: Todas",
         isHighlighted: sel => sel.length > 0,
@@ -1391,17 +1391,17 @@
             <span class="chip ${info.cls}"${typeColStyle}>${core.esc(info.short)}</span>
           </div>
           ${(c.client || getCardAssigneesList(c).length || c.startTime || c.location) ? `<div class="pro-card-sub">
-            ${c.client ? `<span>🏢 ${core.esc(c.client)}</span>` : ""}
+            ${c.client ? `<span>${core.esc(c.client)}</span>` : ""}
             ${renderAssigneeBadgesHTML(c)}
-            ${c.location ? `<span>📍 ${core.esc(c.location.split(",")[0])}</span>` : ""}
-            ${c.startTime ? `<span>🕒 ${core.esc(c.startTime)}</span>` : ""}
+            ${c.location ? `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(c.location.split(",")[0])}</span>` : ""}
+            ${c.startTime ? `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> ${core.esc(c.startTime)}</span>` : ""}
           </div>` : ""}
           <div class="pro-card-meta">
             ${c.start ? `<span class="pro-due-chip ${dueCls}">${core.fmtShortBR(c.start)}${c.end && c.end !== c.start ? `–${core.fmtShortBR(c.end)}` : ""}</span>` : `<span class="pro-due-chip">${core.esc(tPro("common.noDueDate", null, "Sem prazo"))}</span>`}
             ${finTxt ? `<span class="pro-fin-chip ${c.finDirection === "income" ? "fin-in" : "fin-out"}">${core.esc(finTxt)}</span>` : ""}
-            ${subs.length ? `<span class="pro-chk-chip">☑️ ${subsDone}/${subs.length}</span>` : ""}
+            ${subs.length ? `<span class="pro-chk-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='m9 12 2 2 4-4'/></svg> ${subsDone}/${subs.length}</span>` : ""}
             ${c.priority === "Crítica" || c.priority === "Alta" ? `<span class="pro-prio-chip ${prioCls}">${core.esc(c.priority)}</span>` : ""}
-            ${attCount ? `<span class="pro-chk-chip">📎 ${attCount}</span>` : ""}
+            ${attCount ? `<span class="pro-chk-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'/></svg> ${attCount}</span>` : ""}
             ${getCardTripBadgeHTML(c)}
           </div>
           ${c.progress > 0 ? `<div class="pro-card-prog" title="Progresso: ${c.progress}%"><i style="width:${c.progress}%"></i></div>` : ""}
@@ -1419,14 +1419,14 @@
             <span class="pro-col-count">${colCards.length}</span>
           </div>
           <div class="inline-actions">
-            <button type="button" class="icon-btn" data-edit-col="${core.esc(col.id)}" title="Editar lista">✏️</button>
+            <button type="button" class="icon-btn" data-edit-col="${core.esc(col.id)}" title="Editar lista"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
           </div>
         </header>
         <div class="pro-col-body" data-col-body="${core.esc(col.id)}">
           ${cardsHtml || `<div class="muted small" style="text-align:center;padding:18px 8px;border:1px dashed var(--border);border-radius:10px">${core.esc(tPro("pro.dragCardsHere", null, "Arraste cartões para cá"))}</div>`}
         </div>
         <footer class="pro-col-foot">
-          <button type="button" class="btn ghost small pro-quick-add-btn" data-quick-open="${core.esc(col.id)}">➕ Adicionar um cartão</button>
+          <button type="button" class="btn ghost small pro-quick-add-btn" data-quick-open="${core.esc(col.id)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 5v14'/><path d='M5 12h14'/></svg> Adicionar um cartão</button>
           <form class="pro-quick-add-form" data-quick-form="${core.esc(col.id)}" hidden>
             <input type="text" placeholder="Título do cartão..." required>
             <div class="inline-actions">
@@ -1526,7 +1526,7 @@
         const title = inp ? inp.value.trim() : "";
         if (!title) return;
         const active = core.getActiveTrip();
-        if (active?.role === "viewer") return core.toast("👁️ Projeto compartilhado somente para visualização.");
+        if (active?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
         const st = core.getState();
         const todayIso = core.fmtISO(new Date());
         const nextOrder = (st.activities || []).filter(a => a.columnId === colId).length;
@@ -1554,7 +1554,7 @@
           notes: "",
           attachments: []
         });
-        core.save(`🗂️ Cartão "${title}" criado!`);
+        core.save(`Cartão "${title}" criado!`);
       };
     });
   }
@@ -1563,7 +1563,7 @@
     const ctx = findProCardContext(cardId);
     if (!ctx) return;
     if (ctx.trip?.role === "viewer") {
-      core.toast("👁️ Projeto compartilhado somente para visualização.");
+      core.toast("Projeto compartilhado somente para visualização.");
       renderProBoard();
       return;
     }
@@ -1593,7 +1593,7 @@
     siblings.splice(insertIdx, 0, card);
     siblings.forEach((s, idx) => { s.order = idx; });
 
-    core.saveTripRecord(ctx.trip, `🗂️ "${card.name}" movido para ${targetCol?.title || "lista"}`);
+    core.saveTripRecord(ctx.trip, `"${card.name}" movido para ${targetCol?.title || "lista"}`);
   }
 
   /* ---------- 2. GANTT PROFISSIONAL, LINHA DO TEMPO & FILTROS UNIFICADOS ---------- */
@@ -2048,7 +2048,7 @@
     const metaParts = [];
     if (a.client) metaParts.push(a.client);
     if (a.startTime) metaParts.push(a.startTime);
-    if (subs.length) metaParts.push(`☑ ${subsDone}/${subs.length}`);
+    if (subs.length) metaParts.push(`${subsDone}/${subs.length}`);
 
     const typeColAttr = info.isCustom && info.color ? ` style="--t-color:${core.esc(info.color)}"` : "";
     return `<div class="g-summary ${info.cls}" data-id="${core.esc(a.id)}" data-umode="${meta ? meta.mode : "professional"}"${typeColAttr}>
@@ -2058,7 +2058,7 @@
       ${extraBadgesHtml !== null ? extraBadgesHtml : getCardTripBadgeHTML(a)}
       ${tagsHtml}
       ${metaParts.length ? `<span class="g-summary-meta">${core.esc(metaParts.join(" · "))}</span>` : ""}
-      ${attCount ? `<span class="g-summary-meta">📎 ${attCount}</span>` : ""}
+      ${attCount ? `<span class="g-summary-meta"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'/></svg> ${attCount}</span>` : ""}
     </div>`;
   }
 
@@ -2400,7 +2400,7 @@
         ${doneBtnHtml}
         <span class="g-type-dot ${info.cls}">${info.icon}</span>
         <div class="g-name-txt">
-          <div class="g-name-title">${core.esc(a.name)}${conf ? " ⚠️" : ""}</div>
+          <div class="g-name-title">${core.esc(a.name)}${conf ? " " : ""}</div>
           <div class="g-name-sub">${core.esc(subParts.join(" · "))} ${badgeHtml}</div>
         </div>
       </div>`;
@@ -2467,7 +2467,7 @@
           fullOrder[fi1] = otherTypeId;
           fullOrder[fi2] = typeId;
           st.ganttTypeOrder = fullOrder;
-          core.save("↕️ Ordem dos Tipos de Cartão no Gantt atualizada");
+          core.save("Ordem dos Tipos de Cartão no Gantt atualizada");
         }
       };
     });
@@ -2542,11 +2542,11 @@
         tip.remove();
         const dd = dCols * unitDays;
         if (!dd) return openTarget();
-        if (proFilterTripsOnly) return core.toast("✈️ Modo 'Apenas viagens' ativo — clique na barra para editar as datas de Ida/Volta do responsável.");
-        if (ctx.trip?.role === "viewer") return core.toast("👁️ Projeto compartilhado somente para visualização.");
+        if (proFilterTripsOnly) return core.toast("Modo 'Apenas viagens' ativo — clique na barra para editar as datas de Ida/Volta do responsável.");
+        if (ctx.trip?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
         a.start = core.fmtISO(new Date(core.parseD(a.start).getTime() + dd * core.DAY + 3600e3));
         a.end = core.fmtISO(new Date(core.parseD(a.end || a.start).getTime() + dd * core.DAY + 3600e3));
-        core.saveTripRecord(ctx.trip, `📅 "${a.name}" movido ${dd > 0 ? "+" : ""}${dd} dia(s)`);
+        core.saveTripRecord(ctx.trip, `"${a.name}" movido ${dd > 0 ? "+" : ""}${dd} dia(s)`);
       };
     };
   }
@@ -2579,14 +2579,14 @@
         const newLen = Math.max(1, origLen + dd);
         if (newLen === origLen) return;
         if (proFilterTripsOnly) {
-          core.toast("✈️ Modo 'Apenas viagens' ativo — clique na barra para editar as datas de Ida/Volta do responsável.");
+          core.toast("Modo 'Apenas viagens' ativo — clique na barra para editar as datas de Ida/Volta do responsável.");
           return renderProGantt();
         }
         if (ctx.trip?.role === "viewer") {
           return renderProGantt();
         }
         a.end = core.fmtISO(new Date(core.parseD(a.start).getTime() + (newLen - 1) * core.DAY + 3600e3));
-        core.saveTripRecord(ctx.trip, `↔️ "${a.name}": duração ajustada para ${newLen} dia(s)`);
+        core.saveTripRecord(ctx.trip, `"${a.name}": duração ajustada para ${newLen} dia(s)`);
       };
     };
   }
@@ -2625,14 +2625,14 @@
       const attCount = Array.isArray(a.attachments) ? a.attachments.length : 0;
       const meta = [
         `${core.days(a)} dia(s)`,
-        a.startTime ? `🕒 ${a.startTime}` : "",
+        a.startTime ? `${a.startTime}` : "",
         umode !== "personal" && a.columnTitle ? `Lista: ${a.columnTitle}` : "",
         a.client ? `Cliente: ${a.client}` : "",
-        a.location ? `📍 ${a.location}` : "",
+        a.location ? `${a.location}` : "",
         umode !== "personal" && a.progress > 0 ? `${a.progress}%` : "",
         finTxt,
         a.notes || "",
-        conf ? `⚠️ ${conf.summary}` : ""
+        conf ? `${conf.summary}` : ""
       ].filter(Boolean).join(" · ");
       const badgesHtml = metaObj ? core.renderUnifiedCardSubBadges(a) : getCardTripBadgeHTML(a);
       const tCol = info.isCustom && info.color ? `--t-color:${core.esc(info.color)};` : "";
@@ -2641,7 +2641,7 @@
         <div class="date-badge"><b>${d.getDate()}</b>${core.MON[d.getMonth()]}</div>
         <div class="tl-body">
           <div class="tl-top">
-            <span class="tl-title">${info.icon} ${core.esc(a.name)} ${badgesHtml} ${attCount ? `<small class="muted">📎 ${attCount}</small>` : ""}</span>
+            <span class="tl-title">${info.icon} ${core.esc(a.name)} ${badgesHtml} ${attCount ? `<small class="muted"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'/></svg> ${attCount}</small>` : ""}</span>
             <span class="chip ${info.cls}"${tCol ? ` style="${tCol}"` : ""}>${core.esc(info.short)}</span>
           </div>
           <div class="tl-meta">${core.WD[d.getDay()]} · ${core.fmtBR(a.start)}${core.days(a) > 1 ? ` até ${core.fmtBR(a.end)}` : ""}</div>
@@ -2659,29 +2659,29 @@
 
   /* ---------- 2B. MAPA DE EVENTOS & VIAGENS DOS RESPONSÁVEIS ---------- */
   const PRO_MENU_ITEMS = [
-    { id: "pro-board",     tabId: "tab-pro-board",     label: "🗂️ Quadro" },
-    { id: "pro-gantt",     tabId: "tab-pro-gantt",     label: "📅 Timeline" },
-    { id: "pro-map",       tabId: "tab-pro-map",       label: "🗺️ Mapa" },
-    { id: "pro-travels",   tabId: "tab-pro-travels",   label: "✈️ Viagens" },
-    { id: "pro-control",   tabId: "tab-pro-control",   label: "📋 Controle" },
-    { id: "pro-docs",      tabId: "tab-pro-docs",      label: "📁 Documentos" },
-    { id: "pro-dashboard", tabId: "tab-pro-dashboard", label: "📊 Dashboard" },
-    { id: "pro-finance",   tabId: "tab-pro-finance",   label: "💼 Financeiro" },
-    { id: "pro-table",     tabId: "tab-pro-table",     label: "🧾 Tabela" },
-    { id: "pro-checklist", tabId: "tab-pro-checklist", label: "✅ Checklist" }
+    { id: "pro-board",     tabId: "tab-pro-board",     label: "Quadro" },
+    { id: "pro-gantt",     tabId: "tab-pro-gantt",     label: "Timeline" },
+    { id: "pro-map",       tabId: "tab-pro-map",       label: "Mapa" },
+    { id: "pro-travels",   tabId: "tab-pro-travels",   label: "Viagens" },
+    { id: "pro-control",   tabId: "tab-pro-control",   label: "Controle" },
+    { id: "pro-docs",      tabId: "tab-pro-docs",      label: "Documentos" },
+    { id: "pro-dashboard", tabId: "tab-pro-dashboard", label: "Dashboard" },
+    { id: "pro-finance",   tabId: "tab-pro-finance",   label: "Financeiro" },
+    { id: "pro-table",     tabId: "tab-pro-table",     label: "Tabela" },
+    { id: "pro-checklist", tabId: "tab-pro-checklist", label: "Checklist" }
   ];
 
   const PRO_DASH_WIDGETS = [
-    { id: "kpisExecution", label: "🎯 KPIs de Execução & Prazos" },
-    { id: "kpisFinance",   label: "💵 KPIs Financeiros (Recebimentos, Despesas e Saldo)" },
-    { id: "upcomingCard",  label: "📅 Cartão: Próximos Compromissos & Prazos" },
-    { id: "financeCard",   label: "💼 Cartão: Resumo Financeiro & Agenda" },
-    { id: "chartStage",    label: "🗂️ Gráfico: Distribuição por Lista (Funil)" },
-    { id: "chartType",     label: "📊 Gráfico: Carga por Tipo & Categoria" },
-    { id: "chartStatus",   label: "🍩 Gráfico Rosca: Status & Saúde dos Prazos" },
-    { id: "chartAssignee", label: "👤 Gráfico: Carga por Responsável & Viagens" },
-    { id: "chartPriority", label: "🚦 Gráfico: Distribuição por Prioridade" },
-    { id: "chartMonthly",  label: "📈 Gráfico: Evolução Mensal de Entregas" }
+    { id: "kpisExecution", label: "KPIs de Execução & Prazos" },
+    { id: "kpisFinance",   label: "KPIs Financeiros (Recebimentos, Despesas e Saldo)" },
+    { id: "upcomingCard",  label: "Cartão: Próximos Compromissos & Prazos" },
+    { id: "financeCard",   label: "Cartão: Resumo Financeiro & Agenda" },
+    { id: "chartStage",    label: "Gráfico: Distribuição por Lista (Funil)" },
+    { id: "chartType",     label: "Gráfico: Carga por Tipo & Categoria" },
+    { id: "chartStatus",   label: "Gráfico Rosca: Status & Saúde dos Prazos" },
+    { id: "chartAssignee", label: "Gráfico: Carga por Responsável & Viagens" },
+    { id: "chartPriority", label: "Gráfico: Distribuição por Prioridade" },
+    { id: "chartMonthly",  label: "Gráfico: Evolução Mensal de Entregas" }
   ];
 
   function getVisibleProMenus(stOpt = null) {
@@ -2762,7 +2762,7 @@
     btn.setAttribute("aria-pressed", proMapExploded ? "true" : "false");
     const ico = $(".pro-map-explode-ico", btn);
     const lbl = $(".pro-map-explode-lbl", btn);
-    if (ico) ico.textContent = proMapExploded ? "📍" : "💥";
+    if (ico) ico.textContent = proMapExploded ? "" : "";
     if (lbl) lbl.textContent = proMapExploded
       ? tPro("map.collapseMap", null, "Agrupar locais")
       : tPro("map.explodeMap", null, "Explodir mapa");
@@ -2813,7 +2813,7 @@
     const dtChip = card?.start
       ? `<span class="pro-map-mission-dt">${core.esc(core.fmtShortBR(card.start))}</span>`
       : "";
-    const pinIcon = hasTraveler ? "✈️" : "📍";
+    const pinIcon = hasTraveler ? "" : "";
     const dur = cardDurationDays(card);
     const dtFull = card?.start ? `${core.fmtBR(card.start)}${card.end && card.end !== card.start ? ` – ${core.fmtBR(card.end)}` : ""} (${dur}d)` : "Sem data";
     const asgStr = asgList.length ? ` · ${asgList.map(e => e.name).join(", ")}` : "";
@@ -3143,7 +3143,7 @@
           <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:2px">${asgBadges}</div>
         </div>
         ${c.client ? `<div class="pro-map-insp-row"><span class="pro-map-insp-lbl">${core.esc(tPro("filters.clientAccount", null, "Cliente / Conta"))}</span><span>${core.esc(c.client)}</span></div>` : ""}
-        ${c.meetingLink ? `<div class="pro-map-insp-row"><span class="pro-map-insp-lbl">Link</span><a href="${core.esc(c.meetingLink)}" target="_blank" rel="noopener" style="color:var(--accent2);word-break:break-all">${core.esc(c.meetingLink)} ↗</a></div>` : ""}
+        ${c.meetingLink ? `<div class="pro-map-insp-row"><span class="pro-map-insp-lbl">Link</span><a href="${core.esc(c.meetingLink)}" target="_blank" rel="noopener" style="color:var(--accent2);word-break:break-all">${core.esc(c.meetingLink)} </a></div>` : ""}
         ${c.notes ? `<div class="pro-map-insp-row"><span class="pro-map-insp-lbl">${core.esc(tPro("common.notes", null, "Notas"))}</span><span class="muted small">${core.esc(c.notes)}</span></div>` : ""}
       </div>
       <div class="pro-map-insp-foot">
@@ -3256,7 +3256,7 @@
       : "";
     return {
       tagCol,
-      html: `<span class="pro-map-marker-pin">📍</span><span class="pro-map-marker-txt">${core.esc(mainTxt)}</span>${countBadge}`
+      html: `<span class="pro-map-marker-pin"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg></span><span class="pro-map-marker-txt">${core.esc(mainTxt)}</span>${countBadge}`
     };
   }
 
@@ -3350,7 +3350,7 @@
         .map(anc => {
           const g = anc.group;
           const isAct = g.key === proMapActiveGroupKey && !proMapActiveCardId ? " is-active" : "";
-          return `<button type="button" class="pro-map-hub-node${isAct}" data-map-group-key="${core.esc(g.key)}" style="--tag-c:${core.esc(g.cityColor || "#2563eb")};position:absolute;left:${anc.ax.toFixed(1)}px;top:${anc.ay.toFixed(1)}px;transform:translate(-50%,-50%);z-index:4" title="📍 ${core.esc(g.cityLabel)} — ${g.cards.length} ${g.cards.length === 1 ? "missão" : "missões"}">${g.cards.length > 1 ? g.cards.length : ""}</button>`;
+          return `<button type="button" class="pro-map-hub-node${isAct}" data-map-group-key="${core.esc(g.key)}" style="--tag-c:${core.esc(g.cityColor || "#2563eb")};position:absolute;left:${anc.ax.toFixed(1)}px;top:${anc.ay.toFixed(1)}px;transform:translate(-50%,-50%);z-index:4" title="${core.esc(g.cityLabel)} — ${g.cards.length} ${g.cards.length === 1 ? "missão" : "missões"}">${g.cards.length > 1 ? g.cards.length : ""}</button>`;
         }).join("");
 
       const pillsHtml = items.map(it => {
@@ -3788,7 +3788,7 @@
               <td>${core.esc(period)}</td>
               <td class="num"><span class="pill">${dur} ${dur === 1 ? daySing : dayPlur}</span></td>
               <td>
-                <button type="button" class="btn ghost small" data-map-edit-direct="${core.esc(c.id)}" title="${core.esc(tPro("common.edit", null, "Editar"))}">${window.MyPlanIcons ? window.MyPlanIcons.icon("edit", 14) : "✏️"}</button>
+                <button type="button" class="btn ghost small" data-map-edit-direct="${core.esc(c.id)}" title="${core.esc(tPro("common.edit", null, "Editar"))}">${window.MyPlanIcons ? window.MyPlanIcons.icon("edit", 14) : ""}</button>
               </td>
             </tr>`;
           }).join("") || `<tr><td colspan="6" class="muted" style="text-align:center;padding:20px">${core.esc(tPro("map.noTripsWithLoc", null, "Nenhuma viagem com localidade para os filtros atuais."))}</td></tr>`}
@@ -3837,7 +3837,7 @@
               </div>
               <b style="display:block;font-size:0.9rem;color:var(--text-strong)">${core.esc(c.name)}</b>
             </div>
-            <button type="button" class="icon-btn" data-map-edit-direct="${core.esc(c.id)}" title="${core.esc(tPro("common.edit", null, "Editar"))}">${window.MyPlanIcons ? window.MyPlanIcons.icon("edit", 14) : "✏️"}</button>
+            <button type="button" class="icon-btn" data-map-edit-direct="${core.esc(c.id)}" title="${core.esc(tPro("common.edit", null, "Editar"))}">${window.MyPlanIcons ? window.MyPlanIcons.icon("edit", 14) : ""}</button>
           </div>
           <div class="pro-map-mcard-meta">
             <div><b>${core.esc(shortLocationCityName(c.location))}</b> <span class="muted small">(${core.esc(c.location)})</span></div>
@@ -3954,7 +3954,7 @@
       hubBtn.dataset.mapGroupKey = g.key;
       hubBtn.style.setProperty("--tag-c", g.cityColor || "#2563eb");
       hubBtn.textContent = g.cards.length > 1 ? String(g.cards.length) : "";
-      hubBtn.title = `📍 ${g.cityLabel} — ${g.cards.length} ${g.cards.length === 1 ? "missão" : "missões"} (clique para listar)`;
+      hubBtn.title = `${g.cityLabel} — ${g.cards.length} ${g.cards.length === 1 ? "missão" : "missões"} (clique para listar)`;
       hubBtn.onclick = (ev) => {
         ev.stopPropagation();
         openProMapInspector({
@@ -4077,10 +4077,10 @@
           const col = colorForAssignee(p.name);
           const stopsHtml = p.stops.map(s => {
             const dt = s.date ? ` (${core.fmtShortBR(s.date)})` : "";
-            return `<button type="button" class="btn ghost small" data-map-jump-card="${core.esc(s.card.id)}" style="padding:2px 8px;min-height:24px;font-size:0.74rem">📍 ${core.esc(shortLocationCityName(s.loc))} · <b>${core.esc(s.card.name)}</b>${dt}</button>`;
+            return `<button type="button" class="btn ghost small" data-map-jump-card="${core.esc(s.card.id)}" style="padding:2px 8px;min-height:24px;font-size:0.74rem"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(shortLocationCityName(s.loc))} · <b>${core.esc(s.card.name)}</b>${dt}</button>`;
           }).join(" ➔ ");
           return `<div class="pro-map-person-row">
-            <span class="pro-assignee-badge" style="--asg-bg:${col.bg};--asg-fg:${col.fg};--asg-bd:${col.bd}">✈️ ${core.esc(p.name)}</span>
+            <span class="pro-assignee-badge" style="--asg-bg:${col.bg};--asg-fg:${col.fg};--asg-bd:${col.bd}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'/></svg> ${core.esc(p.name)}</span>
             <span class="muted small">Roteiro de viagens:</span>
             <div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px">${stopsHtml}</div>
           </div>`;
@@ -4471,7 +4471,7 @@
   function printProTravelsReport() {
     const rep = proTravelsLastReport || buildProTravelsAnalytics(applyProUnifiedFilters(getProSortedActivities()));
     if (!rep || !rep.entries.length) {
-      return core.toast("✈️ Não há deslocamentos neste filtro para imprimir.");
+      return core.toast("Não há deslocamentos neste filtro para imprimir.");
     }
     const st = core.getState();
     const title = st.title || "Projeto Profissional";
@@ -4489,7 +4489,7 @@
         <td class="num">${p.uniqueCitiesCount}</td>
         <td>${p.favCity ? `${core.esc(p.favCity.city)} (${p.favCity.trips}×)` : "—"}</td>
         <td class="num">${p.donePct}%</td>
-        <td class="num">${p.conflicts.length ? `⚠️ ${p.conflicts.length}` : "OK"}</td>
+        <td class="num">${p.conflicts.length ? `${p.conflicts.length}` : "OK"}</td>
       </tr>
     `).join("");
 
@@ -4501,7 +4501,7 @@
           <td><strong>${core.esc(e.card.name)}</strong>${e.coTravelers.length ? `<br><small>Com: ${core.esc(e.coTravelers.join(", "))}</small>` : ""}</td>
           <td>${core.esc(e.rawLocation || e.city)}</td>
           <td class="num">${e.dur} ${e.dur === 1 ? "dia" : "dias"}</td>
-          <td>${e.done ? "✅ Concluído" : `⏳ ${core.esc(e.colTitle)}`}</td>
+          <td>${e.done ? "Concluído" : `${core.esc(e.colTitle)}`}</td>
         </tr>`;
       }).join("");
       return `
@@ -4535,7 +4535,7 @@
         .person-block{page-break-inside:avoid;margin-bottom:14px}
         @media print{body{margin:12px}}
       </style></head><body>
-      <h1>✈️ Relatório de Deslocamentos por Responsável — ${core.esc(title)}</h1>
+      <h1><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'/></svg> Relatório de Deslocamentos por Responsável — ${core.esc(title)}</h1>
       <div class="meta">Escopo: ${core.esc(scopeLabel)}${proFilterAssignee ? ` · Responsável: ${core.esc(proFilterAssignee)}` : ""} · Gerado em ${core.esc(generatedAt)}</div>
       <div class="kpis">
         <div class="kpi"><small>Viagens / Missões</small><strong>${rep.totalUniqueTrips} (${rep.totalPersonTrips} partic.)</strong></div>
@@ -4554,7 +4554,7 @@
       </body></html>`;
 
     const win = window.open("", "_blank");
-    if (!win) return core.toast("⚠️ Permita pop-ups para imprimir o relatório.");
+    if (!win) return core.toast("Permita pop-ups para imprimir o relatório.");
     win.document.open();
     win.document.write(html);
     win.document.close();
@@ -4586,17 +4586,17 @@
         const canSwitchAll = proTravelsScope !== "all" && rep.fallbackAllAsgCount > 0;
         emptyEl.innerHTML = `
           <div class="pro-travels-empty-inner">
-            <div style="font-size:2rem">✈️</div>
+            <div style="font-size:2rem"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'/></svg></div>
             <h3>Nenhum deslocamento encontrado neste filtro</h3>
             <p class="muted small">
               ${proTravelsScope === "travels"
-                ? 'Marque a opção <b>"✈️ Viaja"</b> no responsável dentro dos cartões ou altere o escopo acima para visualizar todos os cartões com localidade.'
+                ? 'Marque a opção <b>"Viaja"</b> no responsável dentro dos cartões ou altere o escopo acima para visualizar todos os cartões com localidade.'
                 : "Atribua um responsável (e um local) aos cartões do projeto para gerar automaticamente os gráficos e o relatório de deslocamentos."}
             </p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px">
-              ${canSwitchLoc ? `<button type="button" class="btn primary small" id="btnProTravelsSwitchLoc">📍 Ver todos os cartões com Local (${rep.fallbackLocCount})</button>` : ""}
-              ${!canSwitchLoc && canSwitchAll ? `<button type="button" class="btn primary small" id="btnProTravelsSwitchAll">🗂️ Ver todos os cartões com responsável (${rep.fallbackAllAsgCount})</button>` : ""}
-              <button type="button" class="btn ghost small" id="btnProTravelsEmptyAdd">➕ Novo Cartão</button>
+              ${canSwitchLoc ? `<button type="button" class="btn primary small" id="btnProTravelsSwitchLoc"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> Ver todos os cartões com Local (${rep.fallbackLocCount})</button>` : ""}
+              ${!canSwitchLoc && canSwitchAll ? `<button type="button" class="btn primary small" id="btnProTravelsSwitchAll"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='M9 3v18'/><path d='M15 3v12'/></svg> Ver todos os cartões com responsável (${rep.fallbackAllAsgCount})</button>` : ""}
+              <button type="button" class="btn ghost small" id="btnProTravelsEmptyAdd"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 5v14'/><path d='M5 12h14'/></svg> Novo Cartão</button>
             </div>
           </div>`;
         if ($("#btnProTravelsSwitchLoc", emptyEl)) {
@@ -4640,7 +4640,7 @@
         ? "Alertas de Agenda"
         : (rep.nextGlobalTrip ? "Próxima Saída" : "Conclusão");
       const statusVal = rep.totalConflicts > 0
-        ? `⚠️ ${rep.totalConflicts} ${rep.totalConflicts === 1 ? "conflito" : "conflitos"}`
+        ? `${rep.totalConflicts} ${rep.totalConflicts === 1 ? "conflito" : "conflitos"}`
         : (rep.nextGlobalTrip ? core.fmtShortBR(rep.nextGlobalTrip.start) : `${rep.donePct}%`);
       const statusSub = rep.totalConflicts > 0
         ? "Sobreposição de datas para a mesma pessoa"
@@ -4791,7 +4791,7 @@
           const tip = `${d.city}: ${d.trips} viagem(ns) · ${d.days}d (${d.pctDays}% dos dias do projeto)`;
           return `<button type="button" class="pro-map-hbar-row${isFocus ? " is-focused" : ""}" data-travel-pick-city="${core.esc(d.city)}" data-tooltip="${core.esc(tip)}" title="${core.esc(tip)}">
             <div class="pro-map-hbar-top">
-              <span class="pro-map-hbar-lbl"><span class="pro-map-hbar-dot" style="background:${colHex}"></span>📍 ${core.esc(d.city)}</span>
+              <span class="pro-map-hbar-lbl"><span class="pro-map-hbar-dot" style="background:${colHex}"></span>${core.esc(d.city)}</span>
               <b class="pro-map-hbar-val">${d.trips}× <span class="muted">(${d.days}d · ${d.pctDays}%)</span></b>
             </div>
             <div class="pro-map-hbar-track">
@@ -4828,7 +4828,7 @@
           const tip = `${d.city}: ${d.trips} viagem(ns) · ${d.days}d — ${tipPeople}`;
           return `<div class="pro-map-hbar-row" data-tooltip="${core.esc(tip)}" title="${core.esc(tip)}" tabindex="0">
             <div class="pro-map-hbar-top">
-              <span class="pro-map-hbar-lbl">📍 ${core.esc(d.city)}</span>
+              <span class="pro-map-hbar-lbl"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(d.city)}</span>
               <b class="pro-map-hbar-val">${d.trips}× <span class="muted">(${d.days}d)</span></b>
             </div>
             <div class="pro-map-hbar-track">
@@ -4948,18 +4948,18 @@
         const topGenCity = rep.projectTopCities.find(c => c.city !== "Sem local definido") || rep.projectTopCities[0] || null;
         const citiesChipsHtml = rep.projectTopCities.slice(0, 12).map(ct => {
           const isAct = proFilterLocation && proFilterLocation.toLowerCase() === ct.city.toLowerCase();
-          return `<button type="button" class="pro-travels-city-chip pro-travels-city-chip-btn${isAct ? " is-active" : ""}" data-travel-pick-city="${core.esc(ct.city)}" title="Filtrar por ${core.esc(ct.city)}">📍 ${core.esc(ct.city)} <b>${ct.trips}×</b> <small>(${ct.days}d)</small></button>`;
+          return `<button type="button" class="pro-travels-city-chip pro-travels-city-chip-btn${isAct ? " is-active" : ""}" data-travel-pick-city="${core.esc(ct.city)}" title="Filtrar por ${core.esc(ct.city)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(ct.city)} <b>${ct.trips}×</b> <small>(${ct.days}d)</small></button>`;
         }).join("");
 
         const genTripRows = visGenTrips.map(e => {
           const info = getProTypeInfo(e.card.type);
           const dt = e.start ? `${core.fmtShortBR(e.start)}${e.end && e.end !== e.start ? `–${core.fmtShortBR(e.end)}` : ""}` : "Sem data";
-          const whoTxt = e.travelers.length ? ` · 👤 ${core.esc(e.travelers.join(", "))}` : "";
+          const whoTxt = e.travelers.length ? ` · ${core.esc(e.travelers.join(", "))}` : "";
           return `<button type="button" class="pro-travels-trip-item" data-travel-open-card="${core.esc(e.card.id)}">
             <span class="pro-travels-trip-dt">${core.esc(dt)}</span>
             <span class="pro-travels-trip-main">
               <strong>${info.icon} ${core.esc(e.card.name)}</strong>
-              <small>📍 ${core.esc(e.city)}${whoTxt}</small>
+              <small><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(e.city)}${whoTxt}</small>
             </span>
             <span class="pro-travels-trip-right">
               <span class="pro-map-dur-pill">${e.dur}d</span>
@@ -4971,7 +4971,7 @@
         genHost.innerHTML = `<article class="card pro-travels-person-card pro-travels-general-card" style="--p-col:#2563eb">
           <div class="pro-travels-person-head">
             <div class="pro-travels-person-id">
-              <span class="pro-travels-avatar" style="background:linear-gradient(135deg,#2563eb,#0ea5e9)">🌍</span>
+              <span class="pro-travels-avatar" style="background:linear-gradient(135deg,#2563eb,#0ea5e9)"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><line x1='2' y1='12' x2='22' y2='12'/><path d='M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z'/></svg></span>
               <div style="min-width:0">
                 <h3 class="pro-travels-person-name">${core.esc(core.getState()?.title || "Projeto")} — Consolidado Geral</h3>
                 <div class="muted small">
@@ -5066,28 +5066,28 @@
           const isFocused = proFilterAssignee && proFilterAssignee.toLowerCase() === p.key;
 
           const citiesChips = p.topCities.slice(0, 6).map(ct =>
-            `<span class="pro-travels-city-chip">📍 ${core.esc(ct.city)} <b>${ct.trips}×</b> <small>(${ct.days}d)</small></span>`
+            `<span class="pro-travels-city-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(ct.city)} <b>${ct.trips}×</b> <small>(${ct.days}d)</small></span>`
           ).join("");
 
           const tripRowsHtml = visibleTrips.map(e => {
             const info = getProTypeInfo(e.card.type);
             const dt = e.start ? `${core.fmtShortBR(e.start)}${e.end && e.end !== e.start ? `–${core.fmtShortBR(e.end)}` : ""}` : "Sem data";
-            const coTxt = e.coTravelers.length ? ` · 👥 ${core.esc(e.coTravelers.join(", "))}` : "";
+            const coTxt = e.coTravelers.length ? ` · ${core.esc(e.coTravelers.join(", "))}` : "";
             return `<button type="button" class="pro-travels-trip-item" data-travel-open-card="${core.esc(e.card.id)}">
               <span class="pro-travels-trip-dt">${core.esc(dt)}</span>
               <span class="pro-travels-trip-main">
                 <strong>${info.icon} ${core.esc(e.card.name)}</strong>
-                <small>📍 ${core.esc(e.city)}${coTxt}</small>
+                <small><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(e.city)}${coTxt}</small>
               </span>
               <span class="pro-travels-trip-right">
                 <span class="pro-map-dur-pill">${e.dur}d</span>
-                <span class="pill ${e.done ? "ok" : ""}" style="font-size:0.65rem">${e.done ? "✅" : `${e.card.progress || 0}%`}</span>
+                <span class="pill ${e.done ? "ok" : ""}" style="font-size:0.65rem">${e.done ? "" : `${e.card.progress || 0}%`}</span>
               </span>
             </button>`;
           }).join("");
 
           const conflictBanner = p.conflicts.length
-            ? `<div class="pro-travels-conflict-alert">⚠️ <b>${p.conflicts.length} ${p.conflicts.length === 1 ? "choque de datas" : "choques de datas"}:</b> ${p.conflicts.slice(0, 2).map(cf => `${core.esc(cf.a.card.name)} (${core.esc(cf.a.city)}) × ${core.esc(cf.b.card.name)} (${core.esc(cf.b.city)})`).join("; ")}</div>`
+            ? `<div class="pro-travels-conflict-alert"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/><line x1='12' y1='9' x2='12' y2='13'/><line x1='12' y1='17' x2='12.01' y2='17'/></svg> <b>${p.conflicts.length} ${p.conflicts.length === 1 ? "choque de datas" : "choques de datas"}:</b> ${p.conflicts.slice(0, 2).map(cf => `${core.esc(cf.a.card.name)} (${core.esc(cf.a.city)}) × ${core.esc(cf.b.card.name)} (${core.esc(cf.b.city)})`).join("; ")}</div>`
             : "";
 
           return `<article class="card pro-travels-person-card" style="--p-col:${core.esc(p.color.hex)}">
@@ -5103,8 +5103,8 @@
                 </div>
               </div>
               <div class="pro-travels-person-actions">
-                <button type="button" class="btn ghost small" data-travel-goto-map="${core.esc(p.name)}" title="Ver viagens desta pessoa no Mapa">🗺️ Mapa</button>
-                <button type="button" class="btn ${isFocused ? "primary" : "ghost"} small" data-travel-pick-person="${core.esc(p.name)}" title="${isFocused ? "Remover filtro" : "Filtrar relatório nesta pessoa"}">${isFocused ? "✕ Limpar" : "🔍 Focar"}</button>
+                <button type="button" class="btn ghost small" data-travel-goto-map="${core.esc(p.name)}" title="Ver viagens desta pessoa no Mapa"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/><line x1='9' y1='3' x2='9' y2='18'/><line x1='15' y1='6' x2='15' y2='21'/></svg> Mapa</button>
+                <button type="button" class="btn ${isFocused ? "primary" : "ghost"} small" data-travel-pick-person="${core.esc(p.name)}" title="${isFocused ? "Remover filtro" : "Filtrar relatório nesta pessoa"}">${isFocused ? "✕ Limpar" : "Focar"}</button>
               </div>
             </div>
 
@@ -5135,7 +5135,7 @@
             <div class="pro-travels-prog-wrap" title="${p.doneCount} de ${p.tripCount} viagens concluídas (${p.donePct}%)">
               <div class="pro-travels-prog-top">
                 <span class="muted small">Conclusão das missões (${p.doneCount}/${p.tripCount})</span>
-                <span class="muted small">${p.totalCost > 0 ? `💳 ${core.money(p.totalCost)} · ` : ""}<b>${p.donePct}%</b></span>
+                <span class="muted small">${p.totalCost > 0 ? `${core.money(p.totalCost)} · ` : ""}<b>${p.donePct}%</b></span>
               </div>
               <div class="pro-travels-prog-track"><div class="pro-travels-prog-fill" style="width:${p.donePct}%;background:${core.esc(p.color.hex)}"></div></div>
             </div>
@@ -5214,7 +5214,7 @@
             return `<tr class="pro-map-trip-row" data-travel-open-card="${core.esc(e.card.id)}">
               <td>
                 <span class="pro-assignee-badge" style="--asg-bg:${e.personColor.bg};--asg-fg:${e.personColor.fg};--asg-bd:${e.personColor.bd}">
-                  ${e.travelsFlag ? "✈️" : "👤"} ${core.esc(e.personName)}
+                  ${e.travelsFlag ? "" : ""} ${core.esc(e.personName)}
                 </span>
               </td>
               <td>
@@ -5223,14 +5223,14 @@
                   <strong>${core.esc(e.card.name)}</strong>
                 </div>
               </td>
-              <td>📍 ${core.esc(e.rawLocation || e.city)}</td>
+              <td><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(e.rawLocation || e.city)}</td>
               <td>${core.esc(period)}</td>
               <td class="num"><span class="pro-map-dur-pill">${e.dur} ${e.dur === 1 ? "dia" : "dias"}</span></td>
-              <td><span class="pill ${e.done ? "ok" : ""}">${e.done ? "✅ Concluído" : `⏳ ${core.esc(e.colTitle)}`}</span></td>
+              <td><span class="pill ${e.done ? "ok" : ""}">${e.done ? "Concluído" : `${core.esc(e.colTitle)}`}</span></td>
               <td>
                 <div style="display:flex;gap:4px">
-                  ${e.rawLocation ? `<button type="button" class="btn ghost small" data-travel-row-map="${core.esc(e.personName)}" title="Ver no Mapa">🗺️</button>` : ""}
-                  <button type="button" class="btn ghost small" data-travel-row-edit="${core.esc(e.card.id)}" title="Editar cartão">✏️</button>
+                  ${e.rawLocation ? `<button type="button" class="btn ghost small" data-travel-row-map="${core.esc(e.personName)}" title="Ver no Mapa"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/><line x1='9' y1='3' x2='9' y2='18'/><line x1='15' y1='6' x2='15' y2='21'/></svg></button>` : ""}
+                  <button type="button" class="btn ghost small" data-travel-row-edit="${core.esc(e.card.id)}" title="Editar cartão"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
                 </div>
               </td>
             </tr>`;
@@ -5277,17 +5277,17 @@
           <div class="m-card-head">
             <div style="min-width:0">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
-                <span class="pro-assignee-badge" style="--asg-bg:${e.personColor.bg};--asg-fg:${e.personColor.fg};--asg-bd:${e.personColor.bd}">${e.travelsFlag ? "✈️" : "👤"} ${core.esc(e.personName)}</span>
+                <span class="pro-assignee-badge" style="--asg-bg:${e.personColor.bg};--asg-fg:${e.personColor.fg};--asg-bd:${e.personColor.bd}">${e.travelsFlag ? "" : ""} ${core.esc(e.personName)}</span>
                 <span class="pro-map-dur-pill">${e.dur}d</span>
-                <span class="pill ${e.done ? "ok" : ""}" style="font-size:0.66rem">${e.done ? "✅" : core.esc(e.colTitle)}</span>
+                <span class="pill ${e.done ? "ok" : ""}" style="font-size:0.66rem">${e.done ? "" : core.esc(e.colTitle)}</span>
               </div>
               <b style="display:block;font-size:0.9rem;color:var(--text-strong)">${info.icon} ${core.esc(e.card.name)}</b>
             </div>
-            <button type="button" class="icon-btn" data-travel-row-edit="${core.esc(e.card.id)}" title="Editar cartão">✏️</button>
+            <button type="button" class="icon-btn" data-travel-row-edit="${core.esc(e.card.id)}" title="Editar cartão"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
           </div>
           <div class="pro-map-mcard-meta">
-            <div>📍 <b>${core.esc(e.city)}</b></div>
-            <div>📅 ${core.esc(period)}</div>
+            <div><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> <b>${core.esc(e.city)}</b></div>
+            <div><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> ${core.esc(period)}</div>
           </div>
         </div>`;
       }).join("") || `<p class="muted small" style="text-align:center;padding:14px">Nenhum deslocamento encontrado para os filtros atuais.</p>`;
@@ -5550,7 +5550,7 @@
     const mode = sanitizeTravelMode(nextMode) || "diaria";
     const ctx = findProCardContext(cardId);
     if (!ctx) return;
-    if (ctx.trip?.role === "viewer") return core.toast("👁️ Projeto compartilhado somente para visualização.");
+    if (ctx.trip?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
     const card = ctx.activity;
     const list = getCardAssigneesList(card);
     const targetLow = String(personName || "").trim().toLowerCase();
@@ -5573,7 +5573,7 @@
     if (travelers.length <= 1 || updatedList.length <= 1) {
       card.travelFinanceMode = mode;
     }
-    const modeNames = { diaria: "💵 Diária", grat_rep: "🎖️ Grat. Representação", comissionamento: "📋 Comissionamento" };
+    const modeNames = { diaria: "Diária", grat_rep: "Grat. Representação", comissionamento: "Comissionamento" };
     core.saveTripRecord(ctx.trip, `${modeNames[mode]} aplicada para ${personName}`);
   }
 
@@ -5667,7 +5667,7 @@
     const pplWrap = $("#proTfPeopleRanksWrap");
     if (pplWrap) {
       if (!assignees.length) {
-        pplWrap.innerHTML = `<p class="muted small" style="margin:4px 0">Adicione responsáveis na seção <b>"👤 Responsáveis do Projeto"</b> acima para vincular o Posto/Graduação de cada pessoa.</p>`;
+        pplWrap.innerHTML = `<p class="muted small" style="margin:4px 0">Adicione responsáveis na seção <b>"Responsáveis do Projeto"</b> acima para vincular o Posto/Graduação de cada pessoa.</p>`;
       } else {
         const rankOpts = (selId) => `<option value="">— Selecionar Posto / Graduação —</option>`
           + cfg.ranks.map(r => `<option value="${core.esc(r.id)}" ${r.id === selId ? "selected" : ""}>${core.esc(r.name)} (Círc. ${core.esc(r.circle)})</option>`).join("");
@@ -5682,7 +5682,7 @@
             ? `Círculo <b>${core.esc(rank.circle)}</b> · Diária F1: <b>${core.money(dRow?.f1 || 0)}</b> · Grat. Rep. Líq./dia: <b>${core.money(gLiq)}</b>`
             : `<span class="muted">Sem posto vinculado (cálculo financeiro zerado)</span>`;
           return `<div class="pro-tf-person-row">
-            <span class="pro-assignee-badge" style="--asg-bg:${col.bg};--asg-fg:${col.fg};--asg-bd:${col.bd}">👤 ${core.esc(name)}</span>
+            <span class="pro-assignee-badge" style="--asg-bg:${col.bg};--asg-fg:${col.fg};--asg-bd:${col.bd}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${core.esc(name)}</span>
             <select data-tf-person-rank="${core.esc(key)}" aria-label="Posto ou graduação de ${core.esc(name)}">${rankOpts(selRankId)}</select>
             <span class="pro-tf-person-prev">${preview}</span>
           </div>`;
@@ -5695,7 +5695,7 @@
             const pk = sel.dataset.tfPersonRank;
             if (sel.value) tf.assigneeRanks[pk] = sel.value;
             else delete tf.assigneeRanks[pk];
-            core.save("🎖️ Posto/Graduação vinculado com sucesso");
+            core.save("Posto/Graduação vinculado com sucesso");
           };
         });
       }
@@ -5747,7 +5747,7 @@
           else if (field === "circle") rec.circle = el.value;
           else if (field === "soldo") rec.soldo = Math.max(0, parseFloat(el.value) || 0);
           else if (field === "irPct") rec.irPct = Math.max(0, Math.min(100, parseFloat(el.value) || 0));
-          core.save("🎖️ Tabela de soldos atualizada");
+          core.save("Tabela de soldos atualizada");
         };
       });
       ranksTbl.querySelectorAll("[data-tf-rank-del]").forEach(btn => {
@@ -5757,7 +5757,7 @@
           if (tf.ranks.length <= 1) return core.toast("Mantenha ao menos 1 posto/graduação na tabela.");
           if (!confirm(`Excluir o posto/graduação "${tf.ranks[idx]?.name || ""}" da tabela?`)) return;
           tf.ranks.splice(idx, 1);
-          core.save("🗑️ Posto/Graduação removido da tabela");
+          core.save("Posto/Graduação removido da tabela");
         };
       });
     }
@@ -5797,7 +5797,7 @@
           const field = el.dataset.tfDfield;
           if (field === "desc") rec.desc = el.value.trim();
           else rec[field] = Math.max(0, parseFloat(el.value) || 0);
-          core.save("💵 Tabela de diárias atualizada");
+          core.save("Tabela de diárias atualizada");
         };
       });
     }
@@ -5826,8 +5826,8 @@
     const ctrlSubEl = $("#proControlTableSub");
     if (ctrlTitleEl) {
       ctrlTitleEl.textContent = isBrMil
-        ? "📋 Controle de Viagens & Financeiro"
-        : (i18n?.t("pro.controlTitle", null, "📋 Executive Operations & Travel Control") || "📋 Executive Operations & Travel Control");
+        ? "Controle de Viagens & Financeiro"
+        : (i18n?.t("pro.controlTitle", null, "Executive Operations & Travel Control") || "Executive Operations & Travel Control");
     }
     if (ctrlSubEl) {
       ctrlSubEl.innerHTML = isBrMil
@@ -5891,8 +5891,8 @@
     if (yearSel) {
       const sortedYears = [...allYearsSet].sort();
       const prevY = proControlQuickYear;
-      yearSel.innerHTML = `<option value="">🗓️ Todos os anos</option>`
-        + sortedYears.map(y => `<option value="${y}" ${y === prevY ? "selected" : ""}>🗓️ ${y}</option>`).join("");
+      yearSel.innerHTML = `<option value="">Todos os anos</option>`
+        + sortedYears.map(y => `<option value="${y}" ${y === prevY ? "selected" : ""}>${y}</option>`).join("");
       if (prevY && !sortedYears.includes(prevY)) {
         proControlQuickYear = "";
         yearSel.value = "";
@@ -5912,10 +5912,10 @@
     if (monthSel) {
       const sortedYms = [...monthsForYearSet].sort();
       const prevM = proControlQuickMonth;
-      monthSel.innerHTML = `<option value="">📅 Todos os meses</option>` + sortedYms.map(ym => {
+      monthSel.innerHTML = `<option value="">Todos os meses</option>` + sortedYms.map(ym => {
         const [yr, mo] = ym.split("-");
         const lbl = `${core.MON[parseInt(mo, 10) - 1]}/${yr}`;
-        return `<option value="${ym}" ${ym === prevM ? "selected" : ""}>📅 ${lbl}</option>`;
+        return `<option value="${ym}" ${ym === prevM ? "selected" : ""}>${lbl}</option>`;
       }).join("");
       if (prevM && !sortedYms.includes(prevM)) {
         proControlQuickMonth = "";
@@ -5973,26 +5973,26 @@
         const canSwitchLoc = proControlScope === "travels" && fallbackLocCount > 0;
         emptyEl.innerHTML = isBrMil ? `
           <div class="pro-travels-empty-inner">
-            <div style="font-size:2rem">📋</div>
+            <div style="font-size:2rem"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='8' y='2' width='8' height='4' rx='1'/><path d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/><path d='M9 12h6'/><path d='M9 16h6'/></svg></div>
             <h3>Nenhuma viagem encontrada para o controle financeiro</h3>
             <p class="muted small">
               ${proControlScope === "travels"
-                ? 'Marque <b>"✈️ Viaja"</b> no responsável dos cartões e vincule o <b>Posto/Graduação</b> em Parâmetros para calcular Diárias e Gratificação de Representação.'
+                ? 'Marque <b>"Viaja"</b> no responsável dos cartões e vincule o <b>Posto/Graduação</b> em Parâmetros para calcular Diárias e Gratificação de Representação.'
                 : "Adicione responsáveis e locais aos cartões para iniciar o controle financeiro."}
             </p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px">
-              ${canSwitchLoc ? `<button type="button" class="btn primary small" id="btnProControlSwitchLoc">📍 Ver todos com Local (${fallbackLocCount})</button>` : ""}
-              <button type="button" class="btn ghost small" id="btnProControlEmptyParams">⚙️ Configurar Postos &amp; Soldos</button>
-              <button type="button" class="btn ghost small" id="btnProControlEmptyAdd">➕ Novo Cartão</button>
+              ${canSwitchLoc ? `<button type="button" class="btn primary small" id="btnProControlSwitchLoc"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> Ver todos com Local (${fallbackLocCount})</button>` : ""}
+              <button type="button" class="btn ghost small" id="btnProControlEmptyParams"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'/></svg> Configurar Postos &amp; Soldos</button>
+              <button type="button" class="btn ghost small" id="btnProControlEmptyAdd"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 5v14'/><path d='M5 12h14'/></svg> Novo Cartão</button>
             </div>
           </div>` : `
           <div class="pro-travels-empty-inner">
-            <div style="font-size:2rem">💼</div>
+            <div style="font-size:2rem"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='2' y='7' width='20' height='14' rx='2'/><path d='M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16'/></svg></div>
             <h3>${core.esc(i18n?.t("pro.businessTrips", null, "Business Trips") || "Business Trips")}</h3>
             <p class="muted small">${core.esc(i18n?.t("pro.controlSubUniversal", null, "Track business trips, travel allowances (Per Diem), corporate expenses and project milestones"))}</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px">
-              ${canSwitchLoc ? `<button type="button" class="btn primary small" id="btnProControlSwitchLoc">📍 ${core.esc(i18n?.t("common.all", null, "All"))} (${fallbackLocCount})</button>` : ""}
-              <button type="button" class="btn primary small" id="btnProControlEmptyAdd">➕ ${core.esc(i18n?.t("nav.addCard", null, "Card"))}</button>
+              ${canSwitchLoc ? `<button type="button" class="btn primary small" id="btnProControlSwitchLoc"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(i18n?.t("common.all", null, "All"))} (${fallbackLocCount})</button>` : ""}
+              <button type="button" class="btn primary small" id="btnProControlEmptyAdd"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 5v14'/><path d='M5 12h14'/></svg> ${core.esc(i18n?.t("nav.addCard", null, "Card"))}</button>
             </div>
           </div>`;
         if ($("#btnProControlSwitchLoc", emptyEl)) {
@@ -6093,7 +6093,7 @@
             const isComiss = f.activeMode === "comissionamento";
             const rankSub = f.rank
               ? `<span class="pro-ctrl-rank-sub" title="${core.esc(f.rank.name)} — Círculo ${core.esc(f.rank.circle)}">${core.esc(f.rankAbbrev)} · Círc. ${core.esc(f.rank.circle)}</span>`
-              : `<button type="button" class="pro-ctrl-no-rank-btn" data-ctrl-go-params="1" title="Vincular Posto/Graduação em Parâmetros">⚠️ Posto</button>`;
+              : `<button type="button" class="pro-ctrl-no-rank-btn" data-ctrl-go-params="1" title="Vincular Posto/Graduação em Parâmetros"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/><line x1='12' y1='9' x2='12' y2='13'/><line x1='12' y1='17' x2='12.01' y2='17'/></svg> Posto</button>`;
             const tierCls = `tier-${f.tierInfo.tier}`;
             const evStartShort = f.eventStart ? core.fmtBR(f.eventStart).slice(0, 5) + "/" + f.eventStart.slice(2, 4) : "—";
             const evEndShort = f.eventEnd ? core.fmtBR(f.eventEnd).slice(0, 5) + "/" + f.eventEnd.slice(2, 4) : "—";
@@ -6114,7 +6114,7 @@
               </td>
               <td class="pro-ctrl-col-loc">
                 <div class="pro-ctrl-loc-cell">
-                  <span class="pro-ctrl-loc-txt" title="${core.esc(r.rawLocation || r.city)}">📍 ${core.esc(r.city)}</span>
+                  <span class="pro-ctrl-loc-txt" title="${core.esc(r.rawLocation || r.city)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(r.city)}</span>
                   <span class="pro-ctrl-tier-badge ${tierCls}" title="${core.esc(f.tierInfo.desc)}">${core.esc(f.tierInfo.label)}</span>
                 </div>
               </td>
@@ -6126,14 +6126,14 @@
               </td>
               <td class="pro-ctrl-col-travel-dates nowrap">
                 <div class="pro-ctrl-date-stack" title="Base do cálculo financeiro (Ida e Regresso do responsável)">
-                  <span>🛫 ${core.esc(idaLine)}</span>
-                  <small>🛬 ${core.esc(voltaLine)}</small>
+                  <span>${core.esc(idaLine)}</span>
+                  <small>${core.esc(voltaLine)}</small>
                 </div>
               </td>
               <td class="num pro-ctrl-col-days">
                 <div class="pro-ctrl-days-cell">
                   <b>${f.diasFora}d</b>
-                  <small class="muted">${core.num(f.diariasQty, 1)} diár.${f.freeLodging ? " · 🏠" : ""}</small>
+                  <small class="muted">${core.num(f.diariasQty, 1)} diár.${f.freeLodging ? " · " : ""}</small>
                 </div>
               </td>
               <td class="num pro-ctrl-col-fin">
@@ -6232,14 +6232,14 @@
           <div class="m-card-head">
             <div style="min-width:0">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px">
-                <span class="pro-assignee-badge" style="--asg-bg:${r.personColor.bg};--asg-fg:${r.personColor.fg};--asg-bd:${r.personColor.bd}">👤 ${core.esc(r.personName)}</span>
+                <span class="pro-assignee-badge" style="--asg-bg:${r.personColor.bg};--asg-fg:${r.personColor.fg};--asg-bd:${r.personColor.bd}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${core.esc(r.personName)}</span>
                 <span class="pro-ctrl-tier-badge tier-${f.tierInfo.tier}">${core.esc(f.tierInfo.label)}</span>
                 <span class="pro-map-dur-pill">${f.diasFora}d · ${core.num(f.diariasQty, 1)} diár.</span>
               </div>
               <b style="display:block;font-size:0.9rem;color:var(--text-strong)">${info.icon} ${core.esc(r.card.name)}</b>
-              <div class="muted small">📍 ${core.esc(r.city)} · 📅 ${core.esc(dtStr)}${f.rank ? ` · ${core.esc(f.rank.name)}` : ""}</div>
+              <div class="muted small"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(r.city)} · ${core.esc(dtStr)}${f.rank ? ` · ${core.esc(f.rank.name)}` : ""}</div>
             </div>
-            <button type="button" class="icon-btn" data-ctrl-edit-btn="${core.esc(r.card.id)}" title="Editar cartão">✏️</button>
+            <button type="button" class="icon-btn" data-ctrl-edit-btn="${core.esc(r.card.id)}" title="Editar cartão"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
           </div>
           <div class="pro-ctrl-mob-modes">
             <button type="button" class="pro-ctrl-mode-box mode-diaria${isDiaria ? " is-selected" : (isComiss ? " is-neutral" : "")}" data-ctrl-set-mode="diaria" data-ctrl-card="${core.esc(r.card.id)}" data-ctrl-person="${core.esc(r.personName)}">
@@ -6411,7 +6411,7 @@
           const tip = `${l.city} (${l.tierInfo.label}): ${core.money(l.total)} em ${l.trips} viagem(ns) · ${l.days} dias (Diárias: ${core.money(l.diaria)} | Grat. Rep.: ${core.money(l.gratLiq)})`;
           return `<div class="pro-map-hbar-row" data-tooltip="${core.esc(tip)}" tabindex="0">
             <div class="pro-map-hbar-top">
-              <span class="pro-map-hbar-lbl">📍 ${core.esc(l.city)} <span class="pro-ctrl-tier-badge tier-${l.tierInfo.tier}">${core.esc(l.tierInfo.short)}</span></span>
+              <span class="pro-map-hbar-lbl"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(l.city)} <span class="pro-ctrl-tier-badge tier-${l.tierInfo.tier}">${core.esc(l.tierInfo.short)}</span></span>
               <b class="pro-map-hbar-val">${core.money(l.total)}</b>
             </div>
             <div class="pro-map-hbar-track">
@@ -6500,7 +6500,7 @@
         <thead><tr><th>Pessoa</th><th>Posto</th><th class="num">Viagens</th><th class="num">Dias Fora</th><th class="num">Total Diárias</th><th class="num">Grat. Rep. (Líq.)</th><th class="num">Total Geral</th></tr></thead>
         <tbody>
           ${personList.map(p => `<tr>
-            <td><span class="pro-assignee-badge" style="--asg-bg:${p.color.bg};--asg-fg:${p.color.fg};--asg-bd:${p.color.bd}">👤 ${core.esc(p.name)}</span></td>
+            <td><span class="pro-assignee-badge" style="--asg-bg:${p.color.bg};--asg-fg:${p.color.fg};--asg-bd:${p.color.bd}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${core.esc(p.name)}</span></td>
             <td class="muted small">${core.esc(p.rankName)}</td>
             <td class="num">${p.trips}</td>
             <td class="num">${p.days}d</td>
@@ -6517,7 +6517,7 @@
         <thead><tr><th>Localidade</th><th>Faixa</th><th class="num">Viagens</th><th class="num">Dias Fora</th><th class="num">Total Financeiro</th></tr></thead>
         <tbody>
           ${locList.map(l => `<tr>
-            <td><strong>📍 ${core.esc(l.city)}</strong></td>
+            <td><strong><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(l.city)}</strong></td>
             <td><span class="pro-ctrl-tier-badge tier-${l.tierInfo.tier}">${core.esc(l.tierInfo.label)}</span></td>
             <td class="num">${l.trips}</td>
             <td class="num">${l.days}d</td>
@@ -6604,7 +6604,7 @@
         <td><span class="tag">${core.esc(info.short)}</span><br><strong>${core.esc(r.card.name)}</strong></td>
         <td>${core.esc(r.city)}<br><span class="tier t${f.tierInfo.tier}">${core.esc(f.tierInfo.label)}</span></td>
         <td class="nowrap">${core.esc(evS)}<br><small class="muted">${core.esc(evE)}</small></td>
-        <td class="nowrap">🛫 ${core.esc(idaS)}<br><small>🛬 ${core.esc(volS)}</small></td>
+        <td class="nowrap">${core.esc(idaS)}<br><small>${core.esc(volS)}</small></td>
         <td class="num"><strong>${f.diasFora}d</strong><br><small class="muted">${core.num(f.diariasQty, 1)} diár.${f.freeLodging ? " · 50%" : ""}</small></td>
         <td class="num"><div class="mbox ${isD ? "m-diaria" : (isC ? "m-neut" : "")}"><b>${isD ? "✓ " : ""}${core.money(f.diariaTotal)}</b><small>${f.rank ? `${core.num(f.diariasQty, 1)}× ${core.money(f.diariaBase)}` : "—"}</small></div></td>
         <td class="num"><div class="mbox ${isG ? "m-grat" : (isC ? "m-neut" : "")}"><b>${isG ? "✓ " : ""}${core.money(f.gratLiquida)}</b><small>Bruto: ${core.money(f.gratBruta)}</small></div></td>
@@ -6642,7 +6642,7 @@
   function printProControlSheetLandscape() {
     if (!proControlLastReport) renderProControl();
     const rep = proControlLastReport;
-    if (!rep || !rep.sortedRows.length) return core.toast("📋 Não há viagens neste filtro para imprimir a planilha.");
+    if (!rep || !rep.sortedRows.length) return core.toast("Não há viagens neste filtro para imprimir a planilha.");
     const filtersTxt = describeProControlActiveFilters();
     const genAt = new Date().toLocaleString("pt-BR");
 
@@ -6685,7 +6685,7 @@
       </style></head><body>
       <div class="hdr">
         <div>
-          <h1>📋 Planilha de Controle de Viagens e Financeiro — ${core.esc(rep.title)}</h1>
+          <h1><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='8' y='2' width='8' height='4' rx='1'/><path d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/><path d='M9 12h6'/><path d='M9 16h6'/></svg> Planilha de Controle de Viagens e Financeiro — ${core.esc(rep.title)}</h1>
           <div class="meta">Filtros: ${core.esc(filtersTxt)}</div>
         </div>
         <div class="meta">Gerado em ${core.esc(genAt)}</div>
@@ -6695,7 +6695,7 @@
       </body></html>`;
 
     const win = window.open("", "_blank");
-    if (!win) return core.toast("⚠️ Permita pop-ups para imprimir a planilha.");
+    if (!win) return core.toast("Permita pop-ups para imprimir a planilha.");
     win.document.open();
     win.document.write(html);
     win.document.close();
@@ -6705,7 +6705,7 @@
     if (!window.XLSX) return core.toast("Biblioteca Excel não carregou (verifique sua conexão).");
     if (!proControlLastReport) renderProControl();
     const rep = proControlLastReport;
-    if (!rep || !rep.sortedRows.length) return core.toast("📊 Não há viagens neste filtro para exportar.");
+    if (!rep || !rep.sortedRows.length) return core.toast("Não há viagens neste filtro para exportar.");
 
     const modeLabels = { diaria: "Diária", grat_rep: "Gratificação de Representação", comissionamento: "Comissionamento" };
     const cleanRows = rep.sortedRows.map(r => {
@@ -6744,13 +6744,13 @@
     XLSX.utils.book_append_sheet(wb, ws, "Controle Viagens");
     const safeTitle = (rep.title || "Controle_Viagens").replace(/[^\w\-]+/g, "_");
     XLSX.writeFile(wb, `Controle_Viagens_${safeTitle}.xlsx`);
-    core.toast(`📊 Excel exportado (${cleanRows.length} registros)!`);
+    core.toast(`Excel exportado (${cleanRows.length} registros)!`);
   }
 
   function printProControlFullReportPortrait() {
     if (!proControlLastReport) renderProControl();
     const rep = proControlLastReport;
-    if (!rep || !rep.sortedRows.length) return core.toast("📄 Não há viagens neste filtro para gerar o relatório.");
+    if (!rep || !rep.sortedRows.length) return core.toast("Não há viagens neste filtro para gerar o relatório.");
     const t = rep.totals;
     const filtersTxt = describeProControlActiveFilters();
     const genAt = new Date().toLocaleString("pt-BR");
@@ -6851,7 +6851,7 @@
         .bar-stk span { display: block; height: 100%; }
       </style></head><body>
       <div class="hdr">
-        <h1>📄 Relatório Completo de Controle de Viagens &amp; Financeiro — ${core.esc(rep.title)}</h1>
+        <h1><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg> Relatório Completo de Controle de Viagens &amp; Financeiro — ${core.esc(rep.title)}</h1>
         <div class="meta">Filtros aplicados: ${core.esc(filtersTxt)} · Gerado em ${core.esc(genAt)}</div>
       </div>
       <div class="kpis">
@@ -6862,23 +6862,23 @@
         <div class="kpi" style="--c:#0284c7"><small>Total Geral</small><strong>${core.money(t.sumTotalGeral)}</strong><span>Diárias + Grat. Líq.</span></div>
       </div>
       <div class="sec-open">
-        <h2>📋 Planilha de Controle de Viagens e Financeiro</h2>
+        <h2><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='8' y='2' width='8' height='4' rx='1'/><path d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/><path d='M9 12h6'/><path d='M9 16h6'/></svg> Planilha de Controle de Viagens e Financeiro</h2>
         ${buildControlPrintableTableHTML(rep)}
       </div>
       <div class="charts-2">
-        <div class="ch-card"><h3>💰 Recebimentos por Pessoa (Diária vs Grat. Rep.)</h3>${chartRevPersonHtml || '<span class="muted">Sem dados</span>'}</div>
-        <div class="ch-card"><h3>📍 Recebimentos por Localidade</h3>${chartRevLocHtml || '<span class="muted">Sem dados</span>'}</div>
-        <div class="ch-card"><h3>📈 Evolução Mensal Financeira</h3>${chartMonthHtml || '<span class="muted">Sem dados</span>'}</div>
-        <div class="ch-card"><h3>🗓️ Total de Dias Fora por Pessoa</h3>${chartDaysHtml || '<span class="muted">Sem dados</span>'}</div>
+        <div class="ch-card"><h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='12' y1='2' x2='12' y2='22'/><path d='M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6'/></svg> Recebimentos por Pessoa (Diária vs Grat. Rep.)</h3>${chartRevPersonHtml || '<span class="muted">Sem dados</span>'}</div>
+        <div class="ch-card"><h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> Recebimentos por Localidade</h3>${chartRevLocHtml || '<span class="muted">Sem dados</span>'}</div>
+        <div class="ch-card"><h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='22 7 13.5 15.5 8.5 10.5 2 17'/><polyline points='16 7 22 7 22 13'/></svg> Evolução Mensal Financeira</h3>${chartMonthHtml || '<span class="muted">Sem dados</span>'}</div>
+        <div class="ch-card"><h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> Total de Dias Fora por Pessoa</h3>${chartDaysHtml || '<span class="muted">Sem dados</span>'}</div>
       </div>
-      <div class="sec"><h2>👤 Resumo Financeiro por Pessoa</h2>${sumPersonTbl}</div>
-      <div class="sec"><h2>📍 Resumo Financeiro por Localidade</h2>${sumLocTbl}</div>
-      <div class="sec"><h2>📅 Resumo Financeiro por Período (Mês/Ano)</h2>${sumMonthTbl}</div>
+      <div class="sec"><h2><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> Resumo Financeiro por Pessoa</h2>${sumPersonTbl}</div>
+      <div class="sec"><h2><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> Resumo Financeiro por Localidade</h2>${sumLocTbl}</div>
+      <div class="sec"><h2><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> Resumo Financeiro por Período (Mês/Ano)</h2>${sumMonthTbl}</div>
       <script>window.onload=function(){window.print();};</script>
       </body></html>`;
 
     const win = window.open("", "_blank");
-    if (!win) return core.toast("⚠️ Permita pop-ups para imprimir o relatório completo.");
+    if (!win) return core.toast("Permita pop-ups para imprimir o relatório completo.");
     win.document.open();
     win.document.write(html);
     win.document.close();
@@ -6929,8 +6929,8 @@
           id: String(raw.id || ""),
           minuteId: String(raw._minuteId || ""),
           origin,
-          originLabel: origin === "travel" ? `✈️ Viagem${legMeta ? ` · ${legMeta.label}` : ""}` : "📎 Geral",
-          originShort: origin === "travel" ? "✈️ Viagem" : "📎 Geral",
+          originLabel: origin === "travel" ? `Viagem${legMeta ? ` · ${legMeta.label}` : ""}` : "Geral",
+          originShort: origin === "travel" ? "Viagem" : "Geral",
           legType,
           label: String(raw.label || ""),
           fileName,
@@ -6999,10 +6999,10 @@
           minuteId: min.id,
           minuteObj: min,
           origin: "minutes",
-          originLabel: "📝 Ata de Reunião",
-          originShort: "📝 Ata",
+          originLabel: "Ata de Reunião",
+          originShort: "Ata",
           legType: "",
-          label: Array.isArray(min.participants) && min.participants.length ? `👥 ${min.participants.slice(0, 2).join(", ")}` : "Ata de Reunião",
+          label: Array.isArray(min.participants) && min.participants.length ? `${min.participants.slice(0, 2).join(", ")}` : "Ata de Reunião",
           fileName: min.title || `Ata - ${c.name || "Reunião"}`,
           url: "",
           rawUrl: "",
@@ -7086,10 +7086,10 @@
     });
 
     populateSelectPreserve($("#proDocsEventFilter"), "Todos os eventos", [...eventsMap.entries()].sort((a, b) => a[1].localeCompare(b[1])));
-    populateSelectPreserve($("#proDocsYearFilter"), "Todos os anos", [...yearsSet].sort().map(y => [y, `🗓️ ${y}`]));
+    populateSelectPreserve($("#proDocsYearFilter"), "Todos os anos", [...yearsSet].sort().map(y => [y, `${y}`]));
     populateSelectPreserve($("#proDocsMonthFilter"), "Todos os meses", [...monthsSet].sort().map(ym => {
       const [y, m] = ym.split("-");
-      return [ym, `📅 ${core.MON[parseInt(m, 10) - 1]}/${y}`];
+      return [ym, `${core.MON[parseInt(m, 10) - 1]}/${y}`];
     }));
     populateSelectPreserve($("#proDocsColFilter"), "Todas as listas", [...colsMap.entries()]);
     populateSelectPreserve($("#proDocsCardTypeFilter"), "Todos os tipos", [...typesSet].sort().map(t => [t, getProTypeInfo(t).short]));
@@ -7179,10 +7179,10 @@
         dlBtn.href = href;
         if (doc.isLink) {
           dlBtn.removeAttribute("download");
-          dlBtn.textContent = "↗️ Abrir Link";
+          dlBtn.textContent = "Abrir Link";
         } else {
           dlBtn.setAttribute("download", doc.fileName || "documento");
-          dlBtn.textContent = "⬇️ Baixar";
+          dlBtn.textContent = "Baixar";
         }
       } else {
         dlBtn.hidden = true;
@@ -7227,12 +7227,12 @@
     $("#proDocDeleteModal")?.close();
     if (!doc || !doc.cardId) return;
     const ctx = findProCardContext(doc.cardId);
-    if (!ctx) return core.toast("⚠️ Cartão vinculado não encontrado.");
-    if (ctx.trip?.role === "viewer") return core.toast("👁️ Projeto compartilhado somente para visualização.");
+    if (!ctx) return core.toast("Cartão vinculado não encontrado.");
+    if (ctx.trip?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
     const a = ctx.activity;
     if (doc.origin === "minutes" && doc.minuteId) {
       a.minutes = (Array.isArray(a.minutes) ? a.minutes : []).filter(m => m.id !== doc.minuteId);
-      await core.saveTripRecord(ctx.trip, `🗑️ Ata "${doc.fileName}" removida!`);
+      await core.saveTripRecord(ctx.trip, `Ata "${doc.fileName}" removida!`);
       return;
     }
     if (doc.origin === "travel") {
@@ -7260,7 +7260,7 @@
     if (doc.id && !doc.isLink && window.FeriasApi?.deleteAttachment) {
       try { await window.FeriasApi.deleteAttachment(doc.id); } catch {}
     }
-    await core.saveTripRecord(ctx.trip, `🗑️ Documento "${doc.fileName}" removido!`);
+    await core.saveTripRecord(ctx.trip, `Documento "${doc.fileName}" removido!`);
   }
 
   /* ---------- RENOMEAÇÃO DE ANEXOS (PRESERVANDO EXTENSÃO E SINCRONIZADA) ---------- */
@@ -7285,7 +7285,7 @@
       const { base, ext } = splitFileNameExt(fileName, isLink);
       if (window.myplanPromptDialog) {
         window.myplanPromptDialog({
-          title: "✏️ Renomear Arquivo",
+          title: "Renomear Arquivo",
           label: `Nome${ext ? ` (extensão ${ext} preservada)` : ""}`,
           value: base,
           submitLabel: "Salvar"
@@ -7310,12 +7310,12 @@
     if (!cleanNew || cleanNew === oldFileName) return false;
     const ctx = cardId ? findProCardContext(cardId) : null;
     if (ctx?.trip?.role === "viewer") {
-      core.toast("👁️ Projeto compartilhado somente para visualização.");
+      core.toast("Projeto compartilhado somente para visualização.");
       return false;
     }
     if (id && !isLink && window.FeriasApi?.renameAttachment) {
       try { await window.FeriasApi.renameAttachment(id, cleanNew); } catch (err) {
-        core.toast("❌ " + (err.message || "Falha ao renomear arquivo no servidor."));
+        core.toast("" + (err.message || "Falha ao renomear arquivo no servidor."));
         return false;
       }
     }
@@ -7347,7 +7347,7 @@
       renderProModalTicketsList();
     }
     if (ctx?.trip) {
-      await core.saveTripRecord(ctx.trip, `✏️ Documento renomeado para "${cleanNew}"`);
+      await core.saveTripRecord(ctx.trip, `Documento renomeado para "${cleanNew}"`);
     } else {
       renderProDocs();
     }
@@ -7434,7 +7434,7 @@
       if (emptyEl) {
         emptyEl.hidden = false;
         emptyEl.innerHTML = `<div class="pro-travels-empty-inner">
-          <div style="font-size:2rem">📁</div>
+          <div style="font-size:2rem"></div>
           <h3>${allDocs.length ? "Nenhum documento encontrado com os filtros atuais" : "Nenhum documento anexado ainda"}</h3>
           <p class="muted small">${allDocs.length
             ? "Ajuste a busca ou limpe os filtros para visualizar todos os anexos e bilhetes do projeto."
@@ -7502,21 +7502,21 @@
                 <div class="muted small">${core.esc(d.columnTitle)}${d.client ? ` · ${core.esc(d.client)}` : ""}</div>
               </td>
               <td><div class="pro-doc-asg-wrap">${asgHtml}</div></td>
-              <td>${d.city ? `<span class="pro-ctrl-loc-txt" title="${core.esc(d.location)}">📍 ${core.esc(d.city)}</span>` : `<span class="muted small">—</span>`}</td>
+              <td>${d.city ? `<span class="pro-ctrl-loc-txt" title="${core.esc(d.location)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(d.city)}</span>` : `<span class="muted small">—</span>`}</td>
               <td><div class="pro-doc-tags-wrap">${lblTagsHtml}</div></td>
               <td class="nowrap">
                 <div class="pro-ctrl-date-stack">
                   <span>${core.esc(dtEv)}</span>
-                  ${dtUp ? `<small>⬆️ ${core.esc(dtUp)}</small>` : ""}
+                  ${dtUp ? `<small><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='17 8 12 3 7 8'/><line x1='12' y1='3' x2='12' y2='15'/></svg> ${core.esc(dtUp)}</small>` : ""}
                 </div>
               </td>
               <td class="nowrap" style="text-align:right">
                 <div class="pro-doc-actions">
-                  <button type="button" class="icon-btn" data-doc-preview="${core.esc(d.docKey)}" title="${d.origin === "minutes" ? "Abrir Editor da Ata" : "Visualizar"}">${d.origin === "minutes" ? "📝" : "👁️"}</button>
-                  ${d.origin !== "minutes" ? `<button type="button" class="icon-btn" data-doc-rename="${core.esc(d.docKey)}" title="Renomear documento">✏️</button>` : ""}
-                  ${d.origin === "minutes" ? `<button type="button" class="icon-btn" data-doc-min-dl="${core.esc(d.docKey)}" title="Baixar Ata (.docx)">⬇️</button>` : (d.url ? `<a class="icon-btn" href="${core.esc(d.url)}" ${d.isLink ? 'target="_blank" rel="noopener"' : `download="${core.esc(d.fileName)}" target="_blank" rel="noopener"`} title="${d.isLink ? "Abrir link" : "Baixar"}">${d.isLink ? "↗️" : "⬇️"}</a>` : "")}
-                  <button type="button" class="icon-btn" data-doc-open-card="${core.esc(d.cardId)}" title="Abrir Cartão">🗂️</button>
-                  <button type="button" class="icon-btn" data-doc-del="${core.esc(d.docKey)}" title="Excluir documento">🗑️</button>
+                  <button type="button" class="icon-btn" data-doc-preview="${core.esc(d.docKey)}" title="${d.origin === "minutes" ? "Abrir Editor da Ata" : "Visualizar"}">${d.origin === "minutes" ? "" : ""}</button>
+                  ${d.origin !== "minutes" ? `<button type="button" class="icon-btn" data-doc-rename="${core.esc(d.docKey)}" title="Renomear documento"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>` : ""}
+                  ${d.origin === "minutes" ? `<button type="button" class="icon-btn" data-doc-min-dl="${core.esc(d.docKey)}" title="Baixar Ata (.docx)"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='7 10 12 15 17 10'/><line x1='12' y1='15' x2='12' y2='3'/></svg></button>` : (d.url ? `<a class="icon-btn" href="${core.esc(d.url)}" ${d.isLink ? 'target="_blank" rel="noopener"' : `download="${core.esc(d.fileName)}" target="_blank" rel="noopener"`} title="${d.isLink ? "Abrir link" : "Baixar"}">${d.isLink ? "" : ""}</a>` : "")}
+                  <button type="button" class="icon-btn" data-doc-open-card="${core.esc(d.cardId)}" title="Abrir Cartão"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='M9 3v18'/><path d='M15 3v12'/></svg></button>
+                  <button type="button" class="icon-btn" data-doc-del="${core.esc(d.docKey)}" title="Excluir documento"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
                 </div>
               </td>
             </tr>`;
@@ -7544,19 +7544,19 @@
               <span class="muted small">${core.esc(szTxt || dtEv)}</span>
             </div>
             <button type="button" class="pro-doc-name-btn" data-doc-preview="${core.esc(d.docKey)}" title="${core.esc(d.fileName)}">${core.esc(d.fileName)}</button>
-            <button type="button" class="pro-doc-card-link" data-doc-open-card="${core.esc(d.cardId)}">🗂️ ${core.esc(d.cardName)}</button>
+            <button type="button" class="pro-doc-card-link" data-doc-open-card="${core.esc(d.cardId)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='M9 3v18'/><path d='M15 3v12'/></svg> ${core.esc(d.cardName)}</button>
             <div class="pro-doc-grid-meta muted small">
-              ${d.assignees.length ? `<span>👤 ${core.esc(d.assignees.join(", "))}</span>` : ""}
-              ${d.city ? `<span>📍 ${core.esc(d.city)}</span>` : ""}
-              <span>📅 ${core.esc(dtEv)}</span>
+              ${d.assignees.length ? `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${core.esc(d.assignees.join(", "))}</span>` : ""}
+              ${d.city ? `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(d.city)}</span>` : ""}
+              <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> ${core.esc(dtEv)}</span>
             </div>
             ${tagsHtml ? `<div class="pro-doc-tags-wrap">${tagsHtml}</div>` : ""}
             <div class="pro-doc-grid-foot">
-              <button type="button" class="btn ghost small" data-doc-preview="${core.esc(d.docKey)}">👁️ Ver</button>
-              ${d.origin !== "minutes" ? `<button type="button" class="icon-btn" data-doc-rename="${core.esc(d.docKey)}" title="Renomear documento">✏️</button>` : ""}
-              ${d.url ? `<a class="btn ghost small" href="${core.esc(d.url)}" ${d.isLink ? 'target="_blank" rel="noopener"' : `download="${core.esc(d.fileName)}" target="_blank" rel="noopener"`}>${d.isLink ? "↗️ Abrir" : "⬇️ Baixar"}</a>` : ""}
-              <button type="button" class="icon-btn" data-doc-open-card="${core.esc(d.cardId)}" title="Abrir Cartão">🗂️</button>
-              <button type="button" class="icon-btn" data-doc-del="${core.esc(d.docKey)}" title="Excluir">🗑️</button>
+              <button type="button" class="btn ghost small" data-doc-preview="${core.esc(d.docKey)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z'/><circle cx='12' cy='12' r='3'/></svg> Ver</button>
+              ${d.origin !== "minutes" ? `<button type="button" class="icon-btn" data-doc-rename="${core.esc(d.docKey)}" title="Renomear documento"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>` : ""}
+              ${d.url ? `<a class="btn ghost small" href="${core.esc(d.url)}" ${d.isLink ? 'target="_blank" rel="noopener"' : `download="${core.esc(d.fileName)}" target="_blank" rel="noopener"`}>${d.isLink ? "Abrir" : "Baixar"}</a>` : ""}
+              <button type="button" class="icon-btn" data-doc-open-card="${core.esc(d.cardId)}" title="Abrir Cartão"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='M9 3v18'/><path d='M15 3v12'/></svg></button>
+              <button type="button" class="icon-btn" data-doc-del="${core.esc(d.docKey)}" title="Excluir"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
             </div>
           </div>
         </article>`;
@@ -7802,7 +7802,7 @@
         crossBar.hidden = false;
         crossBar.innerHTML = `
           <div class="pbi-cross-left">
-            <span class="pbi-cross-title">⚡ Filtro interativo ativo:</span>
+            <span class="pbi-cross-title"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polygon points='13 2 3 14 12 14 11 22 21 10 12 10 13 2'/></svg> Filtro interativo ativo:</span>
             ${chips.map(ch => `<button type="button" class="pbi-cross-chip" data-pbi-rm-dim="${core.esc(ch.dim)}" data-pbi-rm-val="${core.esc(ch.val)}" title="Remover seleção">
               <span>${core.esc(ch.label)}</span><i aria-hidden="true">×</i>
             </button>`).join("")}
@@ -7881,11 +7881,11 @@
           ${badgeEl}
           <div style="min-width:0;flex:1">
             <b>${info.icon} ${core.esc(a.name)}</b>
-            <small>${core.esc(a.columnTitle || a.type)}${locShort ? ` · 📍 ${core.esc(locShort)}` : ""}${a.client ? ` · ${core.esc(a.client)}` : ""}${finTxt ? ` · ${core.esc(finTxt)}` : ""}${overdue ? " · ⚠️ Atrasado" : (!a.start ? " · ⏳ Sem prazo" : "")}</small>
+            <small>${core.esc(a.columnTitle || a.type)}${locShort ? ` · ${core.esc(locShort)}` : ""}${a.client ? ` · ${core.esc(a.client)}` : ""}${finTxt ? ` · ${core.esc(finTxt)}` : ""}${overdue ? " · Atrasado" : (!a.start ? " · Sem prazo" : "")}</small>
           </div>
           <span class="chip ${info.cls}"${tCol}>${a.progress || 0}%</span>
         </li>`;
-      }).join("") || `<li class="muted" style="cursor:default">Nenhum evento encontrado neste recorte 🎉</li>`;
+      }).join("") || `<li class="muted" style="cursor:default">Nenhum evento encontrado neste recorte </li>`;
       upEl.querySelectorAll("li[data-id]").forEach(li => { li.onclick = () => openProCardModal(li.dataset.id); });
     }
 
@@ -8041,8 +8041,8 @@
         const cls = isSel ? " is-selected" : (hasSel ? " is-dimmed" : "");
         return `<button type="button" class="bar-row pbi-bar-btn${cls}" data-pbi-dim="assignees" data-pbi-val="${core.esc(it.key)}" title="Clique para filtrar por ${core.esc(it.name)}">
           <div class="bar-top">
-            <span>👤 ${core.esc(it.name)}</span>
-            <b>${it.count} cartão(ões) · ${it.done} concl.${it.travels ? ` · ✈️ ${it.travels} viagem(ns)` : ""}</b>
+            <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${core.esc(it.name)}</span>
+            <b>${it.count} cartão(ões) · ${it.done} concl.${it.travels ? ` · ${it.travels} viagem(ns)` : ""}</b>
           </div>
           <div class="bar-track"><div style="width:${(it.count / maxA) * 100}%;background:${core.esc(it.hex)}"></div></div>
         </button>`;
@@ -8137,7 +8137,7 @@
           const isSel = proDashCross.cities.has(cityKey);
           const cls = isSel ? " is-selected" : (hasSel ? " is-dimmed" : "");
           return `<button type="button" class="bar-row pbi-bar-btn${cls}" data-pbi-dim="cities" data-pbi-val="${core.esc(cityKey)}" title="Clique para filtrar por destino: ${core.esc(c.city)}">
-            <div class="bar-top"><span>📍 ${core.esc(c.city)}</span><b>${c.trips}× · ${c.days}d (${c.pctDays}%)</b></div>
+            <div class="bar-top"><span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(c.city)}</span><b>${c.trips}× · ${c.days}d (${c.pctDays}%)</b></div>
             <div class="bar-track"><div style="width:${Math.max(8, Math.round((c.trips / maxT) * 100))}%;background:${palette[idx % palette.length]}"></div></div>
           </button>`;
         }).join("");
@@ -8167,7 +8167,7 @@
           const segHtml = pSegs.map(ps => `<span class="pro-travels-seg" style="width:${((ps.trips / d.trips) * 100).toFixed(2)}%;background:${core.esc(ps.color)}" title="${core.esc(ps.name)}: ${ps.trips}× · ${ps.days}d"></span>`).join("");
           return `<div class="pbi-stacked-row${cls}">
             <button type="button" class="pbi-stacked-main" data-pbi-dim="cities" data-pbi-val="${core.esc(cityKey)}" title="Filtrar destino ${core.esc(d.city)}">
-              <div class="bar-top"><span>📍 ${core.esc(d.city)}</span><b>${d.trips}× (${d.days}d)</b></div>
+              <div class="bar-top"><span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(d.city)}</span><b>${d.trips}× (${d.days}d)</b></div>
               <div class="pro-map-hbar-track"><div class="pro-travels-stacked-fill" style="width:${widthPct}%">${segHtml}</div></div>
             </button>
             <div class="pro-travels-mini-who">${pSegs.slice(0, 4).map(ps => {
@@ -8260,16 +8260,16 @@
                 <input type="checkbox" data-pfin-toggle="${core.esc(a.id)}" ${isDone ? "checked" : ""} style="width:17px;height:17px;accent-color:var(--ok)">
                 <strong>${info.icon} ${core.esc(a.name)}</strong>
               </label>
-              <span class="fin-status-pill ${isDone ? "ok" : ""}">${isDone ? "✅ Liquidado" : "⏳ Previsto"}</span>
+              <span class="fin-status-pill ${isDone ? "ok" : ""}">${isDone ? "Liquidado" : "Previsto"}</span>
               ${a.client ? `<span class="pill">${core.esc(a.client)}</span>` : ""}
               ${getCardTripBadgeHTML(a)}
             </div>
             <div class="fin-day-actions">
               <span style="font-weight:800;font-size:1rem;color:${isInc ? "#34d399" : "#f87171"}">${isInc ? "+" : "−"}${core.money(real)}</span>
-              <button type="button" class="btn ghost small" data-pfin-edit="${core.esc(a.id)}">✏️ Cartão</button>
+              <button type="button" class="btn ghost small" data-pfin-edit="${core.esc(a.id)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg> Cartão</button>
             </div>
           </div>
-          <div class="muted small">📅 Vencimento: ${dt ? core.fmtBR(dt) : "Sem prazo"}${planned !== real ? ` · Previsto: ${core.money(planned)}` : ""}${a.notes ? ` · ${core.esc(a.notes)}` : ""}</div>
+          <div class="muted small"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> Vencimento: ${dt ? core.fmtBR(dt) : "Sem prazo"}${planned !== real ? ` · Previsto: ${core.money(planned)}` : ""}${a.notes ? ` · ${core.esc(a.notes)}` : ""}</div>
         </div>`;
       }).join("") || `<p class="muted">Nenhum recebimento ou despesa cadastrado neste filtro.</p>`;
 
@@ -8279,13 +8279,13 @@
           if (!ctx) return;
           if (ctx.trip?.role === "viewer") {
             cb.checked = !cb.checked;
-            return core.toast("👁️ Projeto compartilhado somente para visualização.");
+            return core.toast("Projeto compartilhado somente para visualização.");
           }
           ctx.activity.finStatus = cb.checked ? "Liquidado" : "Previsto";
           if (cb.checked && !ctx.activity.actualAmount && ctx.activity.amount > 0) {
             ctx.activity.actualAmount = ctx.activity.amount;
           }
-          core.saveTripRecord(ctx.trip, cb.checked ? "✅ Lançamento marcado como Liquidado!" : "⏳ Lançamento marcado como Previsto");
+          core.saveTripRecord(ctx.trip, cb.checked ? "Lançamento marcado como Liquidado!" : "Lançamento marcado como Previsto");
         };
       });
       tlEl.querySelectorAll("[data-pfin-edit]").forEach(b => {
@@ -8413,8 +8413,8 @@
         <td class="ed"><select data-pf="finStatus">${stOpts}</select></td>
         <td class="ed wide"><input data-pf="notes" value="${core.esc(a.notes || "")}"></td>
         <td>
-          <button type="button" class="icon-btn" data-pedit="${core.esc(a.id)}" title="Abrir cartão">✏️</button>
-          <button type="button" class="icon-btn" data-pdel="${core.esc(a.id)}" title="Excluir">🗑️</button>
+          <button type="button" class="icon-btn" data-pedit="${core.esc(a.id)}" title="Abrir cartão"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
+          <button type="button" class="icon-btn" data-pdel="${core.esc(a.id)}" title="Excluir"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
         </td>
       </tr>`;
     });
@@ -8432,7 +8432,7 @@
         const id = el.closest("tr")?.dataset.id;
         const ctx = findProCardContext(id);
         if (!ctx) return;
-        if (ctx.trip?.role === "viewer") { renderProTable(); return core.toast("👁️ Somente visualização."); }
+        if (ctx.trip?.role === "viewer") { renderProTable(); return core.toast("Somente visualização."); }
         const f = el.dataset.pf;
         const a = ctx.activity;
         if (f === "amount") {
@@ -8452,7 +8452,7 @@
             else if (a.end && a.end < a.start) a.end = a.start;
           }
         }
-        core.saveTripRecord(ctx.trip, "💾 Planilha atualizada");
+        core.saveTripRecord(ctx.trip, "Planilha atualizada");
       };
     });
     tb.querySelectorAll("[data-pedit]").forEach(b => { b.onclick = () => openProCardModal(b.dataset.pedit); });
@@ -8466,8 +8466,8 @@
         <div class="m-card-head">
           <div><span class="chip ${info.cls}"${tCol}>${info.icon} ${core.esc(a.type)}</span> <b>${core.esc(a.name)}</b></div>
           <div class="inline-actions">
-            <button type="button" class="icon-btn" data-pedit="${core.esc(a.id)}">✏️</button>
-            <button type="button" class="icon-btn" data-pdel="${core.esc(a.id)}">🗑️</button>
+            <button type="button" class="icon-btn" data-pedit="${core.esc(a.id)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
+            <button type="button" class="icon-btn" data-pdel="${core.esc(a.id)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
           </div>
         </div>
         <div class="m-card-grid">
@@ -8489,7 +8489,7 @@
     if (multiNote) {
       if (core.isMultiTripMode()) {
         const active = core.getActiveTrip();
-        multiNote.textContent = `📌 Você está visualizando múltiplos projetos combinados. As metas, listas e etiquetas abaixo editam o projeto principal "${active?.name || st.title}".`;
+        multiNote.textContent = `Você está visualizando múltiplos projetos combinados. As metas, listas e etiquetas abaixo editam o projeto principal "${active?.name || st.title}".`;
         multiNote.hidden = false;
       } else {
         multiNote.hidden = true;
@@ -8507,12 +8507,12 @@
     const caps = window.FeriasApi?.getServerCaps?.() || {};
     const gBadge = $("#proGeminiStatusBadge");
     if (gBadge) {
-      gBadge.textContent = caps.hasGemini ? "✅ IA Ativa na conta" : "Não configurada";
+      gBadge.textContent = caps.hasGemini ? "IA Ativa na conta" : "Não configurada";
       gBadge.className = caps.hasGemini ? "pill ok" : "pill warn";
     }
     const wBadge = $("#proWalletStatusBadge");
     if (wBadge) {
-      wBadge.textContent = caps.hasWallet ? "✅ Carteira do Google Ativa" : "Não configurada";
+      wBadge.textContent = caps.hasWallet ? "Carteira do Google Ativa" : "Não configurada";
       wBadge.className = caps.hasWallet ? "pill ok" : "pill warn";
     }
     const usrWalletIssuer = window.FeriasApi?.getUser?.()?.integrations?.walletIssuerId || "";
@@ -8543,7 +8543,7 @@
         const [moved] = ids.splice(fromIdx, 1);
         ids.splice(toIdx, 0, moved);
         st.cardTypeOrder = ids;
-        core.save("↕️ Ordem dos Tipos de Cartão atualizada");
+        core.save("Ordem dos Tipos de Cartão atualizada");
       };
       typesMgr.innerHTML = allTypes.map((t, idx) => {
         const badgeStyle = `style="--t-color:${core.esc(t.color || "#2563eb")}"`;
@@ -8560,8 +8560,8 @@
           <div class="inline-actions">
             <button type="button" class="icon-btn" data-ptup="${idx}" ${idx === 0 ? "disabled" : ""} title="Mover para cima">↑</button>
             <button type="button" class="icon-btn" data-ptdown="${idx}" ${idx === allTypes.length - 1 ? "disabled" : ""} title="Mover para baixo">↓</button>
-            <button type="button" class="icon-btn" data-ptedit="${core.esc(t.id)}" title="Editar tipo">✏️</button>
-            <button type="button" class="icon-btn" data-ptdel="${core.esc(t.id)}" ${allTypes.length <= 1 ? "disabled" : ""} title="Excluir tipo">🗑️</button>
+            <button type="button" class="icon-btn" data-ptedit="${core.esc(t.id)}" title="Editar tipo"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
+            <button type="button" class="icon-btn" data-ptdel="${core.esc(t.id)}" ${allTypes.length <= 1 ? "disabled" : ""} title="Excluir tipo"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
           </div>
         </div>`;
       }).join("");
@@ -8605,31 +8605,31 @@
           <input type="text" data-pmcol-name="${core.esc(c.id)}" value="${core.esc(c.title)}">
           <button type="button" class="icon-btn" data-pmcol-up="${idx}" ${idx === 0 ? "disabled" : ""} title="Subir">▲</button>
           <button type="button" class="icon-btn" data-pmcol-down="${idx}" ${idx === cols.length - 1 ? "disabled" : ""} title="Descer">▼</button>
-          <button type="button" class="icon-btn" data-pmcol-del="${core.esc(c.id)}" ${cols.length <= 1 ? "disabled" : ""} title="Remover">🗑️</button>
+          <button type="button" class="icon-btn" data-pmcol-del="${core.esc(c.id)}" ${cols.length <= 1 ? "disabled" : ""} title="Remover"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
         </div>`).join("");
 
       colsMgr.querySelectorAll("[data-pmcol-color]").forEach(el => {
         el.onchange = () => {
           const col = st.columns.find(x => x.id === el.dataset.pmcolColor);
-          if (col) { col.color = el.value; core.save("🎨 Cor da lista atualizada"); }
+          if (col) { col.color = el.value; core.save("Cor da lista atualizada"); }
         };
       });
       colsMgr.querySelectorAll("[data-pmcol-name]").forEach(el => {
         el.onchange = () => {
           const col = st.columns.find(x => x.id === el.dataset.pmcolName);
-          if (col && el.value.trim()) { col.title = el.value.trim(); core.save("✏️ Lista renomeada"); }
+          if (col && el.value.trim()) { col.title = el.value.trim(); core.save("Lista renomeada"); }
         };
       });
       colsMgr.querySelectorAll("[data-pmcol-up]").forEach(b => {
         b.onclick = () => {
           const i = parseInt(b.dataset.pmcolUp, 10);
-          if (i > 0) { const [m] = st.columns.splice(i, 1); st.columns.splice(i - 1, 0, m); core.save("↕️ Ordem das listas atualizada"); }
+          if (i > 0) { const [m] = st.columns.splice(i, 1); st.columns.splice(i - 1, 0, m); core.save("Ordem das listas atualizada"); }
         };
       });
       colsMgr.querySelectorAll("[data-pmcol-down]").forEach(b => {
         b.onclick = () => {
           const i = parseInt(b.dataset.pmcolDown, 10);
-          if (i < st.columns.length - 1) { const [m] = st.columns.splice(i, 1); st.columns.splice(i + 1, 0, m); core.save("↕️ Ordem das listas atualizada"); }
+          if (i < st.columns.length - 1) { const [m] = st.columns.splice(i, 1); st.columns.splice(i + 1, 0, m); core.save("Ordem das listas atualizada"); }
         };
       });
       colsMgr.querySelectorAll("[data-pmcol-del]").forEach(b => {
@@ -8649,13 +8649,13 @@
       lblMgr.querySelectorAll("[data-pmlbl-color]").forEach(el => {
         el.onchange = () => {
           const l = st.labels.find(x => x.id === el.dataset.pmlblColor);
-          if (l) { l.color = el.value; core.save("🎨 Cor da etiqueta atualizada"); }
+          if (l) { l.color = el.value; core.save("Cor da etiqueta atualizada"); }
         };
       });
       lblMgr.querySelectorAll("[data-pmlbl-name]").forEach(el => {
         el.onchange = () => {
           const l = st.labels.find(x => x.id === el.dataset.pmlblName);
-          if (l && el.value.trim()) { l.name = el.value.trim(); core.save("🏷️ Etiqueta atualizada"); }
+          if (l && el.value.trim()) { l.name = el.value.trim(); core.save("Etiqueta atualizada"); }
         };
       });
     }
@@ -8670,7 +8670,7 @@
         asgMgr.innerHTML = assignees.map(name => {
           const col = colorForAssignee(name);
           return `<span class="pro-assignee-badge" style="--asg-bg:${col.bg};--asg-fg:${col.fg};--asg-bd:${col.bd};padding:4px 10px;gap:6px">
-            <span>👤 ${core.esc(name)}</span>
+            <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${core.esc(name)}</span>
             <button type="button" class="icon-btn" data-passignee-del="${core.esc(name)}" title="Remover responsável" style="padding:0 3px;font-size:.75rem;color:inherit">✕</button>
           </span>`;
         }).join("");
@@ -8714,7 +8714,7 @@
         core.saveModeMenuOrder?.("professional", ids);
         applyProVisibleMenusUI();
         renderProParams();
-        core.save("↕️ Ordem dos menus do projeto atualizada");
+        core.save("Ordem dos menus do projeto atualizada");
       };
 
       menusMgr.querySelectorAll("[data-pmenu-vis]").forEach(cb => {
@@ -8731,7 +8731,7 @@
           }
           applyProVisibleMenusUI();
           renderProParams();
-          core.save("👁️ Menus visíveis do projeto atualizados");
+          core.save("Menus visíveis do projeto atualizados");
         };
       });
 
@@ -8793,7 +8793,7 @@
             st.params.dashWidgets = getProDashWidgetsCfg(st);
           }
           st.params.dashWidgets[id] = cb.checked;
-          core.save("📊 Painéis e gráficos do Dashboard atualizados");
+          core.save("Painéis e gráficos do Dashboard atualizados");
         };
       });
     }
@@ -8857,7 +8857,7 @@
     }
     const banner = $("#proPromoteBanner");
     if (banner) {
-      banner.innerHTML = `<span>↗️ Convertendo item do checklist de <b>${core.esc(srcCardName)}</b> em novo cartão — o item será removido da origem ao salvar.</span>`;
+      banner.innerHTML = `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='7' y1='17' x2='17' y2='7'/><polyline points='7 7 17 7 17 17'/></svg> Convertendo item do checklist de <b>${core.esc(srcCardName)}</b> em novo cartão — o item será removido da origem ao salvar.</span>`;
       banner.hidden = false;
     }
     proModalInitialSnapshot = JSON.stringify(readProCardForm());
@@ -8936,7 +8936,7 @@
         const it = (st.checklist || []).find(x => x.id === id);
         if (!confirm(`Excluir o item "${it?.item || "selecionado"}" do checklist?`)) return;
         st.checklist = (st.checklist || []).filter(x => x.id !== id);
-        core.save("🗑️ Item removido do checklist");
+        core.save("Item removido do checklist");
       },
       onSyncCardProgress: card => {
         if (card && Array.isArray(card.subtasks) && card.subtasks.length > 0) {
@@ -8975,12 +8975,12 @@
         <input type="text" class="pro-subtask-txt" data-sub-txt="${idx}" value="${core.esc(st.text || "")}" aria-label="Item do checklist">
         <span class="subtask-due-wrap ${due ? "has-date" : ""}">
           <button type="button" class="subtask-due-btn" data-sub-due-trigger="${idx}" title="${due ? `Prazo: ${core.fmtBR ? core.fmtBR(due) : due} (clique para alterar)` : "Definir prazo"}">
-            <span class="subtask-due-ico" aria-hidden="true">📅</span>${dueLabel ? `<span class="subtask-due-lbl">${core.esc(dueLabel)}</span>` : ""}
+            <span class="subtask-due-ico" aria-hidden="true"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg></span>${dueLabel ? `<span class="subtask-due-lbl">${core.esc(dueLabel)}</span>` : ""}
           </button>
           ${due ? `<button type="button" class="subtask-due-clear" data-sub-due-clear="${idx}" title="Remover prazo" aria-label="Remover prazo">×</button>` : ""}
           <input type="date" class="subtask-due-input" data-sub-due="${idx}" value="${core.esc(due)}" aria-label="Prazo do item">
         </span>
-        <button type="button" class="icon-btn subtask-promote-btn" data-sub-promote="${idx}" title="Transformar em cartão" aria-label="Transformar em cartão">↗️</button>
+        <button type="button" class="icon-btn subtask-promote-btn" data-sub-promote="${idx}" title="Transformar em cartão" aria-label="Transformar em cartão"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='7' y1='17' x2='17' y2='7'/><polyline points='7 7 17 7 17 17'/></svg></button>
         <button type="button" class="icon-btn" data-sub-del="${idx}" title="Remover subtarefa">✕</button>
       </div>`;
     }).join("");
@@ -9079,16 +9079,16 @@
     const cleanUrl = String(url || "").trim();
     const parts = [`*${cleanTitle}*`];
     const dtFmt = fmtDateShortPt(date);
-    if (dtFmt && time) parts.push(`📅 ${dtFmt} às ${String(time).slice(0, 5)}`);
-    else if (dtFmt) parts.push(`📅 ${dtFmt}`);
-    else if (time) parts.push(`🕐 ${String(time).slice(0, 5)}`);
-    if (cleanUrl) parts.push(`📹 Google Meet: ${cleanUrl}`);
+    if (dtFmt && time) parts.push(`${dtFmt} às ${String(time).slice(0, 5)}`);
+    else if (dtFmt) parts.push(`${dtFmt}`);
+    else if (time) parts.push(`${String(time).slice(0, 5)}`);
+    if (cleanUrl) parts.push(`Google Meet: ${cleanUrl}`);
     return `https://wa.me/?text=${encodeURIComponent(parts.join("\n\n"))}`;
   }
 
   function openMinuteForMeet({ title, date, time, url }) {
     if (!editingProCardId) {
-      core.toast("💾 Salve o cartão primeiro para abrir/criar a Ata vinculada.");
+      core.toast("Salve o cartão primeiro para abrir/criar a Ata vinculada.");
       return;
     }
     const cleanUrl = String(url || "").trim();
@@ -9129,22 +9129,22 @@
           : (att.meetTime ? String(att.meetTime).slice(0, 5) : "");
         return `<div class="attach-chip is-meet">
           <div class="attach-meet-main">
-            <a href="${core.esc(href)}" target="_blank" rel="noopener" title="Entrar na sala Google Meet">📹 <b>${core.esc(att.fileName || "Reunião Google Meet")}</b></a>
-            ${dtBadge ? `<span class="attach-meet-meta">📅 ${core.esc(dtBadge)}</span>` : ""}
+            <a href="${core.esc(href)}" target="_blank" rel="noopener" title="Entrar na sala Google Meet"><b>${core.esc(att.fileName || "Reunião Google Meet")}</b></a>
+            ${dtBadge ? `<span class="attach-meet-meta"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> ${core.esc(dtBadge)}</span>` : ""}
           </div>
           <div class="attach-meet-actions">
-            <button type="button" class="icon-btn" data-patt-copy="${idx}" title="Copiar link do Meet" aria-label="Copiar link do Meet">📋</button>
-            <button type="button" class="icon-btn" data-patt-wa="${idx}" title="Enviar link no WhatsApp" aria-label="Enviar link no WhatsApp">💬</button>
-            <button type="button" class="icon-btn" data-patt-min="${idx}" title="Abrir/Criar Ata desta Reunião" aria-label="Abrir ou criar ata desta reunião">📝</button>
-            <button type="button" class="icon-btn" data-patt-ren="${idx}" title="Renomear" aria-label="Renomear">✏️</button>
+            <button type="button" class="icon-btn" data-patt-copy="${idx}" title="Copiar link do Meet" aria-label="Copiar link do Meet"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='8' y='2' width='8' height='4' rx='1'/><path d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/><path d='M9 12h6'/><path d='M9 16h6'/></svg></button>
+            <button type="button" class="icon-btn" data-patt-wa="${idx}" title="Enviar link no WhatsApp" aria-label="Enviar link no WhatsApp"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z'/></svg></button>
+            <button type="button" class="icon-btn" data-patt-min="${idx}" title="Abrir/Criar Ata desta Reunião" aria-label="Abrir ou criar ata desta reunião"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg></button>
+            <button type="button" class="icon-btn" data-patt-ren="${idx}" title="Renomear" aria-label="Renomear"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
             <button type="button" class="icon-btn" data-patt-del="${idx}" title="Remover" aria-label="Remover">✕</button>
           </div>
         </div>`;
       }
-      const ico = att.isLink ? "🔗" : (String(att.mimeType || "").includes("pdf") ? "📕" : "📄");
+      const ico = att.isLink ? "" : (String(att.mimeType || "").includes("pdf") ? "" : "");
       return `<div class="attach-chip">
         <a href="${core.esc(href)}" target="_blank" rel="noopener">${ico} ${core.esc(att.fileName || att.url || "Anexo")}</a>
-        <button type="button" class="icon-btn" data-patt-ren="${idx}" title="Renomear" aria-label="Renomear">✏️</button>
+        <button type="button" class="icon-btn" data-patt-ren="${idx}" title="Renomear" aria-label="Renomear"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
         <button type="button" class="icon-btn" data-patt-del="${idx}" title="Remover" aria-label="Remover">✕</button>
       </div>`;
     }).join("");
@@ -9152,8 +9152,8 @@
       b.onclick = async () => {
         const att = proModalAttachments[parseInt(b.dataset.pattCopy, 10)];
         if (!att?.url) return;
-        try { await navigator.clipboard.writeText(att.url); core.toast("📋 Link do Google Meet copiado!"); }
-        catch { core.toast("🔗 " + att.url); }
+        try { await navigator.clipboard.writeText(att.url); core.toast("Link do Google Meet copiado!"); }
+        catch { core.toast("" + att.url); }
       };
     });
     box.querySelectorAll("[data-patt-wa]").forEach(b => {
@@ -9192,7 +9192,7 @@
             const oldName = att.fileName;
             if (att.id && !att.isLink && window.FeriasApi?.renameAttachment) {
               try { await window.FeriasApi.renameAttachment(att.id, nextName); } catch (err) {
-                core.toast("❌ " + (err.message || "Falha ao renomear arquivo."));
+                core.toast("" + (err.message || "Falha ao renomear arquivo."));
                 return;
               }
             }
@@ -9206,7 +9206,7 @@
                 newFileName: nextName
               });
             } else {
-              core.toast(`✏️ Renomeado para "${nextName}"`);
+              core.toast(`Renomeado para "${nextName}"`);
             }
           }
         });
@@ -9275,7 +9275,7 @@
         triggerId: "pc-tagsTrigger",
         allowCreate: true,
         createPlaceholder: "Nova tag (Enter)...",
-        allLabel: "☑️ Todas",
+        allLabel: "Todas",
         noneLabel: "✕ Limpar",
         showOnlyBtn: false,
         getLabel: sel => sel.length ? (sel.length <= 2 ? sel.map(s => s.label).join(", ") : `${sel.length} tags`) : "Selecionar ou criar tag...",
@@ -9314,7 +9314,7 @@
     const btn = $("#btnProCardDoneToggle");
     if (!btn) return;
     btn.setAttribute("aria-pressed", proModalCompleted ? "true" : "false");
-    btn.textContent = proModalCompleted ? "✅ Concluída" : "☐ Concluir";
+    btn.textContent = proModalCompleted ? "Concluída" : "☐ Concluir";
     btn.title = proModalCompleted ? "Tarefa concluída (clique para reabrir)" : "Marcar tarefa como concluída (100%)";
   }
 
@@ -9374,7 +9374,7 @@
 
   function openProTypeModal({ editId = null, onCreated = null } = {}) {
     const active = core.getActiveTrip();
-    if (active?.role === "viewer") return core.toast("👁️ Projeto compartilhado somente para visualização.");
+    if (active?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
     const st = core.getState();
     const allMap = getAllProTypes(st);
     const existing = editId ? (allMap[editId] || (st.customCardTypes || []).find(t => t.id === editId) || null) : null;
@@ -9399,10 +9399,10 @@
 
   function deleteProCustomType(typeId) {
     const active = core.getActiveTrip();
-    if (active?.role === "viewer") return core.toast("👁️ Projeto compartilhado somente para visualização.");
+    if (active?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
     const st = core.getState();
     const allMap = getAllProTypes(st);
-    if (Object.keys(allMap).length <= 1) return core.toast("⚠️ Mantenha pelo menos 1 tipo de cartão.");
+    if (Object.keys(allMap).length <= 1) return core.toast("Mantenha pelo menos 1 tipo de cartão.");
     if (!confirm(`Excluir o tipo de cartão "${typeId}"? Cartões existentes desse tipo serão movidos para "Outro".`)) return;
     const target = allMap[typeId];
     if (target && target.origBuiltInId) {
@@ -9422,7 +9422,7 @@
     proBoardTypeSet.delete(typeId);
     proGanttTypeSet.delete(typeId);
     proTableTypeSet.delete(typeId);
-    core.save(`🗑️ Tipo "${typeId}" removido${reassigned ? ` (${reassigned} cartão(ões) movidos para ${fallbackType})` : ""}`);
+    core.save(`Tipo "${typeId}" removido${reassigned ? ` (${reassigned} cartão(ões) movidos para ${fallbackType})` : ""}`);
   }
 
   function populateProColumnSelect(dataOpt = null) {
@@ -9443,11 +9443,11 @@
   }
 
   const LEG_TYPE_META = {
-    ida:           { label: "Ida",           icon: "🛫", cls: "leg-ida" },
-    conexao_ida:   { label: "Conexão Ida",   icon: "🔁", cls: "leg-con-ida" },
-    volta:         { label: "Volta",         icon: "🛬", cls: "leg-volta" },
-    conexao_volta: { label: "Conexão Volta", icon: "🔁", cls: "leg-con-volta" },
-    outro:         { label: "Outro",         icon: "🧭", cls: "leg-outro" }
+    ida:           { label: "Ida",           icon: "", cls: "leg-ida" },
+    conexao_ida:   { label: "Conexão Ida",   icon: "", cls: "leg-con-ida" },
+    volta:         { label: "Volta",         icon: "", cls: "leg-volta" },
+    conexao_volta: { label: "Conexão Volta", icon: "", cls: "leg-con-volta" },
+    outro:         { label: "Outro",         icon: "", cls: "leg-outro" }
   };
 
   const GOOGLE_WALLET_ICON_SVG = `<svg class="gw-ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
@@ -9478,7 +9478,7 @@
   }
 
   function fileCategoryIcon(cat) {
-    return { pdf: "📄", image: "🖼️", spreadsheet: "📊", document: "📝", link: "🔗", other: "📦" }[cat] || "📎";
+    return { pdf: "", image: "", spreadsheet: "", document: "", link: "", other: "" }[cat] || "";
   }
 
   function resolveDocHref(item) {
@@ -9517,9 +9517,9 @@
         </div>
         <div class="pro-ticket-item-actions">
           <select class="pro-tk-leg-sel" data-tk-leg="${idx}" aria-label="Tipo do trecho deste bilhete">${legOpts(t.legType || "ida")}</select>
-          <button type="button" class="icon-btn" data-tk-ren="${idx}" title="Renomear bilhete">✏️</button>
-          ${href ? `<button type="button" class="icon-btn" data-tk-view="${idx}" title="Visualizar bilhete">👁️</button>` : ""}
-          ${href ? `<a class="icon-btn" href="${core.esc(href)}" download="${core.esc(t.fileName || "bilhete")}" target="_blank" rel="noopener" title="Baixar bilhete">⬇️</a>` : ""}
+          <button type="button" class="icon-btn" data-tk-ren="${idx}" title="Renomear bilhete"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
+          ${href ? `<button type="button" class="icon-btn" data-tk-view="${idx}" title="Visualizar bilhete"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z'/><circle cx='12' cy='12' r='3'/></svg></button>` : ""}
+          ${href ? `<a class="icon-btn" href="${core.esc(href)}" download="${core.esc(t.fileName || "bilhete")}" target="_blank" rel="noopener" title="Baixar bilhete"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='7 10 12 15 17 10'/><line x1='12' y1='15' x2='12' y2='3'/></svg></a>` : ""}
           <button type="button" class="icon-btn" data-tk-del="${idx}" title="Remover bilhete">✕</button>
         </div>
       </div>`;
@@ -9539,7 +9539,7 @@
             const oldName = tk.fileName;
             if (tk.id && window.FeriasApi?.renameAttachment) {
               try { await window.FeriasApi.renameAttachment(tk.id, nextName); } catch (err) {
-                core.toast("❌ " + (err.message || "Falha ao renomear bilhete."));
+                core.toast("" + (err.message || "Falha ao renomear bilhete."));
                 return;
               }
             }
@@ -9553,7 +9553,7 @@
                 newFileName: nextName
               });
             } else {
-              core.toast(`✏️ Bilhete renomeado para "${nextName}"`);
+              core.toast(`Bilhete renomeado para "${nextName}"`);
             }
           }
         });
@@ -9574,7 +9574,7 @@
           fileName: t.fileName || "Bilhete",
           url: resolveDocHref(t),
           mimeType: t.mimeType || "",
-          originLabel: `✈️ Viagem · ${(LEG_TYPE_META[t.legType] || LEG_TYPE_META.ida).label}`,
+          originLabel: `Viagem · ${(LEG_TYPE_META[t.legType] || LEG_TYPE_META.ida).label}`,
           cardId: editingProCardId || "",
           cardName: $("#pc-name")?.value || ""
         });
@@ -9624,7 +9624,7 @@
           const w = window.open(res.saveUrl, "_blank", "noopener");
           if (!w) window.location.href = res.saveUrl;
         }
-        core.toast("💳 Abrindo trecho diretamente na Carteira do Google...");
+        core.toast("Abrindo trecho diretamente na Carteira do Google...");
         return;
       }
       if (preWin && !preWin.closed) preWin.close();
@@ -9632,10 +9632,10 @@
         noticeEl.hidden = false;
         noticeEl.innerHTML = `
           <div>
-            <strong>⚠️ Google Wallet API ainda não configurada no servidor</strong>
+            <strong><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/><line x1='12' y1='9' x2='12' y2='13'/><line x1='12' y1='17' x2='12.01' y2='17'/></svg> Google Wallet API ainda não configurada no servidor</strong>
             <div class="muted small">Para abrir trechos diretamente na Carteira do Google (sem baixar arquivos), configure o <b>Issuer ID</b> e a <b>Service Account</b> em <b>Parâmetros</b> ou no <code>.env</code> do servidor (<code>GOOGLE_WALLET_ISSUER_ID</code>, <code>GOOGLE_WALLET_CLIENT_EMAIL</code> e <code>GOOGLE_WALLET_PRIVATE_KEY</code>).</div>
           </div>
-          <button type="button" class="btn primary small" id="btnProGoWalletParams">⚙️ Configurar em Parâmetros</button>`;
+          <button type="button" class="btn primary small" id="btnProGoWalletParams"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'/></svg> Configurar em Parâmetros</button>`;
         if ($("#btnProGoWalletParams", noticeEl)) {
           $("#btnProGoWalletParams", noticeEl).onclick = () => {
             $("#proCardModal")?.close();
@@ -9644,10 +9644,10 @@
           };
         }
       }
-      core.toast("⚠️ Configure a Google Wallet API em Parâmetros para envio direto.");
+      core.toast("Configure a Google Wallet API em Parâmetros para envio direto.");
     } catch (err) {
       if (preWin && !preWin.closed) preWin.close();
-      core.toast("❌ " + (err.message || "Falha ao abrir Carteira do Google."));
+      core.toast("" + (err.message || "Falha ao abrir Carteira do Google."));
     } finally {
       if (btnEl) {
         btnEl.disabled = false;
@@ -9683,11 +9683,11 @@
       const arrTxt = s.arriveAt ? formatDateTimeShortBR(s.arriveAt, "") : "";
       const carrierTxt = [s.transport || "", s.carrier || "", s.flightNumber || ""].filter(Boolean).join(" · ");
       const metaBits = [
-        `🛫 ${depTxt}${arrTxt ? ` → 🛬 ${arrTxt}` : ""}`,
+        `${depTxt}${arrTxt ? ` → ${arrTxt}` : ""}`,
         carrierTxt,
         s.locator ? `Loc: ${s.locator}` : "",
         s.seat ? `Assento: ${s.seat}` : "",
-        s.passengerName ? `👤 ${s.passengerName}` : ""
+        s.passengerName ? `${s.passengerName}` : ""
       ].filter(Boolean);
 
       return `<div class="pro-seg-card${isEditing ? " is-editing" : ""}" data-seg-idx="${idx}">
@@ -9700,7 +9700,7 @@
             <button type="button" class="btn pro-gwallet-btn small" data-seg-wallet="${idx}" title="Abrir diretamente este trecho na Carteira do Google">
               ${GOOGLE_WALLET_ICON_SVG}<span>Carteira</span>
             </button>
-            <button type="button" class="icon-btn" data-seg-edit="${idx}" title="${isEditing ? "Concluir edição" : "Editar trecho"}">${isEditing ? "✓" : "✏️"}</button>
+            <button type="button" class="icon-btn" data-seg-edit="${idx}" title="${isEditing ? "Concluir edição" : "Editar trecho"}">${isEditing ? "✓" : ""}</button>
             <button type="button" class="icon-btn" data-seg-del="${idx}" title="Remover trecho">✕</button>
           </div>
         </div>
@@ -10064,18 +10064,18 @@
           renderProModalExtraAssignees();
           updateProModalTravelFinancePreview();
           const msg = merged.addedSegments > 0
-            ? `✅ ${files.length} bilhete(s) anexado(s) e ${merged.addedSegments} novo(s) trecho(s) mesclado(s) sem sobrescrever dados anteriores!`
-            : `✅ ${files.length} bilhete(s) anexado(s) e analisado(s) pela IA (dados anteriores preservados)!`;
+            ? `${files.length} bilhete(s) anexado(s) e ${merged.addedSegments} novo(s) trecho(s) mesclado(s) sem sobrescrever dados anteriores!`
+            : `${files.length} bilhete(s) anexado(s) e analisado(s) pela IA (dados anteriores preservados)!`;
           setProTicketStatus(false, msg, "ok");
           return;
         } catch (aiErr) {
-          setProTicketStatus(false, `🎫 ${files.length} bilhete(s) anexado(s)! (IA indisponível: ${aiErr?.message || "adicione os trechos manualmente"})`, "ok");
+          setProTicketStatus(false, `${files.length} bilhete(s) anexado(s)! (IA indisponível: ${aiErr?.message || "adicione os trechos manualmente"})`, "ok");
           return;
         }
       }
-      setProTicketStatus(false, `🎫 ${files.length} bilhete(s) anexado(s) à lista!`, "ok");
+      setProTicketStatus(false, `${files.length} bilhete(s) anexado(s) à lista!`, "ok");
     } catch (err) {
-      setProTicketStatus(false, "❌ " + (err.message || err), "error");
+      setProTicketStatus(false, "" + (err.message || err), "error");
     }
   }
 
@@ -10166,13 +10166,13 @@
       return;
     }
 
-    const modeLabels = { diaria: "💵 Diária", grat_rep: "🎖️ Grat. Rep.", comissionamento: "📋 Comissionamento" };
+    const modeLabels = { diaria: "Diária", grat_rep: "Grat. Rep.", comissionamento: "Comissionamento" };
     let grandSum = 0;
     const rowsHtml = participants.map(pt => {
       const f = computePersonTravelFinance(draftCard, pt.name, pt, cfg);
       grandSum += f.effectiveTotal;
-      const rankTxt = f.rank ? `${core.esc(f.rankAbbrev)} (Círc. ${core.esc(f.rank.circle)})` : `<span style="color:var(--event)">⚠️ Posto não vinculado em Parâmetros</span>`;
-      const dtSpanTxt = (f.idaDt || f.start) ? ` · 🛫 ${formatDateTimeShortBR(f.idaDt, f.start)} ➔ 🛬 ${formatDateTimeShortBR(f.voltaDt, f.end)}` : "";
+      const rankTxt = f.rank ? `${core.esc(f.rankAbbrev)} (Círc. ${core.esc(f.rank.circle)})` : `<span style="color:var(--event)"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/><line x1='12' y1='9' x2='12' y2='13'/><line x1='12' y1='17' x2='12.01' y2='17'/></svg> Posto não vinculado em Parâmetros</span>`;
+      const dtSpanTxt = (f.idaDt || f.start) ? ` · ${formatDateTimeShortBR(f.idaDt, f.start)} ➔ ${formatDateTimeShortBR(f.voltaDt, f.end)}` : "";
       let valHtml = "";
       if (f.activeMode === "diaria") {
         valHtml = `<strong style="color:var(--ok)">${core.money(f.diariaTotal)}</strong> <small class="muted">(${core.num(f.diariasQty, 1)} diár.${f.freeLodging ? " · 50%" : ""})</small>`;
@@ -10222,23 +10222,23 @@
           <select data-ex-asg-sel="${idx}" aria-label="Responsável adicional">${opts}</select>
           <label class="pro-travel-chk-label" title="Marque se este responsável viaja nesta tarefa">
             <input type="checkbox" data-ex-asg-trv="${idx}" ${row.travels ? "checked" : ""}>
-            <span>✈️ Viaja</span>
+            <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'/></svg> Viaja</span>
           </label>
           <select class="pro-asg-mode-sel" data-ex-asg-mode="${idx}" aria-label="Modalidade individual" title="Modalidade individual (opcional)" ${row.travels ? "" : "hidden"}>
             <option value="" ${!modeVal ? "selected" : ""}>Padrão</option>
-            <option value="diaria" ${modeVal === "diaria" ? "selected" : ""}>💵 Diária</option>
-            <option value="grat_rep" ${modeVal === "grat_rep" ? "selected" : ""}>🎖️ Grat. Rep.</option>
-            <option value="comissionamento" ${modeVal === "comissionamento" ? "selected" : ""}>📋 Comiss.</option>
+            <option value="diaria" ${modeVal === "diaria" ? "selected" : ""}>Diária</option>
+            <option value="grat_rep" ${modeVal === "grat_rep" ? "selected" : ""}>Grat. Rep.</option>
+            <option value="comissionamento" ${modeVal === "comissionamento" ? "selected" : ""}>Comiss.</option>
           </select>
           <button type="button" class="icon-btn" data-ex-asg-del="${idx}" title="Remover responsável deste cartão">✕</button>
         </div>
         ${row.travels ? `<div class="pro-asg-travel-dates">
           <label>
-            <span>🛫 Saída (Ida)</span>
+            <span>Saída (Ida)</span>
             <input type="datetime-local" data-ex-asg-tstart="${idx}" value="${core.esc(tsVal)}" aria-label="Saída do responsável adicional">
           </label>
           <label>
-            <span>🛬 Regresso (Volta)</span>
+            <span>Regresso (Volta)</span>
             <input type="datetime-local" data-ex-asg-tend="${idx}" value="${core.esc(teVal)}" aria-label="Regresso do responsável adicional">
           </label>
         </div>` : ""}
@@ -10482,7 +10482,7 @@
     if (archBtn) {
       archBtn.hidden = !a;
       if (a) {
-        archBtn.textContent = a.archived ? "📤 Desarquivar Cartão" : "📦 Arquivar Cartão";
+        archBtn.textContent = a.archived ? "Desarquivar Cartão" : "Arquivar Cartão";
         archBtn.title = a.archived ? "Restaurar este cartão para as visualizações normais" : "Arquivar cartão sem excluir seus dados";
       }
     }
@@ -10607,10 +10607,10 @@
   function deleteProCard(id) {
     const ctx = findProCardContext(id);
     if (!ctx) return;
-    if (ctx.trip?.role === "viewer") return core.toast("👁️ Projeto compartilhado somente para visualização.");
+    if (ctx.trip?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
     if (!confirm(`Excluir permanentemente o cartão "${ctx.activity?.name || "Sem título"}"?`)) return;
     ctx.data.activities = (ctx.data.activities || []).filter(x => x.id !== id);
-    core.saveTripRecord(ctx.trip, "🗑️ Cartão removido");
+    core.saveTripRecord(ctx.trip, "Cartão removido");
   }
 
   /* ---------- IA GEMINI NO MODAL DE CARTÃO ---------- */
@@ -10632,7 +10632,7 @@
     if (proAiRecorder && proAiRecorder.state === "recording") {
       try { proAiRecorder.stop(); } catch {}
     }
-    if (silent && $("#btnProCardAiAudio")) $("#btnProCardAiAudio").textContent = "🎙️ Áudio";
+    if (silent && $("#btnProCardAiAudio")) $("#btnProCardAiAudio").textContent = "Áudio";
   }
 
   function applyProAiExtracted(act) {
@@ -10699,10 +10699,10 @@
         media
       });
       const n = applyProAiExtracted(act);
-      setProAiBusy(false, n ? `✅ Cartão preenchido (${n} campos)! Revise e salve.` : "⚠️ Não foi possível extrair os dados.", n ? "ok" : "error");
+      setProAiBusy(false, n ? `Cartão preenchido (${n} campos)! Revise e salve.` : "Não foi possível extrair os dados.", n ? "ok" : "error");
       if (n && $("#proCardAiTextRow")) $("#proCardAiTextRow").hidden = true;
     } catch (err) {
-      setProAiBusy(false, "❌ " + (err.message || err), "error");
+      setProAiBusy(false, "" + (err.message || err), "error");
     }
   }
 
@@ -10711,7 +10711,7 @@
     const opts = (colIdOrOpts && typeof colIdOrOpts === "object") ? colIdOrOpts : null;
     const colId = typeof colIdOrOpts === "string" ? colIdOrOpts : (opts?.editId || null);
     const active = core.getActiveTrip();
-    if (active?.role === "viewer") return core.toast("👁️ Projeto compartilhado somente para visualização.");
+    if (active?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
     const cols = editingProTripRef?.data?.columns || getMergedColumns();
     const col = colId ? cols.find(c => c.id === colId) : null;
     editingProColId = col ? col.id : null;
@@ -10739,7 +10739,7 @@
     if (!confirm(msg)) return;
     (st.activities || []).forEach(a => { if (a.columnId === colId) a.columnId = fallback.id; });
     st.columns = st.columns.filter(c => c.id !== colId);
-    core.save(`🗑️ Lista "${target.title}" removida`);
+    core.save(`Lista "${target.title}" removida`);
   }
 
   /* ---------- EXPORTS & WHATSAPP PROFISSIONAL ---------- */
@@ -10774,7 +10774,7 @@
       "#": i + 1, Categoria: c.cat, Item: c.item, Prioridade: c.prio, Status: c.status, Notas: c.notes || ""
     })))), "Checklist Executivo");
     XLSX.writeFile(wb, `${(st.title || "My_Plan_Pro").replace(/[^\w\-]+/g, "_")}.xlsx`);
-    core.toast("⬇️ Excel profissional exportado!");
+    core.toast("Excel profissional exportado!");
   }
 
   function buildProWhatsAppText() {
@@ -10793,8 +10793,8 @@
     const title = st.title || "Projeto";
     const lines = [`*${title}*`];
     if (filterSummary.length) {
-      lines.push(`🔍 _Filtros aplicados: ${filterSummary.join(" · ")}_`);
-      lines.push(`📋 _Exibindo ${cards.length} de ${allCards.length} itens_`);
+      lines.push(`_Filtros aplicados: ${filterSummary.join(" · ")}_`);
+      lines.push(`_Exibindo ${cards.length} de ${allCards.length} itens_`);
     }
     lines.push("");
     if (!cards.length) {
@@ -10858,8 +10858,8 @@
           if (canvas) renderProMapFallbackSvg(canvas, proMapCachedGroups);
         }
         core.toast(proMapExploded
-          ? `💥 Mapa explodido: ${totalCards} ${totalCards === 1 ? "missão separada" : "missões separadas"}`
-          : `📍 Mapa agrupado em ${proMapCachedGroups.length} ${proMapCachedGroups.length === 1 ? "local" : "locais"}`
+          ? `Mapa explodido: ${totalCards} ${totalCards === 1 ? "missão separada" : "missões separadas"}`
+          : `Mapa agrupado em ${proMapCachedGroups.length} ${proMapCachedGroups.length === 1 ? "local" : "locais"}`
         );
       };
     }
@@ -10963,7 +10963,7 @@
         const st = core.getState();
         const tf = ensureWritableTravelFinanceConfig(st);
         tf.gratRepPct = Math.max(0, Math.min(100, parseFloat(e.target.value) || 0));
-        core.save("🎖️ Percentual da Gratificação de Representação atualizado");
+        core.save("Percentual da Gratificação de Representação atualizado");
       };
     }
     if ($("#btnProTfAddRank")) {
@@ -10977,7 +10977,7 @@
           soldo: 5000,
           irPct: 27.5
         });
-        core.save("➕ Novo posto/graduação adicionado à tabela");
+        core.save("Novo posto/graduação adicionado à tabela");
       };
     }
     if ($("#btnProTfResetDefaults")) {
@@ -10999,7 +10999,7 @@
         const st = core.getState();
         const tf = ensureWritableTravelFinanceConfig(st);
         tf[key] = el.value.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
-        core.save(`📍 Cidades da ${label} atualizadas`);
+        core.save(`Cidades da ${label} atualizadas`);
       };
     };
     bindCitiesTextarea("#proTfCitiesF1", "citiesF1", "Faixa 1");
@@ -11076,26 +11076,26 @@
       $("#btnProSaveWalletCreds").onclick = async () => {
         const issuer = ($("#proWalletIssuerInput")?.value || "").trim();
         const saJson = ($("#proWalletSaInput")?.value || "").trim();
-        if (!issuer) return core.toast("⚠️ Informe o Google Wallet Issuer ID.");
+        if (!issuer) return core.toast("Informe o Google Wallet Issuer ID.");
         const payload = { walletIssuerId: issuer };
         if (saJson) {
           try {
             const parsed = JSON.parse(saJson);
             if (!parsed.client_email || !parsed.private_key) {
-              return core.toast("⚠️ O JSON da Service Account precisa conter client_email e private_key.");
+              return core.toast("O JSON da Service Account precisa conter client_email e private_key.");
             }
             payload.walletSaJson = saJson;
           } catch {
-            return core.toast("⚠️ JSON da Service Account inválido. Cole o conteúdo completo do arquivo .json do Google Cloud.");
+            return core.toast("JSON da Service Account inválido. Cole o conteúdo completo do arquivo .json do Google Cloud.");
           }
         }
         try {
           await window.FeriasApi.saveIntegrations(payload);
           if ($("#proWalletSaInput")) $("#proWalletSaInput").value = "";
           renderProParams();
-          core.toast("💳 Credenciais da Carteira do Google salvas no Cofre AES-256-GCM!");
+          core.toast("Credenciais da Carteira do Google salvas no Cofre AES-256-GCM!");
         } catch (err) {
-          core.toast("❌ " + (err.message || err));
+          core.toast("" + (err.message || err));
         }
       };
     }
@@ -11152,7 +11152,7 @@
     if ($("#btnProCardNewMinute")) {
       $("#btnProCardNewMinute").onclick = () => {
         if (!editingProCardId) {
-          return core.toast("⚠️ Salve o cartão primeiro para criar Atas de Reunião vinculadas.");
+          return core.toast("Salve o cartão primeiro para criar Atas de Reunião vinculadas.");
         }
         window.MyPlanMinutes?.createNewMinuteForCard(editingProCardId);
       };
@@ -11165,7 +11165,7 @@
     if ($("#btnProCardHeadNewMinute")) {
       $("#btnProCardHeadNewMinute").onclick = () => {
         if (!editingProCardId) {
-          return core.toast("⚠️ Salve o cartão primeiro (botão Salvar ao lado) para abrir uma Ata vinculada.");
+          return core.toast("Salve o cartão primeiro (botão Salvar ao lado) para abrir uma Ata vinculada.");
         }
         window.MyPlanMinutes?.createNewMinuteForCard(editingProCardId);
       };
@@ -11385,7 +11385,7 @@
     if ($("#btnProQuickAddAssignee")) {
       $("#btnProQuickAddAssignee").onclick = async () => {
         const raw = await window.myplanPromptDialog?.({
-          title: "👤 Novo Responsável",
+          title: "Novo Responsável",
           label: "Nome do responsável",
           placeholder: "Ex: Maria Silva",
           submitLabel: "Adicionar"
@@ -11420,7 +11420,7 @@
       el.onchange = () => {
         const st = core.getState();
         st.params[key] = isNum ? (parseFloat(el.value) || 0) : el.value;
-        core.save("⚙️ Parâmetro atualizado");
+        core.save("Parâmetro atualizado");
       };
     };
     if ($("#pp-title")) {
@@ -11430,7 +11430,7 @@
         const active = core.getActiveTrip();
         if (active) active.name = st.title;
         core.renderTripDropdown();
-        core.save("⚙️ Nome do projeto atualizado");
+        core.save("Nome do projeto atualizado");
       };
     }
     bindParam("#pp-client", "clientDefault", false);
@@ -11506,8 +11506,8 @@
           await window.FeriasApi.saveIntegrations({ geminiKey: val });
           $("#proGeminiKeyInput").value = "";
           renderProParams();
-          core.toast("✨ Gemini API Key salva! IA ativada.");
-        } catch (err) { core.toast("❌ " + (err.message || err)); }
+          core.toast("Gemini API Key salva! IA ativada.");
+        } catch (err) { core.toast("" + (err.message || err)); }
       };
     }
     if ($("#btnProSyncAllCalendar")) $("#btnProSyncAllCalendar").onclick = () => core.openSmartCalendarModal();
@@ -11515,7 +11515,7 @@
       $("#btnProDownloadAllIcs").onclick = () => {
         const st = core.getState();
         window.FeriasCalendar.downloadIcs(getProSortedActivities(), st.title, st.params?.calendarReminderTime || "09:00", core.getActiveTrip()?.id || "local", "professional");
-        core.toast("📆 Arquivo .ics baixado!");
+        core.toast("Arquivo .ics baixado!");
       };
     }
     if ($("#btnProParamProfile")) $("#btnProParamProfile").onclick = () => core.openProfileModal();
@@ -11607,14 +11607,14 @@
         if (!id) return;
         const ctx = findProCardContext(id);
         if (!ctx?.activity) return;
-        if (ctx.trip?.role === "viewer") return core.toast("👁️ Projeto compartilhado somente para visualização.");
+        if (ctx.trip?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
         const nextArch = !Boolean(ctx.activity.archived);
         ctx.activity.archived = nextArch;
         ctx.activity.archivedAt = nextArch ? new Date().toISOString() : "";
         proModalForceClose = true;
         proModalSaved = true;
         $("#proCardModal")?.close();
-        await core.saveTripRecord(ctx.trip, nextArch ? `📦 Cartão "${ctx.activity.name || "Sem título"}" arquivado!` : `📤 Cartão "${ctx.activity.name || "Sem título"}" desarquivado!`);
+        await core.saveTripRecord(ctx.trip, nextArch ? `Cartão "${ctx.activity.name || "Sem título"}" arquivado!` : `Cartão "${ctx.activity.name || "Sem título"}" desarquivado!`);
         if ($("#proArchivedCardsModal")?.open) renderArchivedCardsModal();
         if ($("#proAllCardsModal")?.open) renderAllCardsModal();
       };
@@ -11698,9 +11698,9 @@
               <span class="global-search-badges">${badges.join("")}</span>
             </div>
             <div class="global-search-item-meta">
-              <span>${hasList ? `🗂️ ${core.esc(c.columnTitle)}` : "🗂️ Sem lista"}</span>
-              <span>📅 ${core.esc(dtStr)}</span>
-              ${c.assignee ? `<span>👤 ${core.esc(c.assignee)}</span>` : ""}
+              <span>${hasList ? `${core.esc(c.columnTitle)}` : "Sem lista"}</span>
+              <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> ${core.esc(dtStr)}</span>
+              ${c.assignee ? `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${core.esc(c.assignee)}</span>` : ""}
             </div>
           </button>`;
         }).join("");
@@ -11811,8 +11811,8 @@
           proModalAttachments.push(rec);
           if (isTemp && rec.id) proModalTempUploadIds.push(rec.id);
           renderProModalAttachments();
-          core.toast(`📎 "${f.name}" anexado`);
-        } catch (err) { core.toast("❌ " + (err.message || err)); }
+          core.toast(`"${f.name}" anexado`);
+        } catch (err) { core.toast("" + (err.message || err)); }
       }
       if (loadEl) loadEl.hidden = true;
       if (btn) btn.disabled = false;
@@ -11857,12 +11857,12 @@
     if ($("#btnProCardAiReadAttachments")) {
       $("#btnProCardAiReadAttachments").onclick = async () => {
         const allAtts = [...proModalAttachments, ...proModalTickets];
-        if (!allAtts.length) return core.toast("📎 Anexe pelo menos 1 arquivo antes de ler com IA.");
+        if (!allAtts.length) return core.toast("Anexe pelo menos 1 arquivo antes de ler com IA.");
         const btn = $("#btnProCardAiReadAttachments");
         const stEl = $("#pc-aiReadStatus");
         const origText = btn.textContent;
         btn.disabled = true;
-        btn.textContent = "⏳ Lendo anexos com IA...";
+        btn.textContent = "Lendo anexos com IA...";
         if (stEl) {
           stEl.hidden = false;
           stEl.className = "modal-ai-status is-loading";
@@ -11895,15 +11895,15 @@
           }
           if (stEl) {
             stEl.className = "modal-ai-status";
-            stEl.innerHTML = `✅ Resumo inserido na Descrição (${(res?.filesRead || []).length} ${(res?.filesRead || []).length === 1 ? "anexo lido" : "anexos lidos"}).`;
+            stEl.innerHTML = `Resumo inserido na Descrição (${(res?.filesRead || []).length} ${(res?.filesRead || []).length === 1 ? "anexo lido" : "anexos lidos"}).`;
           }
-          core.toast("✨ Resumo dos anexos inserido na Descrição!");
+          core.toast("Resumo dos anexos inserido na Descrição!");
         } catch (err) {
           if (stEl) {
             stEl.className = "modal-ai-status is-error";
-            stEl.textContent = "❌ " + (err.message || "Falha ao ler anexos com IA.");
+            stEl.textContent = "" + (err.message || "Falha ao ler anexos com IA.");
           }
-          core.toast("❌ " + (err.message || "Falha ao ler anexos com IA."));
+          core.toast("" + (err.message || "Falha ao ler anexos com IA."));
         } finally {
           btn.disabled = (proModalAttachments.length + proModalTickets.length) === 0;
           btn.textContent = origText;
@@ -12025,10 +12025,10 @@
     if ($("#btnProDriveConnect")) {
       $("#btnProDriveConnect").onclick = async () => {
         const clientId = window.FeriasApi?.getGoogleClientId?.() || "";
-        if (!clientId) return core.toast("⚠️ Google OAuth Client ID não configurado.");
+        if (!clientId) return core.toast("Google OAuth Client ID não configurado.");
         const btn = $("#btnProDriveConnect");
         btn.disabled = true;
-        btn.textContent = "⏳ Conectando...";
+        btn.textContent = "Conectando...";
         try {
           const res = await window.MyPlanDrive.connect(clientId, true);
           const st = core.getState();
@@ -12036,12 +12036,12 @@
           st.params.drive = { ...(st.params.drive || {}), connectedEmail: res.email || "" };
           await window.FeriasApi.saveIntegrations({ driveConnectedEmail: res.email || "" }).catch(() => {});
           renderProDriveParams(st);
-          core.toast(`✅ Google Drive conectado${res.email ? ` (${res.email})` : ""}!`);
+          core.toast(`Google Drive conectado${res.email ? ` (${res.email})` : ""}!`);
         } catch (err) {
-          core.toast("❌ " + (err.message || "Falha ao conectar Google Drive."));
+          core.toast("" + (err.message || "Falha ao conectar Google Drive."));
         } finally {
           btn.disabled = false;
-          btn.textContent = "🔗 Conectar Google Drive";
+          btn.textContent = "Conectar Google Drive";
         }
       };
     }
@@ -12052,7 +12052,7 @@
         if (st.params?.drive) st.params.drive.connectedEmail = "";
         await window.FeriasApi.saveIntegrations({ driveConnectedEmail: "" }).catch(() => {});
         renderProDriveParams(st);
-        core.toast("🔌 Google Drive desconectado.");
+        core.toast("Google Drive desconectado.");
       };
     }
     if ($("#btnProDrivePickFolder")) {
@@ -12073,7 +12073,7 @@
         const raw = ($("#proDriveFolderInput")?.value || "").trim();
         const folderId = window.MyPlanDrive?.extractFolderId ? window.MyPlanDrive.extractFolderId(raw) : raw;
         if (raw && !folderId) {
-          return core.toast("⚠️ URL ou ID de pasta do Google Drive inválido. Cole o link completo da pasta ou o ID.");
+          return core.toast("URL ou ID de pasta do Google Drive inválido. Cole o link completo da pasta ou o ID.");
         }
         const st = core.getState();
         st.params = st.params || {};
@@ -12086,7 +12086,7 @@
           ? { personalDriveFolderId: folderId || "", personalDriveFolderUrl: raw || "" }
           : { driveFolderId: folderId || "", driveFolderUrl: raw || "" };
         await window.FeriasApi.saveIntegrations(integPayload).catch(() => {});
-        core.save("💾 Configuração do Google Drive salva!");
+        core.save("Configuração do Google Drive salva!");
         renderProDriveParams(st);
       };
     }
@@ -12096,7 +12096,7 @@
     if ($("#btnProAttachLink")) {
       $("#btnProAttachLink").onclick = async () => {
         const res = await window.myplanPromptDialog?.({
-          title: "🔗 Anexar Link ao Cartão",
+          title: "Anexar Link ao Cartão",
           label: "URL do documento, Figma, Drive ou reunião (https://...)",
           placeholder: "https://...",
           inputType: "url",
@@ -12162,14 +12162,14 @@
       $("#btnPmeetCopy").onclick = async () => {
         const u = ($("#pmeet-url")?.value || "").trim();
         if (!u) return;
-        try { await navigator.clipboard.writeText(u); core.toast("📋 Link do Google Meet copiado!"); }
-        catch { core.toast("🔗 " + u); }
+        try { await navigator.clipboard.writeText(u); core.toast("Link do Google Meet copiado!"); }
+        catch { core.toast("" + u); }
       };
     }
     if ($("#btnPmeetWhatsApp")) {
       $("#btnPmeetWhatsApp").onclick = () => {
         const u = ($("#pmeet-url")?.value || "").trim();
-        if (!u) return core.toast("⚠️ Informe o link do Google Meet primeiro.");
+        if (!u) return core.toast("Informe o link do Google Meet primeiro.");
         window.open(buildMeetWhatsAppUrl({
           title: $("#pmeet-title")?.value,
           date: $("#pmeet-date")?.value,
@@ -12198,7 +12198,7 @@
         const time = ($("#pmeet-time")?.value || "").trim();
         const notes = ($("#pmeet-notes")?.value || "").trim();
         const url = ($("#pmeet-url")?.value || "").trim();
-        if (!/^https?:\/\//i.test(url)) return core.toast("⚠️ Informe um link válido iniciando com https://");
+        if (!/^https?:\/\//i.test(url)) return core.toast("Informe um link válido iniciando com https://");
         if ($("#pc-meetingLink")) $("#pc-meetingLink").value = url;
         const idx = proModalAttachments.findIndex(a => a && (a.isMeet || /meet\.google\.com/i.test(String(a.url || ""))));
         const rec = {
@@ -12216,7 +12216,7 @@
         else proModalAttachments.unshift(rec);
         renderProModalAttachments();
         $("#proMeetModal")?.close();
-        core.toast("📹 Reunião Google Meet vinculada aos Anexos/Links do cartão!");
+        core.toast("Reunião Google Meet vinculada aos Anexos/Links do cartão!");
       };
     }
     if ($("#btnProHeadWallet")) {
@@ -12248,17 +12248,17 @@
         if (!id) return;
         const ctx = findProCardContext(id);
         if (!ctx) return;
-        if (ctx.trip?.role === "viewer") return core.toast("👁️ Projeto compartilhado somente para visualização.");
+        if (ctx.trip?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
         if (!confirm(`Excluir permanentemente o cartão "${ctx.activity?.name || "Sem título"}"?`)) return;
         $("#proCardModal").close();
         ctx.data.activities = (ctx.data.activities || []).filter(x => x.id !== id);
-        core.saveTripRecord(ctx.trip, "🗑️ Cartão removido");
+        core.saveTripRecord(ctx.trip, "Cartão removido");
       };
     }
     if ($("#btnProCardDuplicate")) {
       $("#btnProCardDuplicate").onclick = () => {
         const target = editingProTripRef || core.getActiveTrip();
-        if (target?.role === "viewer") return core.toast("👁️ Somente visualização.");
+        if (target?.role === "viewer") return core.toast("Somente visualização.");
         const a = { id: core.uid(), ...readProCardForm() };
         a.name += " (cópia)";
         target.data.activities.push(a);
@@ -12281,13 +12281,13 @@
 
         if (chosenMode === "personal") {
           if (editingProCardId && sourceTrip?.role === "viewer") {
-            return core.toast("👁️ Projeto de origem somente para visualização.");
+            return core.toast("Projeto de origem somente para visualização.");
           }
           const targetPersonalTrip = core.ensureTargetTripForMode
             ? await core.ensureTargetTripForMode(pickedId, "personal")
             : null;
-          if (!targetPersonalTrip) return core.toast("⚠️ Não foi possível encontrar o calendário pessoal de destino.");
-          if (targetPersonalTrip.role === "viewer") return core.toast("👁️ Calendário pessoal de destino somente para visualização.");
+          if (!targetPersonalTrip) return core.toast("Não foi possível encontrar o calendário pessoal de destino.");
+          if (targetPersonalTrip.role === "viewer") return core.toast("Calendário pessoal de destino somente para visualização.");
 
           const orig = (editingProCardId && sourceTrip?.data?.activities)
             ? (sourceTrip.data.activities.find(x => x.id === editingProCardId) || {})
@@ -12309,8 +12309,8 @@
             await core.saveTripRecord(sourceTrip, "");
           }
           await core.saveTripRecord(targetPersonalTrip, promotedPers
-            ? `✅ Novo cartão criado em Pessoal e item removido do checklist original!`
-            : `🌴 Cartão migrado para Pessoal ("${targetPersonalTrip.data?.title || targetPersonalTrip.name}")!`);
+            ? `Novo cartão criado em Pessoal e item removido do checklist original!`
+            : `Cartão migrado para Pessoal ("${targetPersonalTrip.data?.title || targetPersonalTrip.name}")!`);
           return;
         }
 
@@ -12318,7 +12318,7 @@
           || (pickedId && core.resolveTripRefById ? await core.resolveTripRefById(pickedId) : null)
           || sourceTrip;
         if (!targetTrip) targetTrip = core.getActiveTrip();
-        if (targetTrip?.role === "viewer") return core.toast("👁️ Projeto compartilhado somente para visualização.");
+        if (targetTrip?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
 
         const tgtData = targetTrip?.data || core.getState();
         if (!Array.isArray(tgtData.activities)) tgtData.activities = [];
@@ -12348,7 +12348,7 @@
         }
 
         if (editingProCardId && sourceTrip && targetTrip && sourceTrip.id !== targetTrip.id) {
-          if (sourceTrip.role === "viewer") return core.toast("👁️ Projeto de origem somente para visualização.");
+          if (sourceTrip.role === "viewer") return core.toast("Projeto de origem somente para visualização.");
           const orig = (sourceTrip.data?.activities || []).find(x => x.id === editingProCardId) || {};
           sourceTrip.data.activities = (sourceTrip.data?.activities || []).filter(x => x.id !== editingProCardId);
           data.order = tgtData.activities.filter(x => x.columnId === data.columnId).length;
@@ -12357,7 +12357,7 @@
           proModalTempUploadIds = [];
           $("#proCardModal").close();
           await core.saveTripRecord(sourceTrip, "");
-          await core.saveTripRecord(targetTrip, `📦 Cartão movido para "${tgtData.title || targetTrip.name}"`);
+          await core.saveTripRecord(targetTrip, `Cartão movido para "${tgtData.title || targetTrip.name}"`);
           return;
         }
 
@@ -12373,8 +12373,8 @@
         proModalTempUploadIds = [];
         $("#proCardModal").close();
         core.saveTripRecord(targetTrip, promoted
-          ? "✅ Novo cartão criado e item removido do checklist original!"
-          : (editingProCardId ? "💾 Cartão atualizado!" : "🗂️ Cartão adicionado!"));
+          ? "Novo cartão criado e item removido do checklist original!"
+          : (editingProCardId ? "Cartão atualizado!" : "Cartão adicionado!"));
       };
     }
 
@@ -12392,7 +12392,7 @@
             media: [m],
             loadingMsg: `Preenchendo cartão a partir de "${f.name}"...`
           });
-        } catch (err) { setProAiBusy(false, "❌ " + (err.message || err), "error"); }
+        } catch (err) { setProAiBusy(false, "" + (err.message || err), "error"); }
         finally { e.target.value = ""; }
       };
     }
@@ -12410,12 +12410,12 @@
           proAiRecorder.onstop = async () => {
             try { stream.getTracks().forEach(t => t.stop()); } catch {}
             clearInterval(proAiRecTimer);
-            btn.textContent = "🎙️ Áudio";
+            btn.textContent = "Áudio";
             const cleanMime = String(proAiRecorder.mimeType || recMime || "audio/webm").split(";")[0].trim() || "audio/webm";
             const ext = cleanMime.includes("mp4") ? "m4a" : cleanMime.includes("ogg") ? "ogg" : "webm";
             const blob = new Blob(proAiChunks, { type: cleanMime });
             if (blob.size < 400) {
-              return setProAiBusy(false, "⚠️ Áudio vazio ou curto demais — verifique seu microfone e tente novamente.", "error");
+              return setProAiBusy(false, "Áudio vazio ou curto demais — verifique seu microfone e tente novamente.", "error");
             }
             const fileObj = await core.fileToBase64Obj(new File([blob], `cartao_${Date.now()}.${ext}`, { type: cleanMime }));
             await runProAiAnalyze({
@@ -12426,12 +12426,12 @@
           };
           proAiRecorder.start(250);
           proAiRecSec = 0;
-          btn.textContent = "⏹️ Parar 0:00";
-          setProAiBusy(false, "🎙️ Gravando... fale sua demanda, reunião ou recebimento e clique em Parar.", "loading");
+          btn.textContent = "Parar 0:00";
+          setProAiBusy(false, "Gravando... fale sua demanda, reunião ou recebimento e clique em Parar.", "loading");
           clearInterval(proAiRecTimer);
           proAiRecTimer = setInterval(() => {
             proAiRecSec++;
-            btn.textContent = `⏹️ Parar ${Math.floor(proAiRecSec / 60)}:${String(proAiRecSec % 60).padStart(2, "0")}`;
+            btn.textContent = `Parar ${Math.floor(proAiRecSec / 60)}:${String(proAiRecSec % 60).padStart(2, "0")}`;
           }, 1000);
         } catch (err) { setProAiBusy(false, "Microfone bloqueado: " + (err.message || err), "error"); }
       };
@@ -12491,7 +12491,7 @@
         const cb = proColModalCallback;
         proColModalCallback = null;
         $("#proColumnModal").close();
-        core.save(editingProColId ? "✏️ Lista atualizada" : "➕ Lista criada no quadro!");
+        core.save(editingProColId ? "Lista atualizada" : "Lista criada no quadro!");
         if (cb && createdObj) cb(createdObj);
       };
     }
@@ -12526,18 +12526,18 @@
       $("#proTypeForm").onsubmit = e => {
         e.preventDefault();
         const active = core.getActiveTrip();
-        if (active?.role === "viewer") return core.toast("👁️ Projeto compartilhado somente para visualização.");
+        if (active?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
         const raw = $("#pct-name")?.value || "";
         const clean = sanitizeProTypeName(raw);
         if (!clean) {
-          return core.toast("⚠️ O nome do tipo deve ter apenas uma palavra única (sem espaços nem '/').");
+          return core.toast("O nome do tipo deve ter apenas uma palavra única (sem espaços nem '/').");
         }
         const st = core.getState();
         if (!Array.isArray(st.customCardTypes)) st.customCardTypes = [];
         const allMap = getAllProTypes(st);
         const dup = Object.values(allMap).some(t => t.id.toLowerCase() === clean.toLowerCase() && t.id !== editingProTypeId);
         if (dup) {
-          return core.toast(`⚠️ Já existe um tipo chamado "${clean}".`);
+          return core.toast(`Já existe um tipo chamado "${clean}".`);
         }
 
         const iconId = (window.PRO_ICON_MAP && window.PRO_ICON_MAP[proTypePickedIcon]) ? proTypePickedIcon : "flag";
@@ -12585,7 +12585,7 @@
         const cb = proTypeModalCallback;
         proTypeModalCallback = null;
         $("#proTypeModal").close();
-        core.save(editingProTypeId ? `✏️ Tipo "${clean}" atualizado!` : `🧩 Tipo "${clean}" criado!`);
+        core.save(editingProTypeId ? `Tipo "${clean}" atualizado!` : `Tipo "${clean}" criado!`);
         if (cb) cb(nextObj);
       };
     }
@@ -12693,7 +12693,7 @@
         ? `Conta: ${cfg.connectedEmail}${cfg.folderName ? ` · Pasta: ${cfg.folderName}` : ""}`
         : "";
     }
-    if (btnConn) btnConn.textContent = (liveConnected || cfg.connectedEmail) ? "🔄 Reconectar Google Drive" : "🔗 Conectar Google Drive";
+    if (btnConn) btnConn.textContent = (liveConnected || cfg.connectedEmail) ? "Reconectar Google Drive" : "Conectar Google Drive";
     if (btnDisc) btnDisc.hidden = !(liveConnected || cfg.connectedEmail);
     if (folderInp && document.activeElement !== folderInp) {
       folderInp.value = cfg.folderUrl || cfg.folderId || "";
@@ -12713,7 +12713,7 @@
       listEl.innerHTML = `<div class="muted small" style="padding:12px">Google OAuth Client ID não configurado.</div>`;
       return;
     }
-    listEl.innerHTML = `<div class="muted small" style="padding:12px">⏳ Carregando pastas do seu Google Drive...</div>`;
+    listEl.innerHTML = `<div class="muted small" style="padding:12px"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> Carregando pastas do seu Google Drive...</div>`;
     try {
       const folders = await window.MyPlanDrive.listFolders(clientId, queryText);
       if (!folders.length) {
@@ -12722,7 +12722,7 @@
       }
       listEl.innerHTML = folders.map(f => `
         <button type="button" class="drive-picker-item" data-dp-id="${core.esc(f.id)}" data-dp-name="${core.esc(f.name)}" data-dp-url="${core.esc(f.webViewLink || "")}">
-          <span class="drive-picker-ico">📁</span>
+          <span class="drive-picker-ico"></span>
           <span class="drive-picker-main">
             <strong>${core.esc(f.name)}</strong>
             <small class="muted">${core.esc(f.id)}</small>
@@ -12739,19 +12739,19 @@
           if (drivePickerMode === "personal") {
             if ($("#personalDriveFolderInput")) $("#personalDriveFolderInput").value = url;
             await window.FeriasApi.saveIntegrations({ personalDriveFolderId: id, personalDriveFolderName: name, personalDriveFolderUrl: url }).catch(() => {});
-            core.save(`📂 Pasta "${name}" selecionada para o Google Drive Pessoal!`);
+            core.save(`Pasta "${name}" selecionada para o Google Drive Pessoal!`);
             core.renderPersonalDriveParams?.();
           } else {
             if ($("#proDriveFolderInput")) $("#proDriveFolderInput").value = url;
             await window.FeriasApi.saveIntegrations({ driveFolderId: id, driveFolderName: name, driveFolderUrl: url }).catch(() => {});
-            core.save(`📂 Pasta "${name}" selecionada para o Google Drive!`);
+            core.save(`Pasta "${name}" selecionada para o Google Drive!`);
             renderProDriveParams(st);
           }
           $("#driveFolderPickerModal")?.close();
         };
       });
     } catch (err) {
-      listEl.innerHTML = `<div class="auth-error" style="margin:8px">❌ ${core.esc(err.message || "Falha ao listar pastas.")}</div>`;
+      listEl.innerHTML = `<div class="auth-error" style="margin:8px">${core.esc(err.message || "Falha ao listar pastas.")}</div>`;
     }
   }
 
@@ -12768,14 +12768,14 @@
 
   let driveSyncRunning = false;
   async function syncGoogleDrive() {
-    if (driveSyncRunning) return core.toast("⏳ Sincronização com o Google Drive já está em andamento...");
+    if (driveSyncRunning) return core.toast("Sincronização com o Google Drive já está em andamento...");
     const trip = core.getActiveTrip?.();
-    if (!trip || !trip.data) return core.toast("⚠️ Nenhum planejamento ativo para sincronizar.");
+    if (!trip || !trip.data) return core.toast("Nenhum planejamento ativo para sincronizar.");
     const pers = isPersonalMode();
     const cfg = getDriveConfig(trip.data);
     const rootFolderId = cfg.folderId || (window.MyPlanDrive?.extractFolderId ? window.MyPlanDrive.extractFolderId(cfg.folderUrl) : "");
     if (!rootFolderId) {
-      core.toast("⚙️ Configure a pasta raiz do Google Drive em Parâmetros primeiro.");
+      core.toast("Configure a pasta raiz do Google Drive em Parâmetros primeiro.");
       if (pers) {
         if (core.switchAppView) core.switchAppView("params");
         setTimeout(() => $("#personalDriveParamsPanel")?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
@@ -12786,13 +12786,13 @@
       return;
     }
     const clientId = window.FeriasApi?.getGoogleClientId?.() || "";
-    if (!clientId) return core.toast("⚠️ Google OAuth Client ID não configurado.");
+    if (!clientId) return core.toast("Google OAuth Client ID não configurado.");
 
     driveSyncRunning = true;
     const syncBtn = pers ? $("#btnPersonalSyncDriveNow") : $("#btnProSyncDriveNow");
     const syncOrigText = syncBtn ? syncBtn.textContent : "";
-    if (syncBtn) { syncBtn.disabled = true; syncBtn.textContent = "⏳ Sincronizando..."; }
-    core.toast("☁️ Sincronizando cartões com o Google Drive...");
+    if (syncBtn) { syncBtn.disabled = true; syncBtn.textContent = "Sincronizando..."; }
+    core.toast("Sincronizando cartões com o Google Drive...");
     try {
       const result = await window.MyPlanDrive.syncProjectToDrive({
         clientId,
@@ -12802,7 +12802,7 @@
         labels: pers ? [] : (trip.data.labels || getMergedLabels()),
         resolveDocHref,
         onProgress: ({ step, total, cardName }) => {
-          core.toast(`☁️ Sincronizando Google Drive (${step}/${total}): ${String(cardName || "").slice(0, 32)}...`);
+          core.toast(`Sincronizando Google Drive (${step}/${total}): ${String(cardName || "").slice(0, 32)}...`);
         }
       });
       trip.data.params = trip.data.params || {};
@@ -12817,12 +12817,12 @@
       if (pers) core.renderPersonalDriveParams?.();
       else renderProDriveParams(trip.data);
       const warnBit = result.failedFiles ? ` (${result.failedFiles} anexo(s) indisponível(is))` : "";
-      core.toast(`✅ Google Drive atualizado com sucesso! (${result.syncedCards} ${result.syncedCards === 1 ? "cartão" : "cartões"}, ${result.syncedFiles} arquivos)${warnBit}`);
+      core.toast(`Google Drive atualizado com sucesso! (${result.syncedCards} ${result.syncedCards === 1 ? "cartão" : "cartões"}, ${result.syncedFiles} arquivos)${warnBit}`);
     } catch (err) {
-      core.toast("❌ " + (err.message || "Falha ao sincronizar com o Google Drive."));
+      core.toast("" + (err.message || "Falha ao sincronizar com o Google Drive."));
     } finally {
       driveSyncRunning = false;
-      if (syncBtn) { syncBtn.disabled = false; syncBtn.textContent = syncOrigText || "🔄 Atualizar Google Drive"; }
+      if (syncBtn) { syncBtn.disabled = false; syncBtn.textContent = syncOrigText || "Atualizar Google Drive"; }
     }
   }
 
@@ -12954,13 +12954,13 @@
         <div class="pro-archived-main" data-arch-open="${core.esc(c.id)}" title="Clique para visualizar ou editar">
           <strong>${core.esc(c.name || "Sem título")}</strong>
           <div class="muted small">
-            ${hasList ? `🗂️ ${core.esc(c.columnTitle)}` : "🗂️ Sem lista"} · 📅 ${core.esc(dtStr)}${archDate ? ` · Arquivado em ${core.esc(archDate)}` : ""}
+            ${hasList ? `${core.esc(c.columnTitle)}` : "Sem lista"} · ${core.esc(dtStr)}${archDate ? ` · Arquivado em ${core.esc(archDate)}` : ""}
           </div>
         </div>
         <div class="pro-archived-actions">
-          <button type="button" class="btn ghost small" data-arch-open="${core.esc(c.id)}">👁️ Abrir</button>
-          <button type="button" class="btn primary small" data-arch-restore="${core.esc(c.id)}">📤 Desarquivar</button>
-          <button type="button" class="btn danger-ghost small" data-arch-del="${core.esc(c.id)}">🗑️ Excluir</button>
+          <button type="button" class="btn ghost small" data-arch-open="${core.esc(c.id)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z'/><circle cx='12' cy='12' r='3'/></svg> Abrir</button>
+          <button type="button" class="btn primary small" data-arch-restore="${core.esc(c.id)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='17 8 12 3 7 8'/><line x1='12' y1='3' x2='12' y2='15'/></svg> Desarquivar</button>
+          <button type="button" class="btn danger-ghost small" data-arch-del="${core.esc(c.id)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg> Excluir</button>
         </div>
       </div>`;
     }).join("");
@@ -12981,10 +12981,10 @@
         }
         const ctx = findProCardContext(id);
         if (!ctx?.activity) return;
-        if (ctx.trip?.role === "viewer") return core.toast("👁️ Somente visualização.");
+        if (ctx.trip?.role === "viewer") return core.toast("Somente visualização.");
         ctx.activity.archived = false;
         ctx.activity.archivedAt = "";
-        await core.saveTripRecord(ctx.trip, `📤 Cartão "${ctx.activity.name || "Sem título"}" desarquivado!`);
+        await core.saveTripRecord(ctx.trip, `Cartão "${ctx.activity.name || "Sem título"}" desarquivado!`);
         renderArchivedCardsModal();
       };
     });
@@ -12999,10 +12999,10 @@
         }
         const ctx = findProCardContext(id);
         if (!ctx?.activity) return;
-        if (ctx.trip?.role === "viewer") return core.toast("👁️ Somente visualização.");
+        if (ctx.trip?.role === "viewer") return core.toast("Somente visualização.");
         if (!confirm(`Excluir definitivamente o cartão arquivado "${ctx.activity.name || "Sem título"}"? Esta ação não pode ser desfeita.`)) return;
         ctx.data.activities = (ctx.data.activities || []).filter(x => x.id !== id);
-        await core.saveTripRecord(ctx.trip, "🗑️ Cartão arquivado excluído definitivamente.");
+        await core.saveTripRecord(ctx.trip, "Cartão arquivado excluído definitivamente.");
         renderArchivedCardsModal();
       };
     });

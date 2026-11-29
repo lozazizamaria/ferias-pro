@@ -160,13 +160,13 @@
     if (standaloneLinkMode === "existing") {
       const pickedId = $("#pm-linkCardSelect")?.value || "";
       if (!pickedId) {
-        if (explicit) toast("⚠️ Selecione um cartão existente ou escolha 'Criar novo cartão' para salvar a ata.");
+        if (explicit) toast("Selecione um cartão existente ou escolha 'Criar novo cartão' para salvar a ata.");
         return null;
       }
       const ctx = host.findCardContext(pickedId);
       if (!ctx) return null;
       if (ctx.trip?.role === "viewer") {
-        if (explicit) toast("👁️ Este cartão pertence a um projeto somente visualização.");
+        if (explicit) toast("Este cartão pertence a um projeto somente visualização.");
         return null;
       }
       if (!Array.isArray(ctx.activity.minutes)) ctx.activity.minutes = [];
@@ -176,14 +176,14 @@
       activeMinuteId = standaloneDraft.id;
       standaloneDraft = null;
       if ($("#pm-cardLinkBox")) $("#pm-cardLinkBox").hidden = true;
-      if ($("#pm-topCardBadge")) $("#pm-topCardBadge").textContent = `🗂️ ${ctx.activity.name || "Cartão"}`;
+      if ($("#pm-topCardBadge")) $("#pm-topCardBadge").textContent = `${ctx.activity.name || "Cartão"}`;
       return getActiveContext();
     }
 
     // Modo: Criar um novo cartão na lista escolhida
     const trip = host.core.getActiveTrip();
     if (!trip || trip.role === "viewer") {
-      if (explicit) toast("👁️ Projeto atual é somente para visualização.");
+      if (explicit) toast("Projeto atual é somente para visualização.");
       return null;
     }
     const cols = host.getMergedColumns ? host.getMergedColumns() : [];
@@ -216,7 +216,7 @@
     activeMinuteId = standaloneDraft.id;
     standaloneDraft = null;
     if ($("#pm-cardLinkBox")) $("#pm-cardLinkBox").hidden = true;
-    if ($("#pm-topCardBadge")) $("#pm-topCardBadge").textContent = `🗂️ ${newCardTitle}`;
+    if ($("#pm-topCardBadge")) $("#pm-topCardBadge").textContent = `${newCardTitle}`;
     return getActiveContext();
   }
 
@@ -224,7 +224,7 @@
     if (!host) return;
     bindEvents();
     const trip = host.core.getActiveTrip();
-    if (trip?.role === "viewer") return toast("👁️ Projeto compartilhado somente para visualização.");
+    if (trip?.role === "viewer") return toast("Projeto compartilhado somente para visualização.");
 
     activeCardId = "";
     activeTripRef = trip;
@@ -238,7 +238,7 @@
       html: TEMPLATES.executive()
     }, "Reunião");
 
-    if ($("#pm-topCardBadge")) $("#pm-topCardBadge").textContent = "📝 Nova Ata (vincule a um cartão)";
+    if ($("#pm-topCardBadge")) $("#pm-topCardBadge").textContent = "Nova Ata (vincule a um cartão)";
     if ($("#pm-title")) $("#pm-title").value = standaloneDraft.title;
     if ($("#pm-meetingDate")) $("#pm-meetingDate").value = standaloneDraft.meetingDate.slice(0, 16);
     if ($("#pm-location")) $("#pm-location").value = "";
@@ -277,8 +277,8 @@
     if (!list.length) {
       const isPers = host.core?.getAppMode?.() === "personal";
       box.innerHTML = isPers
-        ? `<div class="muted small">Nenhuma nota registrada neste cartão. Clique em <b>➕ Nova Nota</b> para criar.</div>`
-        : `<div class="muted small">Nenhuma ata registrada neste cartão. Clique em <b>➕ Nova Ata de Reunião</b> para criar.</div>`;
+        ? `<div class="muted small">Nenhuma nota registrada neste cartão. Clique em <b>Nova Nota</b> para criar.</div>`
+        : `<div class="muted small">Nenhuma ata registrada neste cartão. Clique em <b>Nova Ata de Reunião</b> para criar.</div>`;
       return;
     }
     box.innerHTML = list.map(m => {
@@ -287,14 +287,14 @@
       const parts = Array.isArray(m.participants) && m.participants.length ? m.participants.slice(0, 3).join(", ") + (m.participants.length > 3 ? ` +${m.participants.length - 3}` : "") : "Sem participantes";
       return `<div class="pro-min-card-row" data-min-id="${esc(m.id)}">
         <div class="pro-min-card-main">
-          <button type="button" class="pro-min-title-btn" data-min-open="${esc(m.id)}" title="Abrir editor da ata">📝 ${esc(m.title)}</button>
-          <div class="muted small">📅 ${esc(dt)} · 👥 ${esc(parts)} · 🕒 Atualizada ${esc(upd)}</div>
+          <button type="button" class="pro-min-title-btn" data-min-open="${esc(m.id)}" title="Abrir editor da ata"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg> ${esc(m.title)}</button>
+          <div class="muted small"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> ${esc(dt)} · ${esc(parts)} · Atualizada ${esc(upd)}</div>
         </div>
         <div class="pro-min-card-acts">
-          <button type="button" class="btn ghost small" data-min-open="${esc(m.id)}" title="Abrir / Editar Ata">✏️ Abrir</button>
-          <button type="button" class="icon-btn" data-min-dl="${esc(m.id)}" title="Baixar Ata (Word / PDF / PPTX)">⬇️</button>
+          <button type="button" class="btn ghost small" data-min-open="${esc(m.id)}" title="Abrir / Editar Ata"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg> Abrir</button>
+          <button type="button" class="icon-btn" data-min-dl="${esc(m.id)}" title="Baixar Ata (Word / PDF / PPTX)"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='7 10 12 15 17 10'/><line x1='12' y1='15' x2='12' y2='3'/></svg></button>
           <button type="button" class="icon-btn" data-min-dup="${esc(m.id)}" title="Duplicar Ata">⧉</button>
-          <button type="button" class="icon-btn" data-min-del="${esc(m.id)}" title="Excluir Ata">🗑️</button>
+          <button type="button" class="icon-btn" data-min-del="${esc(m.id)}" title="Excluir Ata"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
         </div>
       </div>`;
     }).join("");
@@ -329,7 +329,7 @@
         const m = list.find(x => x.id === btn.dataset.minDel);
         if (!m || !confirm(`Excluir a ata "${m.title}"?`)) return;
         ctx.activity.minutes = ctx.activity.minutes.filter(x => x.id !== m.id);
-        await host.core.saveTripRecord(ctx.trip, "🗑️ Ata excluída");
+        await host.core.saveTripRecord(ctx.trip, "Ata excluída");
         renderCardMinutesList(cardId, box);
       };
     });
@@ -339,8 +339,8 @@
   async function createNewMinuteForCard(cardId, preset = null) {
     if (!host) return;
     const ctx = host.findCardContext(cardId);
-    if (!ctx) return toast("⚠️ Salve o cartão primeiro antes de criar uma Ata de Reunião.");
-    if (ctx.trip?.role === "viewer") return toast("👁️ Projeto compartilhado somente para visualização.");
+    if (!ctx) return toast("Salve o cartão primeiro antes de criar uma Ata de Reunião.");
+    if (ctx.trip?.role === "viewer") return toast("Projeto compartilhado somente para visualização.");
     const a = ctx.activity;
     if (!Array.isArray(a.minutes)) a.minutes = [];
     const asgs = Array.isArray(a.assigneesList) && a.assigneesList.length
@@ -366,10 +366,10 @@
     if (!host) return;
     bindEvents();
     const ctx = host.findCardContext(cardId);
-    if (!ctx) return toast("⚠️ Cartão não encontrado.");
+    if (!ctx) return toast("Cartão não encontrado.");
     if (!Array.isArray(ctx.activity.minutes)) ctx.activity.minutes = [];
     const min = ctx.activity.minutes.find(m => m.id === minuteId);
-    if (!min) return toast("⚠️ Ata não encontrada.");
+    if (!min) return toast("Ata não encontrada.");
 
     activeCardId = cardId;
     activeTripRef = ctx.trip;
@@ -377,7 +377,7 @@
     standaloneDraft = null;
     if ($("#pm-cardLinkBox")) $("#pm-cardLinkBox").hidden = true;
 
-    if ($("#pm-topCardBadge")) $("#pm-topCardBadge").textContent = `🗂️ ${ctx.activity.name || "Cartão"}`;
+    if ($("#pm-topCardBadge")) $("#pm-topCardBadge").textContent = `${ctx.activity.name || "Cartão"}`;
     if ($("#pm-title")) $("#pm-title").value = min.title || "";
     if ($("#pm-meetingDate")) $("#pm-meetingDate").value = String(min.meetingDate || "").slice(0, 16);
     if ($("#pm-location")) $("#pm-location").value = min.location || "";
@@ -417,7 +417,7 @@
     }
     box.innerHTML = list.map((p, idx) => `
       <span class="pm-part-chip">
-        <span>👤 ${esc(p)}</span>
+        <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${esc(p)}</span>
         <button type="button" data-pm-part-del="${idx}" title="Remover">✕</button>
       </span>`).join("");
     box.querySelectorAll("[data-pm-part-del]").forEach(btn => {
@@ -487,10 +487,10 @@
           btn.textContent = "✓ Ata salva!";
           setTimeout(() => {
             btn.classList.remove("is-saved");
-            btn.textContent = "💾 Salvar Ata";
+            btn.textContent = "Salvar Ata";
           }, 2200);
         }
-        toast("✅ Ata salva com sucesso!");
+        toast("Ata salva com sucesso!");
       }
       return true;
     };
@@ -524,10 +524,10 @@
     box.innerHTML = list.map((att, idx) => {
       const href = host.resolveDocHref ? host.resolveDocHref(att) : (att.url || "");
       return `<div class="pm-att-chip">
-        <span>📎</span>
+        <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'/></svg></span>
         <button type="button" class="pm-att-name" data-pm-att-view="${idx}" title="Visualizar">${esc(att.fileName || "Arquivo")}</button>
-        <button type="button" class="icon-btn" data-pm-att-ren="${idx}" title="Renomear">✏️</button>
-        ${href ? `<a class="icon-btn" href="${esc(href)}" download="${esc(att.fileName || "arquivo")}" target="_blank" rel="noopener" title="Baixar">⬇️</a>` : ""}
+        <button type="button" class="icon-btn" data-pm-att-ren="${idx}" title="Renomear"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
+        ${href ? `<a class="icon-btn" href="${esc(href)}" download="${esc(att.fileName || "arquivo")}" target="_blank" rel="noopener" title="Baixar"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='7 10 12 15 17 10'/><line x1='12' y1='15' x2='12' y2='3'/></svg></a>` : ""}
         <button type="button" class="icon-btn" data-pm-att-del="${idx}" title="Remover">✕</button>
       </div>`;
     }).join("");
@@ -543,20 +543,20 @@
           if (!cleanNew || cleanNew === att.fileName) return;
           if (att.id && window.FeriasApi?.renameAttachment) {
             try { await window.FeriasApi.renameAttachment(att.id, cleanNew); } catch (err) {
-              toast("❌ " + (err.message || "Falha ao renomear documento."));
+              toast("" + (err.message || "Falha ao renomear documento."));
               return;
             }
           }
           att.fileName = cleanNew;
           renderMinuteAttachments(ctx.minute);
           scheduleAutoSave(true);
-          toast(`✏️ Anexo renomeado para "${cleanNew}"`);
+          toast(`Anexo renomeado para "${cleanNew}"`);
         };
         if (host.openRenameAttachment) {
           host.openRenameAttachment({ fileName: att.fileName || "Arquivo", isLink: false, onConfirm: doRename });
         } else if (window.myplanPromptDialog) {
           window.myplanPromptDialog({
-            title: "✏️ Renomear Anexo",
+            title: "Renomear Anexo",
             label: "Novo nome do arquivo",
             value: att.fileName || "Arquivo",
             submitLabel: "Salvar"
@@ -573,7 +573,7 @@
             url: host.resolveDocHref ? host.resolveDocHref(att) : (att.url || ""),
             mimeType: att.mimeType || "",
             size: att.size || 0,
-            originLabel: `📝 Anexo da Ata`,
+            originLabel: `Anexo da Ata`,
             cardId: activeCardId,
             cardName: getActiveContext()?.card?.name || ""
           });
@@ -605,7 +605,7 @@
       const figHtml = `<figure class="pm-img-fig" contenteditable="false"><img src="${fr.result}" alt="${esc(file.name)}" style="max-width:100%"><figcaption contenteditable="true" class="pm-img-cap">Legenda da imagem (clique para editar)</figcaption></figure><p><br></p>`;
       document.execCommand("insertHTML", false, figHtml);
       scheduleAutoSave();
-      toast("🖼️ Imagem inserida na ata!");
+      toast("Imagem inserida na ata!");
     };
     fr.readAsDataURL(file);
   }
@@ -671,7 +671,7 @@
     const selTxt = sel && $("#pm-editor")?.contains(sel.anchorNode) ? sel.toString().trim() : "";
     const block = (sel && sel.rangeCount && findEnclosingBlock(sel.anchorNode)) || lastFocusedBlock;
     const cleanBlockTxt = block
-      ? String(block.innerText || "").replace(/✓ No Checklist.*$|🗂️ Cartão Criado:.*$/gm, "").trim()
+      ? String(block.innerText || "").replace(/✓ No Checklist.*$|Cartão Criado:.*$/gm, "").trim()
       : "";
     return { text: selTxt || cleanBlockTxt, block };
   }
@@ -718,7 +718,7 @@
       ctx.minute.linkedActions.push({ id: uid(), kind: "sys-check", text: text.slice(0, 200), createdAt: new Date().toISOString() });
       appendActionBadgeToBlock(block, "sys-check", "✓ No Checklist Geral");
       scheduleAutoSave(true);
-      toast("📋 Enviado para o Checklist Geral do Sistema!");
+      toast("Enviado para o Checklist Geral do Sistema!");
       return;
     }
 
@@ -772,10 +772,10 @@
     if ($("#pm-audioBar")) $("#pm-audioBar").hidden = true;
     if ($("#pm-audioDot")) $("#pm-audioDot").classList.remove("is-paused");
     if ($("#pm-audioTimer")) $("#pm-audioTimer").textContent = "00:00";
-    if ($("#btnPmAudioPause")) $("#btnPmAudioPause").textContent = "⏸️ Pausar";
+    if ($("#btnPmAudioPause")) $("#btnPmAudioPause").textContent = "Pausar";
     if ($("#btnPmAudioFinish")) {
       $("#btnPmAudioFinish").disabled = false;
-      $("#btnPmAudioFinish").textContent = "✅ Concluir e Gerar Ata";
+      $("#btnPmAudioFinish").textContent = "Concluir e Gerar Ata";
     }
     if ($("#btnPmRecordAudio")) $("#btnPmRecordAudio").disabled = false;
   }
@@ -786,13 +786,13 @@
       try { pmAudioRecorder.stop(); } catch {}
     }
     resetPmAudioUI();
-    if (!silent) toast("🎙️ Gravação de áudio cancelada.");
+    if (!silent) toast("Gravação de áudio cancelada.");
   }
 
   async function startPmAudioRecording() {
     if (pmAudioRecorder && pmAudioRecorder.state !== "inactive") return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      return toast("⚠️ Seu navegador não suporta gravação de áudio pelo microfone.");
+      return toast("Seu navegador não suporta gravação de áudio pelo microfone.");
     }
     try {
       pmAudioCanceled = false;
@@ -818,7 +818,7 @@
       }, 1000);
     } catch (err) {
       resetPmAudioUI();
-      toast("❌ Não foi possível acessar o microfone: " + (err.message || err));
+      toast("Não foi possível acessar o microfone: " + (err.message || err));
     }
   }
 
@@ -828,13 +828,13 @@
       if (pmAudioRecorder.state === "recording") {
         pmAudioRecorder.pause();
         pmAudioPaused = true;
-        if ($("#btnPmAudioPause")) $("#btnPmAudioPause").textContent = "▶️ Retomar";
+        if ($("#btnPmAudioPause")) $("#btnPmAudioPause").textContent = "Retomar";
         if ($("#pm-audioStatus")) $("#pm-audioStatus").textContent = "Gravação pausada";
         if ($("#pm-audioDot")) $("#pm-audioDot").classList.add("is-paused");
       } else if (pmAudioRecorder.state === "paused") {
         pmAudioRecorder.resume();
         pmAudioPaused = false;
-        if ($("#btnPmAudioPause")) $("#btnPmAudioPause").textContent = "⏸️ Pausar";
+        if ($("#btnPmAudioPause")) $("#btnPmAudioPause").textContent = "Pausar";
         if ($("#pm-audioStatus")) $("#pm-audioStatus").textContent = "Gravando áudio da reunião...";
         if ($("#pm-audioDot")) $("#pm-audioDot").classList.remove("is-paused");
       }
@@ -845,7 +845,7 @@
     if (!pmAudioRecorder || pmAudioRecorder.state === "inactive") return;
     const finishBtn = $("#btnPmAudioFinish");
     const statusEl = $("#pm-audioStatus");
-    if (finishBtn) { finishBtn.disabled = true; finishBtn.textContent = "⏳ Gerando Ata com IA..."; }
+    if (finishBtn) { finishBtn.disabled = true; finishBtn.textContent = "Gerando Ata com IA..."; }
     if (statusEl) statusEl.textContent = "Transcrevendo e redigindo Ata Executiva com Gemini...";
     clearInterval(pmAudioTimer);
     pmAudioTimer = null;
@@ -900,13 +900,13 @@
             titleInp.value = res.title;
           }
         }
-        if (ctx?.minute) pushVersionSnapshot(ctx.minute, "🎙️ Ata gerada por Áudio (IA)");
+        if (ctx?.minute) pushVersionSnapshot(ctx.minute, "Ata gerada por Áudio (IA)");
         updateWordCount();
         scheduleAutoSave(true);
-        toast(`🎙️ ${res.summary || "Ata Executiva gerada com sucesso a partir do áudio!"}`);
+        toast(`${res.summary || "Ata Executiva gerada com sucesso a partir do áudio!"}`);
       }
     } catch (err) {
-      toast("❌ " + (err.message || "Falha ao gerar ata a partir do áudio."));
+      toast("" + (err.message || "Falha ao gerar ata a partir do áudio."));
     } finally {
       resetPmAudioUI();
     }
@@ -921,7 +921,7 @@
     if (!plainText) return toast("Escreva algum conteúdo na ata antes de melhorar com IA.");
     const btn = $("#btnPmAiMenu");
     if ($("#pm-aiMenu")) $("#pm-aiMenu").hidden = true;
-    if (btn) { btn.disabled = true; btn.textContent = "⏳ Melhorando com IA..."; }
+    if (btn) { btn.disabled = true; btn.textContent = "Melhorando com IA..."; }
     try {
       // REGRA OBRIGATÓRIA: Salvar snapshot do texto antigo ANTES de aplicar IA
       pushVersionSnapshot(ctx.minute, "Original (antes da IA)");
@@ -935,15 +935,15 @@
       if (res && res.html) {
         ed.innerHTML = sanitizeMinuteHtml(res.html);
         const styleLbl = style === "clarity" ? "Clareza e Gramática" : (style === "bullets" ? "Tópicos Objetivos" : "Ata Executiva");
-        pushVersionSnapshot(ctx.minute, `✨ Melhorado com IA (${styleLbl})`);
+        pushVersionSnapshot(ctx.minute, `Melhorado com IA (${styleLbl})`);
         updateWordCount();
         scheduleAutoSave(true);
-        toast(`✨ ${res.summary || "Texto melhorado com IA! Versão anterior salva no Histórico."}`);
+        toast(`${res.summary || "Texto melhorado com IA! Versão anterior salva no Histórico."}`);
       }
     } catch (err) {
-      toast("❌ " + (err.message || "Falha ao melhorar texto com IA."));
+      toast("" + (err.message || "Falha ao melhorar texto com IA."));
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = "✨ Melhorar o texto com IA ▾"; }
+      if (btn) { btn.disabled = false; btn.textContent = "Melhorar o texto com IA ▾"; }
     }
   }
 
@@ -1144,7 +1144,7 @@
     if (!ctx?.minute) return;
     scheduleAutoSave(true);
     const btn = $("#btnPmSlides");
-    if (btn) { btn.disabled = true; btn.textContent = "⏳ Gerando slides..."; }
+    if (btn) { btn.disabled = true; btn.textContent = "Gerando slides..."; }
     try {
       const plainText = ($("#pm-editor")?.innerText || "").trim();
       const aiRes = await window.FeriasApi.aiGenerateSlides({
@@ -1171,7 +1171,7 @@
       // Salvar e anexar automaticamente o arquivo .pptx na própria Ata (visível na Ata, em Documentos e no Google Drive)
       autoAttachPresentationToMinute(ctx, currentDeckSlides).catch(() => {});
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = "📊 Criar Apresentação"; }
+      if (btn) { btn.disabled = false; btn.textContent = "Criar Apresentação"; }
     }
   }
 
@@ -1213,7 +1213,7 @@
     }
     renderMinuteAttachments(ctx.minute);
     scheduleAutoSave(true);
-    toast(`📊 Apresentação "${newAtt.fileName}" salva automaticamente nos anexos da Ata!`);
+    toast(`Apresentação "${newAtt.fileName}" salva automaticamente nos anexos da Ata!`);
   }
 
   function renderSlidesPreview() {
@@ -1324,7 +1324,7 @@
         .ft { position: absolute; right: 32px; bottom: 20px; font-size: 12px; color: #666; }
       </style></head><body>${pages}<script>window.onload=function(){window.print();};</script></body></html>`;
     const w = window.open("", "_blank");
-    if (!w) return toast("⚠️ Permita pop-ups para imprimir a apresentação.");
+    if (!w) return toast("Permita pop-ups para imprimir a apresentação.");
     w.document.open(); w.document.write(html); w.document.close();
   }
 
@@ -1408,7 +1408,7 @@
       if (b.type === "quote") return `<blockquote>${esc(b.text)}</blockquote>`;
       if (b.type === "bullet") return `<div class="li">• ${esc(b.text)}</div>`;
       if (b.type === "number") return `<div class="li"><b>${b.index}.</b> ${esc(b.text)}</div>`;
-      if (b.type === "task") return `<div class="li">${b.checked ? "☑" : "☐"} ${esc(b.text)}</div>`;
+      if (b.type === "task") return `<div class="li">${b.checked ? "" : "☐"} ${esc(b.text)}</div>`;
       if (b.type === "image") return `<figure><img src="${b.dataUrl}">${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ""}</figure>`;
       if (b.type === "table") {
         const trs = b.rows.map((r, i) => `<tr>${r.map(c => i === 0 ? `<th>${esc(c)}</th>` : `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
@@ -1436,7 +1436,7 @@
         figcaption { font-size: 9pt; color: #64748b; margin-top: 4px; }
       </style></head><body>${bodyHtml}<script>window.onload=function(){window.print();};</script></body></html>`;
     const w = window.open("", "_blank");
-    if (!w) return toast("⚠️ Permita pop-ups para gerar o PDF.");
+    if (!w) return toast("Permita pop-ups para gerar o PDF.");
     w.document.open(); w.document.write(html); w.document.close();
   }
 
@@ -1452,16 +1452,16 @@
       if (format === "docx") {
         const blocks = buildDocBlocksForExport(card, minute, scope);
         await window.FeriasApi.exportMinutesDocx({ title: minute.title, fileName: `${prefix}_${safe}`, blocks }, `${prefix}_${safe}.docx`);
-        toast(`📘 Word (.docx) baixado com sucesso!`);
+        toast(`Word (.docx) baixado com sucesso!`);
         return;
       }
       if (format === "pptx") {
         const slides = buildDeterministicSlides(card, minute, scope);
         await window.FeriasApi.exportMinutesPptx({ title: minute.title, fileName: `${prefix}_${safe}`, slides }, `${prefix}_${safe}.pptx`);
-        toast(`📙 PowerPoint (.pptx) baixado com sucesso!`);
+        toast(`PowerPoint (.pptx) baixado com sucesso!`);
       }
     } catch (err) {
-      toast("❌ " + (err.message || "Falha ao exportar ata."));
+      toast("" + (err.message || "Falha ao exportar ata."));
     }
   }
 
@@ -1507,7 +1507,7 @@
         const dlg = $("#proMinuteEditorModal");
         if (!dlg) return;
         const on = dlg.classList.toggle("is-focus-mode");
-        $("#btnPmFocusMode").textContent = on ? "↩️ Sair do Foco" : "🎯 Foco";
+        $("#btnPmFocusMode").textContent = on ? "Sair do Foco" : "Foco";
       };
     }
 
@@ -1555,7 +1555,7 @@
         ed.innerHTML = TEMPLATES[tpl]();
         updateWordCount();
         scheduleAutoSave(true);
-        toast("📋 Modelo aplicado!");
+        toast("Modelo aplicado!");
       };
     });
 
@@ -1651,7 +1651,7 @@
     if ($("#btnPmInsertLink")) {
       $("#btnPmInsertLink").onclick = async () => {
         const url = await window.myplanPromptDialog?.({
-          title: "🔗 Inserir Link na Ata",
+          title: "Inserir Link na Ata",
           label: "URL do link (https://...)",
           placeholder: "https://...",
           inputType: "url",
@@ -1756,10 +1756,10 @@
         ctx.minute.linkedActions.push({
           id: uid(), kind: "new-card", text: title, targetCardId: newId, targetCardName: title, createdAt: new Date().toISOString()
         });
-        appendActionBadgeToBlock(pendingQuickCardBlock, "new-card", `🗂️ Cartão Criado: #${title.slice(0, 32)}`, newId);
+        appendActionBadgeToBlock(pendingQuickCardBlock, "new-card", `Cartão Criado: #${title.slice(0, 32)}`, newId);
         $("#proMinuteQuickCardModal")?.close();
         scheduleAutoSave(true);
-        toast(`🗂️ Novo cartão "${title}" criado e vinculado à ata!`);
+        toast(`Novo cartão "${title}" criado e vinculado à ata!`);
       };
     }
 
@@ -1781,12 +1781,12 @@
               uploadedAt: up.uploadedAt || new Date().toISOString()
             });
           } catch (err) {
-            toast("❌ " + (err.message || err));
+            toast("" + (err.message || err));
           }
         }
         renderMinuteAttachments(ctx.minute);
         scheduleAutoSave(true);
-        toast(`📎 ${files.length} documento(s) anexado(s) à ata!`);
+        toast(`${files.length} documento(s) anexado(s) à ata!`);
       };
     }
 
@@ -1835,8 +1835,8 @@
         const safe = String(ctx?.minute?.title || "Apresentacao").replace(/[^\w\-]+/g, "_").slice(0, 60);
         try {
           await window.FeriasApi.exportMinutesPptx({ title: ctx?.minute?.title || "Apresentação", fileName: `Apresentacao_${safe}`, slides: currentDeckSlides }, `Apresentacao_${safe}.pptx`);
-          toast("📙 Apresentação PowerPoint (.pptx) baixada!");
-        } catch (err) { toast("❌ " + (err.message || err)); }
+          toast("Apresentação PowerPoint (.pptx) baixada!");
+        } catch (err) { toast("" + (err.message || err)); }
       };
     }
 

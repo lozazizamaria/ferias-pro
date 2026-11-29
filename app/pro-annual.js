@@ -553,9 +553,9 @@
       document.body.appendChild(a);
       a.click();
       a.remove();
-      toast?.("🖼️ Calendário Anual baixado em PNG de alta resolução!");
+      toast?.("Calendário Anual baixado em PNG de alta resolução!");
     } catch (err) {
-      toast?.("❌ Falha ao gerar imagem PNG: " + (err.message || err));
+      toast?.("Falha ao gerar imagem PNG: " + (err.message || err));
     }
   }
 
@@ -619,7 +619,7 @@
 </html>`);
       win.document.close();
     } catch (err) {
-      toast?.("❌ Falha ao preparar PDF horizontal: " + (err.message || err));
+      toast?.("Falha ao preparar PDF horizontal: " + (err.message || err));
     }
   }
 
@@ -765,7 +765,7 @@
               <div class="pa-rail-controls annual-no-export">
                 <button type="button" class="pa-rail-btn" data-pa-move="${esc(lane.typeId)}:-1" ${lIdx === 0 ? "disabled" : ""} title="Subir categoria" aria-label="Subir ${esc(lane.label)}">↑</button>
                 <button type="button" class="pa-rail-btn" data-pa-move="${esc(lane.typeId)}:1" ${lIdx === lanes.length - 1 ? "disabled" : ""} title="Descer categoria" aria-label="Descer ${esc(lane.label)}">↓</button>
-                <button type="button" class="pa-rail-btn" data-pa-hide-type="${esc(lane.typeId)}" title="Ocultar categoria" aria-label="Ocultar ${esc(lane.label)}">👁</button>
+                <button type="button" class="pa-rail-btn" data-pa-hide-type="${esc(lane.typeId)}" title="Ocultar categoria" aria-label="Ocultar ${esc(lane.label)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z'/><circle cx='12' cy='12' r='3'/></svg></button>
               </div>
               <span class="pa-rail-lbl">${esc(lane.label.toUpperCase())}</span>
             </div>
@@ -781,11 +781,11 @@
       <div class="pa-topbar annual-no-export">
         <div class="pa-topbar-left">
           <div class="pa-year-nav">
-            <button type="button" class="btn ghost small icon-compact" id="${btnPrefix}PrevYear" data-pa-role="prevYear" ${!period.isFullYear ? "disabled" : ""} aria-label="Previous">◀</button>
+            <button type="button" class="btn ghost small icon-compact" id="${btnPrefix}PrevYear" data-pa-role="prevYear" ${!period.isFullYear ? "disabled" : ""} aria-label="Previous"></button>
             <select id="${idPrefix}YearSelect" data-pa-role="yearSelect" aria-label="${esc(tAnn("annual.year", null, "Year"))}" ${!period.isFullYear ? "disabled" : ""}>
               ${sortedYears.map(y => `<option value="${y}" ${y === selectedYear ? "selected" : ""}>${y}</option>`).join("")}
             </select>
-            <button type="button" class="btn ghost small icon-compact" id="${btnPrefix}NextYear" data-pa-role="nextYear" ${!period.isFullYear ? "disabled" : ""} aria-label="Next">▶</button>
+            <button type="button" class="btn ghost small icon-compact" id="${btnPrefix}NextYear" data-pa-role="nextYear" ${!period.isFullYear ? "disabled" : ""} aria-label="Next"></button>
           </div>
           <label class="pa-days-toggle">
             <input type="checkbox" id="${idPrefix}ShowDays" data-pa-role="showDays" ${showDays ? "checked" : ""}>
@@ -795,15 +795,15 @@
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4"/><path d="M20 9V5a1 1 0 0 0-1-1h-4"/><path d="M4 15v4a1 1 0 0 0 1 1h4"/><path d="M20 15v4a1 1 0 0 1-1 1h-4"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
             <span>${esc(tAnn("gantt.fitEvents", null, "Fit to events"))}</span>
           </button>
-          ${period.isFitToEvents ? `<span class="pill" style="font-size:0.72rem">🎯 ${esc(fmtBR(fitRange.rawStartIso))} → ${esc(fmtBR(fitRange.rawEndIso))}</span>` : (!period.isFullYear ? `<span class="pill" style="font-size:0.72rem">${esc(period.title)}</span>` : "")}
-          ${totalHiddenCount > 0 ? `<button type="button" class="btn ghost small" id="${btnPrefix}RestoreHidden" data-pa-role="restoreHidden">👁️ ${esc(tAnn("annual.showAll", null, "Show all"))} (${totalHiddenCount})</button>` : ""}
+          ${period.isFitToEvents ? `<span class="pill" style="font-size:0.72rem"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><circle cx='12' cy='12' r='6'/><circle cx='12' cy='12' r='2'/></svg> ${esc(fmtBR(fitRange.rawStartIso))} → ${esc(fmtBR(fitRange.rawEndIso))}</span>` : (!period.isFullYear ? `<span class="pill" style="font-size:0.72rem">${esc(period.title)}</span>` : "")}
+          ${totalHiddenCount > 0 ? `<button type="button" class="btn ghost small" id="${btnPrefix}RestoreHidden" data-pa-role="restoreHidden"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z'/><circle cx='12' cy='12' r='3'/></svg> ${esc(tAnn("annual.showAll", null, "Show all"))} (${totalHiddenCount})</button>` : ""}
         </div>
         <div class="pa-topbar-right">
           <div class="pm-dd-host">
-            <button type="button" class="btn primary small" id="${btnPrefix}ExportMenu" data-pa-role="exportMenuBtn" aria-expanded="false">🖨️ ${esc(tAnn("common.print", null, "Print"))} ▾</button>
+            <button type="button" class="btn primary small" id="${btnPrefix}ExportMenu" data-pa-role="exportMenuBtn" aria-expanded="false"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='6 9 6 2 18 2 18 9'/><path d='M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2'/><rect x='6' y='14' width='12' height='8'/></svg> ${esc(tAnn("common.print", null, "Print"))} ▾</button>
             <div class="pm-dd-menu pa-export-menu" id="${idPrefix}ExportMenu" data-pa-role="exportMenu" hidden>
-              <button type="button" id="${btnPrefix}ExportPng" data-pa-role="exportPng">${esc(tAnn("annual.exportPng", null, "🖼️ High-Res PNG"))}</button>
-              <button type="button" id="${btnPrefix}ExportPdf" data-pa-role="exportPdf">${esc(tAnn("annual.exportPdf", null, "📄 Landscape PDF"))}</button>
+              <button type="button" id="${btnPrefix}ExportPng" data-pa-role="exportPng">${esc(tAnn("annual.exportPng", null, "High-Res PNG"))}</button>
+              <button type="button" id="${btnPrefix}ExportPdf" data-pa-role="exportPdf">${esc(tAnn("annual.exportPdf", null, "Landscape PDF"))}</button>
             </div>
           </div>
         </div>
@@ -932,7 +932,7 @@
         const [moved] = order.splice(idx, 1);
         order.splice(target, 0, moved);
         prefs.order = [...order, ...hiddenPresentTypes];
-        onSavePrefs?.("↕️ Ordem das categorias atualizada!");
+        onSavePrefs?.("Ordem das categorias atualizada!");
       };
     });
 
@@ -941,7 +941,7 @@
         e.stopPropagation();
         const tId = btn.dataset.paHideType;
         if (!prefs.hiddenTypes.includes(tId)) prefs.hiddenTypes.push(tId);
-        onSavePrefs?.("👁️ Categoria ocultada no Calendário Anual.");
+        onSavePrefs?.("Categoria ocultada no Calendário Anual.");
       };
     });
 
@@ -950,7 +950,7 @@
         e.stopPropagation();
         const cid = btn.dataset.paHideCard;
         if (!prefs.hiddenCards.includes(cid)) prefs.hiddenCards.push(cid);
-        onSavePrefs?.("👁️ Atividade ocultada apenas no Calendário Anual.");
+        onSavePrefs?.("Atividade ocultada apenas no Calendário Anual.");
       };
     });
 
@@ -1003,7 +1003,7 @@
         scrollEl.scrollLeft = Math.max(0, Math.round(pinchFocalRatio * scrollEl.scrollWidth - midX));
         const pct = Math.round(nextScale * 100);
         const granularity = (prefs.showDays || nextScale >= 1.65) ? "Dias" : (nextScale < 0.9 ? "Meses" : "Semanas");
-        showAnnualPinchBadge(scrollEl, `🔍 ${pct}% · ${granularity}`);
+        showAnnualPinchBadge(scrollEl, `${pct}% · ${granularity}`);
       }, { passive: false });
 
       const finishPinch = () => {
@@ -1014,7 +1014,7 @@
         const prevScrollLeft = scrollEl.scrollLeft;
         const prevScrollW = Math.max(1, scrollEl.scrollWidth);
         const ratio = prevScrollLeft / prevScrollW;
-        // Alterna automaticamente granularidade Dias ↔ Semanas ao dar zoom forte na pinça
+        // Alterna automaticamente granularidade Dias Semanas ao dar zoom forte na pinça
         if (scVal >= 1.75 && !prefs.showDays) prefs.showDays = true;
         else if (scVal <= 0.95 && prefs.showDays) prefs.showDays = false;
         rerender();

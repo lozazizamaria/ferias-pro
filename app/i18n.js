@@ -5,7 +5,7 @@
    Regional Business Rules (BR Military Module & Pix vs. Global Payments)
    ========================================================================== */
 (() => {
-  const ASSET_VER = "72";
+  const ASSET_VER = "76";
   const STORAGE_LANG_KEY = "myplan-lang";
   const STORAGE_FIRST_DAY_KEY = "myplan-first-day"; // "auto" | "0" | "1"
   const STORAGE_MILITARY_KEY = "myplan-br-military"; // "true" | "false"
@@ -394,52 +394,186 @@
     document.documentElement.dataset.pixEnabled = isPixEnabled() ? "true" : "false";
   }
 
-  function applyDomTranslations(root = document) {
-    if (!root || typeof root.querySelectorAll !== "function") return;
-    syncDocumentAttributes();
+  /* ---------- Índice Reverso PT-BR -> Chave i18n (Tradução Completa de DOM Dinâmico) ---------- */
+  let ptToKeyMap = null;
+  let domTranslating = false;
+  let domObserver = null;
+  let domObsTimer = null;
 
-    const docTitleEl = document.querySelector("[data-i18n-doc-title]");
-    if (docTitleEl) {
-      const key = docTitleEl.getAttribute("data-i18n-doc-title");
-      if (key) document.title = t(key, null, document.title);
+  function rebuildPtReverseIndex() {
+    const pt = dicts.get("pt-BR");
+    if (!pt || typeof pt !== "object") return;
+    const map = new Map();
+    const walk = (obj, pfx) => {
+      for (const [k, v] of Object.entries(obj || {})) {
+        const full = pfx ? `${pfx}.${k}` : k;
+        if (v && typeof v === "object" && !Array.isArray(v)) {
+          walk(v, full);
+        } else if (typeof v === "string") {
+          const clean = v.trim();
+          if (clean.length >= 2 && !map.has(clean)) map.set(clean, full);
+        }
+      }
+    };
+    // Prioridade máxima para ui.*
+    if (pt.ui) walk(pt.ui, "ui");
+    walk(pt, "");
+    ptToKeyMap = map;
+  }
+
+  function translateDynamicUiText(raw) {
+    if (!raw || currentLang === "pt-BR") return raw;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > 260) return raw;
+    if (!ptToKeyMap) rebuildPtReverseIndex();
+    if (ptToKeyMap && ptToKeyMap.has(trimmed)) {
+      const key = ptToKeyMap.get(trimmed);
+      const translated = t(key, null, "");
+      if (translated && translated !== key) {
+        return raw.replace(trimmed, translated);
+      }
+    }
+    // Padrões dinâmicos frequentes em KPIs, contadores e badges
+    const mOverdue = trimmed.match(/^(\d+)\s+atrasado\(s\)$/i);
+    if (mOverdue) {
+      return raw.replace(trimmed, `${mOverdue[1]} ${t("ui.dash_overdue", null, "Overdue").toLowerCase()}`);
+    }
+    const mDueSoon = trimmed.match(/^(\d+)\s+vence\(m\)\s+em\s+7\s+dias$/i);
+    if (mDueSoon) {
+      return raw.replace(trimmed, `${mDueSoon[1]} · ${t("ui.dash_due_7d", null, "Due in 7d")}`);
+    }
+    const mShowing = trimmed.match(/^Exibindo\s+(\d+)\s+de\s+(\d+)\s+cartões$/i);
+    if (mShowing) {
+      return raw.replace(trimmed, `${mShowing[1]} / ${mShowing[2]} ${t("ui.nav_add_card", null, "Cards").toLowerCase()}`);
+    }
+    const mDonePct = trimmed.match(/^(\d+)%\s+concluído\s*\((\d+\/\d+)\)(.*)$/i);
+    if (mDonePct) {
+      return raw.replace(trimmed, `${mDonePct[1]}% ${t("ui.dash_completed", null, "Completed").toLowerCase()} (${mDonePct[2]})${mDonePct[3]}`);
+    }
+    return raw;
+  }
+
+  function shouldSkipAutoTranslateEl(el) {
+    if (!el || el.nodeType !== 1) return true;
+    const tag = el.tagName;
+    if (tag === "SCRIPT" || tag === "STYLE" || tag === "NOSCRIPT" || tag === "TEXTAREA" || tag === "CODE" || tag === "PRE" || tag === "SVG") return true;
+    if (el.isContentEditable) return true;
+    if (el.hasAttribute("data-i18n") || el.hasAttribute("data-i18n-html") || el.hasAttribute("data-i18n-skip")) return true;
+    if (el.closest?.("[contenteditable='true'], [data-i18n-skip], .pro-card-title, .pboard-card-title, .ctx-project-name")) return true;
+    return false;
+  }
+
+  function applyAutoTextTranslations(root) {
+    if (!root || typeof document === "undefined" || typeof document.createTreeWalker !== "function") return;
+    if (!ptToKeyMap) rebuildPtReverseIndex();
+    if (!ptToKeyMap) return;
+    const target = root === document ? document.body : root;
+    if (!target) return;
+
+    const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!parent || shouldSkipAutoTranslateEl(parent)) continue;
+      if (node._mpOrigPt === undefined) {
+        const v = node.nodeValue || "";
+        if (!v.trim()) continue;
+        // Só registra nós que correspondem a textos do dicionário/padrões (não polui texto do usuário)
+        const testTrim = v.trim();
+        if (ptToKeyMap.has(testTrim) || /^(\d+\s+(?:atrasado|vence)|Exibindo\s+\d+\s+de\s+\d+|\d+%\s+concluído)/i.test(testTrim)) {
+          node._mpOrigPt = v;
+        } else {
+          continue;
+        }
+      }
+      const nextVal = currentLang === "pt-BR" ? node._mpOrigPt : translateDynamicUiText(node._mpOrigPt);
+      if (node.nodeValue !== nextVal) node.nodeValue = nextVal;
     }
 
-    root.querySelectorAll("[data-i18n]").forEach(el => {
-      const key = el.getAttribute("data-i18n");
-      if (!key) return;
-      const val = t(key, null, null);
-      if (val && val !== key) el.textContent = val;
+    // Traduzir também placeholders e titles conhecidos em elementos sem data-i18n-placeholder explícito
+    target.querySelectorAll("input[placeholder], select[title], button[title]").forEach(el => {
+      if (el.hasAttribute("data-i18n-placeholder") || el.hasAttribute("data-i18n-title")) return;
+      ["placeholder", "title"].forEach(attr => {
+        const cur = el.getAttribute(attr);
+        if (!cur) return;
+        const origKey = `_mpOrig_${attr}`;
+        if (el[origKey] === undefined) {
+          if (ptToKeyMap.has(cur.trim())) el[origKey] = cur;
+          else return;
+        }
+        const nextVal = currentLang === "pt-BR" ? el[origKey] : translateDynamicUiText(el[origKey]);
+        if (cur !== nextVal) el.setAttribute(attr, nextVal);
+      });
     });
+  }
 
-    root.querySelectorAll("[data-i18n-html]").forEach(el => {
-      const key = el.getAttribute("data-i18n-html");
-      if (!key) return;
-      const val = t(key, null, null);
-      if (val && val !== key) el.innerHTML = val;
+  function ensureDomTranslationObserver() {
+    if (domObserver || typeof MutationObserver === "undefined" || typeof document === "undefined" || !document.body) return;
+    domObserver = new MutationObserver(() => {
+      if (domTranslating || currentLang === "pt-BR") return;
+      clearTimeout(domObsTimer);
+      domObsTimer = setTimeout(() => {
+        if (domTranslating || currentLang === "pt-BR") return;
+        domTranslating = true;
+        try { applyAutoTextTranslations(document.body); } finally { domTranslating = false; }
+      }, 80);
     });
+    domObserver.observe(document.body, { childList: true, subtree: true });
+  }
 
-    root.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
-      const key = el.getAttribute("data-i18n-placeholder");
-      if (!key) return;
-      const val = t(key, null, null);
-      if (val && val !== key) el.setAttribute("placeholder", val);
-    });
+  function applyDomTranslations(root = document) {
+    if (!root || typeof root.querySelectorAll !== "function") return;
+    domTranslating = true;
+    try {
+      syncDocumentAttributes();
 
-    root.querySelectorAll("[data-i18n-title]").forEach(el => {
-      const key = el.getAttribute("data-i18n-title");
-      if (!key) return;
-      const val = t(key, null, null);
-      if (val && val !== key) el.setAttribute("title", val);
-    });
+      const docTitleEl = document.querySelector("[data-i18n-doc-title]");
+      if (docTitleEl) {
+        const key = docTitleEl.getAttribute("data-i18n-doc-title");
+        if (key) document.title = t(key, null, document.title);
+      }
 
-    root.querySelectorAll("[data-i18n-aria-label]").forEach(el => {
-      const key = el.getAttribute("data-i18n-aria-label");
-      if (!key) return;
-      const val = t(key, null, null);
-      if (val && val !== key) el.setAttribute("aria-label", val);
-    });
+      root.querySelectorAll("[data-i18n]").forEach(el => {
+        const key = el.getAttribute("data-i18n");
+        if (!key) return;
+        const val = t(key, null, null);
+        if (val && val !== key) el.textContent = val;
+      });
 
-    updateMountedButtons();
+      root.querySelectorAll("[data-i18n-html]").forEach(el => {
+        const key = el.getAttribute("data-i18n-html");
+        if (!key) return;
+        const val = t(key, null, null);
+        if (val && val !== key) el.innerHTML = val;
+      });
+
+      root.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
+        const key = el.getAttribute("data-i18n-placeholder");
+        if (!key) return;
+        const val = t(key, null, null);
+        if (val && val !== key) el.setAttribute("placeholder", val);
+      });
+
+      root.querySelectorAll("[data-i18n-title]").forEach(el => {
+        const key = el.getAttribute("data-i18n-title");
+        if (!key) return;
+        const val = t(key, null, null);
+        if (val && val !== key) el.setAttribute("title", val);
+      });
+
+      root.querySelectorAll("[data-i18n-aria-label]").forEach(el => {
+        const key = el.getAttribute("data-i18n-aria-label");
+        if (!key) return;
+        const val = t(key, null, null);
+        if (val && val !== key) el.setAttribute("aria-label", val);
+      });
+
+      applyAutoTextTranslations(root);
+      ensureDomTranslationObserver();
+      updateMountedButtons();
+    } finally {
+      domTranslating = false;
+    }
   }
 
   /* ---------- Notificação & Mudança de Idioma Sem Reload ---------- */
@@ -476,9 +610,11 @@
     }
 
     await Promise.all([
+      loadLocale("pt-BR"),
       loadLocale("en-US"),
       loadLocale(clean)
     ]);
+    rebuildPtReverseIndex();
 
     notifyChange(changed ? "lang" : "refresh");
     return clean;
@@ -534,7 +670,7 @@
       const codeEl = btn.querySelector("[data-lang-code]");
       if (codeEl) codeEl.textContent = info.shortCode;
       else {
-        const text = `🌐 ${info.shortCode}`;
+        const text = `${info.shortCode}`;
         if (!btn.querySelector("span")) btn.textContent = text;
       }
       const nativeEl = btn.querySelector("[data-lang-native]");
@@ -670,9 +806,11 @@
   syncDocumentAttributes();
 
   const readyPromise = Promise.all([
+    loadLocale("pt-BR"),
     loadLocale("en-US"),
     loadLocale(currentLang)
   ]).then(() => {
+    rebuildPtReverseIndex();
     notifyChange("init");
     return currentLang;
   });

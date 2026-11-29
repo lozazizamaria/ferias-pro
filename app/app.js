@@ -275,7 +275,7 @@ function populateEventSelect(selEl, mode = "personal", currentTripId = "") {
       const isViewer = t.role === "viewer" && t.id !== currentTripId;
       const ownerLbl = t.ownerName ? ` · ${t.ownerName}` : "";
       const roLbl = t.role === "viewer" ? " (somente leitura)" : "";
-      html += `<option value="${esc(t.id)}"${isViewer ? " disabled" : ""}>👥 ${esc(title)}${esc(ownerLbl)}${roLbl}</option>`;
+      html += `<option value="${esc(t.id)}"${isViewer ? " disabled" : ""}>${esc(title)}${esc(ownerLbl)}${roLbl}</option>`;
     });
     html += `</optgroup>`;
   }
@@ -284,8 +284,8 @@ function populateEventSelect(selEl, mode = "personal", currentTripId = "") {
       html = `<option value="${esc(activeTrip.id)}">${esc(state.title || activeTrip.name || "Atual")}</option>`;
     } else {
       const newLabel = targetMode === "professional"
-        ? "➕ Criar novo Projeto Profissional"
-        : "➕ Criar novo Planejamento Pessoal";
+        ? "Criar novo Projeto Profissional"
+        : "Criar novo Planejamento Pessoal";
       html = `<option value="__create_${targetMode}__">${esc(newLabel)}</option>`;
     }
   }
@@ -433,7 +433,7 @@ function convertProCardToPersonalActivity(card) {
 function saveTripRecord(targetTrip, msg, skipRender = false) {
   const tr = targetTrip || activeTrip;
   if (tr && tr.role === "viewer") {
-    toast("👁️ Planejamento compartilhado somente para visualização.");
+    toast("Planejamento compartilhado somente para visualização.");
     if (!skipRender) render();
     return false;
   }
@@ -1152,7 +1152,7 @@ function setNavPosition(pos, silent = false) {
   appearancePrefs.layout.navPos = next;
   sidebarManualExpandOnHeavy = false;
   const names = { left: "Lateral Esquerda", right: "Lateral Direita", top: "Barra Superior" };
-  persistAppearance(silent ? null : `🧭 Menu alterado para ${names[next]}`);
+  persistAppearance(silent ? null : `Menu alterado para ${names[next]}`);
   if ($("#view-params")?.classList.contains("active")) renderAppearancePanel($("#personalAppearanceHost"), "personal");
   if ($("#view-pro-params")?.classList.contains("active")) renderAppearancePanel($("#proAppearanceHost"), "professional");
 }
@@ -1182,7 +1182,7 @@ function toggleAutoCollapseHeavy() {
   sidebarManualExpandOnHeavy = false;
   persistAppearance(
     appearancePrefs.layout.autoCollapseHeavy
-      ? "⚡ Auto-recolher ativado para Gantt, Calendário Anual e Mapa!"
+      ? "Auto-recolher ativado para Gantt, Calendário Anual e Mapa!"
       : "Auto-recolher desativado."
   );
   if ($("#view-params")?.classList.contains("active")) renderAppearancePanel($("#personalAppearanceHost"), "personal");
@@ -1284,7 +1284,7 @@ function renderRegionSettingsPanel(hostEl, mode) {
       const next = langSel.value;
       await i18n.setLang(next, { persist: true });
       const info = i18n.getLocaleInfo(next);
-      toast(`🌐 ${i18n.t("common.languageChanged", { name: info.nativeName })}`);
+      toast(`${i18n.t("common.languageChanged", { name: info.nativeName })}`);
     };
   }
 
@@ -1298,7 +1298,7 @@ function renderRegionSettingsPanel(hostEl, mode) {
       document.documentElement.dataset.pixEnabled = i18n.isPixEnabled() ? "true" : "false";
       if (appMode === "professional") window.MyPlanPro?.renderProAll?.();
       else render();
-      toast(`💱 ${i18n.t("settings.currencyUpdated", { code: activeCode })}`);
+      toast(`${i18n.t("settings.currencyUpdated", { code: activeCode })}`);
     };
   }
 
@@ -1500,14 +1500,14 @@ function applyChosenLogoDataUrl(mode, scope, dataUrl) {
     if (!state.params) state.params = {};
     state.params.customLogo = dataUrl;
     applyCurrentAppearance();
-    save("🖼️ Logo e favicon aplicados a este calendário/projeto!");
+    save("Logo e favicon aplicados a este calendário/projeto!");
   } else {
     appearancePrefs[m].logoDataUrl = dataUrl;
     if (state?.params?.customLogo) {
       delete state.params.customLogo;
       save(null, true);
     }
-    persistAppearance(`🖼️ Logo e favicon aplicados a todos os calendários do ${modeLabel}!`);
+    persistAppearance(`Logo e favicon aplicados a todos os calendários do ${modeLabel}!`);
   }
   const host = m === "professional" ? $("#proAppearanceHost") : $("#personalAppearanceHost");
   if (host) renderAppearancePanel(host, m);
@@ -1888,7 +1888,7 @@ function renderAppearancePanel(hostEl, mode) {
       if (state?.params?.customLogo) {
         delete state.params.customLogo;
         applyCurrentAppearance();
-        save("🖼️ Sobrescrita local removida — usando a logo global do modo.");
+        save("Sobrescrita local removida — usando a logo global do modo.");
         renderAppearancePanel(hostEl, m);
       }
     };
@@ -1939,14 +1939,14 @@ function initLogoSearchModal() {
     const clean = String(imgUrl || "").trim();
     if (!clean) return toast("Cole a URL de uma imagem PNG, SVG ou JPG.");
     const prevTxt = triggerBtn ? triggerBtn.textContent : "";
-    if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = "⏳ Baixando..."; }
+    if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = "Baixando..."; }
     try {
       const res = await window.FeriasApi.fetchLogoFromUrl(clean);
       const compressed = await compressRasterDataUrl(res.dataUrl);
       applyChosenLogoDataUrl(logoSearchCtx.mode, logoSearchCtx.scope, compressed);
       dlg.close();
     } catch (err) {
-      toast("❌ " + (err.message || "Falha ao baixar imagem."));
+      toast("" + (err.message || "Falha ao baixar imagem."));
     } finally {
       if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = prevTxt; }
     }
@@ -1966,7 +1966,7 @@ function initLogoSearchModal() {
       const goBtn = $("#btnLogoSearchGo");
       const notice = $("#logoSearchNotice");
       const grid = $("#logoSearchGrid");
-      if (goBtn) { goBtn.disabled = true; goBtn.textContent = "⏳ Buscando..."; }
+      if (goBtn) { goBtn.disabled = true; goBtn.textContent = "Buscando..."; }
       if (notice) { notice.hidden = true; notice.textContent = ""; }
       if (grid) grid.innerHTML = `<div class="muted small" style="grid-column:1/-1;padding:14px 4px">Consultando imagens...</div>`;
       try {
@@ -1974,10 +1974,10 @@ function initLogoSearchModal() {
         if (!res.configured) {
           if (notice) {
             notice.hidden = false;
-            notice.innerHTML = `ℹ️ ${esc(res.message || "Configure GOOGLE_CSE_API_KEY e GOOGLE_CSE_CX no .env para busca automática.")}`;
+            notice.innerHTML = `${esc(res.message || "Configure GOOGLE_CSE_API_KEY e GOOGLE_CSE_CX no .env para busca automática.")}`;
           }
           if (grid) {
-            grid.innerHTML = `<div class="muted small" style="grid-column:1/-1;padding:10px 4px">Clique em <b>🌐 Google Imagens</b> acima, copie o endereço da imagem desejada (botão direito → <i>Copiar endereço da imagem</i>) e cole no campo de URL abaixo.</div>`;
+            grid.innerHTML = `<div class="muted small" style="grid-column:1/-1;padding:10px 4px">Clique em <b>Google Imagens</b> acima, copie o endereço da imagem desejada (botão direito → <i>Copiar endereço da imagem</i>) e cole no campo de URL abaixo.</div>`;
           }
           return;
         }
@@ -2000,16 +2000,16 @@ function initLogoSearchModal() {
           });
         }
       } catch (err) {
-        if (notice) { notice.hidden = false; notice.textContent = "⚠️ " + (err.message || "Erro na busca."); }
+        if (notice) { notice.hidden = false; notice.textContent = "" + (err.message || "Erro na busca."); }
         if (grid) grid.innerHTML = "";
       } finally {
-        if (goBtn) { goBtn.disabled = false; goBtn.textContent = "🔍 Buscar"; }
+        if (goBtn) { goBtn.disabled = false; goBtn.textContent = "Buscar"; }
       }
     };
   }
 }
 
-/* ---------- ÍCONES MINIMALISTAS (MODO PROFISSIONAL — OUTLINE STROKE 1.75) ---------- */
+/* ---------- ÍCONES MINIMALISTAS UNIFICADOS (PROFISSIONAL + PESSOAL — OUTLINE STROKE 1.75) ---------- */
 const PRO_TAB_ICON_MAP = {
   "pro-board": "kanban",
   "pro-gantt": "calendar",
@@ -2021,12 +2021,23 @@ const PRO_TAB_ICON_MAP = {
   "pro-finance": "briefcase",
   "pro-table": "table",
   "pro-checklist": "checkSquare",
-  "pro-params": "settings"
+  "pro-params": "settings",
+  "gantt": "calendar",
+  "personal-map": "map",
+  "dashboard": "chart",
+  "finance": "wallet",
+  "splitwise": "users",
+  "personal-board": "kanban",
+  "table": "table",
+  "checklist": "checkSquare",
+  "params": "settings",
+  "admin": "shield"
 };
 
 const MENU_ITEM_PRO_ICONS = {
   btnMenuParams: "settings",
   btnPrintReport: "printer",
+  btnMenuMobileExport: "smartphone",
   btnMenuCrossings: "shuffle",
   btnMenuAdmin: "shield",
   btnMenuAllCards: "list",
@@ -2055,30 +2066,20 @@ function stripLeadingEmoji(str) {
 function applyProMinimalIcons() {
   const icons = window.MyPlanIcons;
   if (!icons) return;
-  const isPro = appMode === "professional";
 
-  // 1. Botões com data-pro-ico (topbar, sidebar footer, busca)
+  // 1. Botões com data-pro-ico (topbar, sidebar footer, busca) — ambos os modos
   document.querySelectorAll("[data-pro-ico]").forEach(el => {
-    if (!el.dataset.personalIco) el.dataset.personalIco = el.textContent.trim();
-    if (isPro) {
-      el.innerHTML = icons.icon(el.dataset.proIco, 15);
-    } else {
-      el.textContent = el.dataset.personalIco;
-    }
+    el.innerHTML = icons.icon(el.dataset.proIco, 15);
   });
 
-  // 2. Ícone de tema Dia/Noite na topbar
+  // 2. Ícone de tema Dia/Noite na topbar e login — ambos os modos
+  const dark = isDarkTheme();
   const themeIconEl = $("#themeIcon");
-  if (themeIconEl) {
-    const dark = isDarkTheme();
-    if (isPro) {
-      themeIconEl.innerHTML = icons.icon(dark ? "sun" : "moon", 15);
-    } else {
-      themeIconEl.textContent = dark ? "☀️" : "🌙";
-    }
-  }
+  if (themeIconEl) themeIconEl.innerHTML = icons.icon(dark ? "sun" : "moon", 15);
+  const authThemeBtn = $("#authThemeBtn");
+  if (authThemeBtn) authThemeBtn.innerHTML = icons.icon(dark ? "sun" : "moon", 16);
 
-  // 3. Itens do menu dropdown (⋯): no Modo Profissional troca emojis por ícones outline uniformes
+  // 3. Itens do menu dropdown (⋯): ícones outline uniformes em Profissional E Pessoal
   const menuEl = $("#menu");
   if (menuEl) {
     Object.entries(MENU_ITEM_PRO_ICONS).forEach(([id, icoName]) => {
@@ -2088,14 +2089,9 @@ function applyProMinimalIcons() {
       const translated = key && window.MyPlanI18n ? window.MyPlanI18n.t(key, null, "") : "";
       const raw = (translated && translated !== key) ? translated : (btn.dataset.origLabel || btn.textContent.trim());
       if (!btn.dataset.origLabel && raw) btn.dataset.origLabel = raw;
-      if (isPro) {
-        const cleanText = stripLeadingEmoji(raw);
-        btn.classList.add("menu-icon-row");
-        btn.innerHTML = `${icons.icon(icoName, 15)}<span>${esc(cleanText)}</span>`;
-      } else {
-        btn.classList.remove("menu-icon-row");
-        btn.textContent = raw;
-      }
+      const cleanText = stripLeadingEmoji(raw);
+      btn.classList.add("menu-icon-row");
+      btn.innerHTML = `${icons.icon(icoName, 15)}<span>${esc(cleanText)}</span>`;
     });
     // Link "Como utilizar"
     const howLink = menuEl.querySelector('a.menu-link[href="/como-usar.html"]');
@@ -2104,28 +2100,18 @@ function applyProMinimalIcons() {
       const translated = key && window.MyPlanI18n ? window.MyPlanI18n.t(key, null, "") : "";
       const raw = (translated && translated !== key) ? translated : (howLink.dataset.origLabel || howLink.textContent.trim());
       if (!howLink.dataset.origLabel && raw) howLink.dataset.origLabel = raw;
-      if (isPro) {
-        howLink.classList.add("menu-icon-row");
-        howLink.innerHTML = `${icons.icon("book", 15)}<span>${esc(stripLeadingEmoji(raw))}</span>`;
-      } else {
-        howLink.classList.remove("menu-icon-row");
-        howLink.textContent = raw;
-      }
+      howLink.classList.add("menu-icon-row");
+      howLink.innerHTML = `${icons.icon("book", 15)}<span>${esc(stripLeadingEmoji(raw))}</span>`;
     }
-    // Google Drive no Pro: usa ícone cloud outline em vez do SVG colorido
+    // Google Drive: ícone cloud outline uniforme em ambos os modos
     const drvBtn = $("#btnMenuSyncDrive");
     if (drvBtn) {
       const span = drvBtn.querySelector("span");
       const origSvg = drvBtn.querySelector("svg");
-      if (isPro && origSvg) {
-        if (!drvBtn.dataset.origSvg) drvBtn.dataset.origSvg = origSvg.outerHTML;
-        origSvg.outerHTML = icons.icon("cloud", 15);
-      } else if (!isPro && drvBtn.dataset.origSvg && origSvg) {
-        origSvg.outerHTML = drvBtn.dataset.origSvg;
-      }
+      if (origSvg) origSvg.outerHTML = icons.icon("cloud", 15);
       if (span && window.MyPlanI18n) {
         const key = span.getAttribute("data-i18n");
-        if (key) span.textContent = window.MyPlanI18n.t(key, null, span.textContent);
+        if (key) span.textContent = stripLeadingEmoji(window.MyPlanI18n.t(key, null, span.textContent));
       }
     }
   }
@@ -2139,7 +2125,7 @@ function enhanceSidebarTabs(forceRefresh = false) {
     if (btn.dataset.sbEnhanced && !forceRefresh) return;
     const badge = btn.querySelector(".sw-tab-badge");
     const i18nKey = btn.dataset.i18nTab;
-    const proView = btn.dataset.proView || "";
+    const viewKey = btn.dataset.proView || btn.dataset.view || "";
     let rawText = "";
     if (i18nKey && i18n) {
       const translated = i18n.t(i18nKey, null, "");
@@ -2157,9 +2143,7 @@ function enhanceSidebarTabs(forceRefresh = false) {
       }
     }
     if (!btn.dataset.sbRawText && rawText) btn.dataset.sbRawText = rawText;
-    const m = rawText.match(/^(\S+)\s+(.+)$/);
-    const ico = m ? m[1] : "•";
-    const lbl = m ? m[2] : rawText;
+    const lbl = stripLeadingEmoji(rawText);
     btn.dataset.sbTip = lbl;
     btn.dataset.sbEnhanced = "1";
 
@@ -2176,12 +2160,10 @@ function enhanceSidebarTabs(forceRefresh = false) {
       btn.appendChild(lblSpan);
       if (badge) btn.appendChild(badge);
     }
-    if (proView && icons && PRO_TAB_ICON_MAP[proView]) {
-      icoSpan.innerHTML = icons.icon(PRO_TAB_ICON_MAP[proView], 16);
+    const icoName = PRO_TAB_ICON_MAP[viewKey] || "list";
+    if (icons) {
+      icoSpan.innerHTML = icons.icon(icoName, 16);
       icoSpan.classList.add("is-svg-ico");
-    } else {
-      icoSpan.textContent = ico;
-      icoSpan.classList.remove("is-svg-ico");
     }
     lblSpan.textContent = lbl;
   });
@@ -2367,7 +2349,7 @@ function initContextBarAndLayoutControls() {
       const emptyTxt = tr("nav.breadcrumb.noPlans", "Nenhum planejamento neste modo.");
       const newTxt = tr("nav.breadcrumb.newPlan", "Novo planejamento");
       const unnamedTxt = tr("common.unnamed", "Sem nome");
-      const plusIco = icons ? `<span class="ctx-menu-ico" aria-hidden="true">${icons.icon("plus", 14)}</span>` : "➕ ";
+      const plusIco = icons ? `<span class="ctx-menu-ico" aria-hidden="true">${icons.icon("plus", 14)}</span>` : "";
       if (!modeTrips.length) {
         projMenu.innerHTML = `<div class="muted small" style="padding:8px 10px">${esc(emptyTxt)}</div>
           <hr class="ctx-menu-sep">
@@ -2429,7 +2411,7 @@ function initContextBarAndLayoutControls() {
           ${isCur ? '<span class="ctx-menu-check" aria-hidden="true">✓</span>' : ""}
         </button>`;
       }).join("");
-      const settingsIco = icons ? `<span class="ctx-menu-ico" aria-hidden="true">${icons.icon("settings", 14)}</span>` : "⚙️";
+      const settingsIco = icons ? `<span class="ctx-menu-ico" aria-hidden="true">${icons.icon("settings", 14)}</span>` : "";
       const settingsLbl = tr("nav.tabNames.params", "Configurações");
       const isSettingsCur = currentActiveViewId === settingsViewId;
       tabMenu.innerHTML = itemsHtml + `<hr class="ctx-menu-sep">
@@ -2497,41 +2479,41 @@ function buildCommandPaletteItems(query) {
   // 1. Ações Rápidas
   const actions = [
     {
-      group: "Ações rápidas", ico: "➕", title: isPro ? "Novo Cartão" : "Novo Evento / Cartão",
+      group: "Ações rápidas", ico: "", title: isPro ? "Novo Cartão" : "Novo Evento / Cartão",
       sub: "Criar imediatamente no projeto atual", kbd: "N",
       hay: "novo cartao evento criar adicionar tarefa atividade",
       run: () => $("#btnAdd")?.click()
     },
     {
-      group: "Ações rápidas", ico: "🔄", title: isPro ? "Alternar para Modo Pessoal" : "Alternar para Modo Profissional",
+      group: "Ações rápidas", ico: "", title: isPro ? "Alternar para Modo Pessoal" : "Alternar para Modo Profissional",
       sub: "Trocar espaço de trabalho", kbd: "",
       hay: "alternar modo pessoal profissional pro trocar espaco",
       run: () => setAppMode(isPro ? "personal" : "professional")
     },
     {
-      group: "Ações rápidas", ico: isDarkTheme() ? "☀️" : "🌙", title: isDarkTheme() ? "Ativar Modo Dia (Claro)" : "Ativar Modo Noite (Escuro)",
+      group: "Ações rápidas", ico: isDarkTheme() ? "" : "", title: isDarkTheme() ? "Ativar Modo Dia (Claro)" : "Ativar Modo Noite (Escuro)",
       sub: "Alternar tema claro e escuro", kbd: "",
       hay: "tema dia noite claro escuro dark light",
       run: () => applyTheme(isDarkTheme() ? "light" : "dark")
     },
     {
-      group: "Ações rápidas", ico: "🧭", title: "Alternar Posição do Menu",
-      sub: "Lateral Esquerda ↔ Lateral Direita ↔ Barra Superior", kbd: "",
+      group: "Ações rápidas", ico: "", title: "Alternar Posição do Menu",
+      sub: "Lateral Esquerda Lateral Direita Barra Superior", kbd: "",
       hay: "posicao menu sidebar barra lateral esquerda direita topo superior layout",
       run: () => cycleNavPosition()
     },
     {
-      group: "Ações rápidas", ico: "📐", title: `Alternar Densidade (${appearancePrefs[appMode]?.density === "compact" ? "Confortável" : "Compacto"})`,
+      group: "Ações rápidas", ico: "", title: `Alternar Densidade (${appearancePrefs[appMode]?.density === "compact" ? "Confortável" : "Compacto"})`,
       sub: "Ajustar espaçamento em Gantt, Quadros e Tabelas", kbd: "",
       hay: "densidade compacto confortavel layout espacamento",
       run: () => {
         const cur = appearancePrefs[appMode]?.density === "compact" ? "compact" : "comfortable";
         appearancePrefs[appMode].density = cur === "compact" ? "comfortable" : "compact";
-        persistAppearance(appearancePrefs[appMode].density === "compact" ? "📐 Densidade Compacta ativada!" : "📐 Densidade Confortável ativada!");
+        persistAppearance(appearancePrefs[appMode].density === "compact" ? "Densidade Compacta ativada!" : "Densidade Confortável ativada!");
       }
     },
     {
-      group: "Ações rápidas", ico: "⚙️", title: "Abrir Configurações & Aparência",
+      group: "Ações rápidas", ico: "", title: "Abrir Configurações & Aparência",
       sub: "White-label, paletas, logos, menus e integrações", kbd: "",
       hay: "configuracoes parametros aparencia paleta logo menus white-label",
       run: () => (isPro ? switchProView("pro-params") : switchAppView("params"))
@@ -2541,7 +2523,7 @@ function buildCommandPaletteItems(query) {
   if (!isPro && window.MyPlanJourney?.openModal) {
     items.unshift({
       group: "Ações rápidas",
-      ico: "✨",
+      ico: "",
       title: "Jornada da Viagem com IA",
       sub: "Resumo visual compartilhável (Stories 9:16 e PDF horizontal, sem valores)",
       kbd: "",
@@ -2553,28 +2535,28 @@ function buildCommandPaletteItems(query) {
   // 2. Navegação (Abas + Calendário Anual)
   const navTargets = isPro
     ? [
-        { ico: "🗂️", title: "Quadro (Kanban)", id: "pro-board" },
-        { ico: "📅", title: "Timeline (Gantt)", id: "pro-gantt" },
-        { ico: "🗓️", title: "Calendário Anual", id: "pro-gantt", annual: true },
-        { ico: "🗺️", title: "Mapa", id: "pro-map" },
-        { ico: "✈️", title: "Viagens", id: "pro-travels" },
-        { ico: "📋", title: "Controle", id: "pro-control" },
-        { ico: "📁", title: "Documentos", id: "pro-docs" },
-        { ico: "📊", title: "Dashboard", id: "pro-dashboard" },
-        { ico: "💼", title: "Financeiro", id: "pro-finance" },
-        { ico: "🧾", title: "Tabela", id: "pro-table" },
-        { ico: "✅", title: "Checklist", id: "pro-checklist" }
+        { ico: "", title: "Quadro (Kanban)", id: "pro-board" },
+        { ico: "", title: "Timeline (Gantt)", id: "pro-gantt" },
+        { ico: "", title: "Calendário Anual", id: "pro-gantt", annual: true },
+        { ico: "", title: "Mapa", id: "pro-map" },
+        { ico: "", title: "Viagens", id: "pro-travels" },
+        { ico: "", title: "Controle", id: "pro-control" },
+        { ico: "", title: "Documentos", id: "pro-docs" },
+        { ico: "", title: "Dashboard", id: "pro-dashboard" },
+        { ico: "", title: "Financeiro", id: "pro-finance" },
+        { ico: "", title: "Tabela", id: "pro-table" },
+        { ico: "", title: "Checklist", id: "pro-checklist" }
       ]
     : [
-        { ico: "📅", title: "Cronograma (Gantt)", id: "gantt" },
-        { ico: "🗓️", title: "Calendário Anual", id: "gantt", annual: true },
-        { ico: "🗺️", title: "Mapa", id: "personal-map" },
-        { ico: "📊", title: "Dashboard", id: "dashboard" },
-        { ico: "💰", title: "Financeiro", id: "finance" },
-        { ico: "🤝", title: "Dividir Despesas", id: "splitwise" },
-        { ico: "🗂️", title: "Quadros", id: "personal-board" },
-        { ico: "🧾", title: "Tabela", id: "table" },
-        { ico: "✅", title: "Checklist", id: "checklist" }
+        { ico: "", title: "Cronograma (Gantt)", id: "gantt" },
+        { ico: "", title: "Calendário Anual", id: "gantt", annual: true },
+        { ico: "", title: "Mapa", id: "personal-map" },
+        { ico: "", title: "Dashboard", id: "dashboard" },
+        { ico: "", title: "Financeiro", id: "finance" },
+        { ico: "", title: "Dividir Despesas", id: "splitwise" },
+        { ico: "", title: "Quadros", id: "personal-board" },
+        { ico: "", title: "Tabela", id: "table" },
+        { ico: "", title: "Checklist", id: "checklist" }
       ];
 
   navTargets.forEach(n => {
@@ -2603,7 +2585,7 @@ function buildCommandPaletteItems(query) {
     const isCur = activeTrip && t.id === activeTrip.id;
     items.push({
       group: "Projetos & Planejamentos",
-      ico: isCur ? "✅" : "📁",
+      ico: isCur ? "" : "",
       title: tName,
       sub: isCur ? "Projeto ativo atualmente" : "Trocar para este projeto",
       kbd: "",
@@ -2621,12 +2603,12 @@ function buildCommandPaletteItems(query) {
   if (window.MyPlanI18n?.SUPPORTED_LOCALES) {
     const i18n = window.MyPlanI18n;
     const curLang = i18n.getLang();
-    const langGroup = i18n.t("cmdk.groupLanguage", null, "🌐 Idioma / Language");
+    const langGroup = i18n.t("cmdk.groupLanguage", null, "Idioma / Language");
     i18n.SUPPORTED_LOCALES.forEach(loc => {
       const isCur = loc.code === curLang;
       items.push({
         group: langGroup,
-        ico: "🌐",
+        ico: "",
         title: `${i18n.t("common.changeLanguage", null, "Change Language")}: ${loc.nativeName}`,
         sub: isCur
           ? `${i18n.t("cmdk.currentBadge", null, "Atual")} · ${loc.fullName}`
@@ -2635,7 +2617,7 @@ function buildCommandPaletteItems(query) {
         hay: `idioma language lingua alterar mudar switch change lang ${loc.code} ${loc.nativeName} ${loc.fullName} ${loc.shortCode} portugues english espanol francais italiano deutsch chinese中文`,
         run: async () => {
           await i18n.setLang(loc.code, { persist: true });
-          toast(`🌐 ${i18n.t("common.languageChanged", { name: loc.nativeName })}`);
+          toast(`${i18n.t("common.languageChanged", { name: loc.nativeName })}`);
         }
       });
     });
@@ -2650,7 +2632,7 @@ function buildCommandPaletteItems(query) {
     const meta = [c.columnTitle, c.client, c.location, c.assignee, tags ? `#${tags}` : ""].filter(Boolean).join(" · ");
     items.push({
       group: "Cartões & Atividades",
-      ico: c.archived ? "📦" : "🃏",
+      ico: c.archived ? "" : "",
       title: c.name || "Sem título",
       sub: meta || (c.start ? fmtBR(c.start) : "Abrir cartão"),
       kbd: "",
@@ -2669,7 +2651,7 @@ function buildCommandPaletteItems(query) {
     // Sem texto: mostra ações, idioma, abas, projetos e até 6 cartões recentes
     const out = [];
     const counts = {};
-    const langGroup = window.MyPlanI18n?.t("cmdk.groupLanguage", null, "🌐 Idioma / Language") || "🌐 Idioma / Language";
+    const langGroup = window.MyPlanI18n?.t("cmdk.groupLanguage", null, "Idioma / Language") || "Idioma / Language";
     const limits = { "Ações rápidas": 6, [langGroup]: 3, "Navegar para aba": 8, "Projetos & Planejamentos": 5, "Cartões & Atividades": 6 };
     items.forEach(it => {
       counts[it.group] = (counts[it.group] || 0) + 1;
@@ -2852,8 +2834,8 @@ function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", t);
   localStorage.setItem(THEME_KEY, t);
   const icon = $("#themeIcon"), authBtn = $("#authThemeBtn");
-  if (icon) icon.textContent = t === "dark" ? "☀️" : "🌙";
-  if (authBtn) authBtn.textContent = t === "dark" ? "☀️" : "🌙";
+  if (icon) icon.textContent = t === "dark" ? "" : "";
+  if (authBtn) authBtn.textContent = t === "dark" ? "" : "";
   applyCurrentAppearance();
   applyProMinimalIcons();
   if ($("#view-params")?.classList.contains("active")) renderAppearancePanel($("#personalAppearanceHost"), "personal");
@@ -3184,7 +3166,7 @@ function createMultiSelect(hostEl, cfg = {}) {
 
   function renderMenu() {
     const selCount = items.filter(it => selectedSet.has(it.id)).length;
-    const allBtnLabel = cfg.allLabel || "☑️ Todos";
+    const allBtnLabel = cfg.allLabel || "Todos";
     const noneBtnLabel = cfg.noneLabel || "✕ Limpar";
     const headActions = minSel === 0
       ? `<div class="msel-head">
@@ -3192,7 +3174,7 @@ function createMultiSelect(hostEl, cfg = {}) {
            <button type="button" class="msel-act" data-ms-none>${esc(noneBtnLabel)}</button>
          </div>`
       : `<div class="msel-head">
-           <button type="button" class="msel-act" data-ms-all>${esc(cfg.allLabel || `☑️ Todas (${items.length})`)}</button>
+           <button type="button" class="msel-act" data-ms-all>${esc(cfg.allLabel || `Todas (${items.length})`)}</button>
            <span class="muted small">${selCount}/${items.length}</span>
          </div>`;
 
@@ -3458,9 +3440,9 @@ function formatTagsFilterLabel(sel) {
 
 function formatModalTagsLabel(sel) {
   if (!sel.length) return "Selecionar ou criar tag...";
-  if (sel.length === 1) return `🏷️ ${sel[0].label}`;
-  if (sel.length === 2) return `🏷️ ${sel[0].label}, ${sel[1].label}`;
-  return `🏷️ ${sel.length} tags`;
+  if (sel.length === 1) return `${sel[0].label}`;
+  if (sel.length === 2) return `${sel[0].label}, ${sel[1].label}`;
+  return `${sel.length} tags`;
 }
 
 function filterByTypeSet(list, typeSet) {
@@ -3505,7 +3487,7 @@ function syncPersonalFilterUIs(allActsOpt) {
   const allTypes = Object.keys(window.ACTIVITY_TYPES || {});
   const typeItems = Object.values(window.ACTIVITY_TYPES || {}).map(t => ({ id: t.id, label: t.short, short: t.short, icon: t.icon }));
   const tags = getAllAvailableTags(allActsOpt || []);
-  const tagItems = tags.map(tag => ({ id: tag, label: tag, short: tag, icon: "🏷️" }));
+  const tagItems = tags.map(tag => ({ id: tag, label: tag, short: tag, icon: "" }));
 
   const selTypes = [...ganttFilterTypes];
   const selTags = [...ganttFilterTags];
@@ -3571,7 +3553,7 @@ function resetTableTypeFilter() {
 
 function refreshTagSelectors(extraActs = [], modalSelectedOverride = null) {
   const tags = getAllAvailableTags(extraActs);
-  const tagItems = tags.map(tag => ({ id: tag, label: tag, short: tag, icon: "🏷️" }));
+  const tagItems = tags.map(tag => ({ id: tag, label: tag, short: tag, icon: "" }));
 
   const bindTagFilter = (idSel, curRef, setFn) => {
     const el = $(idSel);
@@ -3614,7 +3596,7 @@ function refreshTagSelectors(extraActs = [], modalSelectedOverride = null) {
     modalTagsMsel = createMultiSelect($("#modalTagsHost"), {
       triggerId: "f-tagsTrigger",
       minSelected: 0,
-      allLabel: "☑️ Todas",
+      allLabel: "Todas",
       noneLabel: "✕ Limpar",
       showOnlyBtn: false,
       allowCreate: true,
@@ -3624,7 +3606,7 @@ function refreshTagSelectors(extraActs = [], modalSelectedOverride = null) {
       onCreate(raw) {
         const curSel = modalTagsMsel ? modalTagsMsel.getSelected() : modalDraftTags;
         const created = registerCustomTag(raw, curSel);
-        if (created) toast(`🏷️ Tag "${created}" criada!`);
+        if (created) toast(`Tag "${created}" criada!`);
         return created;
       },
       onChange(ids) {
@@ -3873,7 +3855,7 @@ function buildRightSummaryHTML(a, extraBadgeOpt = null) {
   const info = getTypeInfoAny(a);
   const meta = unifiedMetaMap.get(a);
   const attCount = Array.isArray(a.attachments) ? a.attachments.length : 0;
-  const attBadge = attCount ? `<span class="g-summary-meta">📎 ${attCount}</span>` : "";
+  const attBadge = attCount ? `<span class="g-summary-meta"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'/></svg> ${attCount}</span>` : "";
   const tktNote = formatTicketsNote(a);
   const actTags = Array.isArray(a.tags) ? a.tags.filter(Boolean) : [];
   const tagsHtml = actTags.length
@@ -4197,7 +4179,7 @@ function renderUnifiedStatusBar(barEl, allUnified, visibleUnified, onRefresh) {
     <div class="unified-bar-left">
       <div class="unified-cal-host">
         <button type="button" class="btn ghost small unified-cal-trigger" data-unif-cal-trig aria-expanded="${isOpen ? "true" : "false"}">
-          📅 Agendas (${selCount}/${entries.length}) <span class="msel-caret" aria-hidden="true">▾</span>
+          Agendas (${selCount}/${entries.length}) <span class="msel-caret" aria-hidden="true">▾</span>
         </button>
         <div class="unified-cal-menu" data-unif-cal-menu ${isOpen ? "" : "hidden"}>
           <div class="unified-cal-presets">
@@ -4205,16 +4187,16 @@ function renderUnifiedStatusBar(barEl, allUnified, visibleUnified, onRefresh) {
             <button type="button" class="btn ghost small" data-unif-preset="all">Todas</button>
             <button type="button" class="btn ghost small" data-unif-preset="none">Limpar</button>
           </div>
-          ${renderGroup("professional", "💼 Profissional")}
-          ${renderGroup("personal", "🌴 Pessoal")}
+          ${renderGroup("professional", "Profissional")}
+          ${renderGroup("personal", "Pessoal")}
         </div>
       </div>
       <span class="unified-conflict-pill">${selCount === 0
         ? "Selecione ao menos 1 agenda"
-        : (conflictCnt ? `⚠️ ${conflictCnt} em conflito${crossCnt ? ` (${crossCnt} Pessoal×Pro)` : ""}` : "✅ Sem conflitos")}</span>
+        : (conflictCnt ? `${conflictCnt} em conflito${crossCnt ? ` (${crossCnt} Pessoal×Pro)` : ""}` : "Sem conflitos")}</span>
     </div>
     <div class="inline-actions">
-      ${conflictCnt ? `<button type="button" class="btn ghost small" data-unif-conflicts>${ganttConflictsOnly ? "👁️ Mostrar todos" : "🔍 Só conflitos"}</button>` : ""}
+      ${conflictCnt ? `<button type="button" class="btn ghost small" data-unif-conflicts>${ganttConflictsOnly ? "Mostrar todos" : "Só conflitos"}</button>` : ""}
       <button type="button" class="btn ghost small" data-unif-exit>✕ Sair</button>
     </div>`;
 
@@ -4536,11 +4518,11 @@ function renderUnifiedCardSubBadges(a) {
   const meta = unifiedMetaMap.get(a);
   if (!meta) return getTripBadgeHTML(a);
   const modePill = meta.mode === "professional"
-    ? `<span class="unified-pill-pro">💼 PRO</span>`
-    : `<span class="unified-pill-per">🌴 PESSOAL</span>`;
+    ? `<span class="unified-pill-pro"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='2' y='7' width='20' height='14' rx='2'/><path d='M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16'/></svg> PRO</span>`
+    : `<span class="unified-pill-per">PESSOAL</span>`;
   const calBadge = `<span class="cal-color-chip" style="--cal-color:${meta.calColor}" title="${esc(meta.tripName)}">● ${esc(meta.tripName)}</span>`;
   const conf = unifiedConflictMap.get(a);
-  const confBadge = conf ? `<span class="unified-conflict-pill" title="${esc(conf.summary)}">⚠️ Conflito</span>` : "";
+  const confBadge = conf ? `<span class="unified-conflict-pill" title="${esc(conf.summary)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/><line x1='12' y1='9' x2='12' y2='13'/><line x1='12' y1='17' x2='12.01' y2='17'/></svg> Conflito</span>` : "";
   return `${modePill} ${calBadge}${confBadge ? " " + confBadge : ""}`;
 }
 
@@ -4688,14 +4670,14 @@ function renderGantt(allSorted) {
     } else if (allSorted.length > 0 || ganttUnifiedMode) {
       g.innerHTML = `<div style="padding:28px;text-align:center">
         <p class="muted">Nenhuma atividade corresponde aos filtros selecionados.</p>
-        <button type="button" class="btn primary" id="btnGanttResetFilter">☑️ Limpar filtros</button>
+        <button type="button" class="btn primary" id="btnGanttResetFilter"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='m9 12 2 2 4-4'/></svg> Limpar filtros</button>
       </div>`;
       const rst = $("#btnGanttResetFilter");
       if (rst) rst.onclick = () => { ganttConflictsOnly = false; resetGanttTypeFilter(); };
     } else {
       g.innerHTML = `<div style="padding:28px;text-align:center">
         <p class="muted">Nenhuma atividade cadastrada ainda nesta viagem.</p>
-        <button type="button" class="btn primary" onclick="openModal()">➕ Adicionar primeira atividade</button>
+        <button type="button" class="btn primary" onclick="openModal()"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 5v14'/><path d='M5 12h14'/></svg> Adicionar primeira atividade</button>
       </div>`;
     }
     return;
@@ -4748,7 +4730,7 @@ function renderGantt(allSorted) {
   const hasCityRow = !scale.isWeekOnly && !ganttUnifiedMode && !multiTrip && cityTrack.spans.length > 0;
   if (hasCityRow) {
     const dark = isDarkTheme();
-    h += `<div class="g-city-corner" style="grid-column:1;grid-row:4" title="Cidade em cada dia">${ganttSlimRail ? "📍" : "📍 Cidade"}</div>`;
+    h += `<div class="g-city-corner" style="grid-column:1;grid-row:4" title="Cidade em cada dia">${ganttSlimRail ? "" : "Cidade"}</div>`;
     cityTrack.spans.forEach(sp => {
       const col = sp.color;
       const bg = dark ? col.darkBg : col.lightBg;
@@ -4787,7 +4769,7 @@ function renderGantt(allSorted) {
       ${doneBtnHtml}
       <span class="g-type-dot ${info.cls}">${info.icon}</span>
       <div class="g-name-txt">
-        <div class="g-name-title">${esc(a.name)}${conf ? " ⚠️" : ""}</div>
+        <div class="g-name-title">${esc(a.name)}${conf ? " " : ""}</div>
         <div class="g-name-sub">${esc(subLeft)} ${meta ? renderUnifiedCardSubBadges(a) : getTripBadgeHTML(a)}</div>
       </div>
     </div>`;
@@ -4906,10 +4888,10 @@ function bindDrag(bar) {
       tip.remove();
       const dd = dCols * unitDays;
       if (!dd) return openTarget();
-      if (ctx.trip?.role === "viewer") return toast("👁️ Planejamento compartilhado somente para visualização.");
+      if (ctx.trip?.role === "viewer") return toast("Planejamento compartilhado somente para visualização.");
       a.start = fmtISO(new Date(parseD(a.start).getTime() + dd * DAY + 3600e3));
       a.end = fmtISO(new Date(parseD(a.end || a.start).getTime() + dd * DAY + 3600e3));
-      saveTripRecord(ctx.trip, `📅 ${a.name} movido ${dd > 0 ? "+" : ""}${dd} dia(s)`);
+      saveTripRecord(ctx.trip, `${a.name} movido ${dd > 0 ? "+" : ""}${dd} dia(s)`);
     };
   };
 }
@@ -4945,7 +4927,7 @@ function bindResize(handle) {
         return render();
       }
       a.end = fmtISO(new Date(parseD(a.start).getTime() + (newLen - 1) * DAY + 3600e3));
-      saveTripRecord(ctx.trip, `↔️ ${a.name}: duração ajustada para ${newLen} dia(s)`);
+      saveTripRecord(ctx.trip, `${a.name}: duração ajustada para ${newLen} dia(s)`);
     };
   };
 }
@@ -4984,7 +4966,7 @@ function renderTimeline(allSorted) {
     const conf = unifiedConflictMap.get(a);
     let meta = "";
     if (metaInfo?.mode === "professional") {
-      meta = `${days(a)} dia(s)${a.startTime ? ` · 🕒 ${a.startTime}` : ""}${a.client ? ` · Cliente: ${a.client}` : ""}${a.location ? ` · 📍 ${a.location}` : ""}${a.notes ? ` · ${a.notes}` : ""}`;
+      meta = `${days(a)} dia(s)${a.startTime ? ` · ${a.startTime}` : ""}${a.client ? ` · Cliente: ${a.client}` : ""}${a.location ? ` · ${a.location}` : ""}${a.notes ? ` · ${a.notes}` : ""}`;
     } else {
       const c = calc(a);
       const tktNote = formatTicketsNote(a);
@@ -4997,7 +4979,7 @@ function renderTimeline(allSorted) {
         <div class="date-badge"><b>${d.getDate()}</b>${MON[d.getMonth()]}</div>
         <div class="tl-body">
           <div class="tl-top">
-            <span class="tl-title">${info.icon} ${esc(a.name)} ${metaInfo ? renderUnifiedCardSubBadges(a) : getTripBadgeHTML(a)} ${attCount ? `<small class="muted">📎 ${attCount}</small>` : ""}</span>
+            <span class="tl-title">${info.icon} ${esc(a.name)} ${metaInfo ? renderUnifiedCardSubBadges(a) : getTripBadgeHTML(a)} ${attCount ? `<small class="muted"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'/></svg> ${attCount}</small>` : ""}</span>
             <span class="chip ${info.cls}">${esc(info.short)}</span>
           </div>
           <div class="tl-meta">${WD[d.getDay()]} · ${fmtBR(a.start)}${days(a) > 1 ? ` até ${fmtBR(a.end)}` : ""}${conf ? ` · ${conf.summary}` : ""}</div>
@@ -5077,7 +5059,7 @@ function renderDashboard(s, t) {
   const fullUrl = window.FeriasMaps.buildFullRouteUrl(trips);
   if (fullUrl) {
     ml.href = fullUrl;
-    ml.textContent = `🗺️ Abrir rota completa no Google Maps (${num(t.km)} km)`;
+    ml.textContent = `Abrir rota completa no Google Maps (${num(t.km)} km)`;
     ml.style.display = "";
   } else {
     ml.style.display = "none";
@@ -5220,22 +5202,22 @@ function computeSingleTripFinancialTimeline(tripData, s, t) {
         if (c.fuel > 0) {
           const amt = c.fuel / nDays;
           cell.cats.fuel += amt;
-          cell.items.push({ key: `${a.id}:fuel`, checkable: true, cat: "fuel", icon: "⛽", label: `Combustível (${a.name || "Viagem"})`, amount: amt });
+          cell.items.push({ key: `${a.id}:fuel`, checkable: true, cat: "fuel", icon: "", label: `Combustível (${a.name || "Viagem"})`, amount: amt });
         }
         if (c.toll > 0) {
           const amt = c.toll / nDays;
           cell.cats.tollEv += amt;
-          cell.items.push({ key: `${a.id}:toll`, checkable: true, cat: "tollEv", icon: "🛣️", label: `Pedágio (${a.name || "Viagem"})`, amount: amt });
+          cell.items.push({ key: `${a.id}:toll`, checkable: true, cat: "tollEv", icon: "", label: `Pedágio (${a.name || "Viagem"})`, amount: amt });
         }
         if (c.charge > 0) {
           const amt = c.charge / nDays;
           cell.cats.tollEv += amt;
-          cell.items.push({ key: `${a.id}:charge`, checkable: true, cat: "tollEv", icon: "⚡", label: `Recarga EV (${a.name || "Viagem"})`, amount: amt });
+          cell.items.push({ key: `${a.id}:charge`, checkable: true, cat: "tollEv", icon: "", label: `Recarga EV (${a.name || "Viagem"})`, amount: amt });
         }
         if (c.extra > 0) {
           const amt = c.extra / nDays;
           cell.cats.specificOther += amt;
-          cell.items.push({ key: `${a.id}:extra`, checkable: true, cat: "specificOther", icon: "🚗", label: `Extras viagem (${a.name || "Viagem"})`, amount: amt });
+          cell.items.push({ key: `${a.id}:extra`, checkable: true, cat: "specificOther", icon: "", label: `Extras viagem (${a.name || "Viagem"})`, amount: amt });
         }
       } else {
         const ex = +a.extraCost || 0;
@@ -5243,14 +5225,14 @@ function computeSingleTripFinancialTimeline(tripData, s, t) {
           const amt = ex / nDays;
           if (a.type === "Hospedagem") {
             cell.cats.lodging += amt;
-            cell.items.push({ key: `${a.id}:act`, checkable: true, cat: "lodging", icon: "🏨", label: a.name || "Hospedagem", amount: amt });
+            cell.items.push({ key: `${a.id}:act`, checkable: true, cat: "lodging", icon: "", label: a.name || "Hospedagem", amount: amt });
           } else {
             cell.cats.specificOther += amt;
             cell.items.push({
               key: `${a.id}:act`,
               checkable: true,
               cat: "specificOther",
-              icon: info.icon || "🎟️",
+              icon: info.icon || "",
               label: tktNote ? `${a.name} (${tktNote})` : (a.name || info.short),
               amount: amt
             });
@@ -5270,19 +5252,19 @@ function computeSingleTripFinancialTimeline(tripData, s, t) {
   daysList.forEach(d => {
     if (foodPerDay > 0) {
       d.cats.linear += foodPerDay;
-      d.items.push({ key: "param:food", checkable: false, cat: "linear", icon: "🍽️", label: "Alimentação (rateio diário)", amount: foodPerDay });
+      d.items.push({ key: "param:food", checkable: false, cat: "linear", icon: "", label: "Alimentação (rateio diário)", amount: foodPerDay });
     }
     if (lodgPerDay > 0) {
       d.cats.lodging += lodgPerDay;
-      d.items.push({ key: "param:lodging", checkable: true, cat: "lodging", icon: "🏨", label: "Hospedagem diária (Parâmetros)", amount: lodgPerDay });
+      d.items.push({ key: "param:lodging", checkable: true, cat: "lodging", icon: "", label: "Hospedagem diária (Parâmetros)", amount: lodgPerDay });
     }
     if (fixedPerDay > 0) {
       d.cats.linear += fixedPerDay;
-      d.items.push({ key: "param:fixed", checkable: false, cat: "linear", icon: "📦", label: "Outros gastos fixos (rateio)", amount: fixedPerDay });
+      d.items.push({ key: "param:fixed", checkable: false, cat: "linear", icon: "", label: "Outros gastos fixos (rateio)", amount: fixedPerDay });
     }
     if (contPerDay > 0) {
       d.cats.linear += contPerDay;
-      d.items.push({ key: "param:cont", checkable: false, cat: "linear", icon: "🛟", label: `Reserva ${tripData.params?.contingencyPct || 0}% (rateio)`, amount: contPerDay });
+      d.items.push({ key: "param:cont", checkable: false, cat: "linear", icon: "", label: `Reserva ${tripData.params?.contingencyPct || 0}% (rateio)`, amount: contPerDay });
     }
     d.plannedBase = d.cats.fuel + d.cats.tollEv + d.cats.specificOther + d.cats.lodging + d.cats.linear;
 
@@ -5460,14 +5442,14 @@ function computeFinancialTimeline(s, t) {
 }
 
 const PERSONAL_MENU_DEFS = [
-  { id: "gantt", tabId: "tab-gantt", label: "📅 Cronograma" },
-  { id: "personal-map", tabId: "tab-map", label: "🗺️ Mapa" },
-  { id: "dashboard", tabId: "tab-dashboard", label: "📊 Dashboard" },
-  { id: "finance", tabId: "tab-finance", label: "💰 Financeiro" },
-  { id: "splitwise", tabId: "tab-splitwise", label: "🤝 Dividir Despesas" },
-  { id: "personal-board", tabId: "tab-personal-board", label: "🗂️ Quadros" },
-  { id: "table", tabId: "tab-table", label: "🧾 Tabela" },
-  { id: "checklist", tabId: "tab-checklist", label: "✅ Checklist" }
+  { id: "gantt", tabId: "tab-gantt", label: "Cronograma" },
+  { id: "personal-map", tabId: "tab-map", label: "Mapa" },
+  { id: "dashboard", tabId: "tab-dashboard", label: "Dashboard" },
+  { id: "finance", tabId: "tab-finance", label: "Financeiro" },
+  { id: "splitwise", tabId: "tab-splitwise", label: "Dividir Despesas" },
+  { id: "personal-board", tabId: "tab-personal-board", label: "Quadros" },
+  { id: "table", tabId: "tab-table", label: "Tabela" },
+  { id: "checklist", tabId: "tab-checklist", label: "Checklist" }
 ];
 
 function getOrderedPersonalMenus() {
@@ -5541,7 +5523,7 @@ function renderPersonalVisibleMenusManager() {
     saveModeMenuOrder("personal", ids);
     applyPersonalHiddenMenus();
     renderPersonalVisibleMenusManager();
-    save("↕️ Ordem dos menus atualizada!");
+    save("Ordem dos menus atualizada!");
   };
 
   host.querySelectorAll("[data-pmenu-vis]").forEach(cb => {
@@ -5560,7 +5542,7 @@ function renderPersonalVisibleMenusManager() {
       state.params.hiddenMenus = [...nextHidden];
       applyPersonalHiddenMenus();
       renderPersonalVisibleMenusManager();
-      save("👁️ Visibilidade dos menus atualizada!");
+      save("Visibilidade dos menus atualizada!");
     };
   });
 
@@ -5684,17 +5666,17 @@ async function openPublicSplitwiseGuestMode(token) {
           try {
             const upd = await window.FeriasApi.postPublicSplitwiseAction(token, payload);
             guestState.splitwise = upd.splitwise;
-            toast(okMsg || "✔️ Salvo!");
+            toast(okMsg || "Salvo!");
             await loadAndRender();
           } catch (err) {
-            toast("❌ " + (err.message || err));
+            toast("" + (err.message || err));
           }
         }
       });
     } catch (err) {
       if (titleEl) titleEl.textContent = "Convite indisponível";
       if (host) {
-        host.innerHTML = `<div class="card"><p class="muted" style="text-align:center;padding:24px">🚫 ${esc(err.message || "Este link de convite é inválido ou foi revogado pelo organizador.")}</p></div>`;
+        host.innerHTML = `<div class="card"><p class="muted" style="text-align:center;padding:24px">${esc(err.message || "Este link de convite é inválido ou foi revogado pelo organizador.")}</p></div>`;
       }
     }
   };
@@ -5738,10 +5720,10 @@ function renderFinance(s, t) {
   const varLabel = data.loggedCount === 0
     ? "Nenhum dia lançado ainda"
     : (data.varianceSoFar > 0.05
-        ? `⚠️ +${money(data.varianceSoFar)} acima da meta`
+        ? `+${money(data.varianceSoFar)} acima da meta`
         : data.varianceSoFar < -0.05
-          ? `💚 ${money(Math.abs(data.varianceSoFar))} economizados!`
-          : "✅ Exatamente na meta");
+          ? `${money(Math.abs(data.varianceSoFar))} economizados!`
+          : "Exatamente na meta");
 
   const kpis = [
     ["Planejado Base", money(data.plannedTotal), `${data.daysList.length} dia(s) · ${num(state.params.travelers || 1)} viajante(s)`, "var(--accent2)"],
@@ -5793,22 +5775,22 @@ function renderFinance(s, t) {
     } else if (data.overBudgetBy > 0.05) {
       banner.classList.add("danger");
       banner.hidden = false;
-      banner.innerHTML = `🚨 <b>Orçamento total excedido em ${money(data.overBudgetBy)}!</b> Você já gastou ${money(data.sumActualLogged)} contra um teto de ${money(data.effectiveCeiling)}. Reduza gastos futuros ou aumente o orçamento.`;
+      banner.innerHTML = `<b>Orçamento total excedido em ${money(data.overBudgetBy)}!</b> Você já gastou ${money(data.sumActualLogged)} contra um teto de ${money(data.effectiveCeiling)}. Reduza gastos futuros ou aumente o orçamento.`;
     } else if (data.loggedCount > 0 && Math.abs(data.varianceSoFar) > 0.05 && data.remainingCount > 0) {
       const avgShift = data.daysList.filter(d => !d.hasActual).reduce((sum, d) => sum + d.redistDelta, 0) / data.remainingCount;
       if (data.varianceSoFar > 0) {
         banner.classList.add("warn");
         banner.hidden = false;
-        banner.innerHTML = `🔄 <b>Redistribuição ativa (compensando +${money(data.varianceSoFar)} gastos a mais):</b> para fechar dentro do orçamento de ${money(data.effectiveCeiling)}, a meta média dos próximos <b>${data.remainingCount} dias</b> foi reajustada em <b>${money(avgShift)}/dia</b>.`;
+        banner.innerHTML = `<b>Redistribuição ativa (compensando +${money(data.varianceSoFar)} gastos a mais):</b> para fechar dentro do orçamento de ${money(data.effectiveCeiling)}, a meta média dos próximos <b>${data.remainingCount} dias</b> foi reajustada em <b>${money(avgShift)}/dia</b>.`;
       } else {
         banner.classList.add("ok");
         banner.hidden = false;
-        banner.innerHTML = `💚 <b>Economia acumulada de ${money(Math.abs(data.varianceSoFar))}!</b> Os próximos <b>${data.remainingCount} dias</b> ganharam uma folga extra média de <b>+${money(avgShift)}/dia</b> dentro do seu orçamento.`;
+        banner.innerHTML = `<b>Economia acumulada de ${money(Math.abs(data.varianceSoFar))}!</b> Os próximos <b>${data.remainingCount} dias</b> ganharam uma folga extra média de <b>+${money(avgShift)}/dia</b> dentro do seu orçamento.`;
       }
     } else if (data.savingsGoal > 0) {
       banner.classList.add("ok");
       banner.hidden = false;
-      banner.innerHTML = `🎯 <b>Meta de economia ativa (-${money(data.savingsGoal)}):</b> o orçamento alvo foi ajustado para <b>${money(data.effectiveCeiling)}</b>, reduzindo proporcionalmente a meta diária ao longo da viagem.`;
+      banner.innerHTML = `<b>Meta de economia ativa (-${money(data.savingsGoal)}):</b> o orçamento alvo foi ajustado para <b>${money(data.effectiveCeiling)}</b>, reduzindo proporcionalmente a meta diária ao longo da viagem.`;
     } else {
       banner.hidden = true;
     }
@@ -5894,13 +5876,13 @@ function renderFinance(s, t) {
       if (d.hasActual) {
         if (d.deltaVsGoal > 0.05) {
           statusClass = "logged-over";
-          pillHtml = `<span class="fin-status-pill over">⚠️ +${money(d.deltaVsGoal)} acima</span>`;
+          pillHtml = `<span class="fin-status-pill over"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/><line x1='12' y1='9' x2='12' y2='13'/><line x1='12' y1='17' x2='12.01' y2='17'/></svg> +${money(d.deltaVsGoal)} acima</span>`;
         } else if (d.deltaVsGoal < -0.05) {
           statusClass = "logged-ok";
-          pillHtml = `<span class="fin-status-pill ok">💸 Economizou ${money(Math.abs(d.deltaVsGoal))}</span>`;
+          pillHtml = `<span class="fin-status-pill ok">Economizou ${money(Math.abs(d.deltaVsGoal))}</span>`;
         } else {
           statusClass = "logged-ok";
-          pillHtml = `<span class="fin-status-pill ok">✅ Na meta</span>`;
+          pillHtml = `<span class="fin-status-pill ok"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='20 6 9 17 4 12'/></svg> Na meta</span>`;
         }
       }
 
@@ -5936,8 +5918,8 @@ function renderFinance(s, t) {
 
         <div class="fin-day-breakdown">${itemsHtml}</div>
 
-        ${d.actualEntries.length ? `<div class="muted small">🧾 Real detalhado: ${d.actualEntries.map(e => `${esc(e.desc || e.cat || "Gasto")} (${money(e.amount)})`).join(" · ")}</div>` : ""}
-        ${d.actualNote ? `<div class="muted small">📝 ${esc(d.actualNote)}</div>` : ""}
+        ${d.actualEntries.length ? `<div class="muted small">Real detalhado: ${d.actualEntries.map(e => `${esc(e.desc || e.cat || "Gasto")} (${money(e.amount)})`).join(" · ")}</div>` : ""}
+        ${d.actualNote ? `<div class="muted small"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg> ${esc(d.actualNote)}</div>` : ""}
 
         <div class="fin-day-metrics">
           <div class="fin-metric-box">
@@ -5958,7 +5940,7 @@ function renderFinance(s, t) {
           </div>
           <div class="fin-day-actions">
             <button type="button" class="btn ${d.hasActual ? "ghost" : "primary"} small" data-finlog="${d.iso}">
-              ${d.hasActual ? "✏️ Editar Real" : "💵 Lançar Gasto"}
+              ${d.hasActual ? "Editar Real" : "Lançar Gasto"}
             </button>
           </div>
         </div>
@@ -5990,7 +5972,7 @@ function renderFinance(s, t) {
         } else {
           state.finance.dailyRecords[dayIso] = rec;
         }
-        save(chk.checked ? "✅ Gasto previsto marcado como realizado!" : "↩️ Item desmarcado!");
+        save(chk.checked ? "Gasto previsto marcado como realizado!" : "Item desmarcado!");
       };
     });
   }
@@ -6025,7 +6007,7 @@ function renderFinModalPlanned() {
     box.innerHTML = `<div class="muted small">Não há gastos específicos previstos (ingressos, combustível, pedágios, passagens) para este dia.</div>`;
     return;
   }
-  box.innerHTML = `<div class="route-head-row"><strong>✅ Gastos Previstos neste Dia</strong><span class="muted small">Marque se realizado ou clique em ✏️ p/ alterar o valor</span></div>` +
+  box.innerHTML = `<div class="route-head-row"><strong><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='20 6 9 17 4 12'/></svg> Gastos Previstos neste Dia</strong><span class="muted small">Marque se realizado ou clique em p/ alterar o valor</span></div>` +
     modalFinPlanned.map((it, i) => `
       <div class="fin-planned-row${it.checked ? " is-checked" : ""}" data-fpi="${i}">
         <label class="fin-planned-chk-lbl">
@@ -6039,7 +6021,7 @@ function renderFinModalPlanned() {
           ${it.isEditing
             ? `<input type="number" step="0.01" min="0" class="fin-planned-edit-input" data-fp="amt" value="${Number(it.actualAmount).toFixed(2)}" aria-label="Valor real">`
             : `<span class="fin-planned-val">${money(it.actualAmount)}</span>`}
-          <button type="button" class="icon-btn" data-fp="edit" title="Editar valor real deste item">✏️</button>
+          <button type="button" class="icon-btn" data-fp="edit" title="Editar valor real deste item"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
         </div>
       </div>`).join("");
 
@@ -6123,7 +6105,7 @@ function openFinanceDayModal(iso) {
   if (!dayObj) return;
 
   activeFinanceDate = iso;
-  $("#finModalTitle").textContent = `💰 ${WD[dayObj.date.getDay()]}, ${fmtBR(iso)}`;
+  $("#finModalTitle").textContent = `${WD[dayObj.date.getDay()]}, ${fmtBR(iso)}`;
   const targetVal = dayObj.hasActual ? dayObj.goalTarget : dayObj.adjustedTarget;
   $("#finModalSummary").innerHTML = `
     <div><b>Previsto original do dia:</b> ${money(dayObj.plannedBase)}</div>
@@ -6219,9 +6201,9 @@ function renderTable(s, t) {
       <td class="num">${v ? num(c.tanks, 2) : ""}</td>
       ${ed(a, "notes", "text", "wide")}
       <td>
-        ${v ? `<button class="icon-btn" data-gmaps="${a.id}" title="Calcular via Google Maps">🗺️</button>` : ""}
-        <button class="icon-btn" data-edit="${a.id}" title="Editar">✏️</button>
-        <button class="icon-btn" data-del="${a.id}" title="Excluir">🗑️</button>
+        ${v ? `<button class="icon-btn" data-gmaps="${a.id}" title="Calcular via Google Maps"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/><line x1='9' y1='3' x2='9' y2='18'/><line x1='15' y1='6' x2='15' y2='21'/></svg></button>` : ""}
+        <button class="icon-btn" data-edit="${a.id}" title="Editar"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
+        <button class="icon-btn" data-del="${a.id}" title="Excluir"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
       </td>
     </tr>`;
   });
@@ -6262,7 +6244,7 @@ function renderTable(s, t) {
       const a = ctx.activity;
       if (ctx.trip?.role === "viewer") {
         renderTable(sorted(), totals());
-        return toast("👁️ Viagem compartilhada somente para visualização.");
+        return toast("Viagem compartilhada somente para visualização.");
       }
       const f = el.dataset.f;
       let val = el.value;
@@ -6280,7 +6262,7 @@ function renderTable(s, t) {
         a.stops = auto.stops;
         a.stopTime = auto.stopTime;
       }
-      saveTripRecord(ctx.trip, "✔️ Atualizado");
+      saveTripRecord(ctx.trip, "Atualizado");
     };
   });
 
@@ -6316,9 +6298,9 @@ function renderTable(s, t) {
         `}
       </div>
       <div class="inline-actions">
-        <button type="button" class="btn ghost small" data-edit="${a.id}">✏️ Editar</button>
-        ${v ? `<button type="button" class="btn ghost small" data-gmaps="${a.id}">🗺️ Google Maps</button>` : ""}
-        <button type="button" class="btn danger-ghost small" data-del="${a.id}">🗑️</button>
+        <button type="button" class="btn ghost small" data-edit="${a.id}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg> Editar</button>
+        ${v ? `<button type="button" class="btn ghost small" data-gmaps="${a.id}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/><line x1='9' y1='3' x2='9' y2='18'/><line x1='15' y1='6' x2='15' y2='21'/></svg> Google Maps</button>` : ""}
+        <button type="button" class="btn danger-ghost small" data-del="${a.id}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
       </div>
     </div>`;
   }).join("") || `<p class="muted">Nenhuma atividade encontrada.</p>`;
@@ -6470,7 +6452,7 @@ function renderStartupSettingsPanel(hostEl, mode) {
   }
 
   const menuOptsHtml = [
-    `<option value="" ${!selectedMenu ? "selected" : ""}>⚡ Automático — 1º menu da ordem (${esc(firstMenu.label)})</option>`,
+    `<option value="" ${!selectedMenu ? "selected" : ""}>Automático — 1º menu da ordem (${esc(firstMenu.label)})</option>`,
     ...menus.map(m => `<option value="${esc(m.id)}" ${selectedMenu === m.id ? "selected" : ""}>${esc(m.label)}</option>`)
   ].join("");
 
@@ -6487,14 +6469,14 @@ function renderStartupSettingsPanel(hostEl, mode) {
   hostEl.innerHTML = `
     <div class="startup-grid">
       <div class="startup-block">
-        <div class="startup-block-title">🏠 Entrada da Conta</div>
+        <div class="startup-block-title">Entrada da Conta</div>
         <div class="startup-fields">
           <label class="startup-field">
             <span>Modo Inicial Padrão</span>
             <select data-st-default-mode>
               <option value="last" ${st.defaultMode === "last" ? "selected" : ""}>Lembrar último modo usado</option>
-              <option value="professional" ${st.defaultMode === "professional" ? "selected" : ""}>💼 Modo Profissional</option>
-              <option value="personal" ${st.defaultMode === "personal" ? "selected" : ""}>✈️ Modo Pessoal</option>
+              <option value="professional" ${st.defaultMode === "professional" ? "selected" : ""}>Modo Profissional</option>
+              <option value="personal" ${st.defaultMode === "personal" ? "selected" : ""}>Modo Pessoal</option>
             </select>
           </label>
           <label class="startup-field">
@@ -6503,23 +6485,23 @@ function renderStartupSettingsPanel(hostEl, mode) {
           </label>
         </div>
         <div class="startup-subpanel" data-st-timeline-sub ${isTimelineSelected ? "" : "hidden"}>
-          <div class="startup-sub-title">📅 Sub-opções Padrão da Timeline</div>
+          <div class="startup-sub-title"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> Sub-opções Padrão da Timeline</div>
           <div class="startup-fields">
             <label class="startup-field">
               <span>Visualização Padrão</span>
               <select data-st-tl-mode>
-                <option value="gantt" ${(isPro ? st.proTimelineMode : st.personalTimelineMode) === "gantt" ? "selected" : ""}>📊 Gantt</option>
-                <option value="timeline" ${(isPro ? st.proTimelineMode : st.personalTimelineMode) === "timeline" ? "selected" : ""}>🗓️ Linha do Tempo</option>
-                <option value="annual" ${(isPro ? st.proTimelineMode : st.personalTimelineMode) === "annual" ? "selected" : ""}>📅 Calendário Anual</option>
+                <option value="gantt" ${(isPro ? st.proTimelineMode : st.personalTimelineMode) === "gantt" ? "selected" : ""}>Gantt</option>
+                <option value="timeline" ${(isPro ? st.proTimelineMode : st.personalTimelineMode) === "timeline" ? "selected" : ""}>Linha do Tempo</option>
+                <option value="annual" ${(isPro ? st.proTimelineMode : st.personalTimelineMode) === "annual" ? "selected" : ""}>Calendário Anual</option>
               </select>
             </label>
             ${isPro ? `
             <label class="startup-field">
               <span>Agrupamento Padrão</span>
               <select data-st-tl-group>
-                <option value="none" ${st.proTimelineGroup === "none" ? "selected" : ""}>⏱️ Cronológica</option>
-                <option value="column" ${st.proTimelineGroup === "column" ? "selected" : ""}>📋 Por Lista</option>
-                <option value="type" ${st.proTimelineGroup === "type" ? "selected" : ""}>🏷️ Por Tipo de Cartão</option>
+                <option value="none" ${st.proTimelineGroup === "none" ? "selected" : ""}>Cronológica</option>
+                <option value="column" ${st.proTimelineGroup === "column" ? "selected" : ""}>Por Lista</option>
+                <option value="type" ${st.proTimelineGroup === "type" ? "selected" : ""}>Por Tipo de Cartão</option>
               </select>
             </label>` : ""}
           </div>
@@ -6531,7 +6513,7 @@ function renderStartupSettingsPanel(hostEl, mode) {
       </div>
 
       <div class="startup-block">
-        <div class="startup-block-title">🔗 Comportamento dos Filtros entre Menus</div>
+        <div class="startup-block-title"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/><path d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/></svg> Comportamento dos Filtros entre Menus</div>
         <label class="startup-toggle-row">
           <input type="checkbox" data-st-filter-sync ${syncEnabled ? "checked" : ""}>
           <div>
@@ -6543,9 +6525,9 @@ function renderStartupSettingsPanel(hostEl, mode) {
 
       <div class="startup-block">
         <div class="startup-block-head">
-          <div class="startup-block-title">🎛️ Filtros Padrão na Abertura ${activeDefCount ? `<span class="badge-pill">${activeDefCount} ativo${activeDefCount > 1 ? "s" : ""}</span>` : ""}</div>
+          <div class="startup-block-title">Filtros Padrão na Abertura ${activeDefCount ? `<span class="badge-pill">${activeDefCount} ativo${activeDefCount > 1 ? "s" : ""}</span>` : ""}</div>
           <div class="startup-block-actions">
-            <button type="button" class="btn ghost small" data-st-capture-filters title="Copiar os filtros atualmente ativos no app como padrão">📥 Usar filtros atuais</button>
+            <button type="button" class="btn ghost small" data-st-capture-filters title="Copiar os filtros atualmente ativos no app como padrão"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='7 10 12 15 17 10'/><line x1='12' y1='15' x2='12' y2='3'/></svg> Usar filtros atuais</button>
             <button type="button" class="btn ghost small" data-st-clear-filters ${activeDefCount ? "" : "hidden"}>✕ Limpar filtros padrão</button>
           </div>
         </div>
@@ -6558,8 +6540,8 @@ function renderStartupSettingsPanel(hostEl, mode) {
             <span>Status</span>
             <select data-st-df="done">
               <option value="" ${!defF.done ? "selected" : ""}>Todos</option>
-              <option value="pending" ${defF.done === "pending" ? "selected" : ""}>⏳ Pendentes</option>
-              <option value="done" ${defF.done === "done" ? "selected" : ""}>✅ Concluídos</option>
+              <option value="pending" ${defF.done === "pending" ? "selected" : ""}>Pendentes</option>
+              <option value="done" ${defF.done === "done" ? "selected" : ""}>Concluídos</option>
             </select>
           </label>
           <label class="startup-field">
@@ -6572,9 +6554,9 @@ function renderStartupSettingsPanel(hostEl, mode) {
             <span>Prioridade</span>
             <select data-st-df="prio">
               <option value="" ${!defF.prio ? "selected" : ""}>Todas</option>
-              <option value="Alta" ${defF.prio === "Alta" ? "selected" : ""}>🔴 Alta</option>
-              <option value="Média" ${defF.prio === "Média" ? "selected" : ""}>🟡 Média</option>
-              <option value="Baixa" ${defF.prio === "Baixa" ? "selected" : ""}>🟢 Baixa</option>
+              <option value="Alta" ${defF.prio === "Alta" ? "selected" : ""}>Alta</option>
+              <option value="Média" ${defF.prio === "Média" ? "selected" : ""}>Média</option>
+              <option value="Baixa" ${defF.prio === "Baixa" ? "selected" : ""}>Baixa</option>
             </select>
           </label>
           <label class="startup-field">
@@ -6596,14 +6578,14 @@ function renderStartupSettingsPanel(hostEl, mode) {
 
   hostEl.querySelector("[data-st-default-mode]").onchange = ev => {
     appearancePrefs.startup.defaultMode = ev.target.value;
-    persistAppearance("✅ Modo inicial padrão salvo!");
+    persistAppearance("Modo inicial padrão salvo!");
   };
 
   hostEl.querySelector("[data-st-view]").onchange = ev => {
     const val = ev.target.value || "";
     if (isPro) appearancePrefs.startup.proView = val;
     else appearancePrefs.startup.personalView = val;
-    persistAppearance("✅ Menu inicial padrão salvo!");
+    persistAppearance("Menu inicial padrão salvo!");
     renderStartupSettingsPanel(hostEl, mode);
   };
 
@@ -6612,7 +6594,7 @@ function renderStartupSettingsPanel(hostEl, mode) {
     tlModeSel.onchange = ev => {
       if (isPro) appearancePrefs.startup.proTimelineMode = ev.target.value;
       else appearancePrefs.startup.personalTimelineMode = ev.target.value;
-      persistAppearance("✅ Visualização padrão da Timeline salva!");
+      persistAppearance("Visualização padrão da Timeline salva!");
     };
   }
 
@@ -6620,7 +6602,7 @@ function renderStartupSettingsPanel(hostEl, mode) {
   if (tlGroupSel) {
     tlGroupSel.onchange = ev => {
       appearancePrefs.startup.proTimelineGroup = ev.target.value;
-      persistAppearance("✅ Agrupamento padrão da Timeline salvo!");
+      persistAppearance("Agrupamento padrão da Timeline salvo!");
     };
   }
 
@@ -6629,7 +6611,7 @@ function renderStartupSettingsPanel(hostEl, mode) {
     tlUniChk.onchange = ev => {
       if (isPro) appearancePrefs.startup.proTimelineUnified = ev.target.checked;
       else appearancePrefs.startup.personalTimelineUnified = ev.target.checked;
-      persistAppearance("✅ Preferência de Agenda Completa salva!");
+      persistAppearance("Preferência de Agenda Completa salva!");
     };
   }
 
@@ -6638,7 +6620,7 @@ function renderStartupSettingsPanel(hostEl, mode) {
     syncChk.onchange = ev => {
       if (!appearancePrefs.filterSync) appearancePrefs.filterSync = { professional: true, personal: true };
       appearancePrefs.filterSync[mode] = ev.target.checked;
-      persistAppearance(ev.target.checked ? "🔗 Filtros sincronizados entre todos os menus!" : "🔀 Filtros independentes por menu ativados!");
+      persistAppearance(ev.target.checked ? "Filtros sincronizados entre todos os menus!" : "Filtros independentes por menu ativados!");
     };
   }
 
@@ -6647,7 +6629,7 @@ function renderStartupSettingsPanel(hostEl, mode) {
     el.onchange = () => {
       if (!appearancePrefs.startup.defaultFilters) appearancePrefs.startup.defaultFilters = { professional: {}, personal: {} };
       appearancePrefs.startup.defaultFilters[mode][key] = String(el.value || "").trim();
-      persistAppearance("✅ Filtros padrão na abertura atualizados!");
+      persistAppearance("Filtros padrão na abertura atualizados!");
       renderStartupSettingsPanel(hostEl, mode);
     };
   });
@@ -6664,7 +6646,7 @@ function renderStartupSettingsPanel(hostEl, mode) {
         snap = { type: s.type || "", prio: s.chkPrio || "", assignee: s.person || "", done: s.doneStatus || "", dateFrom: s.dateFrom || "", dateTo: s.dateTo || "", search: s.search || "", tag: s.tag || "" };
       }
       appearancePrefs.startup.defaultFilters[mode] = snap;
-      persistAppearance("📥 Filtros ativos salvos como padrão de abertura!");
+      persistAppearance("Filtros ativos salvos como padrão de abertura!");
       renderStartupSettingsPanel(hostEl, mode);
     };
   }
@@ -6673,7 +6655,7 @@ function renderStartupSettingsPanel(hostEl, mode) {
   if (clrBtn) {
     clrBtn.onclick = () => {
       appearancePrefs.startup.defaultFilters[mode] = { type: "", prio: "", assignee: "", done: "", dateFrom: "", dateTo: "", search: "", tag: "" };
-      persistAppearance("🧹 Filtros padrão na abertura limpos!");
+      persistAppearance("Filtros padrão na abertura limpos!");
       renderStartupSettingsPanel(hostEl, mode);
     };
   }
@@ -6689,7 +6671,7 @@ function renderParams() {
   if (pmNote) {
     if (isMultiTripMode()) {
       pmNote.hidden = false;
-      pmNote.innerHTML = `🔎 <b>Modo multi-viagens ativo:</b> exibindo os parâmetros da viagem principal (<b>${esc(activeTrip?.name || state.title)}</b>). Selecione 1 viagem específica no topo para editar o veículo/orçamento de outra viagem.`;
+      pmNote.innerHTML = `<b>Modo multi-viagens ativo:</b> exibindo os parâmetros da viagem principal (<b>${esc(activeTrip?.name || state.title)}</b>). Selecione 1 viagem específica no topo para editar o veículo/orçamento de outra viagem.`;
     } else {
       pmNote.hidden = true;
       pmNote.innerHTML = "";
@@ -6738,7 +6720,7 @@ function renderParams() {
   }).join("");
 
   $("#vehicleParamsList").querySelectorAll("[data-vg]").forEach(i => {
-    i.onchange = () => { state.vehicle[i.dataset.vg] = parseFloat(i.value) || 0; save("⚙️ Parâmetro atualizado"); };
+    i.onchange = () => { state.vehicle[i.dataset.vg] = parseFloat(i.value) || 0; save("Parâmetro atualizado"); };
   });
   $("#costParamsList").querySelectorAll("[data-grp]").forEach(i => {
     i.onchange = () => {
@@ -6746,13 +6728,13 @@ function renderParams() {
       if (i.tagName === "SELECT") state[i.dataset.grp][i.dataset.k] = i.value;
       else if (def?.allowEmpty && i.value === "") state[i.dataset.grp][i.dataset.k] = null;
       else state[i.dataset.grp][i.dataset.k] = parseFloat(i.value) || 0;
-      save("⚙️ Orçamento atualizado");
+      save("Orçamento atualizado");
     };
   });
   $("#automationParamsList").querySelectorAll("[data-pk]").forEach(i => {
     i.onchange = () => {
       state.params[i.dataset.pk] = i.type === "checkbox" ? i.checked : (i.type === "time" ? (i.value || "09:00") : (parseFloat(i.value) || 0));
-      save("⚙️ Regra atualizada");
+      save("Regra atualizada");
     };
   });
 
@@ -6829,7 +6811,7 @@ function renderPersonalDriveParams() {
       ? `Conta: ${cfg.connectedEmail}${cfg.folderName ? ` · Pasta: ${cfg.folderName}` : ""}`
       : "";
   }
-  if (btnConn) btnConn.textContent = (liveConnected || cfg.connectedEmail) ? "🔄 Reconectar Google Drive" : "🔗 Conectar Google Drive";
+  if (btnConn) btnConn.textContent = (liveConnected || cfg.connectedEmail) ? "Reconectar Google Drive" : "Conectar Google Drive";
   if (btnDisc) btnDisc.hidden = !(liveConnected || cfg.connectedEmail);
   if (folderInp && document.activeElement !== folderInp) {
     folderInp.value = cfg.folderUrl || cfg.folderId || "";
@@ -6864,8 +6846,8 @@ function renderParamTickets() {
       </div>
       <div class="inline-actions">
         <b>${money(a.extraCost || 0)}</b>
-        <button type="button" class="icon-btn" data-ptedit="${a.id}" title="Editar">✏️</button>
-        <button type="button" class="icon-btn" data-ptdel="${a.id}" title="Excluir">🗑️</button>
+        <button type="button" class="icon-btn" data-ptedit="${a.id}" title="Editar"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
+        <button type="button" class="icon-btn" data-ptdel="${a.id}" title="Excluir"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
       </div>
     </div>`;
   }).join("");
@@ -6889,7 +6871,7 @@ function applyVehicleSpecToState(spec, sourceLabel) {
   }
   const tag = $("#vehicleSourceTag");
   if (tag && sourceLabel) tag.textContent = sourceLabel;
-  save(`🚗 ${state.vehicle.name}: especificações preenchidas (${sourceLabel || "auto"})`);
+  save(`${state.vehicle.name}: especificações preenchidas (${sourceLabel || "auto"})`);
 }
 
 function renderScenarios() {
@@ -6903,7 +6885,7 @@ function renderScenarios() {
     h += `<div class="scen">
       <div class="scen-top">
         <input class="scen-name" data-s="${sc.id}" data-k="name" value="${esc(sc.name)}" aria-label="Nome do cenário">
-        <button type="button" class="icon-btn" data-sdel="${sc.id}" title="Excluir cenário">🗑️</button>
+        <button type="button" class="icon-btn" data-sdel="${sc.id}" title="Excluir cenário"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
       </div>
       <div class="scen-metrics">
         <label class="scen-metric"><span>km/L</span><input data-s="${sc.id}" data-k="kmL" type="number" step="any" value="${sc.kmL ?? ""}" placeholder="${state.vehicle.hevKmL}"></label>
@@ -6919,7 +6901,7 @@ function renderScenarios() {
     i.onchange = () => {
       const sc = state.scenarios.find(x => x.id === i.dataset.s);
       sc[i.dataset.k] = i.dataset.k === "kmL" ? (i.value ? parseFloat(i.value) : null) : i.value;
-      save("📈 Cenário atualizado");
+      save("Cenário atualizado");
     };
   });
   box.querySelectorAll("[data-sdel]").forEach(b => {
@@ -6935,7 +6917,7 @@ function reorderChecklistItems(fromId, toId) {
   if (fromIdx < 0 || toIdx < 0) return;
   const [moved] = state.checklist.splice(fromIdx, 1);
   state.checklist.splice(toIdx, 0, moved);
-  save("↕️ Ordem de prioridade atualizada");
+  save("Ordem de prioridade atualizada");
 }
 
 function moveChecklistStep(id, delta) {
@@ -6944,7 +6926,7 @@ function moveChecklistStep(id, delta) {
   if (idx < 0 || next < 0 || next >= state.checklist.length) return;
   const [moved] = state.checklist.splice(idx, 1);
   state.checklist.splice(next, 0, moved);
-  save("↕️ Ordem atualizada");
+  save("Ordem atualizada");
 }
 
 let personalPendingPromoteSubtask = null;
@@ -7000,7 +6982,7 @@ function startPromotePersonalSubtask({ kind = "card-subtask", cardId, cardName, 
   }
   const banner = $("#actPromoteBanner");
   if (banner) {
-    banner.innerHTML = `<span>↗️ Convertendo item do checklist de <b>${esc(srcCardName)}</b> em novo cartão — o item será removido da origem ao salvar.</span>`;
+    banner.innerHTML = `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='7' y1='17' x2='17' y2='7'/><polyline points='7 7 17 7 17 17'/></svg> Convertendo item do checklist de <b>${esc(srcCardName)}</b> em novo cartão — o item será removido da origem ao salvar.</span>`;
     banner.hidden = false;
   }
   personalModalInitialSnap = getPersonalModalSnapshot();
@@ -7087,7 +7069,7 @@ function renderChecklist() {
       const it = (state.checklist || []).find(x => x.id === id);
       if (!confirm(`Excluir o item "${it?.item || "selecionado"}" do checklist?`)) return;
       state.checklist = (state.checklist || []).filter(x => x.id !== id);
-      save("🗑️ Item removido");
+      save("Item removido");
     },
     onSave: msg => save(msg)
   });
@@ -7179,13 +7161,13 @@ function initAutocompleteControllers() {
 }
 
 function getTicketBoxTitle(type) {
-  if (type === "Viagem") return "💵 Gastos extras na viagem (opcional — ex: estacionamento, lanche, balsa)";
-  if (type === "Voo") return "✈️ Passagens aéreas & Tarifas (Adulto / Criança / Bagagem)";
-  if (type === "Trem") return "🚂 Passagens de Trem (Inteira / Meia / Classe)";
-  if (type === "Ônibus") return "🚌 Passagens de Ônibus (Inteira / Meia / Leito)";
-  if (type === "Navio") return "🚢 Passagens de Navio / Cruzeiro / Cabine";
-  if (type === "Hospedagem") return "🏨 Diárias, Quartos & Taxas";
-  return "🎟️ Quantidade & Valores (ex: Inteira, Meia, VIP...)";
+  if (type === "Viagem") return "Gastos extras na viagem (opcional — ex: estacionamento, lanche, balsa)";
+  if (type === "Voo") return "Passagens aéreas & Tarifas (Adulto / Criança / Bagagem)";
+  if (type === "Trem") return "Passagens de Trem (Inteira / Meia / Classe)";
+  if (type === "Ônibus") return "Passagens de Ônibus (Inteira / Meia / Leito)";
+  if (type === "Navio") return "Passagens de Navio / Cruzeiro / Cabine";
+  if (type === "Hospedagem") return "Diárias, Quartos & Taxas";
+  return "Quantidade & Valores (ex: Inteira, Meia, VIP...)";
 }
 
 function calcTicketsTotal(rows) {
@@ -7205,7 +7187,7 @@ function renderTicketRows() {
       <input type="number" min="1" step="1" data-tk="qty" placeholder="Qtd" title="Quantidade" value="${t.qty ?? 1}">
       <input type="number" min="0" step="any" data-tk="unitPrice" placeholder="Valor unit. R$" title="Valor por unidade" value="${t.unitPrice === "" || t.unitPrice == null ? "" : t.unitPrice}">
       <span class="ticket-sub">= ${money(sub)}</span>
-      <button type="button" class="icon-btn" data-tdel="${idx}" title="Remover faixa" ${modalTickets.length === 1 && !t.unitPrice ? "style='opacity:0.35'" : ""}>🗑️</button>
+      <button type="button" class="icon-btn" data-tdel="${idx}" title="Remover faixa" ${modalTickets.length === 1 && !t.unitPrice ? "style='opacity:0.35'" : ""}><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
     </div>`;
   }).join("");
 
@@ -7251,10 +7233,10 @@ function renderModalAttachments() {
     const href = att.url ? att.url : window.FeriasApi.attachmentHref(att);
     const sizeTxt = att.size ? ` (${Math.max(1, Math.round(att.size / 1024))} KB)` : " (Link)";
     return `<div class="attach-item">
-      <a href="${esc(href)}" target="_blank" rel="noopener">📄 ${esc(att.fileName || att.name || "Documento")}${sizeTxt}</a>
+      <a href="${esc(href)}" target="_blank" rel="noopener"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg> ${esc(att.fileName || att.name || "Documento")}${sizeTxt}</a>
       <div class="inline-actions" style="gap:4px">
-        <button type="button" class="icon-btn" data-attren="${idx}" title="Renomear anexo" aria-label="Renomear anexo">✏️</button>
-        <button type="button" class="icon-btn" data-attdel="${idx}" title="Remover anexo" aria-label="Remover anexo">🗑️</button>
+        <button type="button" class="icon-btn" data-attren="${idx}" title="Renomear anexo" aria-label="Renomear anexo"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
+        <button type="button" class="icon-btn" data-attdel="${idx}" title="Remover anexo" aria-label="Remover anexo"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
       </div>
     </div>`;
   }).join("");
@@ -7276,7 +7258,7 @@ function renderModalAttachments() {
           }
           att.fileName = fullName;
           renderModalAttachments();
-          toast(`✏️ Anexo renomeado para "${fullName}"`);
+          toast(`Anexo renomeado para "${fullName}"`);
         }
       });
     };
@@ -7356,7 +7338,7 @@ function renderCardSplitProgressive(costCents) {
       const newP = { id: "sw_" + Math.random().toString(36).slice(2, 9), name: name.trim(), pixKey: "", pixName: "", pixCity: "" };
       sw.participants.push(newP);
       modalCardSplitConfig.payerId = newP.id;
-      toast(`👤 "${newP.name}" adicionado ao grupo!`);
+      toast(`"${newP.name}" adicionado ao grupo!`);
       renderCardSplitProgressive(getPersonalActivityCostCents(readForm()));
     };
   }
@@ -7381,7 +7363,7 @@ function renderCardSplitProgressive(costCents) {
   if (!panel || panel.hidden) return;
 
   if (!parts.length) {
-    rowsHost.innerHTML = `<div class="muted small" style="padding:6px">Clique em <b>➕</b> acima para adicionar participantes ao grupo.</div>`;
+    rowsHost.innerHTML = `<div class="muted small" style="padding:6px">Clique em <b></b> acima para adicionar participantes ao grupo.</div>`;
     if (valEl) { valEl.className = "sw-val-status is-warn"; valEl.textContent = "Adicione ao menos 1 participante para dividir esta despesa."; }
     return;
   }
@@ -7404,7 +7386,7 @@ function renderCardSplitProgressive(costCents) {
 
   const updateCardVal = () => {
     let ok = true;
-    let msg = "✅ Divisão sincronizada automaticamente com Dividir Despesas.";
+    let msg = "Divisão sincronizada automaticamente com Dividir Despesas.";
     if (!modalCardSplitConfig.payerId) {
       ok = false;
       msg = "Selecione quem pagou acima para ativar a divisão.";
@@ -7422,7 +7404,7 @@ function renderCardSplitProgressive(costCents) {
     }
     if (valEl) {
       valEl.className = `sw-val-status ${ok ? "is-ok" : "is-warn"}`;
-      valEl.textContent = (ok ? "" : "⚠️ ") + msg;
+      valEl.textContent = (ok ? "" : "") + msg;
     }
   };
 
@@ -7513,12 +7495,12 @@ function updateModalPreview() {
   if (a.type === "Trem" || a.type === "Ônibus") {
     const ext = $("#transitMapsStatus");
     if (ext && !window.FeriasMaps.hasKey() && !ext.textContent) {
-      ext.innerHTML = `<span>ℹ️ Sem Maps Key: informe manualmente ou abra no Google Maps</span>
-        <a href="${window.FeriasMaps.buildLegUrl(a.from, a.to, "transit")}" target="_blank" rel="noopener" style="color:var(--accent2)">Ver horários no Maps ↗</a>`;
+      ext.innerHTML = `<span>Sem Maps Key: informe manualmente ou abra no Google Maps</span>
+        <a href="${window.FeriasMaps.buildLegUrl(a.from, a.to, "transit")}" target="_blank" rel="noopener" style="color:var(--accent2)">Ver horários no Maps </a>`;
     }
   } else if (a.type === "Navio") {
     const ext = $("#transitMapsStatus");
-    if (ext) ext.innerHTML = `<span class="muted small">⚓ Informe portos, duração da travessia/cruzeiro, navio e cabine.</span>`;
+    if (ext) ext.innerHTML = `<span class="muted small">Informe portos, duração da travessia/cruzeiro, navio e cabine.</span>`;
   }
 
   if (a.type !== "Viagem") {
@@ -7542,8 +7524,8 @@ function updateModalMapsUI() {
   const durMin = state.params.stopDurationMin ?? 60;
   $("#autoStopTag").textContent = `1 / ${interval}h · ${hmHuman(durMin)}`;
   if (!hasKey && !$("#modalMapsStatus").textContent) {
-    $("#modalMapsStatus").innerHTML = `<span>ℹ️ Sem chave Google Maps configurada (cole abaixo para cálculo automático)</span>
-      <a href="${window.FeriasMaps.buildLegUrl($("#f-from").value, $("#f-to").value)}" target="_blank" rel="noopener" style="color:var(--accent2)">Abrir no Maps ↗</a>`;
+    $("#modalMapsStatus").innerHTML = `<span>Sem chave Google Maps configurada (cole abaixo para cálculo automático)</span>
+      <a href="${window.FeriasMaps.buildLegUrl($("#f-from").value, $("#f-to").value)}" target="_blank" rel="noopener" style="color:var(--accent2)">Abrir no Maps </a>`;
   }
 }
 
@@ -7575,7 +7557,7 @@ async function computeModalRoute(force = false) {
 
   const statusEl = $("#modalMapsStatus");
   const btn = $("#btnCalcMaps");
-  statusEl.innerHTML = `<span>⏳ Calculando distância, tempo e pedágios no Google Maps...</span>`;
+  statusEl.innerHTML = `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> Calculando distância, tempo e pedágios no Google Maps...</span>`;
   btn.disabled = true;
 
   try {
@@ -7598,24 +7580,24 @@ async function computeModalRoute(force = false) {
       $("#f-toll").value = res.toll.tollCost;
       $("#tollSourceTag").textContent = res.toll.hasTolls ? "✓ Auto Google Maps" : "✓ Sem pedágio";
     } else {
-      $("#tollSourceTag").textContent = "⚠️ Tarifa não informada";
+      $("#tollSourceTag").textContent = "Tarifa não informada";
     }
     if (!$("#f-charges").value) $("#f-charges").value = state.params.defaultCharges ?? 1;
     if (!$("#f-name").value.trim()) $("#f-name").value = `Viagem ${to.split(",")[0].trim()}`;
 
     statusEl.innerHTML = `
-      <span>✅ <b>Google Maps:</b> ${res.description ? `via ${esc(res.description)} · ` : ""}${num(res.km)} km · ${hmHuman(res.driveMinutes)}${res.toll.tollKnown ? ` · Pedágio ${money(res.toll.tollCost)}` : " · Rota c/ pedágio"}</span>
-      <a href="${window.FeriasMaps.buildLegUrl(from, to)}" target="_blank" rel="noopener" style="color:var(--accent2)">Ver no Maps ↗</a>
+      <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='20 6 9 17 4 12'/></svg> <b>Google Maps:</b> ${res.description ? `via ${esc(res.description)} · ` : ""}${num(res.km)} km · ${hmHuman(res.driveMinutes)}${res.toll.tollKnown ? ` · Pedágio ${money(res.toll.tollCost)}` : " · Rota c/ pedágio"}</span>
+      <a href="${window.FeriasMaps.buildLegUrl(from, to)}" target="_blank" rel="noopener" style="color:var(--accent2)">Ver no Maps </a>
     `;
 
     const mapWrap = $("#modalMapWrap");
     mapWrap.hidden = false;
     await window.FeriasMaps.renderRouteOnMap(mapWrap, res.route, isDarkTheme());
     updateModalPreview();
-    toast("🗺️ Rota, paradas e pedágio atualizados!");
+    toast("Rota, paradas e pedágio atualizados!");
   } catch (err) {
-    statusEl.innerHTML = `<span>❌ Erro Google Maps: ${esc(err.message || err)}</span>
-      <a href="${window.FeriasMaps.buildLegUrl(from, to)}" target="_blank" rel="noopener" style="color:var(--accent2)">Abrir no Maps ↗</a>`;
+    statusEl.innerHTML = `<span>Erro Google Maps: ${esc(err.message || err)}</span>
+      <a href="${window.FeriasMaps.buildLegUrl(from, to)}" target="_blank" rel="noopener" style="color:var(--accent2)">Abrir no Maps </a>`;
     if (force) toast("Erro ao calcular rota no Google Maps.");
   } finally {
     btn.disabled = false;
@@ -7636,15 +7618,15 @@ async function computeModalTransitRoute(force = false) {
   if (!from || !to) { if (force) toast("Preencha Origem e Destino."); return; }
 
   if (!window.FeriasMaps.hasKey()) {
-    statusEl.innerHTML = `<span>ℹ️ Sem Google Maps Key configurada</span>
-      <a href="${window.FeriasMaps.buildLegUrl(from, to, "transit")}" target="_blank" rel="noopener" style="color:var(--accent2)">Ver horários no Maps ↗</a>`;
+    statusEl.innerHTML = `<span>Sem Google Maps Key configurada</span>
+      <a href="${window.FeriasMaps.buildLegUrl(from, to, "transit")}" target="_blank" rel="noopener" style="color:var(--accent2)">Ver horários no Maps </a>`;
     if (force) toast("Configure sua Google Maps Key em Parâmetros.");
     return;
   }
 
   const info = getTypeInfo(t);
   const btn = $("#btnCalcTransit");
-  statusEl.innerHTML = `<span>⏳ Consultando trajeto de ${esc(info.short)} no Google Maps...</span>`;
+  statusEl.innerHTML = `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> Consultando trajeto de ${esc(info.short)} no Google Maps...</span>`;
   btn.disabled = true;
   try {
     const originArg = (acTFromCtrl && acTFromCtrl.getSelectedPlace()) || from;
@@ -7659,15 +7641,15 @@ async function computeModalTransitRoute(force = false) {
     $("#f-transitDrive").value = hm(res.driveMinutes);
     if (!$("#f-name").value.trim()) $("#f-name").value = `${info.short} ${to.split(",")[0].trim()}`;
     const note = res.travelModeUsed === "DRIVING_ESTIMATE" ? " (estimativa rodoviária)" : ` (${res.description || "Google Transit"})`;
-    statusEl.innerHTML = `<span>✅ <b>Google Maps:</b> ${num(res.km)} km · ${hmHuman(res.driveMinutes)}${esc(note)}</span>
-      <a href="${window.FeriasMaps.buildLegUrl(from, to, "transit")}" target="_blank" rel="noopener" style="color:var(--accent2)">Ver no Maps ↗</a>`;
+    statusEl.innerHTML = `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='20 6 9 17 4 12'/></svg> <b>Google Maps:</b> ${num(res.km)} km · ${hmHuman(res.driveMinutes)}${esc(note)}</span>
+      <a href="${window.FeriasMaps.buildLegUrl(from, to, "transit")}" target="_blank" rel="noopener" style="color:var(--accent2)">Ver no Maps </a>`;
     const mapWrap = $("#transitMapWrap");
     mapWrap.hidden = false;
     await window.FeriasMaps.renderRouteOnMap(mapWrap, res.route, isDarkTheme());
     updateModalPreview();
   } catch (err) {
-    statusEl.innerHTML = `<span>❌ ${esc(err.message || err)}</span>
-      <a href="${window.FeriasMaps.buildLegUrl(from, to, "transit")}" target="_blank" rel="noopener" style="color:var(--accent2)">Abrir no Maps ↗</a>`;
+    statusEl.innerHTML = `<span>${esc(err.message || err)}</span>
+      <a href="${window.FeriasMaps.buildLegUrl(from, to, "transit")}" target="_blank" rel="noopener" style="color:var(--accent2)">Abrir no Maps </a>`;
   } finally {
     btn.disabled = false;
   }
@@ -7747,12 +7729,12 @@ async function openPersonalModalWithFiles(files) {
       if (att?.id) personalModalTempAttIds.push(att.id);
       modalAttachments.push(att);
     } catch (err) {
-      toast("❌ " + (err.message || err));
+      toast("" + (err.message || err));
     }
   }
   renderModalAttachments();
   updateModalPreview();
-  toast(`📎 ${files.length} ${files.length === 1 ? "arquivo anexado" : "arquivos anexados"} ao cartão pessoal!`);
+  toast(`${files.length} ${files.length === 1 ? "arquivo anexado" : "arquivos anexados"} ao cartão pessoal!`);
 }
 
 function getPersonalAllActivities({ includeArchived = false, onlyArchived = false } = {}) {
@@ -7796,12 +7778,12 @@ async function unarchivePersonalCard(id) {
   const ctx = findActivityContext(id);
   if (!ctx?.activity) return false;
   if (ctx.trip?.role === "viewer") {
-    toast("👁️ Somente visualização.");
+    toast("Somente visualização.");
     return false;
   }
   ctx.activity.archived = false;
   ctx.activity.archivedAt = "";
-  await saveTripRecord(ctx.trip, `📤 Cartão "${ctx.activity.name || "Sem título"}" desarquivado!`);
+  await saveTripRecord(ctx.trip, `Cartão "${ctx.activity.name || "Sem título"}" desarquivado!`);
   return true;
 }
 
@@ -7809,11 +7791,11 @@ async function deletePersonalCardPermanent(id) {
   const ctx = findActivityContext(id);
   if (!ctx?.activity) return false;
   if (ctx.trip?.role === "viewer") {
-    toast("👁️ Somente visualização.");
+    toast("Somente visualização.");
     return false;
   }
   ctx.data.activities = (ctx.data.activities || []).filter(x => x.id !== id);
-  await saveTripRecord(ctx.trip, "🗑️ Cartão arquivado excluído definitivamente.");
+  await saveTripRecord(ctx.trip, "Cartão arquivado excluído definitivamente.");
   return true;
 }
 
@@ -7910,7 +7892,7 @@ window.openModal = function (idOrOpts) {
   const archBtn = $("#btnActArchive");
   if (archBtn) {
     archBtn.hidden = !id;
-    if (id) archBtn.textContent = a.archived ? "📤 Desarquivar Cartão" : "📦 Arquivar Cartão";
+    if (id) archBtn.textContent = a.archived ? "Desarquivar Cartão" : "Arquivar Cartão";
   }
   $("#f-includeRouteCost").checked = a.includeRouteCost !== false;
   $("#f-flightFrom").value = a.type === "Voo" ? (a.from || "") : "";
@@ -7966,18 +7948,18 @@ window.openModal = function (idOrOpts) {
 };
 
 const PERSONAL_QUICK_CHIP_META = [
-  { id: "Voo", emoji: "✈️", short: "Avião" },
-  { id: "Viagem", emoji: "🚗", short: "Carro" },
-  { id: "Hospedagem", emoji: "🏨", short: "Hospedagem" },
-  { id: "Passeio", emoji: "🎢", short: "Passeio" },
+  { id: "Voo", emoji: "", short: "Avião" },
+  { id: "Viagem", emoji: "", short: "Carro" },
+  { id: "Hospedagem", emoji: "", short: "Hospedagem" },
+  { id: "Passeio", emoji: "", short: "Passeio" },
   { id: "Evento", emoji: "★", short: "Evento" },
-  { id: "Restaurante", emoji: "🍽️", short: "Restaurante" },
-  { id: "Ingresso", emoji: "🎟️", short: "Ingresso" },
-  { id: "Trem", emoji: "🚂", short: "Trem" },
-  { id: "Ônibus", emoji: "🚌", short: "Ônibus" },
-  { id: "Navio", emoji: "🚢", short: "Navio" },
+  { id: "Restaurante", emoji: "", short: "Restaurante" },
+  { id: "Ingresso", emoji: "", short: "Ingresso" },
+  { id: "Trem", emoji: "", short: "Trem" },
+  { id: "Ônibus", emoji: "", short: "Ônibus" },
+  { id: "Navio", emoji: "", short: "Navio" },
   { id: "Período", emoji: "■", short: "Período" },
-  { id: "Outro", emoji: "📌", short: "Outro" }
+  { id: "Outro", emoji: "", short: "Outro" }
 ];
 
 function renderPersonalTypeQuickChips(activeType) {
@@ -7988,7 +7970,7 @@ function renderPersonalTypeQuickChips(activeType) {
   const known = new Set(PERSONAL_QUICK_CHIP_META.map(x => x.id));
   const extraOpts = [...sel.options]
     .filter(o => o.value && !known.has(o.value))
-    .map(o => ({ id: o.value, emoji: "🏷️", short: o.textContent.replace(/^[^\wÀ-ÿ]+/u, "").trim() || o.value }));
+    .map(o => ({ id: o.value, emoji: "", short: o.textContent.replace(/^[^\wÀ-ÿ]+/u, "").trim() || o.value }));
   const list = [...PERSONAL_QUICK_CHIP_META, ...extraOpts];
   host.innerHTML = list.map(it => {
     const active = it.id === cur;
@@ -8071,8 +8053,8 @@ function toggleTrip() {
   if (isTransit) {
     if ($("#transitBoxTitle")) {
       $("#transitBoxTitle").textContent = isShip
-        ? "🚢 Dados da Viagem de Navio / Cruzeiro"
-        : (t === "Trem" ? "🚂 Rota de Trem (Google Maps)" : "🚌 Rota de Ônibus (Google Maps)");
+        ? "Dados da Viagem de Navio / Cruzeiro"
+        : (t === "Trem" ? "Rota de Trem (Google Maps)" : "Rota de Ônibus (Google Maps)");
     }
     if ($("#lbl-transitFrom")) $("#lbl-transitFrom").textContent = isShip ? "Porto / Cidade Origem" : "Estação / Terminal / Cidade Origem";
     if ($("#lbl-transitTo")) $("#lbl-transitTo").textContent = isShip ? "Porto / Cidade Destino" : "Estação / Terminal / Cidade Destino";
@@ -8206,13 +8188,13 @@ function delActivity(id) {
   const ctx = findActivityContext(id);
   const a = ctx?.activity;
   if (!a || !confirm(`Excluir "${label(a)}"?`)) return;
-  if (ctx.trip?.role === "viewer") return toast("👁️ Viagem compartilhada somente para visualização.");
+  if (ctx.trip?.role === "viewer") return toast("Viagem compartilhada somente para visualização.");
   const tgtData = ctx.data || state;
   tgtData.activities = tgtData.activities.filter(x => x.id !== id);
   if (tgtData.splitwise && Array.isArray(tgtData.splitwise.expenses)) {
     tgtData.splitwise.expenses = tgtData.splitwise.expenses.filter(e => e.sourceActivityId !== id);
   }
-  saveTripRecord(ctx.trip, "🗑️ Excluído");
+  saveTripRecord(ctx.trip, "Excluído");
 }
 
 async function recalcSingleTripById(id) {
@@ -8221,7 +8203,7 @@ async function recalcSingleTripById(id) {
   if (!a || a.type !== "Viagem") return;
   if (!a.from || !a.to) return toast("Defina Origem e Destino primeiro.");
   if (!window.FeriasMaps.hasKey()) { toast("Configure sua Google Maps API Key em Parâmetros."); return openModal(id); }
-  toast(`🗺️ Calculando ${a.from} ➔ ${a.to}...`);
+  toast(`Calculando ${a.from} ➔ ${a.to}...`);
   try {
     const tripData = ctx.data || state;
     const res = await window.FeriasMaps.computeTripRoute({ origin: a.from, destination: a.to, params: tripData.params, vehicle: tripData.vehicle });
@@ -8231,9 +8213,9 @@ async function recalcSingleTripById(id) {
     a.stops = auto.stops;
     a.stopTime = auto.stopTime;
     if (res.toll.tollKnown) a.toll = res.toll.tollCost;
-    saveTripRecord(ctx.trip, "✅ Distância, tempo e pedágios recalculados!");
+    saveTripRecord(ctx.trip, "Distância, tempo e pedágios recalculados!");
   } catch (err) {
-    toast("❌ " + (err.message || err));
+    toast("" + (err.message || err));
   }
 }
 
@@ -8257,7 +8239,7 @@ async function recalcAllTripsWithMaps() {
     } catch {}
   }
   btn.disabled = false;
-  save(`🗺️ ${ok}/${trips.length} viagens atualizadas pelo Google Maps!`);
+  save(`${ok}/${trips.length} viagens atualizadas pelo Google Maps!`);
 }
 
 /* ---------- MULTI-PLANEJAMENTOS, MODOS, COMPARTILHAMENTO & CONVITES ---------- */
@@ -8268,8 +8250,8 @@ function renderTripDropdown() {
   const own = (tripsCache.ownTrips || []).filter(t => getTripMode(t) === appMode);
   const shared = (tripsCache.sharedTrips || []).filter(t => getTripMode(t) === appMode);
   const items = [
-    ...own.map(t => ({ id: t.id, label: isExampleTrip(t) ? `🧪 ${t.name}` : t.name, group: isPro ? "Meus Projetos" : "Minhas Férias" })),
-    ...shared.map(t => ({ id: t.id, label: `👥 ${t.name} (${t.ownerName})`, group: isPro ? "Compartilhados comigo" : "Compartilhadas comigo" }))
+    ...own.map(t => ({ id: t.id, label: isExampleTrip(t) ? `${t.name}` : t.name, group: isPro ? "Meus Projetos" : "Minhas Férias" })),
+    ...shared.map(t => ({ id: t.id, label: `${t.name} (${t.ownerName})`, group: isPro ? "Compartilhados comigo" : "Compartilhadas comigo" }))
   ];
   if (!tripMultiMsel) {
     tripMultiMsel = createMultiSelect(wrap, {
@@ -8293,7 +8275,7 @@ function renderTripDropdown() {
           if (exIds.length && realIds.length) {
             const newlyCheckedEx = exIds.find(id => !selectedTripIds.includes(id));
             if (newlyCheckedEx) {
-              toast("🧪 Projeto de Exemplo aberto de forma isolada (não se mistura a outros calendários).");
+              toast("Projeto de Exemplo aberto de forma isolada (não se mistura a outros calendários).");
               openTripsByIds([newlyCheckedEx], newlyCheckedEx);
               return;
             }
@@ -8451,7 +8433,7 @@ function buildOverlapVisualPairHTML(pairA, pairB, pairCrossings, dark) {
 
   return `<div class="overlap-visual-box">
     <div class="overlap-pair-title">
-      <span>📊 Linha Visual de Sobreposição (${totalDays} dias)</span>
+      <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3 3v18h18'/><path d='M18 17V9'/><path d='M13 17V5'/><path d='M8 17v-3'/></svg> Linha Visual de Sobreposição (${totalDays} dias)</span>
       <span class="pill ok">${matchSet.size} dia(s) coincidentes destacados em verde</span>
     </div>
     <div class="overlap-track-wrap">
@@ -8466,7 +8448,7 @@ async function openCrossingsModal() {
   const modal = $("#crossingsModal");
   const body = $("#crossingsBody");
   if (!modal || !body) return;
-  body.innerHTML = `<p class="muted">⏳ Analisando cidades e datas das viagens compartilhadas...</p>`;
+  body.innerHTML = `<p class="muted"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> Analisando cidades e datas das viagens compartilhadas...</p>`;
   modal.showModal();
 
   try {
@@ -8511,11 +8493,11 @@ async function openCrossingsModal() {
         return `
         <div class="crossing-card">
           <div class="crossing-head">
-            <span class="crossing-city-pill" style="background:${bg};border-color:${bd};color:${txt}">📍 ${esc(cr.city)}</span>
+            <span class="crossing-city-pill" style="background:${bg};border-color:${bd};color:${txt}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${esc(cr.city)}</span>
             <span class="pill ok">${daysCnt} dia${daysCnt > 1 ? "s" : ""} juntos!</span>
           </div>
-          <div class="crossing-dates">📅 ${fmtBR(cr.startIso)}${cr.endIso !== cr.startIso ? ` até ${fmtBR(cr.endIso)}` : ""}</div>
-          <div class="crossing-pair">🤝 <b>${lblA}</b> × <b>${lblB}</b></div>
+          <div class="crossing-dates"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> ${fmtBR(cr.startIso)}${cr.endIso !== cr.startIso ? ` até ${fmtBR(cr.endIso)}` : ""}</div>
+          <div class="crossing-pair"><b>${lblA}</b> × <b>${lblB}</b></div>
           ${(actsA.length || actsB.length) ? `<div class="crossing-acts">Atividades no período: ${esc([...new Set([...actsA, ...actsB])].slice(0, 6).join(" · "))}</div>` : ""}
         </div>`;
       }).join("");
@@ -8524,11 +8506,11 @@ async function openCrossingsModal() {
     }
 
     html += `<div class="crossing-summary-box">
-      <strong>🗺️ Resumo de Cidades por Viagem</strong>
+      <strong><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/><line x1='9' y1='3' x2='9' y2='18'/><line x1='15' y1='6' x2='15' y2='21'/></svg> Resumo de Cidades por Viagem</strong>
       ${analyzed.map(item => `
         <div>
           <div style="font-size:0.84rem;font-weight:700;margin-bottom:4px">
-            ${item.trip.role === "owner" ? "🚗" : "👥"} ${esc(item.trip.name)} <small class="muted">(${esc(item.trip.ownerName)}${item.trip.role === "owner" ? " · Sua" : ""})</small>
+            ${item.trip.role === "owner" ? "" : ""} ${esc(item.trip.name)} <small class="muted">(${esc(item.trip.ownerName)}${item.trip.role === "owner" ? " · Sua" : ""})</small>
           </div>
           <div class="crossing-trip-chips">
             ${item.spans.length
@@ -8543,7 +8525,7 @@ async function openCrossingsModal() {
 
     body.innerHTML = html;
   } catch (err) {
-    body.innerHTML = `<div class="auth-error">❌ ${esc(err.message || err)}</div>`;
+    body.innerHTML = `<div class="auth-error">${esc(err.message || err)}</div>`;
   }
 }
 
@@ -8563,15 +8545,15 @@ function renderPendingInvites() {
   }
   banner.hidden = false;
   banner.innerHTML = pend.map(p => {
-    const modeTag = p.mode === "professional" ? "💼 Projeto Pro" : "🌴 Pessoal";
+    const modeTag = p.mode === "professional" ? "Projeto Pro" : "Pessoal";
     return `
     <div class="invite-card">
       <div>
-        <strong>📩 Convite de planejamento compartilhado <span class="pill">${modeTag}</span></strong>
+        <strong>Convite de planejamento compartilhado <span class="pill">${modeTag}</span></strong>
         <div class="small muted">${esc(p.ownerName)} (${esc(p.ownerEmail)}) compartilhou <b>"${esc(p.tripName)}"</b> com você.</div>
       </div>
       <div class="inline-actions">
-        <button type="button" class="btn primary small" data-inv-accept="${p.id}" data-trip="${p.tripId}" data-mode="${p.mode === "professional" ? "professional" : "personal"}">✅ Aceitar</button>
+        <button type="button" class="btn primary small" data-inv-accept="${p.id}" data-trip="${p.tripId}" data-mode="${p.mode === "professional" ? "professional" : "personal"}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='20 6 9 17 4 12'/></svg> Aceitar</button>
         <button type="button" class="btn ghost small" data-inv-decline="${p.id}">✕ Recusar</button>
       </div>
     </div>`;
@@ -8580,7 +8562,7 @@ function renderPendingInvites() {
   banner.querySelectorAll("[data-inv-accept]").forEach(b => {
     b.onclick = async () => {
       await window.FeriasApi.respondShare(b.dataset.invAccept, "accept");
-      toast("✅ Planejamento aceito e adicionado à sua lista!");
+      toast("Planejamento aceito e adicionado à sua lista!");
       const invMode = b.dataset.mode === "professional" ? "professional" : "personal";
       if (invMode !== appMode) {
         await setAppMode(invMode, { skipLoad: true });
@@ -8739,7 +8721,7 @@ async function refreshShareList() {
         <strong>${esc(s.targetEmail)}</strong>
         <div class="muted small">${s.role === "viewer" ? "Só visualizar" : "Pode editar"} · <b>${stLabel[s.status] || s.status}</b></div>
       </div>
-      <button type="button" class="icon-btn" data-srem="${s.id}" title="Remover acesso">🗑️</button>
+      <button type="button" class="icon-btn" data-srem="${s.id}" title="Remover acesso"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
     </div>`).join("");
   box.querySelectorAll("[data-srem]").forEach(b => {
     b.onclick = async () => {
@@ -8807,7 +8789,7 @@ function exportXlsx() {
     "#": i + 1, Categoria: c.cat, Item: c.item, Prioridade: c.prio, Status: c.status, Notas: c.notes
   })))), "Checklist");
   XLSX.writeFile(wb, `${(state.title || "My_Plan").replace(/[^\w\-]+/g, "_")}.xlsx`);
-  toast("⬇️ Excel exportado");
+  toast("Excel exportado");
 }
 
 async function importXlsx(file) {
@@ -8849,7 +8831,7 @@ async function importXlsx(file) {
       if (typeof x === "number") state.vehicle[k] = x;
     });
   }
-  save(`📥 ${acts.length} atividades importadas`);
+  save(`${acts.length} atividades importadas`);
 }
 
 /* ---------- PWA INSTALL POP-UP ---------- */
@@ -8883,7 +8865,7 @@ function setupPwaInstall() {
       const res = await promptEv.userChoice.catch(() => ({ outcome: "dismissed" }));
       if (res && res.outcome === "accepted") $("#pwaInstallBanner").hidden = true;
     } else if (isIOS) {
-      alert("No iPhone/iPad: toque no botão Compartilhar (quadrado com seta ⬆️) no Safari e escolha 'Adicionar à Tela de Início' para instalar o My Plan em tela cheia.");
+      alert("No iPhone/iPad: toque no botão Compartilhar (quadrado com seta ) no Safari e escolha 'Adicionar à Tela de Início' para instalar o My Plan em tela cheia.");
       $("#pwaInstallBanner").hidden = true;
     } else {
       alert("Para instalar em tela cheia (sem barra de endereço): abra o menu (⋮) do Chrome e toque em 'Instalar aplicativo' (evite 'Criar atalho'). Se já tiver uma versão antiga instalada, desinstale o ícone anterior e instale novamente.");
@@ -8902,7 +8884,7 @@ function showPwaBanner(isIOS) {
   const banner = $("#pwaInstallBanner");
   if (!banner || $("#appShell").hidden) return;
   if (isIOS) {
-    $("#pwaPromptDesc").textContent = "Toque em Compartilhar (⬆️) e 'Adicionar à Tela de Início' para instalar o app My Plan.";
+    $("#pwaPromptDesc").textContent = "Toque em Compartilhar () e 'Adicionar à Tela de Início' para instalar o app My Plan.";
     $("#btnPwaInstall").textContent = "Baixar App";
   } else {
     $("#pwaPromptDesc").textContent = "Baixe o aplicativo My Plan no seu celular com ícone direto na tela inicial.";
@@ -9032,7 +9014,7 @@ function setupGoogleSignInButton(clientId) {
         initAndRender();
         window.google.accounts.id.prompt();
       } else {
-        toast("⏳ Carregando autenticação do Google... tente novamente em 1 segundo.");
+        toast("Carregando autenticação do Google... tente novamente em 1 segundo.");
       }
     };
   }
@@ -9070,7 +9052,7 @@ function updateUserMenu() {
   const u = window.FeriasApi.getUser();
   const box = $("#menuUserInfo");
   if (u) {
-    const roleTag = u.isSuperAdmin ? " · 👑 Super Admin" : (u.isAdmin ? " · 🛡️ Admin" : "");
+    const roleTag = u.isSuperAdmin ? " · Super Admin" : (u.isAdmin ? " · Admin" : "");
     box.innerHTML = `<strong>${esc(u.name)}${roleTag}</strong><span>${esc(u.email)}</span>`;
     $("#btnLogout").hidden = false;
   } else {
@@ -9152,7 +9134,7 @@ function updateSyncBadge(info) {
   if (txt) txt.textContent = labelTxt;
   pill.title = `Status: ${labelTxt}`;
   if (menuSync) {
-    const dot = cur.status === "synced" ? "🟢" : (cur.status === "syncing" ? "🔵" : "🟡");
+    const dot = cur.status === "synced" ? "" : (cur.status === "syncing" ? "" : "");
     menuSync.textContent = `${dot} ${labelTxt}`;
   }
 }
@@ -9397,7 +9379,7 @@ if ($("#forgotForm")) {
     try {
       const res = await window.FeriasApi.forgotPassword($("#forgotEmail").value.trim());
       fb.className = "auth-success";
-      fb.textContent = "📩 " + (res.message || "Link de redefinição enviado para seu e-mail!");
+      fb.textContent = "" + (res.message || "Link de redefinição enviado para seu e-mail!");
       fb.hidden = false;
     } catch (err) {
       fb.className = "auth-error";
@@ -9450,7 +9432,7 @@ if ($("#resetForm")) {
       await window.FeriasApi.resetPassword(activeResetToken, newPw, confPw);
       activeResetToken = "";
       try { history.replaceState(null, "", location.pathname + location.hash); } catch {}
-      toast("✅ Senha redefinida com sucesso!");
+      toast("Senha redefinida com sucesso!");
       await enterApp();
     } catch (err) {
       fb.className = "auth-error";
@@ -9507,7 +9489,7 @@ $("#btnLogout").onclick = async () => {
 
 $("#btnNewTrip").onclick = () => {
   const isPro = appMode === "professional";
-  if ($("#nt-modalTitle")) $("#nt-modalTitle").textContent = isPro ? "💼 Criar Novo Projeto Profissional" : "✈️ Criar Nova Viagem / Férias";
+  if ($("#nt-modalTitle")) $("#nt-modalTitle").textContent = isPro ? "Criar Novo Projeto Profissional" : "Criar Nova Viagem / Férias";
   if ($("#nt-nameLabel")) $("#nt-nameLabel").textContent = isPro ? "Nome do projeto / agenda profissional" : "Nome das férias / viagem";
   if ($("#nt-name")) $("#nt-name").placeholder = isPro ? "Ex: Lançamento App Q2, Consultoria Cliente X..." : "Ex: Férias Julho 2027, Feriado Carnaval...";
   if ($("#nt-copyVehicleWrap")) $("#nt-copyVehicleWrap").hidden = isPro;
@@ -9526,14 +9508,14 @@ $("#newTripForm").onsubmit = async e => {
     const created = await window.FeriasApi.createTrip(name, data, "", "professional");
     $("#newTripModal").close();
     await refreshTripsAndLoad(created.id);
-    toast(`💼 Projeto "${name}" criado!`);
+    toast(`Projeto "${name}" criado!`);
   } else {
     const copyVeh = $("#nt-copyVehicle").checked;
     const data = window.createBlankTripData(name, copyVeh ? state.vehicle : null);
     const created = await window.FeriasApi.createTrip(name, data, window.FeriasMaps.getKey(), "personal");
     $("#newTripModal").close();
     await refreshTripsAndLoad(created.id);
-    toast(`✈️ Viagem "${name}" criada!`);
+    toast(`Viagem "${name}" criada!`);
   }
 };
 
@@ -9541,7 +9523,7 @@ $("#btnRenameTrip").onclick = async () => {
   if (!activeTrip) return;
   const isPro = appMode === "professional";
   const n = await window.myplanPromptDialog?.({
-    title: isPro ? "✏️ Renomear Projeto" : "✏️ Renomear Viagem",
+    title: isPro ? "Renomear Projeto" : "Renomear Viagem",
     label: isPro ? "Novo nome para este projeto" : "Novo nome para estas férias",
     value: state.title || activeTrip.name,
     submitLabel: "Salvar"
@@ -9549,7 +9531,7 @@ $("#btnRenameTrip").onclick = async () => {
   if (!n || !n.trim()) return;
   state.title = n.trim();
   activeTrip.name = state.title;
-  save(isPro ? "✏️ Projeto renomeado" : "✏️ Viagem renomeada");
+  save(isPro ? "Projeto renomeado" : "Viagem renomeada");
   await refreshTripsAndLoad(activeTrip.id);
 };
 
@@ -9585,12 +9567,12 @@ if ($("#btnCollabDeleteConfirm")) {
       const res = await window.FeriasApi.requestTripDeletion(trip.id);
       $("#collabDeleteModal")?.close();
       if (res?.alreadyPending) {
-        toast(`⏳ Já existe uma solicitação de exclusão pendente (${res.request?.daysRemaining ?? 10} dias restantes).`);
+        toast(`Já existe uma solicitação de exclusão pendente (${res.request?.daysRemaining ?? 10} dias restantes).`);
       } else {
-        toast("📩 Solicitação enviada ao criador! Sem resposta em 10 dias, o planejamento será excluído automaticamente.");
+        toast("Solicitação enviada ao criador! Sem resposta em 10 dias, o planejamento será excluído automaticamente.");
       }
     } catch (err) {
-      toast("❌ " + (err.message || "Não foi possível enviar a solicitação."));
+      toast("" + (err.message || "Não foi possível enviar a solicitação."));
     } finally {
       btn.disabled = false;
       pendingCollabDeleteTrip = null;
@@ -9617,7 +9599,7 @@ function showNextOwnerDeletionAlert() {
   const cdEl = $("#ownerDeletionAlertCountdown");
   if (cdEl) {
     const expStr = next.expiresAt ? new Date(next.expiresAt).toLocaleDateString("pt-BR") : "";
-    cdEl.innerHTML = `<span>⏳ Exclusão automática prevista para <strong>${esc(expStr)}</strong> (${esc(daysTxt)} restantes)</span>`;
+    cdEl.innerHTML = `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> Exclusão automática prevista para <strong>${esc(expStr)}</strong> (${esc(daysTxt)} restantes)</span>`;
   }
   dlg.showModal();
 }
@@ -9648,16 +9630,16 @@ async function handleOwnerDeletionDecision(action) {
       loadedTripsMap.delete(tripId);
       selectedTripIds = selectedTripIds.filter(x => x !== tripId);
       try { localStorage.setItem(getSelectedTripsStorageKey(), JSON.stringify(selectedTripIds)); } catch {}
-      toast("🗑️ Exclusão aceita. O planejamento foi removido definitivamente.");
+      toast("Exclusão aceita. O planejamento foi removido definitivamente.");
       await refreshTripsAndLoad();
     } else {
-      toast("🛡️ Solicitação recusada! O planejamento foi mantido.");
+      toast("Solicitação recusada! O planejamento foi mantido.");
     }
     if (ownerDeletionQueue.length) {
       setTimeout(showNextOwnerDeletionAlert, 250);
     }
   } catch (err) {
-    toast("❌ " + (err.message || "Falha ao processar decisão."));
+    toast("" + (err.message || "Falha ao processar decisão."));
   } finally {
     if (btnA) btnA.disabled = false;
     if (btnR) btnR.disabled = false;
@@ -9672,7 +9654,7 @@ if ($("#btnOwnerDelLater")) {
     const reqId = dlg?.dataset?.reqId;
     if (reqId) dismissedDeletionIdsThisSession.add(reqId);
     dlg?.close();
-    toast("🔔 Tudo bem! Lembraremos você novamente na próxima abertura.");
+    toast("Tudo bem! Lembraremos você novamente na próxima abertura.");
     setTimeout(showNextOwnerDeletionAlert, 250);
   };
 }
@@ -9690,7 +9672,7 @@ $("#btnDeleteTrip").onclick = async () => {
   loadedTripsMap.delete(delId);
   selectedTripIds = selectedTripIds.filter(x => x !== delId);
   try { localStorage.setItem(getSelectedTripsStorageKey(), JSON.stringify(selectedTripIds)); } catch {}
-  toast(isPro ? "🗑️ Projeto excluído" : "🗑️ Viagem excluída");
+  toast(isPro ? "Projeto excluído" : "Viagem excluída");
   await refreshTripsAndLoad();
 };
 
@@ -9706,9 +9688,9 @@ $("#shareForm").onsubmit = async e => {
       tripsCache = await window.FeriasApi.listTrips();
       updateCrossingsMenuVisibility();
     }
-    toast("📩 Convite enviado!");
+    toast("Convite enviado!");
   } catch (err) {
-    toast("❌ " + err.message);
+    toast("" + err.message);
   }
 };
 
@@ -9816,12 +9798,12 @@ async function setAppMode(nextMode, opts = {}) {
     $("#btnAddMinuteTop").title = "Criar nova Ata de Reunião";
   }
   if ($("#btnNewTrip")) $("#btnNewTrip").title = isPro ? "Criar novo projeto profissional" : "Criar nova viagem";
-  if ($("#btnPrintReport")) $("#btnPrintReport").textContent = isPro ? "🖨️ Imprimir relatório executivo" : "🖨️ Imprimir relatório da viagem";
+  if ($("#btnPrintReport")) $("#btnPrintReport").textContent = isPro ? "Imprimir relatório executivo" : "Imprimir relatório da viagem";
   if ($("#btnShareTripLabel")) $("#btnShareTripLabel").textContent = isPro ? "Compartilhar projeto" : "Compartilhar viagem";
-  if ($("#btnMenuCalendarAll")) $("#btnMenuCalendarAll").textContent = isPro ? "📅 Enviar agenda p/ Google Agenda" : "📅 Enviar férias p/ Google Agenda";
+  if ($("#btnMenuCalendarAll")) $("#btnMenuCalendarAll").textContent = isPro ? "Enviar agenda p/ Google Agenda" : "Enviar férias p/ Google Agenda";
   if ($("#btnImportXlsx")) $("#btnImportXlsx").hidden = isPro;
-  if ($("#btnRenameTrip")) $("#btnRenameTrip").textContent = isPro ? "✏️ Renomear projeto atual" : "✏️ Renomear viagem atual";
-  if ($("#btnDeleteTrip")) $("#btnDeleteTrip").textContent = isPro ? "🗑️ Excluir projeto atual" : "🗑️ Excluir viagem atual";
+  if ($("#btnRenameTrip")) $("#btnRenameTrip").textContent = isPro ? "Renomear projeto atual" : "Renomear viagem atual";
+  if ($("#btnDeleteTrip")) $("#btnDeleteTrip").textContent = isPro ? "Excluir projeto atual" : "Excluir viagem atual";
 
   document.body.classList.remove("is-personal-mode");
   if ($("#personalMapNavFilterHost") && isPro) $("#personalMapNavFilterHost").hidden = true;
@@ -9868,13 +9850,13 @@ async function loadAndRenderAdmin() {
   if (!window.FeriasApi?.isServer() || !window.FeriasApi.getUser()?.isAdmin) return;
   const usersBox = $("#adminTab-users");
   if (usersBox && !adminCache) {
-    usersBox.innerHTML = `<p class="muted">⏳ Carregando dados globais de administração...</p>`;
+    usersBox.innerHTML = `<p class="muted"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> Carregando dados globais de administração...</p>`;
   }
   try {
     adminCache = await window.FeriasApi.adminOverview();
     renderAdminDashboard();
   } catch (err) {
-    if (usersBox) usersBox.innerHTML = `<div class="auth-error">❌ ${esc(err.message || err)}</div>`;
+    if (usersBox) usersBox.innerHTML = `<div class="auth-error">${esc(err.message || err)}</div>`;
   }
 }
 
@@ -9897,7 +9879,7 @@ function renderAdminDashboard() {
 
   const badge = $("#adminRoleBadge");
   if (badge) {
-    badge.textContent = isSuperAdmin ? "👑 Super Admin Principal" : "🛡️ Admin Delegado";
+    badge.textContent = isSuperAdmin ? "Super Admin Principal" : "Admin Delegado";
     badge.className = `pill ${isSuperAdmin ? "ok" : ""}`;
   }
 
@@ -9925,11 +9907,11 @@ function renderAdminDashboard() {
   if ($("#adminDelegatesList")) {
     $("#adminDelegatesList").innerHTML = admins.map(a => `
       <div class="admin-del-chip ${a.isSuperAdmin ? "super" : ""}">
-        <span>${a.isSuperAdmin ? "👑" : "🛡️"} <b>${esc(a.email)}</b></span>
+        <span>${a.isSuperAdmin ? "" : ""} <b>${esc(a.email)}</b></span>
         <span class="muted small">${a.registered ? esc(a.name || "Cadastrado") : "Aguardando 1º login"}</span>
         ${a.isSuperAdmin
           ? `<span class="admin-badge super">Super Admin</span>`
-          : (isSuperAdmin ? `<button type="button" class="icon-btn" data-adm-revoke="${esc(a.email)}" title="Remover privilégio Admin">🗑️</button>` : `<span class="admin-badge admin">Delegado</span>`)}
+          : (isSuperAdmin ? `<button type="button" class="icon-btn" data-adm-revoke="${esc(a.email)}" title="Remover privilégio Admin"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>` : `<span class="admin-badge admin">Delegado</span>`)}
       </div>
     `).join("");
 
@@ -9939,9 +9921,9 @@ function renderAdminDashboard() {
         if (!confirm(`Remover privilégio de administrador de "${em}"?`)) return;
         try {
           await window.FeriasApi.adminSetDelegate(em, "remove");
-          toast(`🛡️ Privilégio de ${em} removido.`);
+          toast(`Privilégio de ${em} removido.`);
           await loadAndRenderAdmin();
-        } catch (err) { toast("❌ " + (err.message || err)); }
+        } catch (err) { toast("" + (err.message || err)); }
       };
     });
   }
@@ -10000,10 +9982,10 @@ function renderAdminSubView(precomputedOv) {
           <div class="admin-user-meta">
             <div class="admin-user-title">
               <span>${esc(u.name)}</span>
-              ${u.isSuperAdmin ? `<span class="admin-badge super">👑 Super Admin</span>` : (u.isAdmin ? `<span class="admin-badge admin">🛡️ Admin</span>` : "")}
-              ${u.isDemo ? `<span class="admin-badge demo">🤖 Fictício Demo</span>` : ""}
+              ${u.isSuperAdmin ? `<span class="admin-badge super">Super Admin</span>` : (u.isAdmin ? `<span class="admin-badge admin"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/></svg> Admin</span>` : "")}
+              ${u.isDemo ? `<span class="admin-badge demo">Fictício Demo</span>` : ""}
               ${u.hasGoogle ? `<span class="admin-badge google">G Google</span>` : ""}
-              ${u.hasPassword ? `<span class="admin-badge pw">🔑 Senha</span>` : ""}
+              ${u.hasPassword ? `<span class="admin-badge pw"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='7.5' cy='15.5' r='5.5'/><path d='m21 2-9.6 9.6'/><path d='m15.5 7.5 3 3L22 7l-3-3'/></svg> Senha</span>` : ""}
             </div>
             <div class="admin-user-sub">${esc(u.email)}${u.whatsappFull ? ` · ${esc(u.whatsappFull)}` : ""}${u.city ? ` · ${esc(u.city)}${u.state ? "/" + esc(u.state) : ""}` : ""}</div>
           </div>
@@ -10013,7 +9995,7 @@ function renderAdminSubView(precomputedOv) {
           ${u.sharedWithUserCount ? `<span class="pill">${u.sharedWithUserCount} compart.</span>` : ""}
           <span class="pill">${u.totalActivitiesCount} ativ.</span>
           <span class="muted small">Acesso: ${fmtDateTimeBR(u.lastLoginAt)}</span>
-          <span class="btn ghost small">👁️ Abrir</span>
+          <span class="btn ghost small"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z'/><circle cx='12' cy='12' r='3'/></svg> Abrir</span>
         </div>
       </div>`;
     }).join("")}</div>`;
@@ -10050,7 +10032,7 @@ function renderAdminSubView(precomputedOv) {
             kmTxt = `${num(tot.km)} km`;
             totTxt = money(tot.grandTotal);
           }
-          const mBadge = isProTrip ? `<span class="admin-badge admin">💼 Pro</span>` : `<span class="admin-badge">🌴 Pessoal</span>`;
+          const mBadge = isProTrip ? `<span class="admin-badge admin"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='2' y='7' width='20' height='14' rx='2'/><path d='M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16'/></svg> Pro</span>` : `<span class="admin-badge">Pessoal</span>`;
           return `<tr>
             <td><b>${esc(t.name)}</b> ${mBadge} ${t.isDemoTrip ? `<span class="admin-badge demo">Demo</span>` : ""}</td>
             <td>${esc(t.ownerName)}<br><small class="muted">${esc(t.ownerEmail)}</small></td>
@@ -10062,8 +10044,8 @@ function renderAdminSubView(precomputedOv) {
             <td>${fmtDateTimeBR(t.updatedAt)}</td>
             <td>
               <div class="inline-actions">
-                <button type="button" class="btn ghost small" data-adm-utrip="${esc(t.ownerId)}" data-adm-tid="${esc(t.id)}">👁️ Detalhes</button>
-                <button type="button" class="btn ghost small" data-adm-ptrip="${esc(t.id)}">🖨️ PDF</button>
+                <button type="button" class="btn ghost small" data-adm-utrip="${esc(t.ownerId)}" data-adm-tid="${esc(t.id)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z'/><circle cx='12' cy='12' r='3'/></svg> Detalhes</button>
+                <button type="button" class="btn ghost small" data-adm-ptrip="${esc(t.id)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='6 9 6 2 18 2 18 9'/><path d='M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2'/><rect x='6' y='14' width='12' height='8'/></svg> PDF</button>
               </div>
             </td>
           </tr>`;
@@ -10106,14 +10088,14 @@ function renderAdminSubView(precomputedOv) {
       );
       html += `<div class="crossing-summary-box" style="margin-bottom:12px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <strong>🤝 ${esc(p.A.trip.ownerName)} (${esc(p.A.trip.name)}) × ${esc(p.B.trip.ownerName)} (${esc(p.B.trip.name)})</strong>
-          <span class="pill ${hasShared ? "ok" : ""}">${hasShared ? "✅ Viagem compartilhada entre eles" : "💡 Usuários sem compartilhamento mútuo ainda"}</span>
+          <strong>${esc(p.A.trip.ownerName)} (${esc(p.A.trip.name)}) × ${esc(p.B.trip.ownerName)} (${esc(p.B.trip.name)})</strong>
+          <span class="pill ${hasShared ? "ok" : ""}">${hasShared ? "Viagem compartilhada entre eles" : "Usuários sem compartilhamento mútuo ainda"}</span>
         </div>
         ${buildOverlapVisualPairHTML(p.A, p.B, p.items, dark)}
         <div class="crossing-trip-chips">
           ${p.items.map(cr => {
             const col = colorForCityStable(cr.city);
-            return `<span class="crossing-city-pill" style="background:${dark ? col.darkBg : col.lightBg};border-color:${dark ? col.darkBd : col.lightBd};color:${dark ? col.darkTxt : col.lightTxt}">📍 ${esc(cr.city)} · ${fmtShortBR(cr.startIso)}${cr.endIso !== cr.startIso ? "–" + fmtShortBR(cr.endIso) : ""} (${cr.dates.length}d)</span>`;
+            return `<span class="crossing-city-pill" style="background:${dark ? col.darkBg : col.lightBg};border-color:${dark ? col.darkBd : col.lightBd};color:${dark ? col.darkTxt : col.lightTxt}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${esc(cr.city)} · ${fmtShortBR(cr.startIso)}${cr.endIso !== cr.startIso ? "–" + fmtShortBR(cr.endIso) : ""} (${cr.dates.length}d)</span>`;
           }).join("")}
         </div>
       </div>`;
@@ -10129,7 +10111,7 @@ function renderAdminSubView(precomputedOv) {
       box.innerHTML = `<p class="muted">Nenhum compartilhamento registrado ainda.</p>`;
       return;
     }
-    const stLbl = { accepted: "✅ Aceito", pending: "⏳ Pendente", declined: "❌ Recusado" };
+    const stLbl = { accepted: "Aceito", pending: "Pendente", declined: "Recusado" };
     box.innerHTML = `<div class="admin-mini-table-wrap"><table class="admin-mini-table">
       <thead><tr><th>Viagem</th><th>Proprietário</th><th>Convidado</th><th>Permissão</th><th>Status</th><th>Data</th></tr></thead>
       <tbody>
@@ -10153,7 +10135,7 @@ function renderAdminSubView(precomputedOv) {
 async function loadAndRenderAdminAudit(q = "") {
   const box = $("#adminTab-audit");
   if (!box) return;
-  box.innerHTML = `<p class="muted">⏳ Carregando trilha de auditoria...</p>`;
+  box.innerHTML = `<p class="muted"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> Carregando trilha de auditoria...</p>`;
   try {
     const res = await window.FeriasApi.adminAudit(150);
     const logs = (res.logs || []).filter(item => {
@@ -10177,16 +10159,16 @@ async function loadAndRenderAdminAudit(q = "") {
       </tbody>
     </table></div>`;
   } catch (err) {
-    box.innerHTML = `<div class="auth-error">❌ ${esc(err.message || err)}</div>`;
+    box.innerHTML = `<div class="auth-error">${esc(err.message || err)}</div>`;
   }
 }
 
 function srcBadgeHtml(src) {
   const map = {
-    env: ["✅ Ativo no .env", "env"],
-    vault: ["🔒 Cifrado AES-256-GCM", "vault"],
-    default: ["🌐 ID Público Padrão", "default"],
-    none: ["⚠️ Não configurado", "none"]
+    env: ["Ativo no .env", "env"],
+    vault: ["Cifrado AES-256-GCM", "vault"],
+    default: ["ID Público Padrão", "default"],
+    none: ["Não configurado", "none"]
   };
   const [lbl, cls] = map[src] || map.none;
   return `<span class="admin-src-badge ${cls}">${lbl}</span>`;
@@ -10199,7 +10181,7 @@ async function loadAndRenderAdminVault() {
     box.innerHTML = `<div class="auth-error">Acesso exclusivo ao Super Admin principal.</div>`;
     return;
   }
-  box.innerHTML = `<p class="muted">⏳ Carregando cofre criptografado (AES-256-GCM) e backups...</p>`;
+  box.innerHTML = `<p class="muted"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> Carregando cofre criptografado (AES-256-GCM) e backups...</p>`;
   try {
     const [cfg, bkp] = await Promise.all([
       window.FeriasApi.adminGetSystemSettings(),
@@ -10214,7 +10196,7 @@ async function loadAndRenderAdminVault() {
       <form id="adminVaultForm" style="display:grid;gap:14px">
         <div class="crossing-summary-box" style="padding:12px 14px">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-            <strong>🔐 Cofre Global de Credenciais (Criptografia AES-256-GCM)</strong>
+            <strong>Cofre Global de Credenciais (Criptografia AES-256-GCM)</strong>
             <span class="pill ok">Chave externa: ${cfg.hasMasterKeyEnv ? "MASTER_KEY (.env)" : ".master.key (modo 0600)"}</span>
           </div>
           <p class="muted small" style="margin:0">As credenciais já definidas em <code>.env</code> permanecem preservadas com prioridade máxima. Campos secretos exibem <code>••••••••</code> para não expor nem sobrescrever chaves existentes.</p>
@@ -10222,7 +10204,7 @@ async function loadAndRenderAdminVault() {
 
         <div class="admin-vault-grid">
           <div class="admin-vault-card">
-            <div class="admin-vault-head"><strong>🔑 Google OAuth (Login)</strong>${srcBadgeHtml(src.googleClientId)}</div>
+            <div class="admin-vault-head"><strong><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='7.5' cy='15.5' r='5.5'/><path d='m21 2-9.6 9.6'/><path d='m15.5 7.5 3 3L22 7l-3-3'/></svg> Google OAuth (Login)</strong>${srcBadgeHtml(src.googleClientId)}</div>
             <div class="admin-vault-fields">
               <label>GOOGLE_CLIENT_ID (Público)
                 <input type="text" id="vlt-googleClientId" value="${esc(s.googleClientId || "")}" placeholder="107598...apps.googleusercontent.com">
@@ -10237,7 +10219,7 @@ async function loadAndRenderAdminVault() {
           </div>
 
           <div class="admin-vault-card">
-            <div class="admin-vault-head"><strong>✨ Gemini IA &amp; 🗺️ Google Maps</strong>${srcBadgeHtml(src.geminiKey === "env" || src.gmapsKey === "env" ? "env" : (src.geminiKey === "vault" || src.gmapsKey === "vault" ? "vault" : "none"))}</div>
+            <div class="admin-vault-head"><strong><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z'/></svg> Gemini IA &amp; Google Maps</strong>${srcBadgeHtml(src.geminiKey === "env" || src.gmapsKey === "env" ? "env" : (src.geminiKey === "vault" || src.gmapsKey === "vault" ? "vault" : "none"))}</div>
             <div class="admin-vault-fields">
               <label>GEMINI_API_KEY ${s.hasGemini ? `(${esc(s.geminiHint || "Ativo")})` : ""}
                 <input type="password" id="vlt-geminiKey" value="${s.vaultHasGemini ? "••••••••" : ""}" placeholder="${s.hasGemini ? "Ativo — digite apenas para trocar" : "AIza..."}">
@@ -10252,7 +10234,7 @@ async function loadAndRenderAdminVault() {
           </div>
 
           <div class="admin-vault-card">
-            <div class="admin-vault-head"><strong>📧 SMTP &amp; Resend (E-mail / Senha)</strong>${srcBadgeHtml(src.smtp === "env" || src.resend === "env" ? "env" : (src.smtp === "vault" || src.resend === "vault" ? "vault" : "none"))}</div>
+            <div class="admin-vault-head"><strong>SMTP &amp; Resend (E-mail / Senha)</strong>${srcBadgeHtml(src.smtp === "env" || src.resend === "env" ? "env" : (src.smtp === "vault" || src.resend === "vault" ? "vault" : "none"))}</div>
             <div class="admin-vault-fields">
               <label>SMTP_HOST
                 <input type="text" id="vlt-smtpHost" value="${esc(s.smtpHost || "")}" placeholder="smtp.gmail.com">
@@ -10283,7 +10265,7 @@ async function loadAndRenderAdminVault() {
           </div>
 
           <div class="admin-vault-card">
-            <div class="admin-vault-head"><strong>💳 Carteira do Google (Emissor Oficial do Sistema)</strong>${srcBadgeHtml(src.wallet)}</div>
+            <div class="admin-vault-head"><strong><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='2' y='5' width='20' height='14' rx='2'/><line x1='2' y1='10' x2='22' y2='10'/></svg> Carteira do Google (Emissor Oficial do Sistema)</strong>${srcBadgeHtml(src.wallet)}</div>
             <div class="admin-vault-fields">
               <label>GOOGLE_WALLET_ISSUER_ID
                 <input type="text" id="vlt-walletIssuerId" value="${esc(s.walletIssuerId || "")}" placeholder="3388000000012345678">
@@ -10296,18 +10278,18 @@ async function loadAndRenderAdminVault() {
         </div>
 
         <div class="inline-actions">
-          <button type="submit" class="btn primary small">💾 Salvar Credenciais Criptografadas</button>
-          <button type="button" class="btn ghost small" id="btnAdminTestSmtp">📩 Testar Envio de E-mail</button>
+          <button type="submit" class="btn primary small"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z'/><polyline points='17 21 17 13 7 13 7 21'/><polyline points='7 3 7 8 15 8'/></svg> Salvar Credenciais Criptografadas</button>
+          <button type="button" class="btn ghost small" id="btnAdminTestSmtp">Testar Envio de E-mail</button>
         </div>
       </form>
 
       <div class="admin-vault-card" style="margin-top:16px">
         <div class="admin-vault-head">
           <div>
-            <strong>💾 Backups Compactados (.json.gz + SHA-256)</strong>
+            <strong><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z'/><polyline points='17 21 17 13 7 13 7 21'/><polyline points='7 3 7 8 15 8'/></svg> Backups Compactados (.json.gz + SHA-256)</strong>
             <div class="muted small">Snapshots portáteis sem chave mestra (.master.key isolada em disco). Exclusivo Super Admin.</div>
           </div>
-          <button type="button" class="btn primary small" id="btnAdminCreateBackup">➕ Gerar Backup Agora</button>
+          <button type="button" class="btn primary small" id="btnAdminCreateBackup"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 5v14'/><path d='M5 12h14'/></svg> Gerar Backup Agora</button>
         </div>
         <div class="admin-backup-list">
           ${backups.length ? backups.map(b => `
@@ -10317,7 +10299,7 @@ async function loadAndRenderAdminVault() {
                 <div class="muted small">${fmtDateTimeBR(b.createdAt)} · ${fmtBytes(b.bytes)} · ${esc(b.reason)} · ${b.usersCount ?? "?"} usuários / ${b.tripsCount ?? "?"} viagens</div>
                 ${b.sha256 ? `<div class="admin-backup-hash">SHA-256: ${esc(b.sha256)}</div>` : ""}
               </div>
-              <a class="btn ghost small" href="${esc(window.FeriasApi.adminBackupDownloadHref(b.filename))}" download>⬇️ Baixar .gz</a>
+              <a class="btn ghost small" href="${esc(window.FeriasApi.adminBackupDownloadHref(b.filename))}" download><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='7 10 12 15 17 10'/><line x1='12' y1='15' x2='12' y2='3'/></svg> Baixar .gz</a>
             </div>
           `).join("") : `<p class="muted small">Nenhum backup gerado ainda.</p>`}
         </div>
@@ -10344,15 +10326,15 @@ async function loadAndRenderAdminVault() {
           walletIssuerId: $("#vlt-walletIssuerId").value.trim(),
           walletSaJson: $("#vlt-walletSaJson").value.trim()
         });
-        toast("🔐 Credenciais salvas com criptografia AES-256-GCM!");
+        toast("Credenciais salvas com criptografia AES-256-GCM!");
         await loadAndRenderAdminVault();
-      } catch (err) { toast("❌ " + (err.message || err)); }
+      } catch (err) { toast("" + (err.message || err)); }
     };
 
     if ($("#btnAdminTestSmtp")) {
       $("#btnAdminTestSmtp").onclick = async () => {
         const dest = await window.myplanPromptDialog?.({
-          title: "📩 Testar Envio de E-mail (SMTP / Resend)",
+          title: "Testar Envio de E-mail (SMTP / Resend)",
           label: "E-mail de destino",
           value: window.FeriasApi.getUser()?.email || "",
           inputType: "email",
@@ -10361,8 +10343,8 @@ async function loadAndRenderAdminVault() {
         if (!dest) return;
         try {
           const r = await window.FeriasApi.adminTestSmtp(dest.trim());
-          toast(`📩 E-mail de teste enviado via ${r.transport} para ${r.to}!`);
-        } catch (err) { toast("❌ " + (err.message || err)); }
+          toast(`E-mail de teste enviado via ${r.transport} para ${r.to}!`);
+        } catch (err) { toast("" + (err.message || err)); }
       };
     }
 
@@ -10370,13 +10352,13 @@ async function loadAndRenderAdminVault() {
       $("#btnAdminCreateBackup").onclick = async () => {
         try {
           const r = await window.FeriasApi.adminCreateBackup();
-          toast(`💾 Backup ${r.backup.filename} gerado (${fmtBytes(r.backup.bytes)})!`);
+          toast(`Backup ${r.backup.filename} gerado (${fmtBytes(r.backup.bytes)})!`);
           await loadAndRenderAdminVault();
-        } catch (err) { toast("❌ " + (err.message || err)); }
+        } catch (err) { toast("" + (err.message || err)); }
       };
     }
   } catch (err) {
-    box.innerHTML = `<div class="auth-error">❌ ${esc(err.message || err)}</div>`;
+    box.innerHTML = `<div class="auth-error">${esc(err.message || err)}</div>`;
   }
 }
 
@@ -10384,7 +10366,7 @@ async function printAdminTripReport(tripId) {
   if (!adminCache) return;
   const tr = adminCache.trips.find(x => x.id === tripId);
   if (!tr) return toast("Planejamento não encontrado.");
-  toast(`🖨️ Gerando relatório de "${tr.name}"...`);
+  toast(`Gerando relatório de "${tr.name}"...`);
   if (getTripMode(tr) === "professional" && window.MyPlanPro) {
     const td = window.MyPlanPro.migrateProState(tr.data);
     const acts = [...(td.activities || [])].sort((a, b) => safeCmpIso(a?.start, b?.start));
@@ -10408,8 +10390,8 @@ async function openAdminUserModal(userId, focusTripId = null) {
   const body = $("#adminUserDetailBody");
   const titleEl = $("#adminUserModalTitle");
   if (!modal || !body) return;
-  titleEl.textContent = "👤 Carregando dados do usuário...";
-  body.innerHTML = `<p class="muted">⏳ Buscando perfil, viagens, finanças, checklist e anexos...</p>`;
+  titleEl.textContent = "Carregando dados do usuário...";
+  body.innerHTML = `<p class="muted"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> Buscando perfil, viagens, finanças, checklist e anexos...</p>`;
   modal.showModal();
 
   try {
@@ -10417,7 +10399,7 @@ async function openAdminUserModal(userId, focusTripId = null) {
     const u = detail.user;
     const me = window.FeriasApi.getUser();
     const isSuper = Boolean(me?.isSuperAdmin);
-    titleEl.textContent = `👤 ${u.name}`;
+    titleEl.textContent = `${u.name}`;
 
     // Sobreposições com as viagens do próprio admin logado
     let overlapHtml = "";
@@ -10444,7 +10426,7 @@ async function openAdminUserModal(userId, focusTripId = null) {
         pairs.forEach(p => { overlapHtml += buildOverlapVisualPairHTML(p.A, p.B, p.items, dark); });
         overlapHtml += `<div class="crossing-trip-chips">${ov.crossings.map(cr => {
           const col = colorForCityStable(cr.city);
-          return `<span class="crossing-city-pill" style="background:${dark ? col.darkBg : col.lightBg};border-color:${dark ? col.darkBd : col.lightBd};color:${dark ? col.darkTxt : col.lightTxt}">📍 ${esc(cr.city)}: ${fmtBR(cr.startIso)}${cr.endIso !== cr.startIso ? " até " + fmtBR(cr.endIso) : ""} (${cr.dates.length}d juntos)</span>`;
+          return `<span class="crossing-city-pill" style="background:${dark ? col.darkBg : col.lightBg};border-color:${dark ? col.darkBd : col.lightBd};color:${dark ? col.darkTxt : col.lightTxt}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${esc(cr.city)}: ${fmtBR(cr.startIso)}${cr.endIso !== cr.startIso ? " até " + fmtBR(cr.endIso) : ""} (${cr.dates.length}d juntos)</span>`;
         }).join("")}</div>`;
       } else {
         overlapHtml = `<p class="muted small">Nenhuma data e cidade coincidente com as suas viagens no momento.</p>`;
@@ -10457,7 +10439,7 @@ async function openAdminUserModal(userId, focusTripId = null) {
       const tot = computeSingleTripTotals(td);
       const fin = computeSingleTripFinancialTimeline(td, acts, tot);
       const openAttr = (focusTripId ? tr.id === focusTripId : idx === 0) ? "open" : "";
-      const roleLbl = tr.role === "owner" ? "👑 Proprietário" : `👥 Compartilhada (${tr.role === "viewer" ? "Só visualizar" : "Editor"} · ${tr.shareStatus || "accepted"})`;
+      const roleLbl = tr.role === "owner" ? "Proprietário" : `Compartilhada (${tr.role === "viewer" ? "Só visualizar" : "Editor"} · ${tr.shareStatus || "accepted"})`;
       const recordsEntries = Object.entries(td.finance?.dailyRecords || {}).sort((a, b) => a[0].localeCompare(b[0]));
 
       return `
@@ -10465,12 +10447,12 @@ async function openAdminUserModal(userId, focusTripId = null) {
         <summary style="cursor:pointer;list-style:none">
           <div class="admin-trip-head">
             <div>
-              <strong style="font-size:1rem;color:var(--text-strong)">✈️ ${esc(tr.name)}</strong>
+              <strong style="font-size:1rem;color:var(--text-strong)"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'/></svg> ${esc(tr.name)}</strong>
               <div class="muted small">${roleLbl} · ${acts.length} atividade(s) · ${num(tot.km)} km · <b>Total ${money(tot.grandTotal)}</b></div>
             </div>
             <div class="inline-actions">
               <span class="pill">${fmtDateTimeBR(tr.updatedAt)}</span>
-              <button type="button" class="btn ghost small" data-admu-print="${esc(tr.id)}">🖨️ Relatório A4</button>
+              <button type="button" class="btn ghost small" data-admu-print="${esc(tr.id)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='6 9 6 2 18 2 18 9'/><path d='M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2'/><rect x='6' y='14' width='12' height='8'/></svg> Relatório A4</button>
             </div>
           </div>
         </summary>
@@ -10484,7 +10466,7 @@ async function openAdminUserModal(userId, focusTripId = null) {
           <div class="admin-kv-item"><span>Financeiro Real</span><b>Alvo ${money(fin.effectiveCeiling)} (Eco. ${money(fin.savingsGoal)}) · Executado ${money(fin.sumActualLogged)} (${fin.loggedCount}d)</b></div>
         </div>
 
-        <strong style="font-size:0.84rem">📅 Atividades lançadas (${acts.length})</strong>
+        <strong style="font-size:0.84rem"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> Atividades lançadas (${acts.length})</strong>
         ${acts.length ? `<div class="admin-mini-table-wrap"><table class="admin-mini-table">
           <thead><tr><th>Tipo</th><th>Datas</th><th>Atividade</th><th>Origem ➔ Destino</th><th>Km</th><th>Pedágio</th><th>Extras</th><th>Notas &amp; Anexos</th></tr></thead>
           <tbody>
@@ -10498,28 +10480,28 @@ async function openAdminUserModal(userId, focusTripId = null) {
                 <td>${a.km ? num(a.km) + " km" : "—"}</td>
                 <td>${a.toll ? money(a.toll) : "—"}</td>
                 <td>${a.extraCost ? money(a.extraCost) : "—"}</td>
-                <td>${esc(a.notes || "")}${atts.length ? `<br>${atts.map(at => `<a href="/api/attachments/${esc(at.id)}" target="_blank" rel="noopener" style="color:var(--accent2)">📎 ${esc(at.fileName)}</a>`).join(" · ")}` : ""}</td>
+                <td>${esc(a.notes || "")}${atts.length ? `<br>${atts.map(at => `<a href="/api/attachments/${esc(at.id)}" target="_blank" rel="noopener" style="color:var(--accent2)"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'/></svg> ${esc(at.fileName)}</a>`).join(" · ")}` : ""}</td>
               </tr>`;
             }).join("")}
           </tbody>
         </table></div>` : `<p class="muted small">Sem atividades.</p>`}
 
         ${recordsEntries.length ? `
-          <strong style="font-size:0.84rem">💳 Lançamentos Reais Diários (${recordsEntries.length} dias)</strong>
+          <strong style="font-size:0.84rem"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='2' y='5' width='20' height='14' rx='2'/><line x1='2' y1='10' x2='22' y2='10'/></svg> Lançamentos Reais Diários (${recordsEntries.length} dias)</strong>
           <div class="admin-mini-table-wrap"><table class="admin-mini-table">
             <thead><tr><th>Data</th><th>Gasto Real</th><th>Observação</th></tr></thead>
             <tbody>${recordsEntries.map(([iso, r]) => `<tr><td>${fmtBR(iso)}</td><td><b>${money(r.spent || 0)}</b></td><td>${esc(r.note || "—")}</td></tr>`).join("")}</tbody>
           </table></div>` : ""}
 
         ${(td.checklist || []).length ? `
-          <strong style="font-size:0.84rem">✅ Checklist (${td.checklist.filter(c => c.status === "Concluído").length}/${td.checklist.length} concluídos)</strong>
+          <strong style="font-size:0.84rem"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='20 6 9 17 4 12'/></svg> Checklist (${td.checklist.filter(c => c.status === "Concluído").length}/${td.checklist.length} concluídos)</strong>
           <div class="admin-mini-table-wrap"><table class="admin-mini-table">
             <thead><tr><th>Categoria</th><th>Item</th><th>Prioridade</th><th>Status</th><th>Notas</th></tr></thead>
             <tbody>${td.checklist.map(c => `<tr><td>${esc(c.cat)}</td><td>${esc(c.item)}</td><td>${esc(c.prio)}</td><td>${esc(c.status)}</td><td>${esc(c.notes || "")}</td></tr>`).join("")}</tbody>
           </table></div>` : ""}
 
         ${(tr.shares || []).length ? `
-          <strong style="font-size:0.84rem">🔗 Compartilhamentos desta viagem (${tr.shares.length})</strong>
+          <strong style="font-size:0.84rem"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/><path d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/></svg> Compartilhamentos desta viagem (${tr.shares.length})</strong>
           <div class="crossing-trip-chips">${tr.shares.map(sh => `<span class="pill">${esc(sh.targetEmail)} · ${sh.role} · ${sh.status}</span>`).join("")}</div>` : ""}
       </details>`;
     };
@@ -10528,15 +10510,15 @@ async function openAdminUserModal(userId, focusTripId = null) {
     body.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-          ${u.isSuperAdmin ? `<span class="admin-badge super">👑 Super Admin</span>` : (u.isAdmin ? `<span class="admin-badge admin">🛡️ Admin Delegado</span>` : `<span class="admin-badge">Viajante</span>`)}
-          ${u.isDemo ? `<span class="admin-badge demo">🤖 Usuário Fictício Demo</span>` : ""}
+          ${u.isSuperAdmin ? `<span class="admin-badge super">Super Admin</span>` : (u.isAdmin ? `<span class="admin-badge admin"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/></svg> Admin Delegado</span>` : `<span class="admin-badge">Viajante</span>`)}
+          ${u.isDemo ? `<span class="admin-badge demo">Usuário Fictício Demo</span>` : ""}
           ${u.hasGoogle ? `<span class="admin-badge google">G Login Google</span>` : ""}
-          ${u.hasPassword ? `<span class="admin-badge pw">🔑 Com Senha</span>` : `<span class="admin-badge">Sem senha (só Google)</span>`}
+          ${u.hasPassword ? `<span class="admin-badge pw"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='7.5' cy='15.5' r='5.5'/><path d='m21 2-9.6 9.6'/><path d='m15.5 7.5 3 3L22 7l-3-3'/></svg> Com Senha</span>` : `<span class="admin-badge">Sem senha (só Google)</span>`}
         </div>
         <div class="inline-actions">
           ${isSuper && !u.isSuperAdmin ? `
-            <button type="button" class="btn ghost small" id="btnAdmModalDelegate">${u.isAdmin ? "🛡️ Revogar Admin" : "👑 Tornar Admin"}</button>
-            ${u.id !== me?.id ? `<button type="button" class="btn danger-ghost small" id="btnAdmModalDeleteUser">🗑️ Excluir Usuário</button>` : ""}
+            <button type="button" class="btn ghost small" id="btnAdmModalDelegate">${u.isAdmin ? "Revogar Admin" : "Tornar Admin"}</button>
+            ${u.id !== me?.id ? `<button type="button" class="btn danger-ghost small" id="btnAdmModalDeleteUser"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg> Excluir Usuário</button>` : ""}
           ` : ""}
         </div>
       </div>
@@ -10554,10 +10536,10 @@ async function openAdminUserModal(userId, focusTripId = null) {
         <div class="admin-kv-item"><span>Integrações</span><b>Gemini: ${u.integrations?.hasGemini ? esc(u.integrations.geminiHint || "Sim") : "Não"} · Maps: ${u.integrations?.hasMaps ? esc(u.integrations.gmapsHint || "Sim") : "Não"} · Wallet: ${u.integrations?.hasWallet ? "Sim" : "Não"}</b></div>
       </div>
 
-      ${overlapHtml ? `<div class="crossing-summary-box"><strong>🔀 Coincidências / Overlap com as suas viagens</strong>${overlapHtml}</div>` : ""}
+      ${overlapHtml ? `<div class="crossing-summary-box"><strong>Coincidências / Overlap com as suas viagens</strong>${overlapHtml}</div>` : ""}
 
       <div class="admin-trips-wrap">
-        <strong>🗺️ Todas as Viagens do Usuário (${allUserTrips.length})</strong>
+        <strong><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polygon points='3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21'/><line x1='9' y1='3' x2='9' y2='18'/><line x1='15' y1='6' x2='15' y2='21'/></svg> Todas as Viagens do Usuário (${allUserTrips.length})</strong>
         ${allUserTrips.length ? allUserTrips.map(renderTripCard).join("") : `<p class="muted small">Este usuário ainda não possui viagens cadastradas.</p>`}
       </div>
     `;
@@ -10569,10 +10551,10 @@ async function openAdminUserModal(userId, focusTripId = null) {
       $("#btnAdmModalDelegate").onclick = async () => {
         try {
           await window.FeriasApi.adminSetDelegate(u.email, u.isAdmin ? "remove" : "add");
-          toast(u.isAdmin ? `🛡️ Admin removido de ${u.email}.` : `👑 ${u.email} agora é Admin!`);
+          toast(u.isAdmin ? `Admin removido de ${u.email}.` : `${u.email} agora é Admin!`);
           await loadAndRenderAdmin();
           await openAdminUserModal(u.id, focusTripId);
-        } catch (err) { toast("❌ " + (err.message || err)); }
+        } catch (err) { toast("" + (err.message || err)); }
       };
     }
     if ($("#btnAdmModalDeleteUser")) {
@@ -10581,14 +10563,14 @@ async function openAdminUserModal(userId, focusTripId = null) {
         try {
           await window.FeriasApi.adminDeleteUser(u.id);
           modal.close();
-          toast("🗑️ Usuário excluído.");
+          toast("Usuário excluído.");
           await refreshTripsAndLoad();
           await loadAndRenderAdmin();
-        } catch (err) { toast("❌ " + (err.message || err)); }
+        } catch (err) { toast("" + (err.message || err)); }
       };
     }
   } catch (err) {
-    body.innerHTML = `<div class="auth-error">❌ ${esc(err.message || err)}</div>`;
+    body.innerHTML = `<div class="auth-error">${esc(err.message || err)}</div>`;
   }
 }
 
@@ -10623,7 +10605,7 @@ if ($("#btnMenuSyncDrive")) {
     if (window.MyPlanPro?.syncGoogleDrive) {
       window.MyPlanPro.syncGoogleDrive();
     } else {
-      toast("⚠️ Módulo de sincronização do Google Drive indisponível.");
+      toast("Módulo de sincronização do Google Drive indisponível.");
     }
   };
 }
@@ -10636,8 +10618,8 @@ if ($("#btnAdminSeedDemo")) {
       await window.FeriasApi.adminSeedDemo();
       await refreshTripsAndLoad(activeTrip?.id);
       await loadAndRenderAdmin();
-      toast("🌱 Usuário fictício + viagem com datas coincidentes criado e compartilhado!");
-    } catch (err) { toast("❌ " + (err.message || err)); }
+      toast("Usuário fictício + viagem com datas coincidentes criado e compartilhado!");
+    } catch (err) { toast("" + (err.message || err)); }
   };
 }
 if ($("#adminDelegateForm")) {
@@ -10649,9 +10631,9 @@ if ($("#adminDelegateForm")) {
     try {
       await window.FeriasApi.adminSetDelegate(email, "add");
       inp.value = "";
-      toast(`👑 ${email} delegado(a) como Administrador!`);
+      toast(`${email} delegado(a) como Administrador!`);
       await loadAndRenderAdmin();
-    } catch (err) { toast("❌ " + (err.message || err)); }
+    } catch (err) { toast("" + (err.message || err)); }
   };
 }
 if ($("#adminSubTabs")) {
@@ -10703,11 +10685,11 @@ $("#btnCloseX").onclick = $("#btnCancel").onclick = () => requestClosePersonalMo
           const att = await window.FeriasApi.uploadAttachment(tripId, actId, file);
           if (att?.id) personalModalTempAttIds.push(att.id);
           modalAttachments.push(att);
-        } catch (err) { toast("❌ " + (err.message || err)); }
+        } catch (err) { toast("" + (err.message || err)); }
       }
       renderModalAttachments();
       updateModalPreview();
-      toast(`📎 ${files.length} ${files.length === 1 ? "anexo adicionado" : "anexos adicionados"} ao cartão!`);
+      toast(`${files.length} ${files.length === 1 ? "anexo adicionado" : "anexos adicionados"} ao cartão!`);
     });
   }
 }
@@ -10780,7 +10762,7 @@ $("#f-stopTime").addEventListener("input", () => { stopsManualOverride = true; u
   if (el) el.addEventListener("input", updateModalPreview);
 });
 
-$("#btnAutoStops").onclick = () => { stopsManualOverride = false; applyAutoStopsToForm(true); toast("⏱️ Paradas recalculadas!"); };
+$("#btnAutoStops").onclick = () => { stopsManualOverride = false; applyAutoStopsToForm(true); toast("Paradas recalculadas!"); };
 
 $("#btnAttachFile").onclick = () => $("#f-attachInput").click();
 $("#f-attachInput").onchange = async e => {
@@ -10799,9 +10781,9 @@ $("#f-attachInput").onchange = async e => {
       if (att?.id) personalModalTempAttIds.push(att.id);
       modalAttachments.push(att);
       renderModalAttachments();
-      toast(`✅ "${file.name}" anexado!`);
+      toast(`"${file.name}" anexado!`);
     } catch (err) {
-      toast("❌ " + err.message);
+      toast("" + err.message);
     }
   }
   if (loadEl) loadEl.hidden = true;
@@ -10811,7 +10793,7 @@ $("#f-attachInput").onchange = async e => {
 
 $("#btnAttachLink").onclick = async () => {
   const res = await window.myplanPromptDialog?.({
-    title: "🔗 Anexar Link ao Cartão",
+    title: "Anexar Link ao Cartão",
     label: "URL do documento / comprovante / ingresso (https://...)",
     placeholder: "https://...",
     inputType: "url",
@@ -10850,7 +10832,7 @@ function getEffectiveCalendarClientId() {
 function setLocalCalendarClientId(cid) {
   const clean = String(cid || "").trim();
   if (clean && isLoginOnlyGoogleClientId(clean)) {
-    toast("⚠️ Esse Client ID é exclusivo do Login Google e é bloqueado na Agenda sem verificação.");
+    toast("Esse Client ID é exclusivo do Login Google e é bloqueado na Agenda sem verificação.");
     return false;
   }
   state.params.calendarGoogleClientId = clean;
@@ -10888,27 +10870,27 @@ async function executeSmartCalendarSync() {
     body.innerHTML = `
       ${feedUrl ? `
         <div class="gmaps-key-panel" style="margin-top:0">
-          <strong>1️⃣ Assinar Calendário Exclusivo (${esc(dedicatedCalName)})</strong>
+          <strong>1⃣ Assinar Calendário Exclusivo (${esc(dedicatedCalName)})</strong>
           <p class="muted small">Cada evento/projeto gera seu próprio calendário separado no Google Agenda (Pessoal ou Pro, incluindo itens compartilhados). <b>${acts.length}</b> atividade(s) com lembrete às <b>${esc(rem)}</b> na véspera.</p>
           <div class="key-actions-row">
-            <a class="btn primary small" href="${esc(gcalSubscribeUrl)}" target="_blank" rel="noopener">📅 Assinar no Google Agenda</a>
-            <a class="btn ghost small" href="${esc(webcalUrl)}">🍎 Assinar no iPhone / Mac</a>
-            <button type="button" class="btn ghost small" id="btnCopyCalFeed">📋 Copiar link</button>
+            <a class="btn primary small" href="${esc(gcalSubscribeUrl)}" target="_blank" rel="noopener"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> Assinar no Google Agenda</a>
+            <a class="btn ghost small" href="${esc(webcalUrl)}">Assinar no iPhone / Mac</a>
+            <button type="button" class="btn ghost small" id="btnCopyCalFeed"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='8' y='2' width='8' height='4' rx='1'/><path d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/><path d='M9 12h6'/><path d='M9 16h6'/></svg> Copiar link</button>
           </div>
-          ${isLocalHost ? `<p class="muted small">💡 A assinatura automática por link webcal funciona no domínio público (<code>https://myplan.digitalinpulse.com.br</code>). Localmente, use o botão <b>Baixar .ics agora</b> abaixo.</p>` : `<p class="muted small">ℹ️ Ao assinar, este evento aparece como um calendário separado no seu Google Agenda sem misturar com outros planejamentos.</p>`}
+          ${isLocalHost ? `<p class="muted small">A assinatura automática por link webcal funciona no domínio público (<code>https://myplan.digitalinpulse.com.br</code>). Localmente, use o botão <b>Baixar .ics agora</b> abaixo.</p>` : `<p class="muted small">Ao assinar, este evento aparece como um calendário separado no seu Google Agenda sem misturar com outros planejamentos.</p>`}
         </div>
       ` : ""}
 
       <div class="gmaps-key-panel" style="margin-top:0">
-        <strong>2️⃣ Importar / Atualizar em calendário separado (.ics inteligente)</strong>
+        <strong>2⃣ Importar / Atualizar em calendário separado (.ics inteligente)</strong>
         <p class="muted small">Baixe o arquivo <code>.ics</code> deste evento com todas as <b>${acts.length}</b> atividade(s). Dica: no Google Agenda, crie um calendário secundário para cada viagem/projeto caso prefira importar manualmente via arquivo.</p>
         <div class="key-actions-row">
-          <a class="btn ghost small" href="https://calendar.google.com/calendar/u/0/r/settings/export" target="_blank" rel="noopener">📂 Abrir Importador do Google Agenda ↗</a>
+          <a class="btn ghost small" href="https://calendar.google.com/calendar/u/0/r/settings/export" target="_blank" rel="noopener">Abrir Importador do Google Agenda </a>
         </div>
       </div>
 
       <details class="help-details">
-        <summary>⚙️ Modo automático OAuth (cria calendário dedicado direto na conta)</summary>
+        <summary>Modo automático OAuth (cria calendário dedicado direto na conta)</summary>
         <div style="display:grid;gap:8px;margin-top:8px">
           <p class="muted small">Informe um <b>OAuth Client ID</b> com escopo <code>calendar</code> para criar/atualizar automaticamente o calendário exclusivo <b>${esc(dedicatedCalName)}</b> na sua conta Google e na de colaboradores:</p>
           <div class="key-input-row">
@@ -10921,10 +10903,10 @@ async function executeSmartCalendarSync() {
     const copyBtn = $("#btnCopyCalFeed");
     if (copyBtn && feedUrl) {
       copyBtn.onclick = async () => {
-        try { await navigator.clipboard.writeText(feedUrl); toast("📋 Link do calendário copiado!"); }
+        try { await navigator.clipboard.writeText(feedUrl); toast("Link do calendário copiado!"); }
         catch {
           await window.myplanPromptDialog?.({
-            title: "📋 Copiar Link do Calendário",
+            title: "Copiar Link do Calendário",
             label: "Selecione e copie o endereço abaixo",
             value: feedUrl,
             readOnly: true,
@@ -10950,11 +10932,11 @@ async function executeSmartCalendarSync() {
   btnNow.hidden = false;
   btnNow.disabled = true;
   btnNow.textContent = "Sincronizando...";
-  body.innerHTML = `<p>⏳ Abrindo autorização da sua conta Google e sincronizando <b>${acts.length}</b> item(ns) no calendário <b>${esc(dedicatedCalName)}</b>...</p>`;
+  body.innerHTML = `<p><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> Abrindo autorização da sua conta Google e sincronizando <b>${acts.length}</b> item(ns) no calendário <b>${esc(dedicatedCalName)}</b>...</p>`;
   try {
     const res = await window.FeriasCalendar.smartSyncTrip(acts, calTitle, cid, rem, tid, true, calMode);
     body.innerHTML = `
-      <p>✅ <b>Sincronização concluída</b> no calendário <b>${esc(res.calendarName || dedicatedCalName)}</b> (lembrete às <b>${esc(rem)}</b>):</p>
+      <p><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='20 6 9 17 4 12'/></svg> <b>Sincronização concluída</b> no calendário <b>${esc(res.calendarName || dedicatedCalName)}</b> (lembrete às <b>${esc(rem)}</b>):</p>
       <div class="cal-sync-stats">
         <div class="cal-stat"><b>${res.created}</b><span class="muted small">Criados</span></div>
         <div class="cal-stat"><b>${res.updated}</b><span class="muted small">Atualizados</span></div>
@@ -10962,13 +10944,13 @@ async function executeSmartCalendarSync() {
         <div class="cal-stat"><b>${res.unchanged}</b><span class="muted small">Sem alteração</span></div>
       </div>
       <p class="muted small">Este evento possui calendário próprio separado no Google Agenda (Pessoal/Pro e compartilhamentos permanecem organizados).</p>`;
-    btnNow.textContent = "🔄 Sincronizar Novamente";
-    toast(`📅 ${res.calendarName || dedicatedCalName}: ${res.created} criados · ${res.updated} atualizados`);
+    btnNow.textContent = "Sincronizar Novamente";
+    toast(`${res.calendarName || dedicatedCalName}: ${res.created} criados · ${res.updated} atualizados`);
   } catch (err) {
-    body.innerHTML = `<div class="auth-error">❌ ${esc(err.message || err)}</div>
+    body.innerHTML = `<div class="auth-error">${esc(err.message || err)}</div>
       <p class="muted small">Se o Google exibiu <b>Acesso bloqueado</b>, volte para o modo direto sem OAuth ou baixe o arquivo <code>.ics</code> abaixo.</p>
       <div class="key-actions-row" style="margin-top:8px">
-        <button type="button" class="btn primary small" id="btnCalFallbackDirect">🔓 Voltar ao modo direto (sem bloqueio OAuth)</button>
+        <button type="button" class="btn primary small" id="btnCalFallbackDirect">Voltar ao modo direto (sem bloqueio OAuth)</button>
       </div>`;
     const fb = $("#btnCalFallbackDirect");
     if (fb) {
@@ -10994,14 +10976,14 @@ async function syncSingleActivityToCalendar(a, tripRefOpt = null) {
   const rem = tr?.data?.params?.calendarReminderTime || state.params?.calendarReminderTime || "09:00";
   if (!cid) {
     window.open(window.FeriasCalendar.buildGoogleCalendarTemplateUrl(a, tripName, tripMode), "_blank", "noopener");
-    return toast(`📅 Abrindo no Google Agenda (${tripName})!`);
+    return toast(`Abrindo no Google Agenda (${tripName})!`);
   }
   try {
     const res = await window.FeriasCalendar.syncSingleActivity(a, tripName, cid, rem, tripId, tripMode);
-    toast(`📅 ${res.calendarName || tripName}: ${res.created ? "evento criado" : res.updated ? "evento atualizado" : "já sincronizado"}!`);
+    toast(`${res.calendarName || tripName}: ${res.created ? "evento criado" : res.updated ? "evento atualizado" : "já sincronizado"}!`);
   } catch {
     window.open(window.FeriasCalendar.buildGoogleCalendarTemplateUrl(a, tripName, tripMode), "_blank", "noopener");
-    toast("⚠️ Abrindo formulário direto no Google Agenda.");
+    toast("Abrindo formulário direto no Google Agenda.");
   }
 }
 
@@ -11036,7 +11018,7 @@ if ($("#btnCalIcs")) {
     const a = readForm();
     if (editing) a.id = editing;
     window.FeriasCalendar.downloadIcs([a], a.name || state.title, state.params.calendarReminderTime, activeTrip?.id || "local", "personal");
-    toast("📆 Arquivo .ics baixado (com lembrete na véspera)!");
+    toast("Arquivo .ics baixado (com lembrete na véspera)!");
   };
 }
 
@@ -11046,7 +11028,7 @@ $("#btnCloseCalSync").onclick = () => $("#calSyncModal").close();
 $("#btnCalSyncIcs").onclick = $("#btnDownloadAllIcs").onclick = $("#btnExportIcs").onclick = () => {
   const list = (appMode === "professional" && window.MyPlanPro) ? window.MyPlanPro.getProSortedActivities() : sorted();
   window.FeriasCalendar.downloadIcs(list, state.title, state.params?.calendarReminderTime || "09:00", activeTrip?.id || "local", appMode);
-  toast("📆 Agenda .ics inteligente baixada!");
+  toast("Agenda .ics inteligente baixada!");
 };
 $("#btnCalSyncNow").onclick = () => {
   const inp = $("#calModalClientId");
@@ -11059,13 +11041,13 @@ $("#btnCalSyncNow").onclick = () => {
 };
 $("#btnSaveCalClientId").onclick = () => {
   if (!setLocalCalendarClientId($("#calClientIdInput").value)) return;
-  save("📅 Configuração da Google Agenda salva!");
+  save("Configuração da Google Agenda salva!");
 };
 if ($("#btnClearCalClientId")) {
   $("#btnClearCalClientId").onclick = () => {
     setLocalCalendarClientId("");
     if ($("#calClientIdInput")) $("#calClientIdInput").value = "";
-    save("🔓 Modo direto da Google Agenda ativado (sem bloqueio OAuth)!");
+    save("Modo direto da Google Agenda ativado (sem bloqueio OAuth)!");
   };
 }
 
@@ -11090,11 +11072,11 @@ $("#form").onsubmit = async e => {
 
   if (chosenMode === "professional") {
     if (editing && sourceTrip?.role === "viewer") {
-      return toast("👁️ O evento de origem é somente leitura.");
+      return toast("O evento de origem é somente leitura.");
     }
     const targetProTrip = await ensureTargetTripForMode(chosenId, "professional");
     if (!targetProTrip || targetProTrip.role === "viewer") {
-      return toast("👁️ Projeto profissional destino é somente leitura.");
+      return toast("Projeto profissional destino é somente leitura.");
     }
     if (editing && sourceTrip?.data?.activities) {
       sourceTrip.data.activities = sourceTrip.data.activities.filter(x => x.id !== editing);
@@ -11108,8 +11090,8 @@ $("#form").onsubmit = async e => {
     personalModalTempAttIds = [];
     $("#modal").close();
     saveTripRecord(targetProTrip, promotedPro
-      ? "✅ Novo cartão criado em Profissional e item removido do checklist original!"
-      : `💼 Migrado para Profissional ("${targetProTrip.data.title || targetProTrip.name}")!`);
+      ? "Novo cartão criado em Profissional e item removido do checklist original!"
+      : `Migrado para Profissional ("${targetProTrip.data.title || targetProTrip.name}")!`);
     return;
   }
 
@@ -11122,7 +11104,7 @@ $("#form").onsubmit = async e => {
     }
   }
   if (targetTrip?.role === "viewer") {
-    return toast("👁️ Evento compartilhado somente para visualização.");
+    return toast("Evento compartilhado somente para visualização.");
   }
   const tgtData = targetTrip?.data || state;
   if (Array.isArray(a.tags) && a.tags.length) {
@@ -11137,7 +11119,7 @@ $("#form").onsubmit = async e => {
   const movedAcrossEvents = Boolean(editing && sourceTrip && targetTrip && sourceTrip.id !== targetTrip.id);
   if (movedAcrossEvents) {
     if (sourceTrip.role === "viewer") {
-      return toast("👁️ O evento de origem é somente leitura.");
+      return toast("O evento de origem é somente leitura.");
     }
     const srcActs = sourceTrip.data?.activities || [];
     const oldItem = srcActs.find(x => x.id === editing);
@@ -11151,7 +11133,7 @@ $("#form").onsubmit = async e => {
     personalModalTempAttIds = [];
     $("#modal").close();
     saveTripRecord(sourceTrip, "", true);
-    saveTripRecord(targetTrip, `📦 Atividade movida para "${tgtData.title || targetTrip.name}"`);
+    saveTripRecord(targetTrip, `Atividade movida para "${tgtData.title || targetTrip.name}"`);
     return;
   }
 
@@ -11175,8 +11157,8 @@ $("#form").onsubmit = async e => {
   personalModalTempAttIds = [];
   $("#modal").close();
   saveTripRecord(targetTrip, promoted
-    ? "✅ Novo cartão criado e item removido do checklist original!"
-    : (editing ? "✔️ Atividade atualizada" : "➕ Atividade adicionada"));
+    ? "Novo cartão criado e item removido do checklist original!"
+    : (editing ? "Atividade atualizada" : "Atividade adicionada"));
 };
 
 $("#btnDelete").onclick = () => {
@@ -11189,7 +11171,7 @@ $("#btnDelete").onclick = () => {
 };
 $("#btnDuplicate").onclick = () => {
   const targetTrip = editingTripRef || activeTrip;
-  if (targetTrip?.role === "viewer") return toast("👁️ Viagem compartilhada somente para visualização.");
+  if (targetTrip?.role === "viewer") return toast("Viagem compartilhada somente para visualização.");
   const tgtData = targetTrip?.data || state;
   const a = { id: uid(), ...readForm() };
   a.name += " (cópia)";
@@ -11204,7 +11186,7 @@ async function toggleUnifiedGanttMode(forceState = null) {
   ganttUnifiedMode = next;
   if (!next) ganttConflictsOnly = false;
   if (next) {
-    toast("🔀 Carregando todos os eventos Pessoais e Profissionais...");
+    toast("Carregando todos os eventos Pessoais e Profissionais...");
     await ensureUnifiedTripsLoaded();
   }
   if ($("#btnGanttUnified")) $("#btnGanttUnified").setAttribute("aria-pressed", String(ganttUnifiedMode));
@@ -11551,7 +11533,7 @@ function attachGanttPinchZoom(wrapEl, { getZoom, setZoom, getNameW, onRender }) 
         }
         const pct = Math.round((zVal / 50) * 100);
         const scaleLbl = zVal < 10 ? "Meses / Ano" : (zVal < 22 ? "Semanas" : "Dias");
-        showGanttPinchBadge(wrapEl, `🔍 ${pct}% · ${scaleLbl}`);
+        showGanttPinchBadge(wrapEl, `${pct}% · ${scaleLbl}`);
       });
     }
   }, { passive: false });
@@ -11845,7 +11827,7 @@ function openPrintGanttModal(wrapEl, filteredRows, opts = {}) {
   const badge = $("#gpViewportBadge");
   if (badge) {
     badge.hidden = false;
-    badge.innerHTML = `📸 <b>Captura exata da tela atual:</b> ${fmtBR(snap.visFromISO)} a ${fmtBR(snap.visToISO)} · <b>${snap.visibleRows.length}</b> de <b>${snap.filteredRows.length}</b> ${snap.isPro ? "cartões" : "itens"} visíveis · Zoom <b>${zoomPct}%${snap.isWeekOnly ? " (Semanal)" : ""}</b>`;
+    badge.innerHTML = `<b>Captura exata da tela atual:</b> ${fmtBR(snap.visFromISO)} a ${fmtBR(snap.visToISO)} · <b>${snap.visibleRows.length}</b> de <b>${snap.filteredRows.length}</b> ${snap.isPro ? "cartões" : "itens"} visíveis · Zoom <b>${zoomPct}%${snap.isWeekOnly ? " (Semanal)" : ""}</b>`;
   }
 
   const onlyWrap = $("#gpOnlyVisibleRowsWrap");
@@ -11858,7 +11840,7 @@ function openPrintGanttModal(wrapEl, filteredRows, opts = {}) {
 
   const chipsEl = $("#gpQuickChips");
   const chips = [
-    { lbl: `📸 Tela atual (${fmtShortBR(snap.visFromISO)}–${fmtShortBR(snap.visToISO)})`, from: snap.visFromISO, to: snap.visToISO },
+    { lbl: `Tela atual (${fmtShortBR(snap.visFromISO)}–${fmtShortBR(snap.visToISO)})`, from: snap.visFromISO, to: snap.visToISO },
     { lbl: `Tudo filtrado (${fmtShortBR(snap.fullMinISO)}–${fmtShortBR(snap.fullMaxISO)})`, from: snap.fullMinISO, to: snap.fullMaxISO }
   ];
   const startMs = parseD(snap.fullMinISO).getTime(), endMs = parseD(snap.fullMaxISO).getTime();
@@ -11950,7 +11932,7 @@ $("#btnGpImage").onclick = () => {
   const { rows, opts } = buildPrintGanttParams(f, t);
   const ok = window.FeriasReport.exportGanttImage(state, rows, f, t, reportHelpers(), opts);
   if (!ok) toast("Nenhuma atividade no intervalo selecionado.");
-  else { $("#ganttPrintModal").close(); toast("🖼️ Imagem PNG horizontal baixada!"); }
+  else { $("#ganttPrintModal").close(); toast("Imagem PNG horizontal baixada!"); }
 };
 $("#ganttPrintForm").onsubmit = async e => {
   e.preventDefault();
@@ -11969,7 +11951,7 @@ $("#btnTablePdf").onclick = () => {
 };
 
 $("#btnPrintReport").onclick = async () => {
-  toast("🖨️ Gerando relatório executivo A4...");
+  toast("Gerando relatório executivo A4...");
   if (appMode === "professional" && window.MyPlanPro) {
     const ctx = window.MyPlanPro.getProReportContext
       ? window.MyPlanPro.getProReportContext()
@@ -12001,7 +11983,7 @@ $("#btnRenderFullMap").onclick = async () => {
   if (pts.length < 2) return;
   const container = $("#dashboardMapContainer");
   container.hidden = false;
-  container.innerHTML = `<div style="display:grid;place-items:center;height:100%" class="muted">⏳ Carregando rota completa no Google Maps...</div>`;
+  container.innerHTML = `<div style="display:grid;place-items:center;height:100%" class="muted"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> Carregando rota completa no Google Maps...</div>`;
   try {
     const res = await window.FeriasMaps.computeTripRoute({
       origin: pts[0], destination: pts[pts.length - 1], intermediates: pts.slice(1, -1).slice(0, 23),
@@ -12009,7 +11991,7 @@ $("#btnRenderFullMap").onclick = async () => {
     });
     await window.FeriasMaps.renderRouteOnMap(container, res.route, isDarkTheme());
   } catch (err) {
-    container.innerHTML = `<div style="display:grid;place-items:center;height:100%;padding:16px" class="muted">❌ ${esc(err.message || err)}</div>`;
+    container.innerHTML = `<div style="display:grid;place-items:center;height:100%;padding:16px" class="muted">${esc(err.message || err)}</div>`;
   }
 };
 
@@ -12022,7 +12004,7 @@ function setupVehicleCombobox() {
   const renderMatches = q => {
     const matches = window.FeriasVehicles.search(q, 24);
     if (!matches.length) {
-      list.innerHTML = `<div class="ac-item" style="cursor:default">Nenhum no catálogo rápido — use <b>🌐 Explorar 1984–2026</b> abaixo ou <b>⚡ Preencher c/ IA</b>.</div>`;
+      list.innerHTML = `<div class="ac-item" style="cursor:default">Nenhum no catálogo rápido — use <b>Explorar 1984–2026</b> abaixo ou <b>Preencher c/ IA</b>.</div>`;
       list.hidden = false;
       return;
     }
@@ -12106,15 +12088,15 @@ function setupEpaVehicleBrowser() {
   btn.onclick = async () => {
     const vid = oSel.value;
     if (!vid) return toast("Selecione Ano, Marca, Modelo e Versão.");
-    st.textContent = "⏳ Buscando consumo oficial...";
+    st.textContent = "Buscando consumo oficial...";
     try {
       const r = await window.FeriasApi.epaVehicles({ action: "spec", id: vid });
       if (r.vehicle) {
         applyVehicleSpecToState(r.vehicle, "EPA 1984–2026");
-        st.textContent = `✅ ${r.vehicle.name} aplicado!`;
+        st.textContent = `${r.vehicle.name} aplicado!`;
       }
     } catch (err) {
-      st.textContent = "❌ " + (err.message || err);
+      st.textContent = "" + (err.message || err);
     }
   };
 }
@@ -12128,7 +12110,7 @@ $("#btnLookupVehicleAI").onclick = async () => {
     applyVehicleSpecToState(localMatch, "catálogo auto");
     return;
   }
-  toast(`✨ Consultando Gemini AI sobre "${model}"...`);
+  toast(`Consultando Gemini AI sobre "${model}"...`);
   try {
     const spec = await window.FeriasApi.aiVehicleSpecs(model);
     applyVehicleSpecToState(spec, "Gemini IA");
@@ -12138,7 +12120,7 @@ $("#btnLookupVehicleAI").onclick = async () => {
     } else if (String(err.message).includes("GEMINI_NOT_CONFIGURED")) {
       toast("Configure sua Gemini API Key para consultar modelos fora do catálogo local.");
     } else {
-      toast("❌ " + (err.message || err));
+      toast("" + (err.message || err));
     }
   }
 };
@@ -12168,21 +12150,21 @@ $("#paramTicketForm").onsubmit = e => {
   $("#pt-qty").value = "1";
   $("#pt-cost").value = "";
   $("#pt-notes").value = "";
-  save(`🎟️ ${type} "${name}" adicionado ao Cronograma & Custos!`);
+  save(`${type} "${name}" adicionado ao Cronograma & Custos!`);
 };
 
 $("#p-planTitle").onchange = e => {
   state.title = e.target.value.trim() || "Férias";
   if (activeTrip) activeTrip.name = state.title;
   renderTripDropdown();
-  save("⚙️ Nome da viagem atualizado");
+  save("Nome da viagem atualizado");
 };
 $("#p-vehicleName").onchange = e => {
   const txt = e.target.value.trim() || "Veículo";
   state.vehicle.name = txt;
-  save("⚙️ Modelo atualizado");
+  save("Modelo atualizado");
 };
-$("#p-powertrain").onchange = e => { state.vehicle.powertrain = e.target.value; save("⚙️ Motorização atualizada"); };
+$("#p-powertrain").onchange = e => { state.vehicle.powertrain = e.target.value; save("Motorização atualizada"); };
 
 $("#btnSaveGeminiKey").onclick = async () => {
   const val = $("#geminiKeyInput").value.trim();
@@ -12191,28 +12173,28 @@ $("#btnSaveGeminiKey").onclick = async () => {
     await window.FeriasApi.saveIntegrations({ geminiKey: val });
     $("#geminiKeyInput").value = "";
     renderParams();
-    toast("✨ Gemini API Key salva! IA ativada em todo o aplicativo.");
+    toast("Gemini API Key salva! IA ativada em todo o aplicativo.");
   } catch (err) {
-    toast("❌ " + (err.message || err));
+    toast("" + (err.message || err));
   }
 };
 
 if ($("#btnPersonalDriveConnect")) {
   $("#btnPersonalDriveConnect").onclick = async () => {
     const clientId = window.FeriasApi?.getGoogleClientId?.() || "";
-    if (!clientId) return toast("⚠️ Google OAuth Client ID não configurado.");
+    if (!clientId) return toast("Google OAuth Client ID não configurado.");
     const btn = $("#btnPersonalDriveConnect");
     btn.disabled = true;
-    btn.textContent = "⏳ Conectando...";
+    btn.textContent = "Conectando...";
     try {
       const res = await window.MyPlanDrive.connect(clientId, true);
       state.params = state.params || {};
       state.params.drive = { ...(state.params.drive || {}), connectedEmail: res.email || "" };
       await window.FeriasApi.saveIntegrations({ driveConnectedEmail: res.email || "" }).catch(() => {});
       renderPersonalDriveParams();
-      toast(`✅ Google Drive conectado${res.email ? ` (${res.email})` : ""}!`);
+      toast(`Google Drive conectado${res.email ? ` (${res.email})` : ""}!`);
     } catch (err) {
-      toast("❌ " + (err.message || "Falha ao conectar Google Drive."));
+      toast("" + (err.message || "Falha ao conectar Google Drive."));
     } finally {
       btn.disabled = false;
       renderPersonalDriveParams();
@@ -12225,7 +12207,7 @@ if ($("#btnPersonalDriveDisconnect")) {
     if (state.params?.drive) state.params.drive.connectedEmail = "";
     await window.FeriasApi.saveIntegrations({ driveConnectedEmail: "" }).catch(() => {});
     renderPersonalDriveParams();
-    toast("🔌 Google Drive desconectado.");
+    toast("Google Drive desconectado.");
   };
 }
 if ($("#btnPersonalDrivePickFolder")) {
@@ -12238,12 +12220,12 @@ if ($("#btnPersonalSaveDriveConfig")) {
     const raw = ($("#personalDriveFolderInput")?.value || "").trim();
     const folderId = window.MyPlanDrive?.extractFolderId ? window.MyPlanDrive.extractFolderId(raw) : raw;
     if (raw && !folderId) {
-      return toast("⚠️ URL ou ID de pasta do Google Drive inválido. Cole o link completo ou ID.");
+      return toast("URL ou ID de pasta do Google Drive inválido. Cole o link completo ou ID.");
     }
     state.params = state.params || {};
     state.params.drive = { ...(state.params.drive || {}), folderId: folderId || "", folderUrl: raw || "" };
     await window.FeriasApi.saveIntegrations({ personalDriveFolderId: folderId || "", personalDriveFolderUrl: raw || "" }).catch(() => {});
-    save("💾 Pasta do Google Drive Pessoal salva!");
+    save("Pasta do Google Drive Pessoal salva!");
     renderPersonalDriveParams();
   };
 }
@@ -12264,21 +12246,21 @@ $("#btnSaveKey").onclick = async () => {
   renderParams();
   renderDashboard(sorted(), totals());
   if (needsReload) { toast("Recarregando..."); setTimeout(() => location.reload(), 600); }
-  else toast(saved ? "🔑 Chave salva e sincronizada!" : "Chave removida.");
+  else toast(saved ? "Chave salva e sincronizada!" : "Chave removida.");
 };
 $("#btnTestKey").onclick = async () => {
   const val = $("#gmapsKeyInput").value.trim();
   if (!val) return toast("Informe uma Google Maps API Key.");
   const { needsReload } = window.FeriasMaps.setKey(val);
   if (needsReload) { toast("Recarregando..."); setTimeout(() => location.reload(), 600); return; }
-  toast("⚡ Testando Google Maps Routes API...");
+  toast("Testando Google Maps Routes API...");
   try {
     const r = await window.FeriasMaps.testApiKey(val);
-    toast(`✅ Conexão OK! SP ➔ Campinas: ${r.km} km · ${hmHuman(r.driveMinutes)}`);
+    toast(`Conexão OK! SP ➔ Campinas: ${r.km} km · ${hmHuman(r.driveMinutes)}`);
     save();
     renderParams();
   } catch (err) {
-    toast(`❌ Falha na chave: ${err.message || err}`);
+    toast(`Falha na chave: ${err.message || err}`);
   }
 };
 $("#btnRecalcAllRoutes").onclick = recalcAllTripsWithMaps;
@@ -12292,7 +12274,7 @@ $("#btnReapplyStops").onclick = () => {
       count++;
     }
   });
-  save(`⏱️ Paradas reaplicadas em ${count} viagem(ns)!`);
+  save(`Paradas reaplicadas em ${count} viagem(ns)!`);
 };
 
 /* ---------- CARTEIRA DO GOOGLE / PASSE POR ATIVIDADE ---------- */
@@ -12355,7 +12337,7 @@ async function setupSharePkpassButton(btn, pkpassUrl, filename, title) {
       const file = new File([blob], filename || "passe_my_plan.pkpass", { type: "application/vnd.apple.pkpass" });
       await navigator.share({ files: [file], title: title || "Carteira do Google — My Plan" });
     } catch (err) {
-      if (err?.name !== "AbortError") toast("❌ " + (err.message || "Falha ao compartilhar o passe."));
+      if (err?.name !== "AbortError") toast("" + (err.message || "Falha ao compartilhar o passe."));
     } finally {
       btn.disabled = false;
     }
@@ -12393,7 +12375,7 @@ async function openWalletPassForCurrentActivity(actOpt = null, titleOpt = null) 
     await setupSharePkpassButton(shareBtn, pk.pkpassUrl, pk.filename, a.name);
     const qrMsg = a.qrPayload ? " com o <b>QR Code do bilhete</b> replicado" : "";
     body.innerHTML = `
-      <p>✅ <b>Passe da Carteira do Google gerado${qrMsg}!</b> Toque em <b>Abrir</b> / <b>💳 Abrir na Carteira do Google</b> para adicionar.</p>`;
+      <p><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='20 6 9 17 4 12'/></svg> <b>Passe da Carteira do Google gerado${qrMsg}!</b> Toque em <b>Abrir</b> / <b>Abrir na Carteira do Google</b> para adicionar.</p>`;
     window.FeriasReport.renderWalletPassCanvas($("#walletPassCanvas"), a, tripTitle, reportHelpers());
     modal.showModal();
   };
@@ -12412,7 +12394,7 @@ async function openWalletPassForCurrentActivity(actOpt = null, titleOpt = null) 
       window.open(res.saveUrl, "_blank", "noopener");
       openBtn.href = res.saveUrl;
       openBtn.hidden = false;
-      body.innerHTML = `<p>✅ <b>Carteira do Google aberta!</b> Confirme na tela do Google Wallet.</p>`;
+      body.innerHTML = `<p><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='20 6 9 17 4 12'/></svg> <b>Carteira do Google aberta!</b> Confirme na tela do Google Wallet.</p>`;
       window.FeriasReport.renderWalletPassCanvas($("#walletPassCanvas"), a, tripTitle, reportHelpers());
       modal.showModal();
       return;
@@ -12427,9 +12409,9 @@ async function openWalletPassForCurrentActivity(actOpt = null, titleOpt = null) 
     }
 
     body.innerHTML = `
-      <p>📲 <b>Cartão pronto!</b> Salve o Passe QR abaixo (<b>⬇️ Salvar Passe QR</b>), abra o app <b>Carteira do Google</b> e toque em <b>"+ Adicionar à Carteira ➔ Foto"</b>.</p>`;
+      <p><b>Cartão pronto!</b> Salve o Passe QR abaixo (<b>Salvar Passe QR</b>), abra o app <b>Carteira do Google</b> e toque em <b>"+ Adicionar à Carteira ➔ Foto"</b>.</p>`;
   } catch (err) {
-    body.innerHTML = `<div class="auth-error">❌ ${esc(err.message || err)}</div>
+    body.innerHTML = `<div class="auth-error">${esc(err.message || err)}</div>
       <p class="muted small">Você ainda pode salvar o cartão QR e importar direto pelo app Carteira do Google.</p>`;
   }
   window.FeriasReport.renderWalletPassCanvas($("#walletPassCanvas"), a, tripTitle, reportHelpers());
@@ -12457,7 +12439,7 @@ async function openWalletPassDirect(act, tripTitle = "", triggerBtn = null) {
         } else {
           window.location.href = res.saveUrl;
         }
-        toast("💳 Abrindo Carteira do Google diretamente...");
+        toast("Abrindo Carteira do Google diretamente...");
         if (triggerBtn) triggerBtn.disabled = false;
         return;
       }
@@ -12467,17 +12449,17 @@ async function openWalletPassDirect(act, tripTitle = "", triggerBtn = null) {
     const pk = prefetchedPkpass;
     prefetchedPkpass = null;
     triggerPkpassOpen(pk.pkpassUrl, pk.filename);
-    toast("💳 Passe aberto! Confirme na Carteira do Google.");
+    toast("Passe aberto! Confirme na Carteira do Google.");
     prefetchWalletPassForActivity(a, title);
     if (triggerBtn) triggerBtn.disabled = false;
     return;
   } else if (window.FeriasApi.isServer() && window.FeriasApi.createPkpassUrl) {
     try {
-      toast("💳 Abrindo Carteira do Google...");
+      toast("Abrindo Carteira do Google...");
       const pk = await window.FeriasApi.createPkpassUrl(a, title);
       if (pk && pk.pkpassUrl) {
         triggerPkpassOpen(pk.pkpassUrl, pk.filename);
-        toast("💳 Passe pronto! Abra o arquivo para inserir na Carteira do Google.");
+        toast("Passe pronto! Abra o arquivo para inserir na Carteira do Google.");
         if (triggerBtn) triggerBtn.disabled = false;
         return;
       }
@@ -12506,7 +12488,7 @@ $("#btnDownloadPassPng").onclick = () => {
   a.href = c.toDataURL("image/png");
   a.download = `passe_carteira_google_my_plan.png`;
   a.click();
-  toast("🖼️ Passe QR salvo!");
+  toast("Passe QR salvo!");
 };
 
 /* ---------- IA GEMINI NA ATIVIDADE (IMAGEM / ÁUDIO / TEXTO — PREENCHIMENTO IMEDIATO) ---------- */
@@ -12641,7 +12623,7 @@ function stopActAiRecording(silent = false) {
   clearInterval(actAiRecTimer);
   actAiRecTimer = null;
   const btn = $("#btnActAiAudio");
-  if (btn) btn.textContent = "🎙️ Áudio";
+  if (btn) btn.textContent = "Áudio";
   if (actAiRecorder && actAiRecorder.state === "recording") {
     if (silent) {
       actAiRecorder.onstop = () => {
@@ -12779,18 +12761,18 @@ async function runActAiAnalyze({ prompt, media = [], detectedBarcode = null, loa
     const touched = applyExtractedActivityToForm(act, detectedBarcode);
     setActAiBusy(false);
     if (!touched.length) {
-      setActAiBusy(false, "⚠️ Não foi possível identificar os campos desta entrada. Tente outra foto ou texto.", "error");
+      setActAiBusy(false, "Não foi possível identificar os campos desta entrada. Tente outra foto ou texto.", "error");
       return;
     }
     const qrNote = detectedBarcode || (act && act.qrPayload) ? " + QR Code" : "";
-    setActAiBusy(false, `✅ Cartão preenchido automaticamente (${touched.length} campo(s)${qrNote})! Confira abaixo e salve quando quiser.`, "ok");
+    setActAiBusy(false, `Cartão preenchido automaticamente (${touched.length} campo(s)${qrNote})! Confira abaixo e salve quando quiser.`, "ok");
     if ($("#actAiTextRow")) $("#actAiTextRow").hidden = true;
   } catch (err) {
     setActAiBusy(false);
     const msg = String(err.message).includes("GEMINI_NOT_CONFIGURED")
       ? "Configure sua Gemini API Key em Parâmetros ou Planejar com IA."
       : (err.message || "Falha ao analisar com Gemini IA.");
-    setActAiBusy(false, "❌ " + msg, "error");
+    setActAiBusy(false, "" + msg, "error");
   }
 }
 
@@ -12808,7 +12790,7 @@ $("#actAiFile").onchange = async e => {
       loadingMsg: `Preenchendo cartão a partir de "${f.name}"...`
     });
   } catch (err) {
-    setActAiBusy(false, "❌ " + (err.message || err), "error");
+    setActAiBusy(false, "" + (err.message || err), "error");
   } finally {
     e.target.value = "";
   }
@@ -12834,7 +12816,7 @@ $("#btnActAiAudio").onclick = async () => {
     return;
   }
   if (!navigator.mediaDevices?.getUserMedia) {
-    setActAiBusy(false, "Microfone indisponível neste navegador. Use 📷 Ler Imagem / Ticket (aceita áudio gravado) ou ✍️ Descrever.", "error");
+    setActAiBusy(false, "Microfone indisponível neste navegador. Use Ler Imagem / Ticket (aceita áudio gravado) ou Descrever.", "error");
     return;
   }
   try {
@@ -12846,12 +12828,12 @@ $("#btnActAiAudio").onclick = async () => {
     actAiRecorder.onstop = async () => {
       try { stream.getTracks().forEach(t => t.stop()); } catch {}
       clearInterval(actAiRecTimer);
-      btn.textContent = "🎙️ Áudio";
+      btn.textContent = "Áudio";
       const cleanMime = String(actAiRecorder.mimeType || prefMime || "audio/webm").split(";")[0].trim() || "audio/webm";
       const ext = cleanMime.includes("mp4") ? "m4a" : cleanMime.includes("ogg") ? "ogg" : "webm";
       const blob = new Blob(actAiChunks, { type: cleanMime });
       if (!blob.size || blob.size < 400) {
-        setActAiBusy(false, "⚠️ Áudio muito curto ou mudo. Verifique o microfone.", "error");
+        setActAiBusy(false, "Áudio muito curto ou mudo. Verifique o microfone.", "error");
         return;
       }
       const fileObj = await fileToBase64Obj(new File([blob], `atividade_${Date.now()}.${ext}`, { type: cleanMime }));
@@ -12863,13 +12845,13 @@ $("#btnActAiAudio").onclick = async () => {
     };
     actAiRecorder.start(250);
     actAiRecSec = 0;
-    btn.textContent = "⏹️ Parar 0:00";
-    setActAiBusy(false, "🎙️ Gravando áudio... fale sua atividade/viagem e toque em Parar para preencher automaticamente.", "loading");
+    btn.textContent = "Parar 0:00";
+    setActAiBusy(false, "Gravando áudio... fale sua atividade/viagem e toque em Parar para preencher automaticamente.", "loading");
     clearInterval(actAiRecTimer);
     actAiRecTimer = setInterval(() => {
       actAiRecSec++;
       const m = Math.floor(actAiRecSec / 60), s = actAiRecSec % 60;
-      btn.textContent = `⏹️ Parar ${m}:${String(s).padStart(2, "0")}`;
+      btn.textContent = `Parar ${m}:${String(s).padStart(2, "0")}`;
     }, 1000);
   } catch (err) {
     setActAiBusy(false, "Permissão de microfone negada ou indisponível: " + (err.message || err), "error");
@@ -12941,7 +12923,7 @@ function resetAiAudioUi() {
   if ($("#aiAudioPreviewBox")) { $("#aiAudioPreviewBox").hidden = true; $("#aiAudioPreviewBox").innerHTML = ""; }
   if ($("#aiTranscriptBox")) { $("#aiTranscriptBox").hidden = true; $("#aiTranscriptBox").className = "ai-transcript-box"; $("#aiTranscriptBox").innerHTML = ""; }
   if ($("#aiRecordTimer")) $("#aiRecordTimer").hidden = true;
-  if ($("#btnAiRecordAudio")) $("#btnAiRecordAudio").textContent = "🎙️ Gravar Áudio";
+  if ($("#btnAiRecordAudio")) $("#btnAiRecordAudio").textContent = "Gravar Áudio";
   clearInterval(aiRecordTimerInt);
 }
 
@@ -12954,8 +12936,8 @@ function renderAiMediaList() {
   }
   box.innerHTML = aiAttachedMedia.map((m, idx) => `
     <div class="attach-item">
-      <span>${m.mimeType.startsWith("audio/") ? "🎙️" : "🖼️"} <b>${esc(m.fileName)}</b> <small class="muted">(${esc(m.mimeType)})</small></span>
-      <button type="button" class="icon-btn" data-aimdel="${idx}" title="Remover">🗑️</button>
+      <span>${m.mimeType.startsWith("audio/") ? "" : ""} <b>${esc(m.fileName)}</b> <small class="muted">(${esc(m.mimeType)})</small></span>
+      <button type="button" class="icon-btn" data-aimdel="${idx}" title="Remover"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
     </div>`).join("");
   box.querySelectorAll("[data-aimdel]").forEach(b => {
     b.onclick = () => { aiAttachedMedia.splice(parseInt(b.dataset.aimdel, 10), 1); renderAiMediaList(); };
@@ -12973,7 +12955,7 @@ function openAiPlanModal() {
   const h2 = modal?.querySelector(".modal-head h2");
   const desc = modal?.querySelector(".ai-plan-body > p");
   const runBtn = $("#btnRunAiPlan");
-  if (h2) h2.textContent = isPro ? "✨ Estruturar Projeto Profissional com IA (Gemini)" : "✨ Planejar Viagem com IA (Gemini)";
+  if (h2) h2.textContent = isPro ? "Estruturar Projeto Profissional com IA (Gemini)" : "Planejar Viagem com IA (Gemini)";
   if (desc) desc.textContent = isPro
     ? "Fale por áudio (com transcrição automática na tela para conferência), envie prints de e-mails/propostas ou descreva seu projeto."
     : "Fale por áudio (com transcrição automática na tela para você confirmar), envie fotos de voos/ingressos/carro ou descreva sua viagem.";
@@ -12982,7 +12964,7 @@ function openAiPlanModal() {
       ? "Ex: Projeto Lançamento E-commerce em dezembro: kickoff dia 03, desenvolvimento até dia 18, viagem para SP dias 10 e 11, recebimento R$ 12.000 dia 20..."
       : "Ex: Vou viajar de 10 a 20 de julho de 2027 com 4 pessoas de Brasília para Gramado usando um Haval H6 PHEV, depois pego voo para Porto Alegre e vou ao Beto Carrero...";
   }
-  if (runBtn) runBtn.textContent = isPro ? "✨ Criar Projeto com IA" : "✨ Criar Viagem com IA";
+  if (runBtn) runBtn.textContent = isPro ? "Criar Projeto com IA" : "Criar Viagem com IA";
   const caps = window.FeriasApi.getServerCaps ? window.FeriasApi.getServerCaps() : { hasGemini: false };
   $("#aiKeyInlineBox").hidden = caps.hasGemini;
   renderAiMediaList();
@@ -13006,9 +12988,9 @@ $("#btnSaveInlineGemini").onclick = async () => {
     $("#aiInlineKeyInput").value = "";
     $("#aiKeyInlineBox").hidden = true;
     renderParams();
-    toast("✨ Gemini IA ativada em todo o aplicativo!");
+    toast("Gemini IA ativada em todo o aplicativo!");
   } catch (err) {
-    toast("❌ " + (err.message || err));
+    toast("" + (err.message || err));
   }
 };
 
@@ -13031,7 +13013,7 @@ $("#btnAiRecordAudio").onclick = async () => {
   const timerEl = $("#aiRecordTimer");
   if (aiMediaRecorder && aiMediaRecorder.state === "recording") {
     aiMediaRecorder.stop();
-    btn.textContent = "🎙️ Gravar Áudio";
+    btn.textContent = "Gravar Áudio";
     clearInterval(aiRecordTimerInt);
     timerEl.hidden = true;
     stopAiMicMeter();
@@ -13083,7 +13065,7 @@ $("#btnAiRecordAudio").onclick = async () => {
       clearInterval(aiRecordTimerInt);
       stopAiMicMeter();
       timerEl.hidden = true;
-      btn.textContent = "🎙️ Gravar Áudio";
+      btn.textContent = "Gravar Áudio";
 
       const cleanMime = String(aiMediaRecorder.mimeType || prefMime || "audio/webm").split(";")[0].trim() || "audio/webm";
       const ext = cleanMime.includes("mp4") ? "m4a" : cleanMime.includes("ogg") ? "ogg" : "webm";
@@ -13102,9 +13084,9 @@ $("#btnAiRecordAudio").onclick = async () => {
         if (trBox) {
           trBox.hidden = false;
           trBox.className = "ai-transcript-box is-warn";
-          trBox.innerHTML = `⚠️ <b>Nenhum som detectado no microfone!</b> Confira nas permissões/configurações se o microfone correto está ativo e tente gravar novamente.`;
+          trBox.innerHTML = `<b>Nenhum som detectado no microfone!</b> Confira nas permissões/configurações se o microfone correto está ativo e tente gravar novamente.`;
         }
-        toast("⚠️ Áudio silencioso — verifique seu microfone.");
+        toast("Áudio silencioso — verifique seu microfone.");
         aiAudioStopResolve?.({ ok: false });
         return;
       }
@@ -13113,7 +13095,7 @@ $("#btnAiRecordAudio").onclick = async () => {
       if (trBox) {
         trBox.hidden = false;
         trBox.className = "ai-transcript-box";
-        trBox.innerHTML = `⏳ <b>Transcrevendo o que você falou...</b> aguarde 1–2s para confirmar o texto captado.`;
+        trBox.innerHTML = `<b>Transcrevendo o que você falou...</b> aguarde 1–2s para confirmar o texto captado.`;
       }
 
       try {
@@ -13125,14 +13107,14 @@ $("#btnAiRecordAudio").onclick = async () => {
           $("#aiPromptText").value = cur ? `${cur}\n${res.transcript}` : res.transcript;
           if (trBox) {
             trBox.className = "ai-transcript-box";
-            trBox.innerHTML = `✅ <b>Transcrição confirmada do seu áudio</b> (inserida no campo abaixo — pode editar se quiser):<br><i>"${esc(res.transcript)}"</i>`;
+            trBox.innerHTML = `<b>Transcrição confirmada do seu áudio</b> (inserida no campo abaixo — pode editar se quiser):<br><i>"${esc(res.transcript)}"</i>`;
           }
-          toast("🎙️ Áudio transcrito com sucesso!");
+          toast("Áudio transcrito com sucesso!");
           aiAudioStopResolve?.({ ok: true, transcript: res.transcript });
         } else {
           if (trBox) {
             trBox.className = "ai-transcript-box is-warn";
-            trBox.innerHTML = `⚠️ <b>Não foi possível entender fala no áudio:</b> ${esc(res?.warning || "áudio mudo ou baixo demais.")} Reproduza acima para conferir e grave novamente.`;
+            trBox.innerHTML = `<b>Não foi possível entender fala no áudio:</b> ${esc(res?.warning || "áudio mudo ou baixo demais.")} Reproduza acima para conferir e grave novamente.`;
           }
           aiAudioStopResolve?.({ ok: false });
         }
@@ -13143,8 +13125,8 @@ $("#btnAiRecordAudio").onclick = async () => {
         if (trBox) {
           trBox.className = "ai-transcript-box is-warn";
           trBox.innerHTML = isNoKey
-            ? `🔑 <b>Áudio gravado!</b> Ative sua Gemini API Key acima para transcrever e gerar automaticamente.`
-            : `⚠️ Áudio gravado e anexado, mas a transcrição falhou (${esc(err.message)}).`;
+            ? `<b>Áudio gravado!</b> Ative sua Gemini API Key acima para transcrever e gerar automaticamente.`
+            : `Áudio gravado e anexado, mas a transcrição falhou (${esc(err.message)}).`;
         }
         aiAudioStopResolve?.({ ok: false });
       }
@@ -13154,7 +13136,7 @@ $("#btnAiRecordAudio").onclick = async () => {
     aiRecordSec = 0;
     timerEl.textContent = "● Gravando 0:00";
     timerEl.hidden = false;
-    btn.textContent = "⏹️ Parar e Transcrever";
+    btn.textContent = "Parar e Transcrever";
     clearInterval(aiRecordTimerInt);
     aiRecordTimerInt = setInterval(() => {
       aiRecordSec++;
@@ -13213,7 +13195,7 @@ $("#btnRunAiPlan").onclick = async () => {
     try { aiMediaRecorder.stop(); } catch {}
   }
   if (aiPendingAudioPromise) {
-    $("#aiPlanStatus").innerHTML = `<span>⏳ Finalizando transcrição do áudio gravado...</span>`;
+    $("#aiPlanStatus").innerHTML = `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> Finalizando transcrição do áudio gravado...</span>`;
     await aiPendingAudioPromise;
     aiPendingAudioPromise = null;
   }
@@ -13224,7 +13206,7 @@ $("#btnRunAiPlan").onclick = async () => {
   const st = $("#aiPlanStatus");
   const btn = $("#btnRunAiPlan");
   btn.disabled = true;
-  st.innerHTML = `<span>⏳ Gemini IA analisando áudios, imagens e roteiro...</span>`;
+  st.innerHTML = `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> Gemini IA analisando áudios, imagens e roteiro...</span>`;
   let plan = null;
   try {
     const bcNotes = aiAttachedMedia
@@ -13243,7 +13225,7 @@ $("#btnRunAiPlan").onclick = async () => {
     if (String(err.message).includes("GEMINI_NOT_CONFIGURED") && promptText && !aiAttachedMedia.length && appMode !== "professional") {
       plan = buildFallbackOfflineTripPlan(promptText);
     } else {
-      st.innerHTML = `<span class="auth-error">❌ ${esc(err.message === "GEMINI_NOT_CONFIGURED" ? "Ative sua Gemini API Key acima para processar áudio e imagens." : err.message)}</span>`;
+      st.innerHTML = `<span class="auth-error">${esc(err.message === "GEMINI_NOT_CONFIGURED" ? "Ative sua Gemini API Key acima para processar áudio e imagens." : err.message)}</span>`;
       btn.disabled = false;
       return;
     }
@@ -13262,7 +13244,7 @@ $("#btnRunAiPlan").onclick = async () => {
       const created = await window.FeriasApi.createTrip(projTitle, proData, "", "professional");
       $("#aiPlanModal").close();
       await refreshTripsAndLoad(created.id);
-      toast(`✨ Projeto "${projTitle}" criado com ${proData.activities.length} cartão(ões)!`);
+      toast(`Projeto "${projTitle}" criado com ${proData.activities.length} cartão(ões)!`);
       return;
     }
     const tripTitle = plan.tripName || "Nova Viagem (IA)";
@@ -13311,9 +13293,9 @@ $("#btnRunAiPlan").onclick = async () => {
     const created = await window.FeriasApi.createTrip(tripTitle, baseData, window.FeriasMaps.getKey());
     $("#aiPlanModal").close();
     await refreshTripsAndLoad(created.id);
-    toast(`✨ Viagem "${tripTitle}" criada com ${baseData.activities.length} atividade(s)!`);
+    toast(`Viagem "${tripTitle}" criada com ${baseData.activities.length} atividade(s)!`);
   } catch (err) {
-    st.innerHTML = `<span class="auth-error">❌ ${esc(err.message || err)}</span>`;
+    st.innerHTML = `<span class="auth-error">${esc(err.message || err)}</span>`;
   } finally {
     btn.disabled = false;
   }
@@ -13341,7 +13323,7 @@ function populateImpCalExistingCalendars() {
   if (allOwn.length) {
     html += `<optgroup label="Meus Calendários">`;
     allOwn.forEach(t => {
-      const m = getTripMode(t) === "professional" ? "💼 Pro" : "🌴 Pessoal";
+      const m = getTripMode(t) === "professional" ? "Pro" : "Pessoal";
       html += `<option value="${esc(t.id)}">[${m}] ${esc(t.name)}</option>`;
     });
     html += `</optgroup>`;
@@ -13349,8 +13331,8 @@ function populateImpCalExistingCalendars() {
   if (allShared.length) {
     html += `<optgroup label="Compartilhados comigo (Editor)">`;
     allShared.forEach(t => {
-      const m = getTripMode(t) === "professional" ? "💼 Pro" : "🌴 Pessoal";
-      html += `<option value="${esc(t.id)}">[${m}] 👥 ${esc(t.name)} (${esc(t.ownerName || "")})</option>`;
+      const m = getTripMode(t) === "professional" ? "Pro" : "Pessoal";
+      html += `<option value="${esc(t.id)}">[${m}] ${esc(t.name)} (${esc(t.ownerName || "")})</option>`;
     });
     html += `</optgroup>`;
   }
@@ -13378,7 +13360,7 @@ function renderImpCalThumbs() {
   }
   box.innerHTML = impCalFiles.map((f, idx) => `
     <div class="imp-cal-thumb">
-      ${f.mimeType.startsWith("image/") ? `<img src="data:${esc(f.mimeType)};base64,${f.dataBase64}" alt="">` : "<span>📄</span>"}
+      ${f.mimeType.startsWith("image/") ? `<img src="data:${esc(f.mimeType)};base64,${f.dataBase64}" alt="">` : "<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg></span>"}
       <span>${esc(f.fileName)}</span>
       <button type="button" class="icon-btn" data-icdel="${idx}" title="Remover">✕</button>
     </div>`).join("");
@@ -13414,7 +13396,7 @@ function renderImpCalPreviewList() {
       <input type="checkbox" data-icchk="${i}" ${ev._checked !== false ? "checked" : ""} aria-label="Selecionar evento">
       <div class="imp-cal-ev-dates">
         <input type="date" data-icstart="${i}" value="${esc(ev.start)}" style="width:100%;font-size:0.74rem;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:3px 5px;color:var(--text-strong)">
-        ${ev.startTime ? `<div class="muted" style="font-size:0.68rem;margin-top:2px">🕒 ${esc(ev.startTime)}</div>` : ""}
+        ${ev.startTime ? `<div class="muted" style="font-size:0.68rem;margin-top:2px"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> ${esc(ev.startTime)}</div>` : ""}
       </div>
       <div style="min-width:0;display:grid;gap:3px">
         <input type="text" data-icname="${i}" value="${esc(ev.name)}" style="width:100%;font-size:0.8rem;font-weight:600;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:4px 7px;color:var(--text-strong)">
@@ -13444,7 +13426,7 @@ function renderImpCalPreviewList() {
 
 async function appendImpCalFiles(fileList) {
   for (const f of [...(fileList || [])]) {
-    if (impCalFiles.length >= 10) { toast("⚠️ Máximo de 10 imagens por importação."); break; }
+    if (impCalFiles.length >= 10) { toast("Máximo de 10 imagens por importação."); break; }
     try {
       const obj = await fileToBase64Obj(f);
       impCalFiles.push(obj);
@@ -13509,7 +13491,7 @@ if ($("#btnImpCalAnalyze")) {
     const st = $("#impCalStatus");
     const btn = $("#btnImpCalAnalyze");
     btn.disabled = true;
-    st.innerHTML = `<span>⏳ My Plan IA analisando ${impCalFiles.length} imagem(ns) e extraindo datas e eventos...</span>`;
+    st.innerHTML = `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> My Plan IA analisando ${impCalFiles.length} imagem(ns) e extraindo datas e eventos...</span>`;
     try {
       const res = await window.FeriasApi.aiImportCalendar({
         mode: appMode,
@@ -13520,12 +13502,12 @@ if ($("#btnImpCalAnalyze")) {
       impCalEvents = (res?.events || []).map(ev => ({ ...ev, _checked: true }));
       if ($("#impCalNewName") && res?.suggestedName) $("#impCalNewName").value = res.suggestedName;
       if ($("#impCalSummaryBanner")) {
-        $("#impCalSummaryBanner").innerHTML = `📅 <b>${esc(res?.summary || `${impCalEvents.length} eventos identificados`)}</b>${res?.detectedPeriod ? ` · ${esc(res.detectedPeriod)}` : ""}`;
+        $("#impCalSummaryBanner").innerHTML = `<b>${esc(res?.summary || `${impCalEvents.length} eventos identificados`)}</b>${res?.detectedPeriod ? ` · ${esc(res.detectedPeriod)}` : ""}`;
       }
       if ($("#impCalWarnings")) {
         if (Array.isArray(res?.warnings) && res.warnings.length) {
           $("#impCalWarnings").hidden = false;
-          $("#impCalWarnings").textContent = "⚠️ Observações da leitura: " + res.warnings.join(" · ");
+          $("#impCalWarnings").textContent = "Observações da leitura: " + res.warnings.join(" · ");
         } else {
           $("#impCalWarnings").hidden = true;
         }
@@ -13539,7 +13521,7 @@ if ($("#btnImpCalAnalyze")) {
       const msg = String(err.message).includes("GEMINI_NOT_CONFIGURED")
         ? "Configure sua Gemini API Key em Parâmetros ou Planejar com IA para importar calendários por imagem."
         : (err.message || "Falha ao analisar imagens.");
-      st.innerHTML = `<span class="auth-error">❌ ${esc(msg)}</span>`;
+      st.innerHTML = `<span class="auth-error">${esc(msg)}</span>`;
     } finally {
       btn.disabled = false;
     }
@@ -13624,7 +13606,7 @@ if ($("#btnImpCalConfirm")) {
         $("#aiImportCalModal").close();
         if (appMode !== targetMode) await setAppMode(targetMode, { skipLoad: true });
         await refreshTripsAndLoad(created.id);
-        toast(`🖼️ Calendário "${newName}" criado com ${picked.length} evento(s)!`);
+        toast(`Calendário "${newName}" criado com ${picked.length} evento(s)!`);
       } else {
         const destId = $("#impCalExistingSelect")?.value;
         const destTrip = await resolveTripRefById(destId);
@@ -13644,10 +13626,10 @@ if ($("#btnImpCalConfirm")) {
         $("#aiImportCalModal").close();
         if (appMode !== dMode) await setAppMode(dMode, { skipLoad: true });
         await refreshTripsAndLoad(destTrip.id);
-        toast(`✅ ${added.length} evento(s) adicionados em "${destTrip.data.title || destTrip.name}"!`);
+        toast(`${added.length} evento(s) adicionados em "${destTrip.data.title || destTrip.name}"!`);
       }
     } catch (err) {
-      toast("❌ " + (err.message || err));
+      toast("" + (err.message || err));
     } finally {
       btn.disabled = false;
     }
@@ -13689,7 +13671,7 @@ function refreshProfilePasswordSection(u) {
       : "Sua conta está conectada pelo Google e não possui senha cadastrada (você pode continuar entrando apenas pelo Google). Se desejar, insira uma senha forte opcional abaixo:";
   }
   if ($("#btnSaveProfilePassword")) {
-    $("#btnSaveProfilePassword").textContent = hasPw ? "🔑 Alterar Senha" : "🔑 Definir Senha";
+    $("#btnSaveProfilePassword").textContent = hasPw ? "Alterar Senha" : "Definir Senha";
   }
 }
 
@@ -13723,9 +13705,9 @@ async function refreshProfileSessionsSection() {
       btn.onclick = async () => {
         try {
           await window.FeriasApi.revokeSession(btn.dataset.revSess);
-          toast("🚪 Sessão encerrada.");
+          toast("Sessão encerrada.");
           await refreshProfileSessionsSection();
-        } catch (err) { toast("❌ " + (err.message || err)); }
+        } catch (err) { toast("" + (err.message || err)); }
       };
     });
   } catch {
@@ -13758,15 +13740,15 @@ if ($("#btnRevokeOtherSessions")) {
   $("#btnRevokeOtherSessions").onclick = async () => {
     try {
       const r = await window.FeriasApi.revokeOtherSessions();
-      toast(`🚪 ${r.revoked || 0} outra(s) sessão(ões) encerrada(s).`);
+      toast(`${r.revoked || 0} outra(s) sessão(ões) encerrada(s).`);
       await refreshProfileSessionsSection();
-    } catch (err) { toast("❌ " + (err.message || err)); }
+    } catch (err) { toast("" + (err.message || err)); }
   };
 }
 
 if ($("#btnOpenProfile")) $("#btnOpenProfile").onclick = openProfileModal;
 $("#btnMenuProfile").onclick = $("#btnParamProfile").onclick = openProfileModal;
-if ($("#syncBadge")) $("#syncBadge").onclick = () => toast($("#menuSyncStatus")?.textContent || "🟢 Sincronizado na nuvem");
+if ($("#syncBadge")) $("#syncBadge").onclick = () => toast($("#menuSyncStatus")?.textContent || "Sincronizado na nuvem");
 $("#btnCloseProfile").onclick = $("#btnCancelProfile").onclick = () => $("#profileModal").close();
 
 if ($("#prof-cep")) {
@@ -13854,7 +13836,7 @@ $("#profileForm").onsubmit = async e => {
     const ok = await saveProfileAndCredentials();
     if (!ok) return;
     $("#profileModal").close();
-    toast("✅ Perfil e WhatsApp salvos!");
+    toast("Perfil e WhatsApp salvos!");
   } catch (err) {
     $("#prof-waError").textContent = err.message || err;
     $("#prof-waError").hidden = false;
@@ -13915,9 +13897,9 @@ if ($("#btnSaveProfilePassword")) {
       const res = await window.FeriasApi.changePassword(payload);
       refreshProfilePasswordSection(res.user);
       fb.className = "auth-success span2";
-      fb.textContent = hasPw ? "✅ Senha alterada com sucesso!" : "✅ Senha cadastrada com sucesso! Agora você pode entrar com Google ou com e-mail e senha.";
+      fb.textContent = hasPw ? "Senha alterada com sucesso!" : "Senha cadastrada com sucesso! Agora você pode entrar com Google ou com e-mail e senha.";
       fb.hidden = false;
-      toast("✅ Senha atualizada!");
+      toast("Senha atualizada!");
     } catch (err) {
       fb.className = "auth-error span2";
       fb.textContent = err.message || "Erro ao atualizar senha.";
@@ -13939,7 +13921,7 @@ if ($("#btnProfileForgotPw")) {
     try {
       const res = await window.FeriasApi.forgotPassword(u.email);
       fb.className = "auth-success span2";
-      fb.textContent = "📩 " + (res.message || "Link de redefinição enviado para seu e-mail!");
+      fb.textContent = "" + (res.message || "Link de redefinição enviado para seu e-mail!");
       fb.hidden = false;
     } catch (err) {
       fb.className = "auth-error span2";
@@ -13971,8 +13953,8 @@ function sendPlanToMyWhatsApp() {
     const summaryParts = window.MyPlanPersonalFilters?.getFilterSummary ? window.MyPlanPersonalFilters.getFilterSummary() : [];
     if (summaryParts.length || hasUni || hasLeg) {
       const header = [
-        summaryParts.length ? `🔍 _Filtros aplicados: ${summaryParts.join(" · ")}_` : `🔍 _Visualização filtrada_`,
-        `📋 _Exibindo ${acts.length} de ${allSorted.length} itens_`
+        summaryParts.length ? `_Filtros aplicados: ${summaryParts.join(" · ")}_` : `_Visualização filtrada_`,
+        `_Exibindo ${acts.length} de ${allSorted.length} itens_`
       ].join("\n");
       const firstNl = text.indexOf("\n");
       if (firstNl > 0) {
@@ -13984,7 +13966,7 @@ function sendPlanToMyWhatsApp() {
   }
   const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
   window.open(url, "_blank", "noopener");
-  toast("💬 Abrindo WhatsApp para escolher contato ou grupo...");
+  toast("Abrindo WhatsApp para escolher contato ou grupo...");
 }
 
 if ($("#btnSendWhatsApp")) $("#btnSendWhatsApp").onclick = sendPlanToMyWhatsApp;
@@ -14011,7 +13993,7 @@ $("#search").oninput = () => {
   renderTable(s, totals(undefined, s));
 };
 if ($("#filterChecklist")) $("#filterChecklist").onchange = e => { checklistFilter = e.target.value; renderChecklist(); };
-$("#btnAddScenario").onclick = () => { state.scenarios.push({ id: uid(), name: "Novo cenário", kmL: state.vehicle.hevKmL }); save("➕ Cenário adicionado"); };
+$("#btnAddScenario").onclick = () => { state.scenarios.push({ id: uid(), name: "Novo cenário", kmL: state.vehicle.hevKmL }); save("Cenário adicionado"); };
 $("#btnAddCheck").onclick = () => openCheckModal();
 $("#btnCloseCheckModal").onclick = $("#btnCheckCancel").onclick = () => $("#checkModal").close();
 $("#checkForm").onsubmit = e => {
@@ -14032,13 +14014,13 @@ $("#checkForm").onsubmit = e => {
     state.checklist.push({ id: uid(), ...data });
   }
   $("#checkModal").close();
-  save(editingCheckId ? "✔️ Item atualizado" : "➕ Item adicionado ao checklist");
+  save(editingCheckId ? "Item atualizado" : "Item adicionado ao checklist");
 };
 $("#btnCheckDelete").onclick = () => {
   if (!editingCheckId) return;
   state.checklist = state.checklist.filter(x => x.id !== editingCheckId);
   $("#checkModal").close();
-  save("🗑️ Item removido");
+  save("Item removido");
 };
 
 $("#btnMenu").onclick = e => {
@@ -14087,7 +14069,7 @@ $("#btnExportXlsx").onclick = () => {
 };
 $("#btnExportJson").onclick = () => {
   download(`${(state.title || "my_plan").replace(/[^\w\-]+/g, "_")}.json`, new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
-  toast("💾 Backup salvo");
+  toast("Backup salvo");
 };
 $("#btnImportJson").onclick = () => $("#fileJson").click();
 $("#btnImportXlsx").onclick = () => $("#fileXlsx").click();
@@ -14104,7 +14086,7 @@ $("#fileJson").onchange = async e => {
     } else {
       state = migrateState(d);
     }
-    save("📂 Backup restaurado");
+    save("Backup restaurado");
   } catch { toast("Arquivo JSON inválido"); }
   e.target.value = "";
 };
@@ -14125,7 +14107,7 @@ $("#fileXlsx").onchange = async e => {
   if (el) {
     el.onchange = () => {
       state.params[key] = Math.max(0, parseFloat(el.value) || 0);
-      save("💰 Orçamento diário atualizado");
+      save("Orçamento diário atualizado");
     };
   }
 });
@@ -14134,7 +14116,7 @@ if ($("#fin-savingsGoal")) {
   $("#fin-savingsGoal").onchange = () => {
     if (!state.finance) state.finance = { savingsGoal: 0, dailyRecords: {} };
     state.finance.savingsGoal = Math.max(0, parseFloat($("#fin-savingsGoal").value) || 0);
-    save("🎯 Meta de economia atualizada");
+    save("Meta de economia atualizada");
   };
 }
 
@@ -14144,7 +14126,7 @@ if ($("#fin-savingsPctCustom")) {
     if (!state.finance) state.finance = { savingsGoal: 0, dailyRecords: {} };
     const t = totals();
     state.finance.savingsGoal = pct > 0 ? Math.round((t.grandTotal || 0) * (pct / 100) * 100) / 100 : 0;
-    save(pct > 0 ? `🎯 Meta de economia personalizada (-${num(pct, 1)}%) aplicada` : "🎯 Economia personalizada zerada");
+    save(pct > 0 ? `Meta de economia personalizada (-${num(pct, 1)}%) aplicada` : "Economia personalizada zerada");
   };
 }
 
@@ -14166,7 +14148,7 @@ document.querySelectorAll(".fin-save-preset").forEach(btn => {
     if (!state.finance) state.finance = { savingsGoal: 0, dailyRecords: {} };
     const t = totals();
     state.finance.savingsGoal = pct > 0 ? Math.round((t.grandTotal || 0) * (pct / 100) * 100) / 100 : 0;
-    save(pct > 0 ? `🎯 Meta de economia -${pct}% aplicada` : "🎯 Orçamento voltou para a base (0%)");
+    save(pct > 0 ? `Meta de economia -${pct}% aplicada` : "Orçamento voltou para a base (0%)");
   };
 });
 
@@ -14197,7 +14179,7 @@ if ($("#btnFinClearDay")) {
       delete state.finance.dailyRecords[activeFinanceDate];
     }
     $("#financeDayModal").close();
-    save("🧹 Lançamento do dia removido — orçamento reequilibrado!");
+    save("Lançamento do dia removido — orçamento reequilibrado!");
   };
 }
 if ($("#finDayTotalInput")) {
@@ -14242,7 +14224,7 @@ if ($("#financeDayForm")) {
     if (totalRaw === "" && !cleanEntries.length && !anyChecked && !note) {
       delete state.finance.dailyRecords[activeFinanceDate];
       $("#financeDayModal").close();
-      save("🧹 Dia voltou para o status previsto");
+      save("Dia voltou para o status previsto");
       return;
     }
 
@@ -14259,13 +14241,13 @@ if ($("#financeDayForm")) {
       note
     };
     $("#financeDayModal").close();
-    save("💰 Gasto real lançado e dias restantes redistribuídos!");
+    save("Gasto real lançado e dias restantes redistribuídos!");
   };
 }
 
 /* Modo Pessoal: Filtros Unificados & Mapa carregados via app/personal-map.js (v58) */
 
-/* ---------- MODO PESSOAL: QUADROS (VISUAL PRO + EDITAR LISTA ✏️) & RECURSOS AVANÇADOS DO CARTÃO ---------- */
+/* ---------- MODO PESSOAL: QUADROS (VISUAL PRO + EDITAR LISTA ) & RECURSOS AVANÇADOS DO CARTÃO ---------- */
 let pboardEventsBound = false;
 let modalCompleted = false;
 let modalSubtasks = [];
@@ -14278,7 +14260,7 @@ function updatePersonalModalDoneBtn() {
   const b = $("#btnHeadDoneToggle");
   if (!b) return;
   b.setAttribute("aria-pressed", String(Boolean(modalCompleted)));
-  b.textContent = modalCompleted ? "☑ Concluído" : "☐ Concluir";
+  b.textContent = modalCompleted ? "Concluído" : "☐ Concluir";
   b.classList.toggle("is-done", Boolean(modalCompleted));
 }
 
@@ -14300,7 +14282,7 @@ function ensurePersonalCustomTypesInSelect() {
     if (![...sel.options].some(o => o.value === ct)) {
       const opt = document.createElement("option");
       opt.value = ct;
-      opt.textContent = `📌 ${ct}`;
+      opt.textContent = `${ct}`;
       sel.appendChild(opt);
     }
   });
@@ -14335,12 +14317,12 @@ function renderPersonalModalSubtasks() {
       <input type="text" class="pro-subtask-txt" data-psub-txt="${idx}" value="${esc(st.text || "")}" aria-label="Item do checklist">
       <span class="subtask-due-wrap ${due ? "has-date" : ""}">
         <button type="button" class="subtask-due-btn" data-psub-due-trigger="${idx}" title="${due ? `Prazo: ${fmtBR(due)} (clique para alterar)` : "Definir prazo"}">
-          <span class="subtask-due-ico" aria-hidden="true">📅</span>${dueLabel ? `<span class="subtask-due-lbl">${esc(dueLabel)}</span>` : ""}
+          <span class="subtask-due-ico" aria-hidden="true"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg></span>${dueLabel ? `<span class="subtask-due-lbl">${esc(dueLabel)}</span>` : ""}
         </button>
         ${due ? `<button type="button" class="subtask-due-clear" data-psub-due-clear="${idx}" title="Remover prazo" aria-label="Remover prazo">×</button>` : ""}
         <input type="date" class="subtask-due-input" data-psub-due="${idx}" value="${esc(due)}" aria-label="Prazo do item">
       </span>
-      <button type="button" class="icon-btn subtask-promote-btn" data-psub-promote="${idx}" title="Transformar em cartão" aria-label="Transformar em cartão">↗️</button>
+      <button type="button" class="icon-btn subtask-promote-btn" data-psub-promote="${idx}" title="Transformar em cartão" aria-label="Transformar em cartão"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='7' y1='17' x2='17' y2='7'/><polyline points='7 7 17 7 17 17'/></svg></button>
       <button type="button" class="icon-btn" data-psub-del="${idx}" title="Remover item">✕</button>
     </div>`;
   }).join("");
@@ -14437,13 +14419,13 @@ function renderPersonalModalTravelTickets() {
     const href = t.dataUrl || t.url || (t.id && window.FeriasApi?.attachmentHref ? window.FeriasApi.attachmentHref(t) : "");
     return `<div class="pro-ticket-item">
       <div class="pro-ticket-item-main">
-        <span>🎫</span>
+        <span></span>
         <div class="pro-ticket-item-info">
           <strong>${esc(t.fileName || "Bilhete")}</strong>
         </div>
       </div>
       <div class="pro-ticket-item-actions">
-        ${href ? `<a class="icon-btn" href="${esc(href)}" target="_blank" rel="noopener" title="Abrir">👁️</a>` : ""}
+        ${href ? `<a class="icon-btn" href="${esc(href)}" target="_blank" rel="noopener" title="Abrir"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z'/><circle cx='12' cy='12' r='3'/></svg></a>` : ""}
         <button type="button" class="icon-btn" data-ptk-del="${idx}" title="Remover">✕</button>
       </div>
     </div>`;
@@ -14463,7 +14445,7 @@ function renderPersonalModalSegments() {
   if (badge) badge.textContent = `${modalTravelSegments.length} ${modalTravelSegments.length === 1 ? "trecho" : "trechos"}`;
   if (!box) return;
   if (!modalTravelSegments.length) {
-    box.innerHTML = `<div class="muted small" style="padding:2px 0">Nenhum trecho cadastrado. Clique em <b>➕ Adicionar Trecho</b> ou use <b>Anexar e Ler com IA</b>.</div>`;
+    box.innerHTML = `<div class="muted small" style="padding:2px 0">Nenhum trecho cadastrado. Clique em <b>Adicionar Trecho</b> ou use <b>Anexar e Ler com IA</b>.</div>`;
     return;
   }
   box.innerHTML = modalTravelSegments.map((sg, idx) => `
@@ -14473,7 +14455,7 @@ function renderPersonalModalSegments() {
         <div class="muted small">${sg.departureDate ? fmtShortBR(sg.departureDate) : "Sem data"}${sg.departureTime ? ` ${esc(sg.departureTime)}` : ""}${sg.carrier ? ` · ${esc(sg.carrier)}` : ""}${sg.locator ? ` · Loc: ${esc(sg.locator)}` : ""}</div>
       </div>
       <div class="inline-actions" style="gap:4px">
-        <button type="button" class="btn ghost small" data-pseg-wallet="${idx}" title="Abrir na Carteira do Google">💳 Carteira</button>
+        <button type="button" class="btn ghost small" data-pseg-wallet="${idx}" title="Abrir na Carteira do Google"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='2' y='5' width='20' height='14' rx='2'/><line x1='2' y1='10' x2='22' y2='10'/></svg> Carteira</button>
         <button type="button" class="icon-btn" data-pseg-del="${idx}" title="Remover trecho" aria-label="Remover trecho">✕</button>
       </div>
     </div>`).join("");
@@ -14484,8 +14466,8 @@ function renderPersonalModalSegments() {
       try {
         const res = await window.FeriasApi.generateWalletSegmentLink(sg, { name: $("#f-name")?.value || "Viagem" }, state.title || "My Plan");
         if (res?.saveUrl) window.open(res.saveUrl, "_blank", "noopener");
-        else toast("💳 Configure Google Wallet em Parâmetros ou use o botão Carteira no topo.");
-      } catch (err) { toast("❌ " + (err.message || "Falha ao abrir Carteira.")); }
+        else toast("Configure Google Wallet em Parâmetros ou use o botão Carteira no topo.");
+      } catch (err) { toast("" + (err.message || "Falha ao abrir Carteira.")); }
     };
   });
   box.querySelectorAll("[data-pseg-del]").forEach(btn => {
@@ -14505,7 +14487,7 @@ function openPersonalMinuteModal(idx = -1) {
   if (!dlg) return;
   editingPersonalMinuteIdx = idx;
   const existing = idx >= 0 ? modalMinutes[idx] : null;
-  if ($("#pminModalTitle")) $("#pminModalTitle").textContent = existing ? "✏️ Editar Ata / Nota" : "📝 Nova Ata / Nota do Cartão";
+  if ($("#pminModalTitle")) $("#pminModalTitle").textContent = existing ? "Editar Ata / Nota" : "Nova Ata / Nota do Cartão";
   if ($("#pmin-title")) $("#pmin-title").value = existing ? (existing.title || "") : `Ata - ${($("#f-name")?.value || "Compromisso").trim()}`;
   if ($("#pmin-body")) $("#pmin-body").value = existing ? (existing.text || "") : "";
   dlg.showModal();
@@ -14538,18 +14520,18 @@ function renderPersonalModalMinutes() {
   const box = $("#f-minutesList");
   if (!box) return;
   if (!modalMinutes.length) {
-    box.innerHTML = `<div class="muted small">Nenhuma ata registrada neste cartão. Clique em <b>➕ Nova Ata</b> para criar.</div>`;
+    box.innerHTML = `<div class="muted small">Nenhuma ata registrada neste cartão. Clique em <b>Nova Ata</b> para criar.</div>`;
     return;
   }
   box.innerHTML = modalMinutes.map((m, idx) => `
     <div class="pro-minute-item" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid var(--border);border-radius:10px;margin-bottom:6px">
       <div style="min-width:0;cursor:pointer;flex:1" data-pmin-edit="${idx}">
-        <strong style="display:block;font-size:0.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📝 ${esc(m.title || "Ata")}</strong>
+        <strong style="display:block;font-size:0.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg> ${esc(m.title || "Ata")}</strong>
         <span class="muted small">${m.updatedAt ? new Date(m.updatedAt).toLocaleDateString("pt-BR") : ""}</span>
       </div>
       <div class="inline-actions" style="gap:4px">
-        <button type="button" class="icon-btn" data-pmin-edit="${idx}" title="Editar ata" aria-label="Editar ata">✏️</button>
-        <button type="button" class="icon-btn" data-pmin-del="${idx}" title="Excluir ata" aria-label="Excluir ata">🗑️</button>
+        <button type="button" class="icon-btn" data-pmin-edit="${idx}" title="Editar ata" aria-label="Editar ata"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
+        <button type="button" class="icon-btn" data-pmin-del="${idx}" title="Excluir ata" aria-label="Excluir ata"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
       </div>
     </div>`).join("");
   box.querySelectorAll("[data-pmin-edit]").forEach(el => {
@@ -14626,10 +14608,10 @@ function bindPersonalCardProFeatures() {
         modalMinutes[editingPersonalMinuteIdx].title = title;
         modalMinutes[editingPersonalMinuteIdx].text = text;
         modalMinutes[editingPersonalMinuteIdx].updatedAt = nowIso;
-        toast("📝 Ata atualizada!");
+        toast("Ata atualizada!");
       } else {
         modalMinutes.push({ id: "pmin_" + uid(), title, text, createdAt: nowIso, updatedAt: nowIso });
-        toast("📝 Ata adicionada ao cartão!");
+        toast("Ata adicionada ao cartão!");
       }
       $("#personalMinuteModal")?.close();
       renderPersonalModalMinutes();
@@ -14672,7 +14654,7 @@ function bindPersonalCardProFeatures() {
       ensurePersonalCustomTypesInSelect();
       if ($("#f-type")) { $("#f-type").value = clean; toggleTrip(); }
       $("#personalCustomTypeModal")?.close();
-      toast(`📌 Tipo "${clean}" adicionado!`);
+      toast(`Tipo "${clean}" adicionado!`);
     };
   }
 
@@ -14690,7 +14672,7 @@ function bindPersonalCardProFeatures() {
       (state.activities || []).forEach(a => { if (a.personalColId === editingPersonalColId) a.personalColId = fb; });
       $("#personalColModal")?.close();
       populatePersonalModalColumns(fb);
-      save("🗑️ Lista removida dos Quadros.");
+      save("Lista removida dos Quadros.");
     };
   }
   if ($("#personalColForm")) {
@@ -14710,7 +14692,7 @@ function bindPersonalCardProFeatures() {
       }
       $("#personalColModal")?.close();
       populatePersonalModalColumns(activeColId);
-      save(editingPersonalColId ? `✏️ Lista "${title}" atualizada!` : `🗂️ Lista "${title}" criada!`);
+      save(editingPersonalColId ? `Lista "${title}" atualizada!` : `Lista "${title}" criada!`);
     };
   }
 
@@ -14718,12 +14700,12 @@ function bindPersonalCardProFeatures() {
   if ($("#btnActAiReadAttachments")) {
     $("#btnActAiReadAttachments").onclick = async () => {
       const allAtts = [...modalAttachments, ...modalTravelTickets];
-      if (!allAtts.length) return toast("📎 Anexe pelo menos 1 arquivo antes de ler com IA.");
+      if (!allAtts.length) return toast("Anexe pelo menos 1 arquivo antes de ler com IA.");
       const btn = $("#btnActAiReadAttachments");
       const stEl = $("#f-aiReadStatus");
       const origTxt = btn.textContent;
       btn.disabled = true;
-      btn.textContent = "⏳ Lendo anexos com IA...";
+      btn.textContent = "Lendo anexos com IA...";
       if (stEl) {
         stEl.hidden = false;
         stEl.className = "modal-ai-status is-loading";
@@ -14741,11 +14723,11 @@ function bindPersonalCardProFeatures() {
           const cur = notesEl.value || "";
           notesEl.value = !cur.trim() ? summary : (cur.replace(/\s+$/, "") + "\n\n" + summary);
         }
-        if (stEl) { stEl.className = "modal-ai-status"; stEl.textContent = "✅ Resumo inserido na Descrição."; }
-        toast("✨ Resumo dos anexos inserido na Descrição!");
+        if (stEl) { stEl.className = "modal-ai-status"; stEl.textContent = "Resumo inserido na Descrição."; }
+        toast("Resumo dos anexos inserido na Descrição!");
       } catch (err) {
-        if (stEl) { stEl.className = "modal-ai-status is-error"; stEl.textContent = "❌ " + (err.message || "Falha ao ler anexos."); }
-        toast("❌ " + (err.message || "Falha ao ler anexos."));
+        if (stEl) { stEl.className = "modal-ai-status is-error"; stEl.textContent = "" + (err.message || "Falha ao ler anexos."); }
+        toast("" + (err.message || "Falha ao ler anexos."));
       } finally {
         btn.disabled = (modalAttachments.length + modalTravelTickets.length) === 0;
         btn.textContent = origTxt;
@@ -14773,7 +14755,7 @@ function bindPersonalCardProFeatures() {
         if (useAi && typeof fileToBase64Obj === "function") {
           aiFilesPayload.push(await fileToBase64Obj(f));
         }
-      } catch (err) { toast("❌ " + (err.message || err)); }
+      } catch (err) { toast("" + (err.message || err)); }
     }
     renderPersonalModalTravelTickets();
     if (useAi && aiFilesPayload.length && window.FeriasApi?.aiAnalyzeTickets) {
@@ -14782,14 +14764,14 @@ function bindPersonalCardProFeatures() {
         const segs = Array.isArray(res?.segments) ? res.segments : [];
         segs.forEach(sg => { if (sg && typeof sg === "object") modalTravelSegments.push(sg); });
         renderPersonalModalSegments();
-        if (stEl) { stEl.className = "modal-ai-status"; stEl.textContent = `✅ ${segs.length} trecho(s) extraído(s) incrementalmente!`; }
-        toast(`✨ ${segs.length} trecho(s) adicionado(s) sem sobrescrever!`);
+        if (stEl) { stEl.className = "modal-ai-status"; stEl.textContent = `${segs.length} trecho(s) extraído(s) incrementalmente!`; }
+        toast(`${segs.length} trecho(s) adicionado(s) sem sobrescrever!`);
       } catch (err) {
-        if (stEl) { stEl.className = "modal-ai-status is-error"; stEl.textContent = "❌ " + (err.message || "Falha na leitura IA."); }
+        if (stEl) { stEl.className = "modal-ai-status is-error"; stEl.textContent = "" + (err.message || "Falha na leitura IA."); }
       }
     } else if (stEl) {
       stEl.className = "modal-ai-status";
-      stEl.textContent = `✅ ${files.length} bilhete(s) anexado(s).`;
+      stEl.textContent = `${files.length} bilhete(s) anexado(s).`;
     }
   };
   if ($("#btnActTicketsAiUpload")) $("#btnActTicketsAiUpload").onclick = () => $("#f-ticketsAiInput")?.click();
@@ -14807,7 +14789,7 @@ function bindPersonalCardProFeatures() {
       const transport = ($("#pseg-transport")?.value || "Avião").trim();
       const from = ($("#pseg-from")?.value || "").trim();
       const to = ($("#pseg-to")?.value || "").trim();
-      if (!from && !to) return toast("⚠️ Informe a origem ou o destino do trecho.");
+      if (!from && !to) return toast("Informe a origem ou o destino do trecho.");
       const departureDate = ($("#pseg-date")?.value || "").trim();
       const departureTime = ($("#pseg-time")?.value || "").trim();
       const carrier = ($("#pseg-carrier")?.value || "").trim();
@@ -14815,7 +14797,7 @@ function bindPersonalCardProFeatures() {
       modalTravelSegments.push({ transport, from, to, departureDate, departureTime, carrier, locator });
       $("#personalSegmentModal")?.close();
       renderPersonalModalSegments();
-      toast("🛫 Trecho adicionado!");
+      toast("Trecho adicionado!");
     };
   }
 
@@ -14825,12 +14807,12 @@ function bindPersonalCardProFeatures() {
       if (!editing) return;
       const ctx = findActivityContext(editing);
       if (!ctx?.activity) return;
-      if (ctx.trip?.role === "viewer") return toast("👁️ Somente visualização.");
+      if (ctx.trip?.role === "viewer") return toast("Somente visualização.");
       const nextArch = !Boolean(ctx.activity.archived);
       ctx.activity.archived = nextArch;
       ctx.activity.archivedAt = nextArch ? new Date().toISOString() : "";
       $("#modal")?.close();
-      await saveTripRecord(ctx.trip, nextArch ? `📦 Cartão "${ctx.activity.name || "Sem título"}" arquivado!` : `📤 Cartão desarquivado!`);
+      await saveTripRecord(ctx.trip, nextArch ? `Cartão "${ctx.activity.name || "Sem título"}" arquivado!` : `Cartão desarquivado!`);
     };
   }
 }
@@ -14859,7 +14841,7 @@ function isPersonalCardDone(a, colsOpt = null, paramsOpt = null) {
 function togglePersonalCardDone(cardId) {
   const ctx = findActivityContext(cardId);
   if (!ctx?.activity) return;
-  if (ctx.trip?.role === "viewer") return toast("👁️ Planejamento compartilhado somente para visualização.");
+  if (ctx.trip?.role === "viewer") return toast("Planejamento compartilhado somente para visualização.");
   const a = ctx.activity;
   const tgtData = ctx.data || state;
   const cols = (Array.isArray(tgtData.personalColumns) && tgtData.personalColumns.length)
@@ -14877,9 +14859,9 @@ function togglePersonalCardDone(cardId) {
     a.completed = true;
     if (validDoneCol) {
       a.personalColId = validDoneCol.id;
-      saveTripRecord(ctx.trip, `✅ "${a.name || "Cartão"}" concluído e movido para "${validDoneCol.title}"!`);
+      saveTripRecord(ctx.trip, `"${a.name || "Cartão"}" concluído e movido para "${validDoneCol.title}"!`);
     } else {
-      saveTripRecord(ctx.trip, `✅ "${a.name || "Cartão"}" marcado como concluído!`);
+      saveTripRecord(ctx.trip, `"${a.name || "Cartão"}" marcado como concluído!`);
     }
     return;
   }
@@ -14893,7 +14875,7 @@ function togglePersonalCardDone(cardId) {
       if (fb) a.personalColId = fb.id;
     }
   }
-  saveTripRecord(ctx.trip, `↩️ "${a.name || "Cartão"}" reaberto.`);
+  saveTripRecord(ctx.trip, `"${a.name || "Cartão"}" reaberto.`);
 }
 
 function renderPersonalBoardPrefs() {
@@ -14909,8 +14891,8 @@ function renderPersonalBoardPrefs() {
       state.params.personalDoneColumnId = sel.value || "";
       const chosen = cols.find(c => c.id === sel.value);
       save(chosen
-        ? `🗂️ Tarefas concluídas serão movidas automaticamente para "${chosen.title}".`
-        : "🗂️ Tarefas concluídas permanecerão na lista atual.");
+        ? `Tarefas concluídas serão movidas automaticamente para "${chosen.title}".`
+        : "Tarefas concluídas permanecerão na lista atual.");
     };
   }
   const addBtn = $("#btnParamAddPersonalCol");
@@ -14990,20 +14972,20 @@ function renderPersonalBoard() {
             <div class="pro-card-top">
               <div class="pro-card-title" style="display:flex;align-items:flex-start;gap:7px">
                 <button type="button" class="pro-done-btn${done ? " is-done" : ""}" data-pb-toggle-done="${esc(a.id)}" title="${done ? "Reabrir tarefa" : "Marcar como concluída"}" aria-label="${done ? "Reabrir tarefa" : "Marcar como concluída"}" aria-pressed="${done ? "true" : "false"}">✓</button>
-                <span>${info.icon || "📌"} ${esc(a.name || "Sem título")}</span>
+                <span>${info.icon || ""} ${esc(a.name || "Sem título")}</span>
               </div>
               <span class="chip ${info.cls || ""}"${typeColStyle}>${esc(info.short || a.type || "Evento")}</span>
             </div>
             ${(route || a.startTime) ? `<div class="pro-card-sub">
-              ${route ? `<span>📍 ${esc(route)}</span>` : ""}
-              ${a.startTime ? `<span>🕒 ${esc(a.startTime)}</span>` : ""}
+              ${route ? `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${esc(route)}</span>` : ""}
+              ${a.startTime ? `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> ${esc(a.startTime)}</span>` : ""}
             </div>` : ""}
             <div class="pro-card-meta">
-              ${dt ? `<span class="pro-due-chip ${dueCls}">📅 ${esc(dt)}</span>` : `<span class="pro-due-chip">⏳ Sem data</span>`}
+              ${dt ? `<span class="pro-due-chip ${dueCls}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> ${esc(dt)}</span>` : `<span class="pro-due-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> Sem data</span>`}
               ${totalCost > 0 ? `<span class="pro-fin-chip fin-out">${esc(money(totalCost))}</span>` : ""}
-              ${subs.length ? `<span class="pro-chk-chip">☑️ ${subsDone}/${subs.length}</span>` : ""}
-              ${attCnt ? `<span class="pro-chk-chip">📎 ${attCnt}</span>` : ""}
-              ${minCnt ? `<span class="pro-chk-chip">📝 ${minCnt}</span>` : ""}
+              ${subs.length ? `<span class="pro-chk-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='m9 12 2 2 4-4'/></svg> ${subsDone}/${subs.length}</span>` : ""}
+              ${attCnt ? `<span class="pro-chk-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'/></svg> ${attCnt}</span>` : ""}
+              ${minCnt ? `<span class="pro-chk-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg> ${minCnt}</span>` : ""}
               ${getTripBadgeHTML(a)}
             </div>
             ${pct > 0 ? `<div class="pro-card-prog" title="Progresso: ${pct}%"><i style="width:${pct}%"></i></div>` : ""}
@@ -15022,12 +15004,12 @@ function renderPersonalBoard() {
           <span class="pro-col-count">${items.length}</span>
         </div>
         <div class="inline-actions">
-          <button type="button" class="icon-btn" data-pb-editcol="${esc(col.id)}" title="Editar lista" aria-label="Editar lista ${esc(col.title)}">✏️</button>
+          <button type="button" class="icon-btn" data-pb-editcol="${esc(col.id)}" title="Editar lista" aria-label="Editar lista ${esc(col.title)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
         </div>
       </header>
       <div class="pro-col-body" data-pb-drop="${esc(col.id)}">${cardsHtml}</div>
       <footer class="pro-col-foot">
-        <button type="button" class="btn ghost small pro-quick-add-btn" data-pb-quick-open="${esc(col.id)}">➕ Adicionar um cartão</button>
+        <button type="button" class="btn ghost small pro-quick-add-btn" data-pb-quick-open="${esc(col.id)}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 5v14'/><path d='M5 12h14'/></svg> Adicionar um cartão</button>
         <form class="pro-quick-add-form" data-pb-quick-form="${esc(col.id)}" hidden>
           <input type="text" placeholder="Título do cartão..." required>
           <div class="inline-actions">
@@ -15053,11 +15035,11 @@ function renderPersonalBoard() {
       const targetCol = sel.value;
       const ctx = findActivityContext(id);
       if (!ctx?.activity || !targetCol) return;
-      if (ctx.trip?.role === "viewer") return toast("👁️ Somente visualização.");
+      if (ctx.trip?.role === "viewer") return toast("Somente visualização.");
       ctx.activity.personalColId = targetCol;
       const doneColId = String(ctx.data?.params?.personalDoneColumnId || state?.params?.personalDoneColumnId || "");
       if (doneColId && targetCol === doneColId) ctx.activity.completed = true;
-      saveTripRecord(ctx.trip, "🗂️ Cartão movido no quadro!");
+      saveTripRecord(ctx.trip, "Cartão movido no quadro!");
     };
   });
   host.querySelectorAll("[data-pb-card]").forEach(el => {
@@ -15085,11 +15067,11 @@ function renderPersonalBoard() {
       const targetCol = zone.dataset.pbDrop;
       const ctx = findActivityContext(id);
       if (ctx?.activity && targetCol) {
-        if (ctx.trip?.role === "viewer") return toast("👁️ Somente visualização.");
+        if (ctx.trip?.role === "viewer") return toast("Somente visualização.");
         ctx.activity.personalColId = targetCol;
         const doneColId = String(ctx.data?.params?.personalDoneColumnId || state?.params?.personalDoneColumnId || "");
         if (doneColId && targetCol === doneColId) ctx.activity.completed = true;
-        saveTripRecord(ctx.trip, "🗂️ Cartão movido no quadro!");
+        saveTripRecord(ctx.trip, "Cartão movido no quadro!");
       }
     };
   });
@@ -15122,7 +15104,7 @@ function renderPersonalBoard() {
       const inp = form.querySelector("input");
       const name = (inp?.value || "").trim();
       if (!name) return;
-      if (activeTrip?.role === "viewer") return toast("👁️ Somente visualização.");
+      if (activeTrip?.role === "viewer") return toast("Somente visualização.");
       const baseDate = sorted()[0]?.start || fmtISO(new Date());
       const doneColId = String(state?.params?.personalDoneColumnId || "");
       state.activities.push({
@@ -15140,7 +15122,7 @@ function renderPersonalBoard() {
         attachments: [],
         subtasks: []
       });
-      save(`➕ "${name}" adicionado ao quadro!`);
+      save(`"${name}" adicionado ao quadro!`);
     };
   });
 }
@@ -15189,10 +15171,10 @@ function renderExampleBanner() {
           await window.FeriasApi.deleteTrip(delId);
           loadedTripsMap.delete(delId);
           selectedTripIds = selectedTripIds.filter(id => id !== delId);
-          toast("🗑️ Projeto de exemplo excluído.");
+          toast("Projeto de exemplo excluído.");
           await refreshTripsAndLoad();
         } catch (err) {
-          toast("❌ " + (err.message || "Falha ao excluir projeto de exemplo."));
+          toast("" + (err.message || "Falha ao excluir projeto de exemplo."));
         }
       };
     }
@@ -15205,7 +15187,7 @@ function bindPersonalJourneyButtons() {
     btn.dataset.boundJourney = "1";
     btn.onclick = () => {
       if (appMode !== "personal") return;
-      if (!window.MyPlanJourney?.openModal) return toast("⚠️ Módulo Jornada da Viagem indisponível.");
+      if (!window.MyPlanJourney?.openModal) return toast("Módulo Jornada da Viagem indisponível.");
       window.MyPlanJourney.openModal({ state, activeTrip, toast });
     };
   });

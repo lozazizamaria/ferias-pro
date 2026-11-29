@@ -491,7 +491,7 @@
         tagline: destPreview ? `De ${firstCity} até ${destPreview} com muita história boa pra contar` : `Roteiro pronto para colecionar sorrisos e fotos épicas`,
         narrative: `Foram ${nDays || 1} dias incríveis ${modePhrase}${facts.totalKm > 0 ? ` — somando ${fmtKm(facts.totalKm)} de pura aventura` : ""}! ${destPreview ? `Passando por ${destPreview}, cada parada rendeu memórias para a vida toda.` : "Cada parada trouxe descobertas inesquecíveis e boas risadas."}`,
         stopNotes,
-        shareCaption: `✈️🚗 Nossa Jornada: ${facts.projectTitle}! ${nDays} dias • ${nCities} cidades${facts.totalKm > 0 ? ` • ${fmtKm(facts.totalKm)}` : ""}! Que viagem sensacional!`
+        shareCaption: `Nossa Jornada: ${facts.projectTitle}! ${nDays} dias • ${nCities} cidades${facts.totalKm > 0 ? ` • ${fmtKm(facts.totalKm)}` : ""}! Que viagem sensacional!`
       };
     }
 
@@ -519,7 +519,7 @@
         : `Cada quilômetro transformado em memória extraordinária`,
       narrative: `Uma viagem marcante de ${nDays || 1} dias ${modePhrase}${facts.totalKm > 0 ? `, conectando ${fmtKm(facts.totalKm)} de descobertas` : ""}. ${facts.countries.length > 1 ? `Entre ${facts.countries.join(", ")}, cada cidade deixou uma marca única nessa história.` : "Cada destino selecionado para viver experiências autênticas e inspiradoras."}`,
       stopNotes,
-      shareCaption: `✨ ${facts.projectTitle}: ${nDays} dias • ${nCities} cidades${facts.totalKm > 0 ? ` • ${fmtKm(facts.totalKm)}` : ""}${facts.continents.length > 1 ? ` • ${facts.continents.length} continentes` : ""}! Memórias para sempre.`
+      shareCaption: `${facts.projectTitle}: ${nDays} dias • ${nCities} cidades${facts.totalKm > 0 ? ` • ${fmtKm(facts.totalKm)}` : ""}${facts.continents.length > 1 ? ` • ${facts.continents.length} continentes` : ""}! Memórias para sempre.`
     };
   }
 
@@ -565,21 +565,21 @@
 
   function buildImpactMetrics(facts) {
     const metrics = [
-      { value: `${facts.totalDays || 1}`, label: facts.totalDays === 1 ? "dia de viagem" : "dias de viagem", icon: "📅" },
-      { value: `${Math.max(1, facts.cities.length)}`, label: facts.cities.length === 1 ? "cidade" : "cidades", icon: "📍" },
-      { value: facts.totalKm > 0 ? facts.totalKm.toLocaleString("pt-BR") : `${facts.highlights.length || 1}`, label: facts.totalKm > 0 ? "km percorridos" : "destaques", icon: facts.totalKm > 0 ? "🧭" : "✨" }
+      { value: `${facts.totalDays || 1}`, label: facts.totalDays === 1 ? "dia de viagem" : "dias de viagem", icon: "" },
+      { value: `${Math.max(1, facts.cities.length)}`, label: facts.cities.length === 1 ? "cidade" : "cidades", icon: "" },
+      { value: facts.totalKm > 0 ? facts.totalKm.toLocaleString("pt-BR") : `${facts.highlights.length || 1}`, label: facts.totalKm > 0 ? "km percorridos" : "destaques", icon: facts.totalKm > 0 ? "" : "" }
     ];
     if (facts.continents.length >= 2) {
-      metrics.push({ value: `${facts.continents.length}`, label: "continentes", icon: "🌍" });
+      metrics.push({ value: `${facts.continents.length}`, label: "continentes", icon: "" });
     } else if (facts.countries.length >= 2) {
-      metrics.push({ value: `${facts.countries.length}`, label: "países", icon: "🗺️" });
+      metrics.push({ value: `${facts.countries.length}`, label: "países", icon: "" });
     } else if (facts.flightsCount + facts.roadLegsCount > 0) {
       const bits = [];
       if (facts.flightsCount) bits.push(`${facts.flightsCount} voo${facts.flightsCount > 1 ? "s" : ""}`);
       if (facts.roadLegsCount) bits.push(`${facts.roadLegsCount} estrada${facts.roadLegsCount > 1 ? "s" : ""}`);
-      metrics.push({ value: `${facts.flightsCount + facts.roadLegsCount}`, label: bits.join(" · "), icon: "✈️" });
+      metrics.push({ value: `${facts.flightsCount + facts.roadLegsCount}`, label: bits.join(" · "), icon: "" });
     } else {
-      metrics.push({ value: `${facts.highlights.length || 1}`, label: "experiências", icon: "⭐" });
+      metrics.push({ value: `${facts.highlights.length || 1}`, label: "experiências", icon: "" });
     }
     return metrics;
   }
@@ -624,7 +624,7 @@
 
     // 2. Eyebrow & Período Pill
     ctx.font = `700 24px ${getJourneyFont()}`;
-    const eyebrow = `✨ JORNADA DA VIAGEM  •  ${facts.periodEyebrow}`;
+    const eyebrow = `JORNADA DA VIAGEM  •  ${facts.periodEyebrow}`;
     const pillW = Math.min(W - padX * 2, ctx.measureText(eyebrow).width + 52);
     drawRoundedRect(ctx, padX, curY, pillW, 56, 28);
     ctx.fillStyle = theme.cardBg;
@@ -673,9 +673,9 @@
     ctx.fillStyle = theme.muted;
     ctx.font = `700 22px ${getJourneyFont()}`;
     const modeSummary = [
-      facts.flightsCount ? `✈ ${facts.flightsCount} voo${facts.flightsCount > 1 ? "s" : ""}` : "",
-      facts.roadLegsCount ? `🚗 ${facts.roadLegsCount} trecho${facts.roadLegsCount > 1 ? "s" : ""} de carro` : "",
-      facts.countries.length ? `🌍 ${facts.countries.join(" · ")}` : ""
+      facts.flightsCount ? `${facts.flightsCount} voo${facts.flightsCount > 1 ? "s" : ""}` : "",
+      facts.roadLegsCount ? `${facts.roadLegsCount} trecho${facts.roadLegsCount > 1 ? "s" : ""} de carro` : "",
+      facts.countries.length ? `${facts.countries.join(" · ")}` : ""
     ].filter(Boolean).join("   •   ");
     ctx.fillText(modeSummary || "ROTA DA JORNADA", padX + 34, curY + 44);
 
@@ -726,7 +726,7 @@
       ctx.font = `700 18px ${getJourneyFont()}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(leg.isFlight ? "✈" : "🚗", mx, my + 1);
+      ctx.fillText(leg.isFlight ? "" : "", mx, my + 1);
     }
 
     // Nós das cidades + rótulos
@@ -812,7 +812,7 @@
     ctx.textAlign = "right";
     ctx.fillStyle = theme.accent;
     ctx.font = `700 25px ${getJourneyFont()}`;
-    ctx.fillText("My Plan ✨", W - padX, H - 72);
+    ctx.fillText("My Plan ", W - padX, H - 72);
 
     return canvas;
   }
@@ -861,7 +861,7 @@
     ctx.textBaseline = "middle";
     ctx.fillStyle = theme.accent;
     ctx.font = `700 20px ${getJourneyFont()}`;
-    ctx.fillText(`✨ JORNADA DA VIAGEM  •  ${facts.periodEyebrow}${facts.periodHuman ? `  (${facts.periodHuman})` : ""}`, padX, 54);
+    ctx.fillText(`JORNADA DA VIAGEM  •  ${facts.periodEyebrow}${facts.periodHuman ? `  (${facts.periodHuman})` : ""}`, padX, 54);
 
     ctx.fillStyle = "#ffffff";
     ctx.font = `800 50px ${getJourneyFont()}`;
@@ -911,7 +911,7 @@
     // 3. Título da Linha do Tempo
     ctx.fillStyle = "#0f172a";
     ctx.font = `800 24px ${getJourneyFont()}`;
-    ctx.fillText("🗺️ LINHA DO TEMPO DAS PARADAS & DESTAQUES", padX, curY);
+    ctx.fillText("LINHA DO TEMPO DAS PARADAS & DESTAQUES", padX, curY);
     curY += 32;
 
     // 4. Grid de Cards por Parada
@@ -948,7 +948,7 @@
       const dtRange = sp.startIso
         ? `${fmtDateShortEditorial(sp.startIso)}${sp.endIso && sp.endIso !== sp.startIso ? ` → ${fmtDateShortEditorial(sp.endIso)}` : ""}`
         : "";
-      const modeLbl = sp.arrivalMode === "flight" ? "✈ Voo" : (sp.arrivalMode === "road" ? "🚗 Carro" : "📍 Parada");
+      const modeLbl = sp.arrivalMode === "flight" ? "Voo" : (sp.arrivalMode === "road" ? "Carro" : "Parada");
       ctx.fillStyle = "#64748b";
       ctx.font = `600 17px ${getJourneyFont()}`;
       ctx.fillText(`${modeLbl}${dtRange ? `  •  ${dtRange}` : ""}`, x + 64, y + 58);
@@ -982,7 +982,7 @@
     ctx.textAlign = "right";
     ctx.fillStyle = theme.lightHeroEnd;
     ctx.font = `700 19px ${getJourneyFont()}`;
-    ctx.fillText("My Plan ✨", W - padX, H - 34);
+    ctx.fillText("My Plan ", W - padX, H - 34);
 
     return canvas;
   }
@@ -1003,8 +1003,8 @@
     const aiBadge = document.getElementById("journeyAiSourceBadge");
     if (aiBadge) {
       aiBadge.textContent = currentUsedAi
-        ? "✨ Texto exclusivo gerado com Gemini IA"
-        : "✨ Resumo editorial pronto (configure Gemini IA nas Configurações para textos exclusivos)";
+        ? "Texto exclusivo gerado com Gemini IA"
+        : "Resumo editorial pronto (configure Gemini IA nas Configurações para textos exclusivos)";
     }
 
     const dlg = document.getElementById("travelJourneyModal");
@@ -1023,7 +1023,7 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
-    toast?.("🖼️ Imagem PNG de alta resolução baixada!");
+    toast?.("Imagem PNG de alta resolução baixada!");
   }
 
   async function shareJourneyVisual(canvas, facts, copy, toast) {
@@ -1055,7 +1055,7 @@
     // Fallback Desktop / sem Web Share de arquivos: baixa a imagem + abre WhatsApp com legenda pronta
     if (canvas) downloadCanvasPng(canvas, `${facts?.projectTitle || "Jornada"}_Story_9x16`, null);
     window.open(`https://wa.me/?text=${encodeURIComponent(caption)}`, "_blank", "noopener");
-    toast?.("📤 Imagem baixada e legenda aberta no WhatsApp para compartilhar!");
+    toast?.("Imagem baixada e legenda aberta no WhatsApp para compartilhar!");
   }
 
   function printJourneyPdf(canvas, facts, copy, toast) {
@@ -1063,7 +1063,7 @@
     const dataUrl = canvas.toDataURL("image/png");
     const win = window.open("", "_blank");
     if (!win) {
-      toast?.("⚠️ Permita pop-ups para gerar o PDF da Jornada da Viagem.");
+      toast?.("Permita pop-ups para gerar o PDF da Jornada da Viagem.");
       return;
     }
     const docTitle = `${facts?.projectTitle || "My Plan"} — Jornada da Viagem`;
