@@ -878,6 +878,16 @@
     "common_search_kw": "Suche / Stichwort",
     "common_assignee": "Zuständiger",
     "common_period": "Zeitraum",
-    "common_total": "Gesamt"
+    "common_total": "Gesamt",
+    "tc_modal_title": "Reisekonflikt erkannt",
+    "tc_modal_intro": "Ein oder mehrere Zuständige sind an denselben Tagen an verschiedenen Orten eingeplant:",
+    "tc_modal_note": "Sie können zurückgehen, um Daten, Ort oder Zuständigen anzupassen, oder trotzdem fortfahren (Tage werden nie doppelt gezählt).",
+    "tc_back_fix": "Zurück und korrigieren",
+    "tc_continue": "Trotzdem fortfahren",
+    "tc_same_loc_toast": "Gleichzeitiges Ereignis am selben Ort — Tage werden in Berichten nicht doppelt gezählt",
+    "tc_sim_tag": "Überschneidende Daten",
+    "tc_sim_tooltip": "Überschneidende Daten — keine Doppelzählung",
+    "tc_loc_conflict_sg": "Ortskonflikt",
+    "tc_loc_conflict_pl": "Ortskonflikte"
   }
 }

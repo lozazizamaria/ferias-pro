@@ -878,6 +878,16 @@
     "common_search_kw": "搜索 / 关键词",
     "common_assignee": "负责人",
     "common_period": "时间段",
-    "common_total": "总计"
+    "common_total": "总计",
+    "tc_modal_title": "检测到差旅冲突",
+    "tc_modal_intro": "一名或多名负责人在相同日期被安排在不同地点：",
+    "tc_modal_note": "您可以返回修改日期、地点或负责人，或选择仍要继续（报告中绝不会重复计算天数）。",
+    "tc_back_fix": "返回修改",
+    "tc_continue": "仍然继续",
+    "tc_same_loc_toast": "同一地点的同步事件 — 报告中不会重复计算天数",
+    "tc_sim_tag": "日期重叠",
+    "tc_sim_tooltip": "日期重叠 — 不重复计算",
+    "tc_loc_conflict_sg": "地点冲突",
+    "tc_loc_conflict_pl": "地点冲突"
   }
 }

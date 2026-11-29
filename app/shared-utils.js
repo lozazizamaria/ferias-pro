@@ -337,6 +337,157 @@
 
   const iconsApi = { icon, paths: ICON_PATHS };
 
+  /* ---------- Deduplicação Determinística de Dias de Viagem & Conflitos de Localidade ---------- */
+  function normalizeCityKey(raw) {
+    return String(raw || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function expandDateRangeDays(startIso, endIso) {
+    const s = String(startIso || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return [];
+    const eRaw = String(endIso || s).slice(0, 10);
+    const e = /^\d{4}-\d{2}-\d{2}$/.test(eRaw) && eRaw >= s ? eRaw : s;
+    const [sy, sm, sd] = s.split("-").map(Number);
+    const [ey, em, ed] = e.split("-").map(Number);
+    const dStart = new Date(Date.UTC(sy, sm - 1, sd));
+    const dEnd = new Date(Date.UTC(ey, em - 1, ed));
+    const span = Math.min(366, Math.max(1, Math.round((dEnd - dStart) / 86400000) + 1));
+    const out = [];
+    for (let i = 0; i < span; i++) {
+      const dt = new Date(Date.UTC(sy, sm - 1, sd + i));
+      const y = dt.getUTCFullYear();
+      const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+      const d = String(dt.getUTCDate()).padStart(2, "0");
+      out.push(`${y}-${m}-${d}`);
+    }
+    return out;
+  }
+
+  function computeUniqueDaysSet(entries, monthFilter = "") {
+    const set = new Set();
+    (entries || []).forEach(ent => {
+      const start = ent?.start || ent?.card?.start || "";
+      const end = ent?.end || ent?.card?.end || start;
+      const days = expandDateRangeDays(start, end);
+      for (const iso of days) {
+        if (!monthFilter || iso.startsWith(monthFilter)) set.add(iso);
+      }
+    });
+    return set;
+  }
+
+  function mergeOverlappingTripClusters(entries) {
+    const list = Array.isArray(entries) ? entries : [];
+    const uniqueDays = computeUniqueDaysSet(list).size;
+    const byCity = new Map();
+    let undatedCount = 0;
+
+    list.forEach(ent => {
+      const start = String(ent?.start || ent?.card?.start || "").slice(0, 10);
+      const endRaw = String(ent?.end || ent?.card?.end || start).slice(0, 10);
+      const end = endRaw && endRaw >= start ? endRaw : start;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) {
+        undatedCount++;
+        return;
+      }
+      const cKey = normalizeCityKey(ent?.city || ent?.location || "") || "__noloc__";
+      if (!byCity.has(cKey)) byCity.set(cKey, []);
+      byCity.get(cKey).push({ start, end, id: ent?.card?.id || ent?.id || "" });
+    });
+
+    let tripCount = undatedCount;
+    const overlapCardIds = new Set();
+
+    byCity.forEach(items => {
+      items.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));
+      let curEnd = "";
+      let curCluster = [];
+      const flush = () => {
+        if (!curCluster.length) return;
+        tripCount++;
+        if (curCluster.length > 1) {
+          curCluster.forEach(x => { if (x.id) overlapCardIds.add(x.id); });
+        }
+        curCluster = [];
+      };
+      items.forEach(it => {
+        if (!curCluster.length) {
+          curCluster.push(it);
+          curEnd = it.end;
+        } else if (it.start <= curEnd) {
+          curCluster.push(it);
+          if (it.end > curEnd) curEnd = it.end;
+        } else {
+          flush();
+          curCluster.push(it);
+          curEnd = it.end;
+        }
+      });
+      flush();
+    });
+
+    // Também marcar sobreposições entre cidades diferentes no conjunto de overlapCardIds
+    const allDated = list
+      .map(ent => ({
+        start: String(ent?.start || ent?.card?.start || "").slice(0, 10),
+        end: String(ent?.end || ent?.card?.end || ent?.start || ent?.card?.start || "").slice(0, 10),
+        id: ent?.card?.id || ent?.id || ""
+      }))
+      .filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.start))
+      .sort((a, b) => a.start.localeCompare(b.start));
+    for (let i = 0; i < allDated.length; i++) {
+      for (let j = i + 1; j < allDated.length; j++) {
+        if (allDated[j].start > (allDated[i].end || allDated[i].start)) break;
+        if (allDated[i].id && allDated[j].id && allDated[i].id !== allDated[j].id) {
+          overlapCardIds.add(allDated[i].id);
+          overlapCardIds.add(allDated[j].id);
+        }
+      }
+    }
+
+    const avgDays = tripCount > 0 ? uniqueDays / tripCount : 0;
+    return { tripCount, uniqueDays, avgDays, overlapCardIds };
+  }
+
+  function analyzeTravelOverlaps(entries) {
+    const locationConflicts = [];
+    const sameLocationOverlaps = [];
+    const dated = (entries || [])
+      .filter(e => /^\d{4}-\d{2}-\d{2}$/.test(String(e?.start || e?.card?.start || "").slice(0, 10)))
+      .slice()
+      .sort((a, b) => String(a.start || a.card?.start).localeCompare(String(b.start || b.card?.start)));
+
+    for (let i = 0; i < dated.length; i++) {
+      const A = dated[i];
+      const aStart = String(A.start || A.card?.start).slice(0, 10);
+      const aEndRaw = String(A.end || A.card?.end || aStart).slice(0, 10);
+      const aEnd = aEndRaw >= aStart ? aEndRaw : aStart;
+      const aId = A.card?.id || A.id || `idx_${i}`;
+      const aCity = normalizeCityKey(A.city || A.location || "");
+
+      for (let j = i + 1; j < dated.length; j++) {
+        const B = dated[j];
+        const bStart = String(B.start || B.card?.start).slice(0, 10);
+        if (bStart > aEnd) break;
+        const bId = B.card?.id || B.id || `idx_${j}`;
+        if (aId === bId) continue;
+        const bCity = normalizeCityKey(B.city || B.location || "");
+        const bothNamed = Boolean(aCity && bCity && aCity !== "sem local definido" && bCity !== "sem local definido");
+        if (bothNamed && aCity !== bCity) {
+          locationConflicts.push({ a: A, b: B });
+        } else {
+          sameLocationOverlaps.push({ a: A, b: B });
+        }
+      }
+    }
+    return { locationConflicts, sameLocationOverlaps };
+  }
+
   const api = {
     esc,
     safeCmpIso,
@@ -344,7 +495,12 @@
     sanitizeStyleAttr,
     sanitizeMinuteHtml,
     myplanPromptDialog,
-    icon
+    icon,
+    normalizeCityKey,
+    expandDateRangeDays,
+    computeUniqueDaysSet,
+    mergeOverlappingTripClusters,
+    analyzeTravelOverlaps
   };
 
   if (typeof module !== "undefined" && module.exports) {

@@ -878,6 +878,16 @@
     "common_search_kw": "Búsqueda / Palabra clave",
     "common_assignee": "Responsable",
     "common_period": "Período",
-    "common_total": "Total"
+    "common_total": "Total",
+    "tc_modal_title": "Conflicto de Viaje Detectado",
+    "tc_modal_intro": "Uno o más responsables están asignados a distintos lugares en las mismas fechas:",
+    "tc_modal_note": "Puedes volver para ajustar fechas, lugar o responsable, o continuar de todos modos (los días no se duplicarán en los informes).",
+    "tc_back_fix": "Volver y corregir",
+    "tc_continue": "Continuar de todos modos",
+    "tc_same_loc_toast": "Evento simultáneo en el mismo lugar — los días no se duplicarán en los informes",
+    "tc_sim_tag": "Fechas simultáneas",
+    "tc_sim_tooltip": "Fechas simultáneas — sin doble conteo",
+    "tc_loc_conflict_sg": "conflicto de ubicación",
+    "tc_loc_conflict_pl": "conflictos de ubicación"
   }
 }

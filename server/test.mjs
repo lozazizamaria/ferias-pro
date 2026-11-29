@@ -947,3 +947,45 @@ test("v73 — Padrão de Abertura, Sincronização de Filtros e Proteção de Ex
   const gone = await apiJson(baseUrl, `/api/trips/${tripId}`, { cookie: ownerCookie });
   assert.equal(gone.resp.status, 404);
 });
+
+test("v77 — Deduplicação de Dias de Viagem (Set YYYY-MM-DD), Clusters no Mesmo Local e Conflitos de Localidade", async () => {
+  const {
+    expandDateRangeDays,
+    computeUniqueDaysSet,
+    mergeOverlappingTripClusters,
+    analyzeTravelOverlaps
+  } = await import("../app/shared-utils.js").then(m => m.default || m);
+
+  // 1. União de intervalos no MESMO local: 10–15/mai (6d) + 12–15/mai (4d) = 6 dias reais e 1 viagem!
+  const sameCityEntries = [
+    { id: "c1", start: "2026-05-10", end: "2026-05-15", city: "Brasília" },
+    { id: "c2", start: "2026-05-12", end: "2026-05-15", city: "Brasilia" } // sem acento -> mesma cidade!
+  ];
+  assert.equal(expandDateRangeDays("2026-05-10", "2026-05-15").length, 6);
+  assert.equal(computeUniqueDaysSet(sameCityEntries).size, 6, "Dias sobrepostos no mesmo local devem resultar em 6 dias únicos, nunca 10");
+
+  const sameStats = mergeOverlappingTripClusters(sameCityEntries);
+  assert.equal(sameStats.uniqueDays, 6);
+  assert.equal(sameStats.tripCount, 1, "Eventos sobrepostos no mesmo local formam 1 único deslocamento");
+  assert.equal(sameStats.avgDays, 6);
+  assert.equal(sameStats.overlapCardIds.has("c1"), true);
+  assert.equal(sameStats.overlapCardIds.has("c2"), true);
+
+  const sameAnalysis = analyzeTravelOverlaps(sameCityEntries);
+  assert.equal(sameAnalysis.locationConflicts.length, 0, "Mesmo local não é conflito de localidade");
+  assert.equal(sameAnalysis.sameLocationOverlaps.length, 1);
+
+  // 2. Datas coincidentes em LOCAIS DIFERENTES: detecta 1 conflito real, mas NÃO dobra dias no total!
+  const diffCityEntries = [
+    { id: "c1", start: "2026-05-10", end: "2026-05-15", city: "Brasília" },
+    { id: "c3", start: "2026-05-13", end: "2026-05-17", city: "São Paulo" }
+  ];
+  const diffStats = mergeOverlappingTripClusters(diffCityEntries);
+  assert.equal(diffStats.uniqueDays, 8, "10..17 de maio = 8 dias únicos (nunca 6 + 5 = 11)");
+  assert.equal(diffStats.tripCount, 2, "Locais diferentes contam como 2 deslocamentos distintos");
+
+  const diffAnalysis = analyzeTravelOverlaps(diffCityEntries);
+  assert.equal(diffAnalysis.locationConflicts.length, 1, "Locais diferentes em datas sobrepostas devem gerar conflito");
+  assert.equal(diffAnalysis.locationConflicts[0].a.id, "c1");
+  assert.equal(diffAnalysis.locationConflicts[0].b.id, "c3");
+});

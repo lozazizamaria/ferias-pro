@@ -878,6 +878,16 @@
     "common_search_kw": "Search / Keyword",
     "common_assignee": "Assignee",
     "common_period": "Period",
-    "common_total": "Total"
+    "common_total": "Total",
+    "tc_modal_title": "Travel Conflict Detected",
+    "tc_modal_intro": "One or more assignees are scheduled in different locations on overlapping dates:",
+    "tc_modal_note": "You can go back to adjust dates, location, or assignee, or continue anyway (days will never be double-counted in reports).",
+    "tc_back_fix": "Go back and fix",
+    "tc_continue": "Continue anyway",
+    "tc_same_loc_toast": "Simultaneous event in the same location — days will not be duplicated in reports",
+    "tc_sim_tag": "Overlapping dates",
+    "tc_sim_tooltip": "Overlapping dates — no double counting",
+    "tc_loc_conflict_sg": "location conflict",
+    "tc_loc_conflict_pl": "location conflicts"
   }
 }

@@ -11,12 +11,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="My Plan">
-<link rel="manifest" href="/manifest.webmanifest?v=76">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=76">
-<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=76">
+<link rel="manifest" href="/manifest.webmanifest?v=77">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=77">
+<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=77">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=76">
+<link rel="stylesheet" href="styles.css?v=77">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 </head>
 <body>
@@ -28,7 +28,7 @@
     <div class="auth-top">
       <div class="brand">
         <span class="logo" aria-hidden="true">
-          <img src="icons/icon.svg?v=76" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
+          <img src="icons/icon.svg?v=77" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
         </span>
         <h1 id="authBrandName">My Plan</h1>
       </div>
@@ -136,7 +136,7 @@
       <div class="brand-group">
         <div class="brand">
           <span class="logo" id="appBrandLogoWrap" aria-hidden="true">
-            <img src="icons/icon.svg?v=76" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
+            <img src="icons/icon.svg?v=77" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
           </span>
           <h1 id="appBrand"><span id="appBrandName">My Plan</span> <span class="brand-mode-tag" id="brandModeTag" data-i18n="nav.modePersonal">Pessoal</span></h1>
           <button type="button" class="btn ghost icon-only sb-collapse-btn" id="btnSidebarCollapse" title="Recolher/expandir barra lateral" aria-label="Recolher ou expandir barra lateral" aria-expanded="true">
@@ -5664,31 +5664,47 @@
   </div>
 </dialog>
 
+<dialog id="travelConflictModal" class="modal modal-sm del-protect-modal travel-conflict-modal">
+  <div class="modal-head">
+    <h3><svg class="mp-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> <span data-i18n="ui.tc_modal_title">Conflito de Viagem Detectado</span></h3>
+    <button type="button" class="icon-btn" id="btnTravelConflictClose" aria-label="Fechar">✕</button>
+  </div>
+  <div class="del-protect-body">
+    <p id="travelConflictIntro" data-i18n="ui.tc_modal_intro">Um ou mais responsáveis estão escalados para locais diferentes nas mesmas datas:</p>
+    <div id="travelConflictList" class="tc-conflict-list"></div>
+    <p class="muted small" data-i18n="ui.tc_modal_note">Você pode voltar para ajustar datas, local ou responsável, ou continuar mesmo assim (os dias não serão contados em dobro nos relatórios).</p>
+  </div>
+  <div class="modal-foot del-protect-actions">
+    <button type="button" class="btn ghost" id="btnTravelConflictContinue" data-i18n="ui.tc_continue">Continuar mesmo assim</button>
+    <button type="button" class="btn primary" id="btnTravelConflictBack" data-i18n="ui.tc_back_fix">Voltar e corrigir</button>
+  </div>
+</dialog>
+
 <div id="sbFloatingTooltip" class="sb-floating-tooltip" hidden role="tooltip"></div>
 
 <input type="file" id="fileJson" accept=".json" hidden>
 <input type="file" id="fileXlsx" accept=".xlsx,.xls" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="i18n.js?v=76"></script>
-<script src="shared-utils.js?v=76"></script>
-<script src="config.example.js?v=76"></script>
-<script src="vehicles.js?v=76"></script>
-<script src="countries.js?v=76"></script>
-<script src="data.js?v=76"></script>
-<script src="maps.js?v=76"></script>
-<script src="calendar.js?v=76"></script>
-<script src="drive.js?v=76"></script>
-<script src="report.js?v=76"></script>
-<script src="api.js?v=76"></script>
-<script src="minutes.js?v=76"></script>
-<script src="pro-annual.js?v=76"></script>
-<script src="checklists.js?v=76"></script>
-<script src="pro.js?v=76"></script>
-<script src="personal-map.js?v=76"></script>
-<script src="splitwise.js?v=76"></script>
-<script src="journey.js?v=76"></script>
-<script src="mobile-export.js?v=76"></script>
-<script src="app.js?v=76"></script>
+<script src="i18n.js?v=77"></script>
+<script src="shared-utils.js?v=77"></script>
+<script src="config.example.js?v=77"></script>
+<script src="vehicles.js?v=77"></script>
+<script src="countries.js?v=77"></script>
+<script src="data.js?v=77"></script>
+<script src="maps.js?v=77"></script>
+<script src="calendar.js?v=77"></script>
+<script src="drive.js?v=77"></script>
+<script src="report.js?v=77"></script>
+<script src="api.js?v=77"></script>
+<script src="minutes.js?v=77"></script>
+<script src="pro-annual.js?v=77"></script>
+<script src="checklists.js?v=77"></script>
+<script src="pro.js?v=77"></script>
+<script src="personal-map.js?v=77"></script>
+<script src="splitwise.js?v=77"></script>
+<script src="journey.js?v=77"></script>
+<script src="mobile-export.js?v=77"></script>
+<script src="app.js?v=77"></script>
 </body>
 </html>

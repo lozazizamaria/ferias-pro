@@ -4205,10 +4205,13 @@
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 
-  function computeUniqueCalendarDays(entries) {
+  function computeUniqueCalendarDays(entries, monthFilter = "") {
+    if (window.MyPlanUtils?.computeUniqueDaysSet) {
+      return window.MyPlanUtils.computeUniqueDaysSet(entries, monthFilter).size;
+    }
     const daySet = new Set();
     entries.forEach(ent => {
-      const c = ent.card;
+      const c = ent.card || ent;
       if (!c?.start) return;
       const dStart = core.parseD(c.start);
       const dEnd = core.parseD(c.end || c.start);
@@ -4216,13 +4219,17 @@
       const span = Math.min(366, Math.max(1, Math.round((dEnd - dStart) / 86400000) + 1));
       for (let i = 0; i < span; i++) {
         const dt = new Date(dStart.getFullYear(), dStart.getMonth(), dStart.getDate() + i);
-        daySet.add(core.fmtISO(dt));
+        const iso = core.fmtISO(dt);
+        if (!monthFilter || iso.startsWith(monthFilter)) daySet.add(iso);
       }
     });
     return daySet.size;
   }
 
   function detectPersonTravelConflicts(entries) {
+    if (window.MyPlanUtils?.analyzeTravelOverlaps) {
+      return window.MyPlanUtils.analyzeTravelOverlaps(entries).locationConflicts;
+    }
     const conflicts = [];
     const dated = entries.filter(e => e.start).sort((a, b) => a.start.localeCompare(b.start));
     for (let i = 0; i < dated.length; i++) {
@@ -4232,7 +4239,9 @@
         const B = dated[j];
         if (B.start > aEnd) break;
         if (A.card.id === B.card.id) continue;
-        conflicts.push({ a: A, b: B });
+        if (A.city && B.city && A.city !== "Sem local definido" && B.city !== "Sem local definido" && A.city.toLowerCase() !== B.city.toLowerCase()) {
+          conflicts.push({ a: A, b: B });
+        }
       }
     }
     return conflicts;
@@ -4242,15 +4251,14 @@
     const cols = getMergedColumns();
     const todayIso = core.fmtISO(new Date());
     const filterAsgLow = (proFilterAssignee && proFilterAssignee !== "__none__") ? proFilterAssignee.toLowerCase() : "";
+    const mergeClusters = window.MyPlanUtils?.mergeOverlappingTripClusters;
+    const expandDays = window.MyPlanUtils?.expandDateRangeDays;
 
     const entries = [];
     const uniqueCardIds = new Set();
     const uniqueCitiesSet = new Set();
     const personMap = new Map();
-    const destMap = new Map();
-    const monthMap = new Map();
     const projectCardMap = new Map();
-    const projectCityMap = new Map();
 
     let fallbackLocCount = 0;
     let fallbackAllAsgCount = 0;
@@ -4304,10 +4312,6 @@
           cost,
           travelers: matchedAsgs.map(a => a.name)
         });
-        if (!projectCityMap.has(city)) projectCityMap.set(city, { city, trips: 0, days: 0 });
-        const pcObj = projectCityMap.get(city);
-        pcObj.trips++;
-        pcObj.days += dur;
       }
 
       matchedAsgs.forEach(asg => {
@@ -4332,7 +4336,8 @@
           done,
           colTitle,
           cost,
-          coTravelers
+          coTravelers,
+          hasSimultaneousDates: false
         };
         entries.push(ent);
 
@@ -4349,60 +4354,84 @@
             pendingCount: 0,
             totalCost: 0,
             citiesMap: new Map(),
-            monthsMap: new Map()
+            monthsMap: new Map(),
+            overlapCardIds: new Set()
           });
         }
         const p = personMap.get(pKey);
         p.entries.push(ent);
-        p.tripCount++;
-        p.totalDays += dur;
         if (done) p.doneCount++;
         else p.pendingCount++;
         p.totalCost += cost;
-
-        if (!p.citiesMap.has(city)) p.citiesMap.set(city, { city, trips: 0, days: 0 });
-        const pc = p.citiesMap.get(city);
-        pc.trips++;
-        pc.days += dur;
-
-        if (ent.ym) {
-          if (!p.monthsMap.has(ent.ym)) p.monthsMap.set(ent.ym, { ym: ent.ym, trips: 0, days: 0, cities: new Set() });
-          const pm = p.monthsMap.get(ent.ym);
-          pm.trips++;
-          pm.days += dur;
-          if (rawLoc) pm.cities.add(city);
-
-          if (!monthMap.has(ent.ym)) monthMap.set(ent.ym, { ym: ent.ym, trips: 0, days: 0, byPerson: new Map() });
-          const gm = monthMap.get(ent.ym);
-          gm.trips++;
-          gm.days += dur;
-          if (!gm.byPerson.has(pKey)) gm.byPerson.set(pKey, { key: pKey, name: asg.name, color: pCol.hex, trips: 0, days: 0 });
-          const gmp = gm.byPerson.get(pKey);
-          gmp.trips++;
-          gmp.days += dur;
-        }
-
-        if (rawLoc) {
-          if (!destMap.has(city)) destMap.set(city, { city, trips: 0, days: 0, byPerson: new Map() });
-          const dRec = destMap.get(city);
-          dRec.trips++;
-          dRec.days += dur;
-          if (!dRec.byPerson.has(pKey)) dRec.byPerson.set(pKey, { key: pKey, name: asg.name, color: pCol.hex, trips: 0, days: 0 });
-          const dp = dRec.byPerson.get(pKey);
-          dp.trips++;
-          dp.days += dur;
-        }
       });
     });
+
+    // Deduplicação determinística por responsável (Set de dias únicos + clusters por cidade + conflitos só de locais diferentes)
+    const destMap = new Map();
+    const monthMap = new Map();
 
     const people = [...personMap.values()].map(p => {
       p.entries.sort((a, b) =>
         String(a.start || "9999-99-99").localeCompare(String(b.start || "9999-99-99")) ||
         String(a.card.name || "").localeCompare(String(b.card.name || ""))
       );
-      p.uniqueDays = computeUniqueCalendarDays(p.entries);
+
+      const clusterStats = mergeClusters
+        ? mergeClusters(p.entries)
+        : { tripCount: p.entries.length, uniqueDays: computeUniqueCalendarDays(p.entries), avgDays: 0, overlapCardIds: new Set() };
+
+      p.uniqueDays = clusterStats.uniqueDays;
+      p.totalDays = clusterStats.uniqueDays; // Total real de dias de calendário (nunca soma cumulativa!)
+      p.tripCount = clusterStats.tripCount;  // Deslocamentos consolidados (mesmo local sobreposto = 1 viagem)
       p.avgDays = p.tripCount ? p.totalDays / p.tripCount : 0;
-      p.donePct = p.tripCount ? Math.round((p.doneCount / p.tripCount) * 100) : 0;
+      p.overlapCardIds = clusterStats.overlapCardIds || new Set();
+      p.entries.forEach(e => { e.hasSimultaneousDates = p.overlapCardIds.has(e.card.id); });
+      p.donePct = p.entries.length ? Math.round((p.doneCount / p.entries.length) * 100) : 0;
+
+      // Por cidade (dias únicos e deslocamentos consolidados naquela cidade)
+      const byCityEnts = new Map();
+      p.entries.forEach(e => {
+        if (!byCityEnts.has(e.city)) byCityEnts.set(e.city, []);
+        byCityEnts.get(e.city).push(e);
+      });
+      p.citiesMap = new Map();
+      byCityEnts.forEach((cEnts, cityName) => {
+        const cs = mergeClusters ? mergeClusters(cEnts) : { tripCount: cEnts.length, uniqueDays: computeUniqueCalendarDays(cEnts) };
+        p.citiesMap.set(cityName, { city: cityName, trips: cs.tripCount, days: cs.uniqueDays });
+
+        if (cityName !== "Sem local definido") {
+          if (!destMap.has(cityName)) destMap.set(cityName, { city: cityName, trips: 0, days: 0, byPerson: new Map() });
+          const dRec = destMap.get(cityName);
+          dRec.trips += cs.tripCount;
+          dRec.days += cs.uniqueDays;
+          dRec.byPerson.set(p.key, { key: p.key, name: p.name, color: p.color.hex, trips: cs.tripCount, days: cs.uniqueDays });
+        }
+      });
+
+      // Por mês (dias únicos dentro de cada YYYY-MM + deslocamentos consolidados)
+      const byMoEnts = new Map();
+      p.entries.forEach(e => {
+        const daysArr = expandDays ? expandDays(e.start, e.end) : (e.ym ? [`${e.ym}-01`] : []);
+        const touchedYms = new Set(daysArr.map(d => d.slice(0, 7)));
+        touchedYms.forEach(ym => {
+          if (!byMoEnts.has(ym)) byMoEnts.set(ym, []);
+          byMoEnts.get(ym).push(e);
+        });
+      });
+      p.monthsMap = new Map();
+      byMoEnts.forEach((mEnts, ym) => {
+        const mDays = computeUniqueCalendarDays(mEnts, ym);
+        const mClusters = mergeClusters ? mergeClusters(mEnts) : { tripCount: mEnts.length };
+        const mCities = new Set(mEnts.filter(x => x.rawLocation).map(x => x.city));
+        p.monthsMap.set(ym, { ym, trips: mClusters.tripCount, days: mDays, cities: mCities });
+
+        if (!monthMap.has(ym)) monthMap.set(ym, { ym, trips: 0, days: 0, byPerson: new Map() });
+        const gm = monthMap.get(ym);
+        gm.trips += mClusters.tripCount;
+        gm.days += mDays;
+        gm.byPerson.set(p.key, { key: p.key, name: p.name, color: p.color.hex, trips: mClusters.tripCount, days: mDays });
+      });
+
       p.topCities = [...p.citiesMap.values()].sort((a, b) => b.trips - a.trips || b.days - a.days || a.city.localeCompare(b.city));
       p.uniqueCitiesCount = p.topCities.filter(c => c.city !== "Sem local definido").length;
       p.favCity = p.topCities.find(c => c.city !== "Sem local definido") || p.topCities[0] || null;
@@ -4414,32 +4443,49 @@
 
     const monthsSorted = [...monthMap.values()].sort((a, b) => a.ym.localeCompare(b.ym));
     const destStacked = [...destMap.values()].sort((a, b) => b.trips - a.trips || b.days - a.days || a.city.localeCompare(b.city));
-    const totalPersonTrips = entries.length;
-    const totalPersonDays = entries.reduce((s, e) => s + e.dur, 0);
+    const totalPersonTrips = people.reduce((s, p) => s + p.tripCount, 0);
+    const totalPersonDays = people.reduce((s, p) => s + p.totalDays, 0);
     const totalDoneEntries = entries.filter(e => e.done).length;
     const totalConflicts = people.reduce((s, p) => s + p.conflicts.length, 0);
     const upcomingSorted = entries
       .filter(e => e.end && e.end >= todayIso && !e.done)
       .sort((a, b) => String(a?.start || "").localeCompare(String(b?.start || "")));
 
-    // Consolidado Geral do Projeto (1 registro por viagem única, sem duplicar dias por viajante)
+    // Consolidado Geral do Projeto (dias únicos reais + deslocamentos consolidados por cidade!)
     const projectEntriesRaw = [...projectCardMap.values()].sort((a, b) =>
       String(a.start || "9999-99-99").localeCompare(String(b.start || "9999-99-99")) ||
       String(a.card.name || "").localeCompare(String(b.card.name || ""))
     );
-    const projectTotalTrips = projectEntriesRaw.length;
-    const projectTotalDays = projectEntriesRaw.reduce((s, e) => s + e.dur, 0);
+    const projCluster = mergeClusters
+      ? mergeClusters(projectEntriesRaw)
+      : { tripCount: projectEntriesRaw.length, uniqueDays: computeUniqueCalendarDays(projectEntriesRaw), avgDays: 0, overlapCardIds: new Set() };
+
+    const projectTotalTrips = projCluster.tripCount;
+    const projectTotalDays = projCluster.uniqueDays;
     const projectAvgDays = projectTotalTrips ? projectTotalDays / projectTotalTrips : 0;
+    const projOverlapIds = projCluster.overlapCardIds || new Set();
     const projectEntries = projectEntriesRaw.map(e => ({
       ...e,
-      pctDays: projectTotalDays > 0 ? Math.round((e.dur / projectTotalDays) * 100) : 0
+      hasSimultaneousDates: projOverlapIds.has(e.card.id),
+      pctDays: projectTotalDays > 0 ? Math.min(100, Math.round((e.dur / projectTotalDays) * 100)) : 0
     }));
-    const projectTopCities = [...projectCityMap.values()]
-      .map(ct => ({
-        ...ct,
-        pctTrips: projectTotalTrips > 0 ? Math.round((ct.trips / projectTotalTrips) * 100) : 0,
-        pctDays: projectTotalDays > 0 ? Math.round((ct.days / projectTotalDays) * 100) : 0
-      }))
+
+    const projByCity = new Map();
+    projectEntriesRaw.forEach(e => {
+      if (!projByCity.has(e.city)) projByCity.set(e.city, []);
+      projByCity.get(e.city).push(e);
+    });
+    const projectTopCities = [...projByCity.entries()]
+      .map(([city, cEnts]) => {
+        const cs = mergeClusters ? mergeClusters(cEnts) : { tripCount: cEnts.length, uniqueDays: computeUniqueCalendarDays(cEnts) };
+        return {
+          city,
+          trips: cs.tripCount,
+          days: cs.uniqueDays,
+          pctTrips: projectTotalTrips > 0 ? Math.min(100, Math.round((cs.tripCount / projectTotalTrips) * 100)) : 0,
+          pctDays: projectTotalDays > 0 ? Math.min(100, Math.round((cs.uniqueDays / projectTotalDays) * 100)) : 0
+        };
+      })
       .sort((a, b) => b.trips - a.trips || b.days - a.days || a.city.localeCompare(b.city));
     const projectUniqueCitiesCount = projectTopCities.filter(c => c.city !== "Sem local definido").length;
 
@@ -4454,12 +4500,12 @@
       projectAvgDays,
       projectTopCities,
       projectUniqueCitiesCount,
-      totalUniqueTrips: uniqueCardIds.size,
+      totalUniqueTrips: projectTotalTrips,
       totalPersonTrips,
       totalPersonDays,
       uniqueCitiesCount: uniqueCitiesSet.size,
       totalDoneEntries,
-      donePct: totalPersonTrips ? Math.round((totalDoneEntries / totalPersonTrips) * 100) : 0,
+      donePct: entries.length ? Math.round((totalDoneEntries / entries.length) * 100) : 0,
       totalConflicts,
       leader: people[0] || null,
       nextGlobalTrip: upcomingSorted[0] || null,
@@ -4955,10 +5001,13 @@
           const info = getProTypeInfo(e.card.type);
           const dt = e.start ? `${core.fmtShortBR(e.start)}${e.end && e.end !== e.start ? `–${core.fmtShortBR(e.end)}` : ""}` : "Sem data";
           const whoTxt = e.travelers.length ? ` · ${core.esc(e.travelers.join(", "))}` : "";
+          const simTag = e.hasSimultaneousDates
+            ? `<span class="tc-sim-tag" title="Datas simultâneas — sem contagem dupla">Datas simultâneas</span>`
+            : "";
           return `<button type="button" class="pro-travels-trip-item" data-travel-open-card="${core.esc(e.card.id)}">
             <span class="pro-travels-trip-dt">${core.esc(dt)}</span>
             <span class="pro-travels-trip-main">
-              <strong>${info.icon} ${core.esc(e.card.name)}</strong>
+              <strong>${info.icon} ${core.esc(e.card.name)} ${simTag}</strong>
               <small><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(e.city)}${whoTxt}</small>
             </span>
             <span class="pro-travels-trip-right">
@@ -5073,21 +5122,24 @@
             const info = getProTypeInfo(e.card.type);
             const dt = e.start ? `${core.fmtShortBR(e.start)}${e.end && e.end !== e.start ? `–${core.fmtShortBR(e.end)}` : ""}` : "Sem data";
             const coTxt = e.coTravelers.length ? ` · ${core.esc(e.coTravelers.join(", "))}` : "";
+            const simTag = e.hasSimultaneousDates
+              ? `<span class="tc-sim-tag" title="Datas simultâneas — sem contagem dupla">Datas simultâneas</span>`
+              : "";
             return `<button type="button" class="pro-travels-trip-item" data-travel-open-card="${core.esc(e.card.id)}">
               <span class="pro-travels-trip-dt">${core.esc(dt)}</span>
               <span class="pro-travels-trip-main">
-                <strong>${info.icon} ${core.esc(e.card.name)}</strong>
+                <strong>${info.icon} ${core.esc(e.card.name)} ${simTag}</strong>
                 <small><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(e.city)}${coTxt}</small>
               </span>
               <span class="pro-travels-trip-right">
                 <span class="pro-map-dur-pill">${e.dur}d</span>
-                <span class="pill ${e.done ? "ok" : ""}" style="font-size:0.65rem">${e.done ? "" : `${e.card.progress || 0}%`}</span>
+                <span class="pill ${e.done ? "ok" : ""}" style="font-size:0.65rem">${e.done ? "100%" : `${e.card.progress || 0}%`}</span>
               </span>
             </button>`;
           }).join("");
 
           const conflictBanner = p.conflicts.length
-            ? `<div class="pro-travels-conflict-alert"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/><line x1='12' y1='9' x2='12' y2='13'/><line x1='12' y1='17' x2='12.01' y2='17'/></svg> <b>${p.conflicts.length} ${p.conflicts.length === 1 ? "choque de datas" : "choques de datas"}:</b> ${p.conflicts.slice(0, 2).map(cf => `${core.esc(cf.a.card.name)} (${core.esc(cf.a.city)}) × ${core.esc(cf.b.card.name)} (${core.esc(cf.b.city)})`).join("; ")}</div>`
+            ? `<div class="pro-travels-conflict-alert"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/><line x1='12' y1='9' x2='12' y2='13'/><line x1='12' y1='17' x2='12.01' y2='17'/></svg> <b>${p.conflicts.length} ${p.conflicts.length === 1 ? "conflito de localidade" : "conflitos de localidade"}:</b> ${p.conflicts.slice(0, 2).map(cf => `${core.esc(cf.a.card.name)} (${core.esc(cf.a.city)}) × ${core.esc(cf.b.card.name)} (${core.esc(cf.b.city)})`).join("; ")}</div>`
             : "";
 
           return `<article class="card pro-travels-person-card" style="--p-col:${core.esc(p.color.hex)}">
@@ -8033,20 +8085,32 @@
           if (entry.travels) b.travels++;
         });
       });
+      const personConflictMap = new Map();
+      (travelRep.people || []).forEach(p => {
+        if (p.conflicts?.length) personConflictMap.set(p.key, p.conflicts);
+      });
       const items = [...byAsg.values()].sort((a, b) => b.count - a.count);
       const maxA = Math.max(1, ...items.map(x => x.count));
       const hasSel = proDashCross.assignees.size > 0;
       asgChartEl.innerHTML = items.map(it => {
         const isSel = proDashCross.assignees.has(it.key);
         const cls = isSel ? " is-selected" : (hasSel ? " is-dimmed" : "");
+        const confs = personConflictMap.get(it.key) || [];
+        const confTip = confs.map(cf => `${cf.a.card.name} (${cf.a.city}) × ${cf.b.card.name} (${cf.b.city})`).join("; ");
+        const confBadge = confs.length
+          ? `<span class="tc-dash-conflict-badge" data-tc-open-card="${core.esc(confs[0].a.card.id)}" title="Conflito de localidade: ${core.esc(confTip)}"><svg class='mp-ico' viewBox='0 0 24 24' width='12' height='12' fill='none' stroke='currentColor' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/><line x1='12' y1='9' x2='12' y2='13'/><line x1='12' y1='17' x2='12.01' y2='17'/></svg> ${confs.length}</span>`
+          : "";
         return `<button type="button" class="bar-row pbi-bar-btn${cls}" data-pbi-dim="assignees" data-pbi-val="${core.esc(it.key)}" title="Clique para filtrar por ${core.esc(it.name)}">
           <div class="bar-top">
-            <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${core.esc(it.name)}</span>
+            <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${core.esc(it.name)} ${confBadge}</span>
             <b>${it.count} cartão(ões) · ${it.done} concl.${it.travels ? ` · ${it.travels} viagem(ns)` : ""}</b>
           </div>
           <div class="bar-track"><div style="width:${(it.count / maxA) * 100}%;background:${core.esc(it.hex)}"></div></div>
         </button>`;
       }).join("") || `<p class="muted small">Sem cartões atribuídos.</p>`;
+      asgChartEl.querySelectorAll("[data-tc-open-card]").forEach(b => {
+        b.onclick = ev => { ev.stopPropagation(); openProCardModal(b.dataset.tcOpenCard); };
+      });
       asgChartEl.querySelectorAll("[data-pbi-dim]").forEach(el => {
         el.onclick = () => toggleProDashCross(el.dataset.pbiDim, el.dataset.pbiVal);
       });
@@ -12322,6 +12386,89 @@
 
         const tgtData = targetTrip?.data || core.getState();
         if (!Array.isArray(tgtData.activities)) tgtData.activities = [];
+
+        // Validação inteligente de conflito de viagem (mesmo local = válido sem duplicar dias; locais diferentes = Pop-up de aviso!)
+        const draftStart = String(data.start || "").slice(0, 10);
+        const draftEndRaw = String(data.end || draftStart).slice(0, 10);
+        const draftEnd = draftEndRaw >= draftStart ? draftEndRaw : draftStart;
+        const draftAsgs = getCardAssigneesList(data);
+        const isTravelType = data.type === "Viagem" || data.type === "Deslocamento";
+        const draftTravelers = draftAsgs.filter(a => a.travels || isTravelType);
+        let hasSameLocationOverlap = false;
+
+        if (draftStart && draftTravelers.length) {
+          const normCity = window.MyPlanUtils?.normalizeCityKey || (s => String(s || "").trim().toLowerCase());
+          const draftCity = data.location ? shortLocationCityName(data.location) : "";
+          const draftCityKey = normCity(draftCity);
+          const diffLocConflicts = [];
+
+          draftTravelers.forEach(trv => {
+            const pKey = trv.name.toLowerCase();
+            (tgtData.activities || []).forEach(other => {
+              if (!other || other.archived || (editingProCardId && other.id === editingProCardId)) return;
+              const oStart = String(other.start || "").slice(0, 10);
+              if (!oStart) return;
+              const oEndRaw = String(other.end || oStart).slice(0, 10);
+              const oEnd = oEndRaw >= oStart ? oEndRaw : oStart;
+              if (draftStart > oEnd || oStart > draftEnd) return;
+              const oAsgs = getCardAssigneesList(other);
+              const oIsTravel = other.type === "Viagem" || other.type === "Deslocamento";
+              const otherMatches = oAsgs.some(oa => oa.name.toLowerCase() === pKey && (oa.travels || oIsTravel));
+              if (!otherMatches) return;
+
+              const otherCity = other.location ? shortLocationCityName(other.location) : "";
+              const otherCityKey = normCity(otherCity);
+              const bothNamed = Boolean(draftCityKey && otherCityKey);
+              if (bothNamed && draftCityKey !== otherCityKey) {
+                diffLocConflicts.push({
+                  personName: trv.name,
+                  existingCard: other,
+                  existingCity: otherCity,
+                  existingPeriod: `${core.fmtBR(oStart)}${oEnd !== oStart ? ` – ${core.fmtBR(oEnd)}` : ""}`,
+                  currentTitle: data.name || "Cartão atual",
+                  currentCity: draftCity,
+                  currentPeriod: `${core.fmtBR(draftStart)}${draftEnd !== draftStart ? ` – ${core.fmtBR(draftEnd)}` : ""}`
+                });
+              } else {
+                hasSameLocationOverlap = true;
+              }
+            });
+          });
+
+          if (diffLocConflicts.length) {
+            const proceed = await new Promise(resolve => {
+              const dlg = $("#travelConflictModal");
+              const listEl = $("#travelConflictList");
+              if (!dlg || !listEl) return resolve(true);
+              listEl.innerHTML = diffLocConflicts.map(cf => `
+                <div class="tc-conflict-item">
+                  <div class="tc-conflict-person">${core.esc(cf.personName)}</div>
+                  <div class="tc-conflict-row"><span>Existente:</span> <b>${core.esc(cf.existingCard.name)}</b> · ${core.esc(cf.existingCity)} (${core.esc(cf.existingPeriod)})</div>
+                  <div class="tc-conflict-row"><span>Atual:</span> <b>${core.esc(cf.currentTitle)}</b> · ${core.esc(cf.currentCity)} (${core.esc(cf.currentPeriod)})</div>
+                </div>`).join("");
+              let settled = false;
+              const done = ans => {
+                if (settled) return;
+                settled = true;
+                if (dlg.open) dlg.close();
+                resolve(ans);
+              };
+              if ($("#btnTravelConflictBack")) $("#btnTravelConflictBack").onclick = () => done(false);
+              if ($("#btnTravelConflictClose")) $("#btnTravelConflictClose").onclick = () => done(false);
+              if ($("#btnTravelConflictContinue")) $("#btnTravelConflictContinue").onclick = () => done(true);
+              dlg.oncancel = ev => { ev.preventDefault(); done(false); };
+              dlg.showModal();
+            });
+            if (!proceed) return;
+          }
+        }
+        if (hasSameLocationOverlap) {
+          setTimeout(() => {
+            const msg = window.MyPlanI18n?.t("ui.tc_same_loc_toast", null, "Evento simultâneo no mesmo local — dias não serão duplicados nos relatórios")
+              || "Evento simultâneo no mesmo local — dias não serão duplicados nos relatórios";
+            core.toast(msg);
+          }, 420);
+        }
         if (Array.isArray(data.assigneesList) && data.assigneesList.length) {
           if (!Array.isArray(tgtData.assignees)) tgtData.assignees = [];
           data.assigneesList.forEach(entry => {
