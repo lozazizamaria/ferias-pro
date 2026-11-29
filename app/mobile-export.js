@@ -1146,6 +1146,25 @@
         pplBox.dataset.populated = "1";
       }
     }
+
+    // Atualizar lista dinâmica de Cards Personalizados do Explorador BI (v78)
+    const customBox = $("#mexpCustomBiList");
+    if (customBox) {
+      const customCards = window.MyPlanBI?.getCustomCards ? window.MyPlanBI.getCustomCards() : [];
+      if (!customCards.length) {
+        customBox.hidden = true;
+        customBox.innerHTML = "";
+      } else {
+        const prevChecked = new Set([...customBox.querySelectorAll("input[name='mexpItem']:checked")].map(x => x.value));
+        customBox.hidden = false;
+        customBox.innerHTML = `<div class="muted small" style="margin:6px 0 4px;font-weight:600">Meus Gráficos (Explorador BI)</div>` +
+          customCards.map(cc => {
+            const val = `custom::${cc.id}`;
+            const chk = prevChecked.has(val) ? "checked" : "";
+            return `<label class="mexp-check"><input type="checkbox" name="mexpItem" value="${esc(val)}" ${chk}><span>${esc(cc.title || "Card Personalizado")}</span></label>`;
+          }).join("");
+      }
+    }
   }
 
   function openMobileExportModal(presetKeys = null) {
@@ -1216,6 +1235,13 @@
       if (key === "tr-people") {
         const people = (ds.travelRep.people || []).filter(p => !selectedPeople.length || selectedPeople.includes(p.name));
         people.forEach(p => queue.push({ key: "tr-person-one", person: p, fileSuffix: `Viagens_${safeFileSlug(p.name)}` }));
+      } else if (key.startsWith("custom::")) {
+        const cid = key.slice("custom::".length);
+        const customCards = window.MyPlanBI?.getCustomCards ? window.MyPlanBI.getCustomCards() : [];
+        const cc = customCards.find(x => x.id === cid);
+        if (cc) {
+          queue.push({ key, customCard: cc, fileSuffix: `BI_${safeFileSlug(cc.title || cid)}` });
+        }
       } else {
         queue.push({ key, fileSuffix: key });
       }
@@ -1329,6 +1355,47 @@
             break;
           }
           case "dash-milestones": cv = renderTimelineListSlide("Cronologia de Marcos & Eventos", "Dashboard · Próximos Marcos", ds.cards.filter(c => c.start), meta, ds); break;
+          default: {
+            if (job.key.startsWith("custom::") && job.customCard) {
+              const cc = job.customCard;
+              const colMap = new Map((ds.cols || []).map(c => [c.id, c.title]));
+              const bucket = new Map();
+              const addVal = (k, card) => {
+                const keyStr = String(k || "Não informado");
+                if (!bucket.has(keyStr)) bucket.set(keyStr, { cards: 0, daysSet: new Set(), cost: 0 });
+                const entry = bucket.get(keyStr);
+                entry.cards++;
+                if (card.start) {
+                  const s = window.MyPlanUtils?.computeUniqueDaysSet ? window.MyPlanUtils.computeUniqueDaysSet([card]) : null;
+                  if (s) s.forEach(d => entry.daysSet.add(d));
+                }
+                entry.cost += Number(card.cost || card.budget || 0);
+              };
+              (ds.cards || []).forEach(c => {
+                let keys = [];
+                if (cc.dimX === "type") keys = [c.type || "Tarefa"];
+                else if (cc.dimX === "column") keys = [colMap.get(c.columnId) || c.columnTitle || "Sem lista"];
+                else if (cc.dimX === "assignee") {
+                  const al = window.MyPlanPro?.getCardAssigneesList ? window.MyPlanPro.getCardAssigneesList(c) : [];
+                  keys = al.length ? al.map(x => x.name) : ["Sem responsável"];
+                } else if (cc.dimX === "city") keys = [c.location || c.city || "Sem destino"];
+                else if (cc.dimX === "month") keys = [c.start ? String(c.start).slice(0, 7) : "Sem data"];
+                else if (cc.dimX === "priority") keys = [c.priority || "media"];
+                else if (cc.dimX === "tag") {
+                  const tgs = Array.isArray(c.tags) && c.tags.length ? c.tags : ["Sem tag"];
+                  keys = tgs;
+                } else keys = [c.type || "Tarefa"];
+                keys.forEach(k => addVal(k, c));
+              });
+              const rows = [...bucket.entries()].map(([lbl, e]) => {
+                const val = cc.metric === "uniqueDays" ? e.daysSet.size : (cc.metric === "cost" ? Math.round(e.cost) : e.cards);
+                const valText = cc.metric === "uniqueDays" ? `${val}d` : (cc.metric === "cost" ? `R$ ${val.toLocaleString("pt-BR")}` : `${val}`);
+                return { label: lbl, val, valText };
+              }).sort((a, b) => b.val - a.val);
+              cv = renderHorizontalBarsSlide(cc.title || "Análise Personalizada", "Explorador BI · Card Salvo", rows, meta);
+            }
+            break;
+          }
         }
 
         if (cv) {

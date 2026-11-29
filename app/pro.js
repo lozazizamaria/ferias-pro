@@ -7871,6 +7871,45 @@
       }
     }
 
+    // Central de Inteligência Analítica BI (8 Abas · 62 Cards + Explorador Dinâmico — Lazy Rendered)
+    if (window.MyPlanBI?.render && $("#proBiShell")) {
+      const crossSignature = [
+        [...proDashCross.cols].join(","),
+        [...proDashCross.types].join(","),
+        [...proDashCross.statuses].join(","),
+        [...proDashCross.assignees].join(","),
+        [...proDashCross.priorities].join(","),
+        [...proDashCross.months].join(","),
+        [...proDashCross.cities].join(","),
+        proDashCross.travelOnly ? "1" : "0"
+      ].join("|");
+      window.MyPlanBI.render({
+        cards,
+        baseCards,
+        cols,
+        state: st,
+        today,
+        totals: t,
+        travelRep,
+        cross: proDashCross,
+        crossSignature,
+        toggleCross: toggleProDashCross,
+        clearCross: clearProDashCross,
+        openCardModal: openProCardModal,
+        getTypeInfo: getProTypeInfo,
+        getCardAssigneesList,
+        isCardDone,
+        cardDurationDays,
+        shortLocationCityName,
+        colorForAssignee,
+        fmtBR: core.fmtBR,
+        fmtShortBR: core.fmtShortBR,
+        money: core.money,
+        save: msg => core.save(msg)
+      });
+      return;
+    }
+
     // KPIs Executivos Clicáveis no Topo
     const kpisEl = $("#proDashKpis");
     if (kpisEl) {

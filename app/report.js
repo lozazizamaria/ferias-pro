@@ -1792,7 +1792,61 @@
       ? `<div class="rfilters-bar"><strong>Filtrado por:</strong> ${esc(activeFilters.join(" · "))} <span class="rfilters-cnt">(${cards.length} de ${totalAllCount} itens)</span></div>`
       : "";
 
-    const chronoSecNum = travelsSectionHtml ? 4 : 3;
+    // Seção opcional de Cards Personalizados salvos no Explorador BI (v78)
+    const customBiCards = Array.isArray(state.customBiCards) ? state.customBiCards : [];
+    let customBiSectionHtml = "";
+    let nextSecNum = travelsSectionHtml ? 4 : 3;
+    if (customBiCards.length > 0) {
+      const dimLabels = { type: "Tipo de Cartão", column: "Lista / Status", assignee: "Responsável", city: "Cidade / Destino", month: "Mês", priority: "Prioridade", tag: "Tag" };
+      const metLabels = { count: "Qtd. Cartões", uniqueDays: "Dias Únicos", cost: "Custo Total", avgProgress: "Progresso Médio (%)" };
+      const customCardsHtml = customBiCards.map(cc => {
+        const bucket = new Map();
+        cards.forEach(c => {
+          let keys = [];
+          if (cc.dimX === "type") keys = [c.type || "Tarefa"];
+          else if (cc.dimX === "column") keys = [colMap.get(c.columnId) || c.columnTitle || "Sem lista"];
+          else if (cc.dimX === "assignee") {
+            const al = Array.isArray(c.assignees) && c.assignees.length ? c.assignees.map(x => (typeof x === "string" ? x : x?.name)).filter(Boolean) : (c.assignee ? [c.assignee] : []);
+            keys = al.length ? al : ["Sem responsável"];
+          } else if (cc.dimX === "city") keys = [c.location || c.city || "Sem destino"];
+          else if (cc.dimX === "month") keys = [c.start ? String(c.start).slice(0, 7) : "Sem data"];
+          else if (cc.dimX === "priority") keys = [c.priority || "media"];
+          else if (cc.dimX === "tag") keys = Array.isArray(c.tags) && c.tags.length ? c.tags : ["Sem tag"];
+          else keys = [c.type || "Tarefa"];
+          keys.forEach(k => {
+            if (!bucket.has(k)) bucket.set(k, { n: 0, progSum: 0, cost: 0, daysSet: new Set() });
+            const e = bucket.get(k);
+            e.n++;
+            e.progSum += Number(c.progress || 0);
+            e.cost += Number(c.cost || c.budget || 0);
+            if (c.start && window.MyPlanUtils?.computeUniqueDaysSet) {
+              window.MyPlanUtils.computeUniqueDaysSet([c]).forEach(d => e.daysSet.add(d));
+            }
+          });
+        });
+        const rows = [...bucket.entries()].map(([lbl, e]) => {
+          const v = cc.metric === "uniqueDays" ? e.daysSet.size
+            : (cc.metric === "cost" ? Math.round(e.cost)
+              : (cc.metric === "avgProgress" ? Math.round(e.progSum / Math.max(1, e.n)) : e.n));
+          return { lbl, v };
+        }).sort((a, b) => b.v - a.v).slice(0, 8);
+        const maxV = Math.max(1, ...rows.map(r => r.v));
+        const bars = rows.map(r => {
+          const pct = Math.round((r.v / maxV) * 100);
+          const vStr = cc.metric === "uniqueDays" ? `${r.v}d` : (cc.metric === "cost" ? money(r.v) : (cc.metric === "avgProgress" ? `${r.v}%` : String(r.v)));
+          return `<div class="rbar"><div class="rbar-top"><span>${esc(r.lbl)}</span><b>${esc(vStr)}</b></div><div class="rbar-track"><div style="width:${pct}%;background:#2563eb"></div></div></div>`;
+        }).join("") || `<p class="rmuted">Sem dados neste recorte.</p>`;
+        return `<div class="rchart-card"><h3>${esc(cc.title || "Análise Personalizada")} <span class="rsub">(${esc(dimLabels[cc.dimX] || cc.dimX)} · ${esc(metLabels[cc.metric] || cc.metric)})</span></h3>${bars}</div>`;
+      }).join("");
+      customBiSectionHtml = `
+      <section class="rsec">
+        <h2><span class="rsec-num">${nextSecNum}</span> Análises Personalizadas — Explorador BI (${customBiCards.length})</h2>
+        <div class="rgrid2">${customCardsHtml}</div>
+      </section>`;
+      nextSecNum++;
+    }
+
+    const chronoSecNum = nextSecNum;
 
     const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório Executivo — ${esc(state.title || appName)}</title>
       <style>
@@ -1905,6 +1959,7 @@
       </section>
 
       ${travelsSectionHtml}
+      ${customBiSectionHtml}
 
       <section class="rsec">
         <h2><span class="rsec-num">${chronoSecNum}</span> Detalhamento Cronológico do Projeto (${chronoCards.length})</h2>
