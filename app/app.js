@@ -7922,6 +7922,19 @@ window.openModal = function (idOrOpts) {
   $("#transitMapWrap").hidden = true;
   $("#transitMapWrap").innerHTML = "";
   $("#btnDelete").style.visibility = id ? "visible" : "hidden";
+  if ($("#btnPersonalCardPresentation")) {
+    $("#btnPersonalCardPresentation").hidden = !id;
+    $("#btnPersonalCardPresentation").onclick = () => {
+      if (!id) return;
+      const curCard = (state.activities || []).find(x => x.id === id) || a;
+      window.MyPlanCardPresentation?.openForCard({
+        card: curCard,
+        state,
+        mode: "personal",
+        tripId: activeTrip?.id || ""
+      });
+    };
+  }
   if ($("#btnDuplicate")) $("#btnDuplicate").hidden = !id;
   if ($("#btnHeadCal")) $("#btnHeadCal").hidden = !id;
   if ($("#btnHeadWallet")) $("#btnHeadWallet").hidden = !id;
@@ -9085,6 +9098,68 @@ async function enterApp() {
 
   // Verificar imediatamente solicitações de exclusão pendentes para o criador (em qualquer modo)
   checkPendingDeletionRequests().catch(() => {});
+
+  // Inicializar Central de Notificações ("Sininho de Aviso") v79
+  window.MyPlanNotifications?.init({
+    navigateFromNotification: async (n) => {
+      if (!n) return;
+      const goneMsg = window.MyPlanI18n?.t?.("notif.item_gone", "Este item não existe mais") || "Este item não existe mais";
+      const targetMode = n.targetMode === "personal" ? "personal" : "professional";
+      if (appMode !== targetMode) {
+        await setAppMode(targetMode, { skipLoad: true });
+      }
+      if (n.projectId && activeTrip?.id !== n.projectId) {
+        await refreshTripsAndLoad(n.projectId);
+        if (activeTrip?.id !== n.projectId) {
+          toast(goneMsg);
+          return;
+        }
+      }
+      const tab = n.targetTab || (targetMode === "professional" ? "pro-board" : "gantt");
+      if (targetMode === "professional") switchProView(tab);
+      else switchAppView(tab);
+
+      if (n.entityType === "card" && n.entityId) {
+        const exists = (state.activities || []).some(a => a && a.id === n.entityId);
+        if (!exists) {
+          toast(goneMsg);
+          return;
+        }
+        setTimeout(() => {
+          if (targetMode === "professional") {
+            window.MyPlanPro?.openProCardModal?.(n.entityId);
+          } else {
+            openModal(n.entityId);
+          }
+          if (n.section) {
+            setTimeout(() => {
+              const secMap = {
+                checklist: targetMode === "professional" ? "#pc-checklistList" : "#f-checklistList",
+                attachments: targetMode === "professional" ? "#pc-attList" : "#f-attList",
+                meet: targetMode === "professional" ? "#pc-meetUrl" : "#f-meetUrl",
+                minutes: targetMode === "professional" ? "#pc-minutesList" : "#f-minutesList"
+              };
+              const targetEl = secMap[n.section] ? document.querySelector(secMap[n.section]) : null;
+              if (targetEl) {
+                targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+                targetEl.classList.add("notif-highlight-pulse");
+                setTimeout(() => targetEl.classList.remove("notif-highlight-pulse"), 2200);
+              }
+            }, 180);
+          }
+        }, 120);
+      } else if (n.entityType === "minute" && n.entityId) {
+        const minObj = (state.minutes || []).find(m => m && m.id === n.entityId);
+        if (!minObj) {
+          toast(goneMsg);
+          return;
+        }
+        setTimeout(() => {
+          window.MyPlanMinutes?.openMinuteEditor?.(minObj.cardId || "", minObj.id);
+        }, 120);
+      }
+    }
+  });
 
   window.FeriasApi.startPolling(
     () => activeTrip?.id,

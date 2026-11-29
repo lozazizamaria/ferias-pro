@@ -989,3 +989,149 @@ test("v77 — Deduplicação de Dias de Viagem (Set YYYY-MM-DD), Clusters no Mes
   assert.equal(diffAnalysis.locationConflicts[0].a.id, "c1");
   assert.equal(diffAnalysis.locationConflicts[0].b.id, "c3");
 });
+
+
+test("v79 — Condensação de Viagens Simultâneas, Central de Notificações (Releases + Compartilhado) e PPTX Editável por Cartão", async (t) => {
+  // 1. Unit: condensação de 2 cartões de 50 dias no mesmo local e período => 1 card condensado com 50 dias reais!
+  const utils = require("../app/shared-utils.js");
+  assert.equal(typeof utils.condenseSameLocationTrips, "function");
+  const condensed = utils.condenseSameLocationTrips([
+    { card: { id: "c1", name: "Atividade A", start: "2026-05-01", end: "2026-06-19" }, start: "2026-05-01", end: "2026-06-19", city: "Brasília", dur: 50, travelers: ["Rodrigo"] },
+    { card: { id: "c2", name: "Atividade B", start: "2026-05-01", end: "2026-06-19" }, start: "2026-05-01", end: "2026-06-19", city: "Brasilia", dur: 50, travelers: ["Rodrigo"] }
+  ]);
+  assert.equal(condensed.length, 1, "Deve condensar em 1 único card de viagem");
+  assert.equal(condensed[0].dur, 50, "Deve contar exatamente 50 dias reais, nunca 100");
+  assert.equal(condensed[0].combinedTitle, "Atividade A + Atividade B");
+  assert.equal(condensed[0].mergedCount, 2);
+  assert.equal(condensed[0].cards.length, 2);
+
+  // 2. Integração API: Notificações + Compartilhamento Bidirecional + PPTX Editável de Cartão
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "myplan-test-v79-"));
+  const port = await getFreePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const srv = startServerInstance(tmpDir, port);
+
+  t.after(async () => {
+    await srv.stop();
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+  });
+
+  await waitForHealth(baseUrl, srv.child);
+
+  const regOwner = await apiJson(baseUrl, "/api/auth/register", {
+    method: "POST",
+    body: { name: "Owner V79", email: "owner79@example.com", password: "Forte!Password2026" }
+  });
+  assert.equal(regOwner.resp.status, 201);
+  const ownerCookie = regOwner.setCookie;
+
+  const regCollab = await apiJson(baseUrl, "/api/auth/register", {
+    method: "POST",
+    body: { name: "Collab V79", email: "collab79@example.com", password: "Forte!Password2026" }
+  });
+  assert.equal(regCollab.resp.status, 201);
+  const collabCookie = regCollab.setCookie;
+
+  // 2a. Releases entram automaticamente como não lidas no sininho
+  const rNotif1 = await apiJson(baseUrl, "/api/notifications", { cookie: ownerCookie });
+  assert.equal(rNotif1.resp.status, 200);
+  assert.ok(rNotif1.json.unreadCount >= 5, "Releases recentes devem iniciar como não lidas");
+  assert.ok(rNotif1.json.notifications.some(n => n.kind === "update" && n.releaseId === "rel_v79"));
+
+  // 2b. Clicar no sininho (mark-read) zera imediatamente a bolinha vermelha
+  const rMark = await apiJson(baseUrl, "/api/notifications/mark-read", { method: "POST", cookie: ownerCookie, body: {} });
+  assert.equal(rMark.resp.status, 200);
+  assert.equal(rMark.json.unreadCount, 0);
+  const rNotif2 = await apiJson(baseUrl, "/api/notifications", { cookie: ownerCookie });
+  assert.equal(rNotif2.json.unreadCount, 0);
+
+  // 2c. Criar planejamento compartilhado entre Owner e Collab
+  const rTrip = await apiJson(baseUrl, "/api/trips", {
+    method: "POST",
+    cookie: ownerCookie,
+    body: { name: "Projeto Compartilhado V79", mode: "professional", data: { mode: "professional", title: "Projeto Compartilhado V79", activities: [] } }
+  });
+  assert.equal(rTrip.resp.status, 201);
+  const tripId = rTrip.json.trip.id;
+
+  const rShare = await apiJson(baseUrl, `/api/trips/${tripId}/share`, {
+    method: "POST",
+    cookie: ownerCookie,
+    body: { email: "collab79@example.com", role: "editor" }
+  });
+  assert.equal(rShare.resp.status, 201);
+  const rAccept = await apiJson(baseUrl, `/api/shares/${rShare.json.share.id}/respond`, {
+    method: "POST",
+    cookie: collabCookie,
+    body: { action: "accept" }
+  });
+  assert.equal(rAccept.resp.status, 200);
+
+  // Zerar notificações iniciais do collab antes de testar o evento
+  await apiJson(baseUrl, "/api/notifications", { cookie: collabCookie });
+  await apiJson(baseUrl, "/api/notifications/mark-read", { method: "POST", cookie: collabCookie, body: {} });
+
+  // 2d. Owner cria um cartão -> Collab recebe notificação (Owner NÃO recebe da própria ação)
+  const rPut1 = await apiJson(baseUrl, `/api/trips/${tripId}`, {
+    method: "PUT",
+    cookie: ownerCookie,
+    body: {
+      mode: "professional",
+      data: {
+        mode: "professional",
+        title: "Projeto Compartilhado V79",
+        activities: [{ id: "card_1", name: "Reunião de Alinhamento", type: "Reunião", checklist: [] }]
+      }
+    }
+  });
+  assert.equal(rPut1.resp.status, 200);
+
+  const ownerAfter1 = await apiJson(baseUrl, "/api/notifications", { cookie: ownerCookie });
+  assert.equal(ownerAfter1.json.unreadCount, 0, "Autor nunca recebe aviso da própria ação");
+
+  const collabAfter1 = await apiJson(baseUrl, "/api/notifications", { cookie: collabCookie });
+  assert.equal(collabAfter1.json.unreadCount, 1, "Colaborador deve receber aviso da criação do cartão");
+  assert.equal(collabAfter1.json.notifications[0].actionKey, "card_created");
+  assert.equal(collabAfter1.json.notifications[0].entityId, "card_1");
+  assert.equal(collabAfter1.json.notifications[0].actorName, "Owner V79");
+
+  // 2e. Collab insere item de checklist -> Owner recebe aviso com deep-link para section='checklist'
+  const rPut2 = await apiJson(baseUrl, `/api/trips/${tripId}`, {
+    method: "PUT",
+    cookie: collabCookie,
+    body: {
+      mode: "professional",
+      data: {
+        mode: "professional",
+        title: "Projeto Compartilhado V79",
+        activities: [{ id: "card_1", name: "Reunião de Alinhamento", type: "Reunião", checklist: [{ id: "chk_1", text: "Validar escopo", done: false }] }]
+      }
+    }
+  });
+  assert.equal(rPut2.resp.status, 200);
+
+  const ownerAfter2 = await apiJson(baseUrl, "/api/notifications", { cookie: ownerCookie });
+  assert.equal(ownerAfter2.json.unreadCount, 1, "Criador deve receber aviso quando colaborador edita");
+  assert.equal(ownerAfter2.json.notifications[0].actionKey, "card_checklist_added");
+  assert.equal(ownerAfter2.json.notifications[0].section, "checklist");
+  assert.equal(ownerAfter2.json.notifications[0].actorName, "Collab V79");
+
+  // 2f. Exportação PPTX editável de apresentação de slides do cartão (16:9 com KPIs e Tabela OOXML)
+  const rPptx = await fetch(`${baseUrl}/api/export/card-deck-pptx`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: ownerCookie, Origin: baseUrl },
+    body: JSON.stringify({
+      title: "Reunião de Alinhamento",
+      footerBrand: "Projeto Compartilhado V79",
+      slides: [
+        { kind: "cover", kicker: "Projeto Compartilhado V79", title: "Reunião de Alinhamento", subtitle: "Modo Profissional", metaLines: ["Período: 29/11/2026"] },
+        { kind: "kpis", sectionTag: "Visão Geral", title: "Resumo Executivo", kpis: [{ label: "Execução", value: "50%" }, { label: "Duração", value: "3d" }], lead: "Resumo limpo do cartão." },
+        { kind: "table", sectionTag: "Checklist", title: "Entregas", table: { headers: ["Status", "Item", "Prazo"], rows: [["Pendente", "Validar escopo", "—"]] } }
+      ]
+    })
+  });
+  assert.equal(rPptx.status, 200);
+  const pptBuf = Buffer.from(await rPptx.arrayBuffer());
+  assert.equal(pptBuf.slice(0, 4).toString("hex"), "504b0304", "PPTX deve ser ZIP OOXML válido");
+  assert.equal(rPptx.headers.get("x-slides-count"), "3");
+});

@@ -806,11 +806,19 @@
         { label: "Terrestre", val: ds.transportModes.ground, color: "#10b981" },
         { label: "Outros / N/I", val: ds.transportModes.other, color: "#94a3b8" }
       ];
+      const condBuckets = { d1: 0, d2_4: 0, d5_10: 0, d10p: 0 };
+      (tr.projectEntries || []).forEach(e => {
+        const d = Number(e.dur || 0);
+        if (d <= 1) condBuckets.d1++;
+        else if (d <= 4) condBuckets.d2_4++;
+        else if (d <= 10) condBuckets.d5_10++;
+        else condBuckets.d10p++;
+      });
       const histRows = [
-        { label: "1d (Bate-volta)", val: ds.tripDurBuckets.d1, color: "#38bdf8" },
-        { label: "2–4d (Curta)", val: ds.tripDurBuckets.d2_4, color: "#2563eb" },
-        { label: "5–10d (Média)", val: ds.tripDurBuckets.d5_10, color: "#8b5cf6" },
-        { label: "10+d (Longa)", val: ds.tripDurBuckets.d10p, color: "#f59e0b" }
+        { label: "1d (Bate-volta)", val: condBuckets.d1, color: "#38bdf8" },
+        { label: "2–4d (Curta)", val: condBuckets.d2_4, color: "#2563eb" },
+        { label: "5–10d (Média)", val: condBuckets.d5_10, color: "#8b5cf6" },
+        { label: "10+d (Longa)", val: condBuckets.d10p, color: "#f59e0b" }
       ];
       const auditRows = [];
       (tr.people || []).forEach(p => {
@@ -833,7 +841,7 @@
         { id: "c25_seat_vs_tr", title: t("ui.bi_c25", "Proporção: Em Sede vs. Em Viagem"), chartHtml: renderDonut(seatSegs, { centerVal: `${ds.travelCardsCount}`, centerSub: "viagens", dim: "travelOnly" }), headers: ["Tipo", "Cartões"], rows: seatSegs.map(x => [x.label, x.val]), drillCards: cards },
         { id: "c26_modal", title: t("ui.bi_c26", "Meios de Transporte & Distância"), subtitle: ds.totalKm > 0 ? `${Math.round(ds.totalKm).toLocaleString("pt-BR")} km` : "", chartHtml: renderDonut(modSegs, { centerVal: `${ds.travelCardsCount}`, centerSub: "modais" }), headers: ["Modal", "Qtd"], rows: modSegs.map(x => [x.label, x.val]), drillCards: cards },
         { id: "c27_tr_hist", title: t("ui.bi_c27", "Duração das Viagens (Histograma)"), chartHtml: renderVBars(histRows), headers: ["Faixa", "Viagens"], rows: histRows.map(x => [x.label, x.val]), drillCards: cards },
-        { id: "c28_tr_gen_list", title: t("ui.tr_view_general", "Relatório Geral de Viagens do Projeto"), span2: true, chartHtml: renderSimpleTable(["Data", "Viagem", "Cidade", "Responsáveis", "Dias", "%"], (tr.projectEntries || []).map(e => [e.start ? ctx.fmtShortBR(e.start) : "—", e.card.name, e.city, (e.travelers || []).join(", "), `${e.dur}d`, `${e.pctDays}%`]), { cardIds: (tr.projectEntries || []).map(e => e.card.id) }), headers: ["Data", "Viagem", "Cidade", "Responsáveis", "Dias", "%"], rows: (tr.projectEntries || []).map(e => [e.start ? ctx.fmtBR(e.start) : "—", e.card.name, e.city, (e.travelers || []).join(", "), e.dur, `${e.pctDays}%`]), drillCards: (tr.projectEntries || []).map(e => e.card) },
+        { id: "c28_tr_gen_list", title: t("ui.tr_view_general", "Relatório Geral de Viagens do Projeto"), span2: true, chartHtml: renderSimpleTable(["Data", "Viagem", "Cidade", "Responsáveis", "Dias", "%"], (tr.projectEntries || []).map(e => [e.start ? ctx.fmtShortBR(e.start) : "—", e.combinedTitle || e.card?.name || "—", e.city, (e.travelers || []).join(", "), `${e.dur}d`, `${e.pctDays}%`]), { cardIds: (tr.projectEntries || []).map(e => e.card?.id) }), headers: ["Data", "Viagem", "Cidade", "Responsáveis", "Dias", "%"], rows: (tr.projectEntries || []).map(e => [e.start ? ctx.fmtBR(e.start) : "—", e.combinedTitle || e.card?.name || "—", e.city, (e.travelers || []).join(", "), e.dur, `${e.pctDays}%`]), drillCards: (tr.projectEntries || []).flatMap(e => e.cards || [e.card]) },
         { id: "c29_tr_audit", title: t("ui.bi_c29", "Auditoria de Viagens & Conflitos"), span2: true, chartHtml: auditRows.length ? renderSimpleTable(["Responsável", "Tipo", "Evento A", "Evento B"], auditRows) : emptyHtml(t("ui.bi_no_conflicts", "Nenhum conflito de localidade detectado.")), headers: ["Responsável", "Tipo", "Evento A", "Evento B"], rows: auditRows, drillCards: cards }
       ];
     }

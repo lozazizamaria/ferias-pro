@@ -326,6 +326,7 @@
     shoppingBag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>',
     building: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
     helpCircle: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+    presentation: '<path d="M2 3h20"/><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"/><path d="m7 21 5-5 5 5"/>',
     dot: '<circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/>'
   };
 
@@ -488,6 +489,117 @@
     return { locationConflicts, sameLocationOverlaps };
   }
 
+  /* ---------- Condensação de Viagens Simultâneas no Mesmo Local (v79) ---------- */
+  function condenseSameLocationTrips(entries) {
+    const list = Array.isArray(entries) ? entries : [];
+    const byCity = new Map();
+    const undated = [];
+
+    list.forEach(ent => {
+      if (!ent) return;
+      const start = String(ent.start || ent.card?.start || "").slice(0, 10);
+      const endRaw = String(ent.end || ent.card?.end || start).slice(0, 10);
+      const end = endRaw && endRaw >= start ? endRaw : start;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) {
+        const cObj = ent.card || ent;
+        undated.push({
+          ...ent,
+          cards: Array.isArray(ent.cards) ? ent.cards.slice() : [cObj],
+          mergedCount: Array.isArray(ent.cards) ? ent.cards.length : 1,
+          combinedTitle: ent.combinedTitle || cObj?.name || "Sem título",
+          dur: Math.max(0, Number(ent.dur) || 0)
+        });
+        return;
+      }
+      const cKey = normalizeCityKey(ent.city || ent.location || ent.card?.location || "") || "__noloc__";
+      if (!byCity.has(cKey)) byCity.set(cKey, []);
+      byCity.get(cKey).push({ ...ent, start, end });
+    });
+
+    const condensed = [];
+
+    byCity.forEach(items => {
+      items.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));
+      let cluster = [];
+      let curEnd = "";
+
+      const flush = () => {
+        if (!cluster.length) return;
+        const first = cluster[0];
+        const minStart = cluster.reduce((m, x) => (x.start < m ? x.start : m), first.start);
+        const maxEnd = cluster.reduce((m, x) => (x.end > m ? x.end : m), first.end);
+        const uniqueDays = computeUniqueDaysSet(cluster).size;
+
+        const cardsSeen = new Set();
+        const cards = [];
+        const travelersSet = new Set();
+        const coTravelersSet = new Set();
+        let bestCity = first.city || first.location || "";
+        let totalCost = 0;
+
+        cluster.forEach(x => {
+          const xCards = Array.isArray(x.cards) ? x.cards : (x.card ? [x.card] : []);
+          xCards.forEach(c => {
+            const cid = c?.id || `${c?.name || ""}|${c?.start || ""}`;
+            if (!cardsSeen.has(cid)) {
+              cardsSeen.add(cid);
+              cards.push(c);
+              totalCost += Number(c?.cost || c?.budget || 0);
+            }
+          });
+          if (Array.isArray(x.travelers)) x.travelers.forEach(t => { if (t) travelersSet.add(t); });
+          if (Array.isArray(x.coTravelers)) x.coTravelers.forEach(t => { if (t) coTravelersSet.add(t); });
+          if ((!bestCity || bestCity === "Sem local definido") && (x.city || x.location)) {
+            bestCity = x.city || x.location;
+          }
+        });
+
+        const names = cards.map(c => String(c?.name || "Sem título").trim()).filter(Boolean);
+        const uniqueNames = [...new Set(names)];
+        const combinedTitle = uniqueNames.join(" + ") || "Sem título";
+
+        condensed.push({
+          ...first,
+          card: cards[0] || first.card,
+          cards,
+          mergedCount: cards.length,
+          combinedTitle,
+          start: minStart,
+          end: maxEnd,
+          dur: uniqueDays,
+          city: bestCity || "Sem local definido",
+          location: bestCity || first.location || "",
+          travelers: [...travelersSet],
+          coTravelers: [...coTravelersSet],
+          totalCost
+        });
+        cluster = [];
+      };
+
+      items.forEach(it => {
+        if (!cluster.length) {
+          cluster.push(it);
+          curEnd = it.end;
+        } else if (it.start <= curEnd) {
+          cluster.push(it);
+          if (it.end > curEnd) curEnd = it.end;
+        } else {
+          flush();
+          cluster.push(it);
+          curEnd = it.end;
+        }
+      });
+      flush();
+    });
+
+    condensed.push(...undated);
+    condensed.sort((a, b) =>
+      String(a.start || "9999-99-99").localeCompare(String(b.start || "9999-99-99")) ||
+      String(a.combinedTitle || "").localeCompare(String(b.combinedTitle || ""), "pt-BR")
+    );
+    return condensed;
+  }
+
   const api = {
     esc,
     safeCmpIso,
@@ -500,7 +612,8 @@
     expandDateRangeDays,
     computeUniqueDaysSet,
     mergeOverlappingTripClusters,
-    analyzeTravelOverlaps
+    analyzeTravelOverlaps,
+    condenseSameLocationTrips
   };
 
   if (typeof module !== "undefined" && module.exports) {

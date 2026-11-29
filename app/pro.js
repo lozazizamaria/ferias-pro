@@ -4252,6 +4252,7 @@
     const todayIso = core.fmtISO(new Date());
     const filterAsgLow = (proFilterAssignee && proFilterAssignee !== "__none__") ? proFilterAssignee.toLowerCase() : "";
     const mergeClusters = window.MyPlanUtils?.mergeOverlappingTripClusters;
+    const condenseTrips = window.MyPlanUtils?.condenseSameLocationTrips;
     const expandDays = window.MyPlanUtils?.expandDateRangeDays;
 
     const entries = [];
@@ -4375,22 +4376,27 @@
         String(a.start || "9999-99-99").localeCompare(String(b.start || "9999-99-99")) ||
         String(a.card.name || "").localeCompare(String(b.card.name || ""))
       );
+      p.rawEntries = p.entries.slice();
 
+      // Condensar viagens simultâneas no mesmo local em 1 único card (sem fundir no banco)
+      const condensedEntries = condenseTrips ? condenseTrips(p.rawEntries) : p.rawEntries;
       const clusterStats = mergeClusters
-        ? mergeClusters(p.entries)
-        : { tripCount: p.entries.length, uniqueDays: computeUniqueCalendarDays(p.entries), avgDays: 0, overlapCardIds: new Set() };
+        ? mergeClusters(p.rawEntries)
+        : { tripCount: condensedEntries.length, uniqueDays: computeUniqueCalendarDays(p.rawEntries), avgDays: 0, overlapCardIds: new Set() };
 
+      p.entries = condensedEntries;
       p.uniqueDays = clusterStats.uniqueDays;
-      p.totalDays = clusterStats.uniqueDays; // Total real de dias de calendário (nunca soma cumulativa!)
-      p.tripCount = clusterStats.tripCount;  // Deslocamentos consolidados (mesmo local sobreposto = 1 viagem)
+      p.totalDays = clusterStats.uniqueDays; // Total real exclusivo de dias viajados (nunca soma cumulativa!)
+      p.tripCount = condensedEntries.length;  // Deslocamentos condensados (mesmo local sobreposto = 1 viagem)
       p.avgDays = p.tripCount ? p.totalDays / p.tripCount : 0;
       p.overlapCardIds = clusterStats.overlapCardIds || new Set();
-      p.entries.forEach(e => { e.hasSimultaneousDates = p.overlapCardIds.has(e.card.id); });
-      p.donePct = p.entries.length ? Math.round((p.doneCount / p.entries.length) * 100) : 0;
+      p.entries.forEach(e => { e.hasSimultaneousDates = (e.mergedCount > 1) || p.overlapCardIds.has(e.card?.id); });
+      const doneCondensed = p.entries.filter(e => (e.cards || [e.card]).every(c => isCardDone(c, cols))).length;
+      p.donePct = p.entries.length ? Math.round((doneCondensed / p.entries.length) * 100) : 0;
 
-      // Por cidade (dias únicos e deslocamentos consolidados naquela cidade)
+      // Por cidade (dias únicos e deslocamentos condensados naquela cidade)
       const byCityEnts = new Map();
-      p.entries.forEach(e => {
+      p.rawEntries.forEach(e => {
         if (!byCityEnts.has(e.city)) byCityEnts.set(e.city, []);
         byCityEnts.get(e.city).push(e);
       });
@@ -4408,9 +4414,9 @@
         }
       });
 
-      // Por mês (dias únicos dentro de cada YYYY-MM + deslocamentos consolidados)
+      // Por mês (dias únicos dentro de cada YYYY-MM + deslocamentos condensados)
       const byMoEnts = new Map();
-      p.entries.forEach(e => {
+      p.rawEntries.forEach(e => {
         const daysArr = expandDays ? expandDays(e.start, e.end) : (e.ym ? [`${e.ym}-01`] : []);
         const touchedYms = new Set(daysArr.map(d => d.slice(0, 7)));
         touchedYms.forEach(ym => {
@@ -4451,22 +4457,23 @@
       .filter(e => e.end && e.end >= todayIso && !e.done)
       .sort((a, b) => String(a?.start || "").localeCompare(String(b?.start || "")));
 
-    // Consolidado Geral do Projeto (dias únicos reais + deslocamentos consolidados por cidade!)
+    // Consolidado Geral do Projeto (dias únicos reais + deslocamentos condensados por cidade!)
     const projectEntriesRaw = [...projectCardMap.values()].sort((a, b) =>
       String(a.start || "9999-99-99").localeCompare(String(b.start || "9999-99-99")) ||
       String(a.card.name || "").localeCompare(String(b.card.name || ""))
     );
+    const projectCondensed = condenseTrips ? condenseTrips(projectEntriesRaw) : projectEntriesRaw;
     const projCluster = mergeClusters
       ? mergeClusters(projectEntriesRaw)
-      : { tripCount: projectEntriesRaw.length, uniqueDays: computeUniqueCalendarDays(projectEntriesRaw), avgDays: 0, overlapCardIds: new Set() };
+      : { tripCount: projectCondensed.length, uniqueDays: computeUniqueCalendarDays(projectEntriesRaw), avgDays: 0, overlapCardIds: new Set() };
 
-    const projectTotalTrips = projCluster.tripCount;
+    const projectTotalTrips = projectCondensed.length;
     const projectTotalDays = projCluster.uniqueDays;
     const projectAvgDays = projectTotalTrips ? projectTotalDays / projectTotalTrips : 0;
     const projOverlapIds = projCluster.overlapCardIds || new Set();
-    const projectEntries = projectEntriesRaw.map(e => ({
+    const projectEntries = projectCondensed.map(e => ({
       ...e,
-      hasSimultaneousDates: projOverlapIds.has(e.card.id),
+      hasSimultaneousDates: (e.mergedCount > 1) || projOverlapIds.has(e.card?.id),
       pctDays: projectTotalDays > 0 ? Math.min(100, Math.round((e.dur / projectTotalDays) * 100)) : 0
     }));
 
@@ -4604,6 +4611,53 @@
     win.document.open();
     win.document.write(html);
     win.document.close();
+  }
+
+  function openCondensedTravelPicker(anchorBtn, idsCsv) {
+    const ids = String(idsCsv || "").split(",").map(s => s.trim()).filter(Boolean);
+    if (!ids.length) return;
+    if (ids.length === 1) {
+      openProCardModal(ids[0]);
+      return;
+    }
+    const existing = document.getElementById("condensedTravelPickerPop");
+    if (existing) existing.remove();
+    const acts = getProSortedActivities();
+    const cards = ids.map(id => acts.find(a => a.id === id)).filter(Boolean);
+    if (!cards.length) return;
+    if (cards.length === 1) {
+      openProCardModal(cards[0].id);
+      return;
+    }
+    const pop = document.createElement("div");
+    pop.id = "condensedTravelPickerPop";
+    pop.className = "tc-picker-pop";
+    pop.innerHTML = `<div class="tc-picker-head">${core.esc(window.MyPlanI18n?.t?.("ui.bi_select_card") || "Escolher cartão original")}</div>` +
+      cards.map(c => {
+        const dt = c.start ? `${core.fmtShortBR(c.start)}${c.end && c.end !== c.start ? `–${core.fmtShortBR(c.end)}` : ""}` : "";
+        return `<button type="button" class="tc-picker-item" data-pick-id="${core.esc(c.id)}"><strong>${core.esc(c.name || "Sem título")}</strong>${dt ? `<small>${core.esc(dt)}</small>` : ""}</button>`;
+      }).join("");
+    document.body.appendChild(pop);
+    const rect = anchorBtn.getBoundingClientRect();
+    const top = Math.min(window.innerHeight - pop.offsetHeight - 12, rect.bottom + 6);
+    const left = Math.min(window.innerWidth - pop.offsetWidth - 12, Math.max(12, rect.left));
+    pop.style.top = `${Math.max(12, top)}px`;
+    pop.style.left = `${left}px`;
+    pop.querySelectorAll("[data-pick-id]").forEach(item => {
+      item.onclick = () => {
+        pop.remove();
+        openProCardModal(item.dataset.pickId);
+      };
+    });
+    setTimeout(() => {
+      const closeFn = (ev) => {
+        if (!pop.contains(ev.target)) {
+          pop.remove();
+          document.removeEventListener("mousedown", closeFn);
+        }
+      };
+      document.addEventListener("mousedown", closeFn);
+    }, 10);
   }
 
   function renderProTravels(filteredCardsOpt) {
@@ -5001,13 +5055,14 @@
           const info = getProTypeInfo(e.card.type);
           const dt = e.start ? `${core.fmtShortBR(e.start)}${e.end && e.end !== e.start ? `–${core.fmtShortBR(e.end)}` : ""}` : "Sem data";
           const whoTxt = e.travelers.length ? ` · ${core.esc(e.travelers.join(", "))}` : "";
-          const simTag = e.hasSimultaneousDates
-            ? `<span class="tc-sim-tag" title="Datas simultâneas — sem contagem dupla">Datas simultâneas</span>`
-            : "";
-          return `<button type="button" class="pro-travels-trip-item" data-travel-open-card="${core.esc(e.card.id)}">
+          const titleTxt = e.combinedTitle || e.card?.name || "Sem título";
+          const cardIdsAttr = (e.cards && e.cards.length > 1)
+            ? `data-travel-open-cards="${core.esc(e.cards.map(c => c.id).join(","))}"`
+            : `data-travel-open-card="${core.esc(e.card.id)}"`;
+          return `<button type="button" class="pro-travels-trip-item" ${cardIdsAttr} title="${core.esc(titleTxt)}">
             <span class="pro-travels-trip-dt">${core.esc(dt)}</span>
             <span class="pro-travels-trip-main">
-              <strong>${info.icon} ${core.esc(e.card.name)} ${simTag}</strong>
+              <strong class="tc-title-trunc">${info.icon} ${core.esc(titleTxt)}</strong>
               <small><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(e.city)}${whoTxt}</small>
             </span>
             <span class="pro-travels-trip-right">
@@ -5062,6 +5117,9 @@
 
         genHost.querySelectorAll("[data-travel-open-card]").forEach(btn => {
           btn.onclick = () => openProCardModal(btn.dataset.travelOpenCard);
+        });
+        genHost.querySelectorAll("[data-travel-open-cards]").forEach(btn => {
+          btn.onclick = () => openCondensedTravelPicker(btn, btn.dataset.travelOpenCards);
         });
         genHost.querySelectorAll("[data-travel-pick-city]").forEach(btn => {
           btn.onclick = () => {
@@ -5122,13 +5180,14 @@
             const info = getProTypeInfo(e.card.type);
             const dt = e.start ? `${core.fmtShortBR(e.start)}${e.end && e.end !== e.start ? `–${core.fmtShortBR(e.end)}` : ""}` : "Sem data";
             const coTxt = e.coTravelers.length ? ` · ${core.esc(e.coTravelers.join(", "))}` : "";
-            const simTag = e.hasSimultaneousDates
-              ? `<span class="tc-sim-tag" title="Datas simultâneas — sem contagem dupla">Datas simultâneas</span>`
-              : "";
-            return `<button type="button" class="pro-travels-trip-item" data-travel-open-card="${core.esc(e.card.id)}">
+            const titleTxt = e.combinedTitle || e.card?.name || "Sem título";
+            const cardIdsAttr = (e.cards && e.cards.length > 1)
+              ? `data-travel-open-cards="${core.esc(e.cards.map(c => c.id).join(","))}"`
+              : `data-travel-open-card="${core.esc(e.card.id)}"`;
+            return `<button type="button" class="pro-travels-trip-item" ${cardIdsAttr} title="${core.esc(titleTxt)}">
               <span class="pro-travels-trip-dt">${core.esc(dt)}</span>
               <span class="pro-travels-trip-main">
-                <strong>${info.icon} ${core.esc(e.card.name)} ${simTag}</strong>
+                <strong class="tc-title-trunc">${info.icon} ${core.esc(titleTxt)}</strong>
                 <small><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z'/><circle cx='12' cy='10' r='3'/></svg> ${core.esc(e.city)}${coTxt}</small>
               </span>
               <span class="pro-travels-trip-right">
@@ -5170,7 +5229,6 @@
               <div class="pro-travels-pstat">
                 <span>Dias Totais</span>
                 <strong>${p.totalDays}d</strong>
-                ${p.uniqueDays && p.uniqueDays !== p.totalDays ? `<small>${p.uniqueDays}d únicos</small>` : ""}
               </div>
               <div class="pro-travels-pstat">
                 <span>Média / Viagem</span>
@@ -5205,6 +5263,9 @@
 
         personGrid.querySelectorAll("[data-travel-open-card]").forEach(b => {
           b.onclick = () => openProCardModal(b.dataset.travelOpenCard);
+        });
+        personGrid.querySelectorAll("[data-travel-open-cards]").forEach(b => {
+          b.onclick = () => openCondensedTravelPicker(b, b.dataset.travelOpenCards);
         });
         personGrid.querySelectorAll("[data-travel-pick-person]").forEach(b => {
           b.onclick = () => togglePersonFilter(b.dataset.travelPickPerson);
@@ -10581,6 +10642,7 @@
 
     if ($("#proCalRemLabel")) $("#proCalRemLabel").textContent = core.getState().params?.calendarReminderTime || "09:00";
     if ($("#btnProCardDelete")) $("#btnProCardDelete").style.visibility = a ? "visible" : "hidden";
+    if ($("#btnProCardPresentation")) $("#btnProCardPresentation").hidden = !a;
     const archBtn = $("#btnProCardArchive");
     if (archBtn) {
       archBtn.hidden = !a;
@@ -12345,6 +12407,24 @@
         window.FeriasCalendar.downloadIcs([a], core.getState().title, core.getState().params?.calendarReminderTime || "09:00", editingProTripRef?.id || core.getActiveTrip()?.id || "local", "professional");
       };
     }
+    if ($("#btnProCardPresentation")) {
+      $("#btnProCardPresentation").onclick = () => {
+        if (!editingProCardId) return;
+        const ctx = findProCardContext(editingProCardId);
+        const card = ctx?.card;
+        if (!card) return;
+        const st = core.getState();
+        const cols = getMergedColumns();
+        const colTitle = cols.find(col => col.id === card.columnId)?.title || card.columnTitle || "";
+        window.MyPlanCardPresentation?.openForCard({
+          card: { ...card, columnTitle: colTitle },
+          state: st,
+          mode: "professional",
+          tripId: ctx?.tripId || core.getActiveTrip?.()?.id || ""
+        });
+      };
+    }
+
     if ($("#btnProCardDelete")) {
       $("#btnProCardDelete").onclick = () => {
         const id = editingProCardId;

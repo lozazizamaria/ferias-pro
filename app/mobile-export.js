@@ -1026,7 +1026,7 @@
 
       ctx.font = "700 24px Outfit, Arial, sans-serif";
       ctx.fillStyle = "#0f172a";
-      ctx.fillText(truncText(ctx, e.card?.name || "Viagem", W - 430), 220, y + 36);
+      ctx.fillText(truncText(ctx, e.combinedTitle || e.card?.name || "Viagem", W - 430), 220, y + 36);
 
       ctx.font = "500 20px Outfit, Arial, sans-serif";
       ctx.fillStyle = "#64748b";

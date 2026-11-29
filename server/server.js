@@ -176,6 +176,7 @@ function emptyDb() {
     passwordResets: {},
     admins: [],
     deletionRequests: [],
+    notifications: [],
     systemSettings: {},
     auditLogs: [],
     meta: {}
@@ -203,6 +204,332 @@ let dbWrittenVersion = 0;
 let dbDirty = false;
 let dbSaveTimer = null;
 let dbWriteInFlight = Promise.resolve();
+
+/* ==========================================================================
+   CENTRAL DE NOTIFICAÇÕES (v79) — RELEASES & ATIVIDADES COMPARTILHADAS
+   ========================================================================== */
+const APP_UPDATES = [
+  { id: "rel_v79", version: "v79", date: "2026-11-29", titleKey: "notif.rel_v79_title", bodyKey: "notif.rel_v79_body" },
+  { id: "rel_v78", version: "v78", date: "2026-11-28", titleKey: "notif.rel_v78_title", bodyKey: "notif.rel_v78_body" },
+  { id: "rel_v77", version: "v77", date: "2026-11-27", titleKey: "notif.rel_v77_title", bodyKey: "notif.rel_v77_body" },
+  { id: "rel_v76", version: "v76", date: "2026-11-26", titleKey: "notif.rel_v76_title", bodyKey: "notif.rel_v76_body" },
+  { id: "rel_v75", version: "v75", date: "2026-11-25", titleKey: "notif.rel_v75_title", bodyKey: "notif.rel_v75_body" }
+];
+
+function getSharedTripRecipientIds(trip, excludeUserId) {
+  if (!trip || !trip.id) return [];
+  const tripShares = (db.shares || []).filter(s => s && s.tripId === trip.id && s.status !== "revoked");
+  if (!tripShares.length) return [];
+  const recipients = new Set();
+  if (trip.ownerId && db.users[trip.ownerId]) recipients.add(trip.ownerId);
+  tripShares.forEach(s => {
+    if (s.targetUserId && db.users[s.targetUserId]) {
+      recipients.add(s.targetUserId);
+    } else if (s.targetEmail) {
+      const low = String(s.targetEmail).trim().toLowerCase();
+      const found = Object.values(db.users || {}).find(u => u && String(u.email || "").toLowerCase() === low);
+      if (found) recipients.add(found.id);
+    }
+  });
+  if (excludeUserId) recipients.delete(excludeUserId);
+  return [...recipients];
+}
+
+function pushNotificationToUser(userId, payload) {
+  if (!userId || !db.users[userId]) return null;
+  if (!Array.isArray(db.notifications)) db.notifications = [];
+  const now = Date.now();
+  // Evitar spam duplicado em janela de 5 segundos
+  const dup = db.notifications.find(n =>
+    n && n.userId === userId &&
+    n.kind === payload.kind &&
+    n.actionKey === payload.actionKey &&
+    n.projectId === payload.projectId &&
+    n.entityId === payload.entityId &&
+    (now - (n.createdAt || 0)) < 5000
+  );
+  if (dup) return dup;
+  const notif = {
+    id: `ntf_${crypto.randomBytes(8).toString("hex")}`,
+    userId,
+    kind: payload.kind || "share",
+    actionKey: payload.actionKey || "updated",
+    actorName: String(payload.actorName || "").slice(0, 80),
+    actorId: payload.actorId || "",
+    entityTitle: String(payload.entityTitle || "").slice(0, 140),
+    projectId: payload.projectId || "",
+    projectTitle: String(payload.projectTitle || "").slice(0, 140),
+    targetMode: payload.targetMode || "professional",
+    targetTab: payload.targetTab || "",
+    entityType: payload.entityType || "",
+    entityId: payload.entityId || "",
+    section: payload.section || "",
+    releaseId: payload.releaseId || "",
+    version: payload.version || "",
+    releaseDate: payload.releaseDate || "",
+    titleKey: payload.titleKey || "",
+    bodyKey: payload.bodyKey || "",
+    readAt: null,
+    createdAt: payload.createdAt || now
+  };
+  db.notifications.unshift(notif);
+  if (db.notifications.length > 2000) db.notifications.length = 2000;
+  return notif;
+}
+
+function ensureAppUpdateNotifications(userId) {
+  if (!userId || !db.users[userId]) return false;
+  if (!Array.isArray(db.notifications)) db.notifications = [];
+  const existingRelIds = new Set(
+    db.notifications
+      .filter(n => n && n.userId === userId && n.kind === "update" && n.releaseId)
+      .map(n => n.releaseId)
+  );
+  let added = false;
+  // Inserir do mais antigo para o mais novo para que o mais recente fique no topo
+  const list = APP_UPDATES.slice().reverse();
+  const baseTs = Date.now() - list.length * 1000;
+  list.forEach((rel, i) => {
+    if (existingRelIds.has(rel.id)) return;
+    pushNotificationToUser(userId, {
+      kind: "update",
+      actionKey: rel.id,
+      releaseId: rel.id,
+      version: rel.version,
+      releaseDate: rel.date,
+      titleKey: rel.titleKey,
+      bodyKey: rel.bodyKey,
+      createdAt: baseTs + i * 1000
+    });
+    added = true;
+  });
+  return added;
+}
+
+function diffAndNotifySharedTrip(trip, prevData, nextData, actorUser) {
+  if (!trip || !actorUser) return;
+  const recipients = getSharedTripRecipientIds(trip, actorUser.id);
+  if (!recipients.length) return;
+
+  const actorName = String(actorUser.name || actorUser.email || "Colaborador").trim();
+  const mode = getTripMode(trip);
+  const projectTitle = String(nextData?.title || trip.name || "Planejamento").trim();
+  const events = [];
+
+  const prevActs = Array.isArray(prevData?.activities) ? prevData.activities : [];
+  const nextActs = Array.isArray(nextData?.activities) ? nextData.activities : [];
+  const prevActMap = new Map(prevActs.map(a => [a.id, a]));
+  const nextActMap = new Map(nextActs.map(a => [a.id, a]));
+
+  // 1. Cartões criados / editados / excluídos
+  for (const a of nextActs) {
+    if (!a || !a.id) continue;
+    const old = prevActMap.get(a.id);
+    if (!old) {
+      events.push({
+        actionKey: "card_created",
+        entityTitle: a.name || "Novo cartão",
+        targetTab: mode === "professional" ? "pro-board" : "gantt",
+        entityType: "card",
+        entityId: a.id,
+        section: ""
+      });
+      continue;
+    }
+    const oldChk = JSON.stringify(old.checklist || []);
+    const newChk = JSON.stringify(a.checklist || []);
+    if (oldChk !== newChk) {
+      const added = (a.checklist?.length || 0) > (old.checklist?.length || 0);
+      events.push({
+        actionKey: added ? "card_checklist_added" : "card_checklist_updated",
+        entityTitle: a.name || "Cartão",
+        targetTab: mode === "professional" ? "pro-board" : "gantt",
+        entityType: "card",
+        entityId: a.id,
+        section: "checklist"
+      });
+      continue;
+    }
+    if (String(old.meetUrl || "") !== String(a.meetUrl || "") && a.meetUrl) {
+      events.push({
+        actionKey: "card_meet_updated",
+        entityTitle: a.name || "Cartão",
+        targetTab: mode === "professional" ? "pro-board" : "gantt",
+        entityType: "card",
+        entityId: a.id,
+        section: "meet"
+      });
+      continue;
+    }
+    const oldAtt = JSON.stringify(old.attachments || []) + JSON.stringify(old.links || []);
+    const newAtt = JSON.stringify(a.attachments || []) + JSON.stringify(a.links || []);
+    if (oldAtt !== newAtt) {
+      events.push({
+        actionKey: "card_attachment_updated",
+        entityTitle: a.name || "Cartão",
+        targetTab: mode === "professional" ? "pro-board" : "gantt",
+        entityType: "card",
+        entityId: a.id,
+        section: "attachments"
+      });
+      continue;
+    }
+    if (old.columnId !== a.columnId && mode === "professional") {
+      events.push({
+        actionKey: "card_moved",
+        entityTitle: a.name || "Cartão",
+        targetTab: "pro-board",
+        entityType: "card",
+        entityId: a.id,
+        section: ""
+      });
+      continue;
+    }
+    if ((Number(old.progress) || 0) < 100 && (Number(a.progress) || 0) >= 100) {
+      events.push({
+        actionKey: "card_completed",
+        entityTitle: a.name || "Cartão",
+        targetTab: mode === "professional" ? "pro-board" : "gantt",
+        entityType: "card",
+        entityId: a.id,
+        section: ""
+      });
+      continue;
+    }
+    if (JSON.stringify(old) !== JSON.stringify(a)) {
+      events.push({
+        actionKey: "card_edited",
+        entityTitle: a.name || "Cartão",
+        targetTab: mode === "professional" ? "pro-board" : "gantt",
+        entityType: "card",
+        entityId: a.id,
+        section: ""
+      });
+    }
+  }
+  for (const old of prevActs) {
+    if (!old || !old.id) continue;
+    if (!nextActMap.has(old.id)) {
+      events.push({
+        actionKey: "card_deleted",
+        entityTitle: old.name || "Cartão",
+        targetTab: mode === "professional" ? "pro-board" : "gantt",
+        entityType: "card",
+        entityId: old.id,
+        section: ""
+      });
+    }
+  }
+
+  // 2. Atas de reunião
+  const prevMins = Array.isArray(prevData?.minutes) ? prevData.minutes : [];
+  const nextMins = Array.isArray(nextData?.minutes) ? nextData.minutes : [];
+  const prevMinMap = new Map(prevMins.map(m => [m.id, m]));
+  for (const m of nextMins) {
+    if (!m || !m.id) continue;
+    const old = prevMinMap.get(m.id);
+    if (!old) {
+      events.push({
+        actionKey: "minute_created",
+        entityTitle: m.title || "Ata de Reunião",
+        targetTab: "pro-minutes",
+        entityType: "minute",
+        entityId: m.id,
+        section: "minutes"
+      });
+    } else if (JSON.stringify(old) !== JSON.stringify(m)) {
+      events.push({
+        actionKey: "minute_edited",
+        entityTitle: m.title || "Ata de Reunião",
+        targetTab: "pro-minutes",
+        entityType: "minute",
+        entityId: m.id,
+        section: "minutes"
+      });
+    }
+  }
+
+  // 3. Splitwise (Dividir Despesas)
+  const prevSw = prevData?.splitwise || {};
+  const nextSw = nextData?.splitwise || {};
+  if (JSON.stringify(prevSw) !== JSON.stringify(nextSw)) {
+    const prevExp = Array.isArray(prevSw.expenses) ? prevSw.expenses : [];
+    const nextExp = Array.isArray(nextSw.expenses) ? nextSw.expenses : [];
+    const prevSet = Array.isArray(prevSw.settlements) ? prevSw.settlements : [];
+    const nextSet = Array.isArray(nextSw.settlements) ? nextSw.settlements : [];
+    if (nextSet.length > prevSet.length) {
+      events.push({
+        actionKey: "splitwise_settled",
+        entityTitle: projectTitle,
+        targetTab: "splitwise",
+        entityType: "splitwise",
+        entityId: "",
+        section: "splitwise"
+      });
+    } else if (nextExp.length > prevExp.length) {
+      const addedExp = nextExp.find(e => !prevExp.some(pe => pe.id === e.id));
+      events.push({
+        actionKey: "splitwise_expense_added",
+        entityTitle: addedExp?.description || projectTitle,
+        targetTab: "splitwise",
+        entityType: "splitwise",
+        entityId: addedExp?.id || "",
+        section: "splitwise"
+      });
+    } else {
+      events.push({
+        actionKey: "splitwise_updated",
+        entityTitle: projectTitle,
+        targetTab: "splitwise",
+        entityType: "splitwise",
+        entityId: "",
+        section: "splitwise"
+      });
+    }
+  }
+
+  // 4. Configurações / Parâmetros / Listas / Tipos / Aparência
+  if (!events.length) {
+    const pickCfg = (d) => JSON.stringify({
+      title: d?.title,
+      params: d?.params,
+      columns: d?.columns,
+      customTypes: d?.customTypes,
+      appearance: d?.appearance,
+      menuOrder: d?.menuOrder
+    });
+    if (pickCfg(prevData) !== pickCfg(nextData)) {
+      events.push({
+        actionKey: "settings_updated",
+        entityTitle: projectTitle,
+        targetTab: mode === "professional" ? "pro-params" : "params",
+        entityType: "settings",
+        entityId: "",
+        section: "settings"
+      });
+    }
+  }
+
+  // Limitar a 3 eventos mais relevantes por salvamento para não inundar o sininho
+  events.slice(0, 3).forEach(ev => {
+    recipients.forEach(uid => {
+      pushNotificationToUser(uid, {
+        kind: "share",
+        actionKey: ev.actionKey,
+        actorName,
+        actorId: actorUser.id,
+        entityTitle: ev.entityTitle,
+        projectId: trip.id,
+        projectTitle,
+        targetMode: mode,
+        targetTab: ev.targetTab,
+        entityType: ev.entityType,
+        entityId: ev.entityId,
+        section: ev.section
+      });
+    });
+  });
+}
 
 function saveDbSync() {
   if (dbSaveTimer) {
@@ -3983,6 +4310,7 @@ const server = http.createServer(async (req, res) => {
         if (access !== "owner" && access !== "editor") {
           return sendJson(res, 403, { ok: false, error: "Permissão somente leitura." });
         }
+        const prevDataSnapshot = trip.data ? JSON.parse(JSON.stringify(trip.data)) : {};
         const body = await readBody(req);
         if (body.name !== undefined) trip.name = String(body.name || "").trim() || trip.name;
         const nextMode = (body.mode === "professional" || body.data?.mode === "professional")
@@ -3996,6 +4324,9 @@ const server = http.createServer(async (req, res) => {
         if (typeof body.gmapsKey === "string") trip.gmapsKey = body.gmapsKey;
         trip.revision = (trip.revision || 1) + 1;
         trip.updatedAt = Math.max(Date.now(), Number(body.updatedAt) || 0);
+        try {
+          diffAndNotifySharedTrip(trip, prevDataSnapshot, trip.data || {}, auth.user);
+        } catch {}
         saveDb();
         return sendJson(res, 200, { ok: true, revision: trip.revision, updatedAt: trip.updatedAt });
       }
@@ -5198,6 +5529,200 @@ REGRAS INVIOLÁVEIS:
       } catch (err) {
         return sendJson(res, 500, { ok: false, error: err.message || "Falha ao gerar apresentação PowerPoint (.pptx)." });
       }
+    }
+
+    /* ---------- CENTRAL DE NOTIFICAÇÕES (v79) ---------- */
+    if (pathname === "/api/notifications" && req.method === "GET") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const added = ensureAppUpdateNotifications(auth.user.id);
+      if (added) saveDb();
+      const list = (db.notifications || [])
+        .filter(n => n && n.userId === auth.user.id)
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+        .slice(0, 120);
+      const unreadCount = list.filter(n => !n.readAt).length;
+      return sendJson(res, 200, { ok: true, notifications: list, unreadCount });
+    }
+
+    if (pathname === "/api/notifications/mark-read" && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const now = Date.now();
+      let changed = false;
+      (db.notifications || []).forEach(n => {
+        if (n && n.userId === auth.user.id && !n.readAt) {
+          n.readAt = now;
+          changed = true;
+        }
+      });
+      if (changed) saveDb();
+      return sendJson(res, 200, { ok: true, unreadCount: 0 });
+    }
+
+    /* ---------- GERADOR DE APRESENTAÇÃO DE SLIDES POR CARTÃO (v79) ---------- */
+    if (pathname === "/api/export/card-deck-pptx" && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const body = await readBody(req);
+      try {
+        const { buffer, slidesCount } = buildPptxBuffer(body, buildZipBuffer);
+        const baseName = String(body.fileName || body.title || "Apresentacao_Cartao").replace(/[^\w\-]+/g, "_").slice(0, 80) + ".pptx";
+        res.writeHead(200, {
+          "Content-Type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+          "Content-Disposition": buildContentDisposition(baseName, true),
+          "Content-Length": buffer.length,
+          "X-Slides-Count": String(slidesCount),
+          "Cache-Control": "no-store"
+        });
+        return res.end(buffer);
+      } catch (err) {
+        return sendJson(res, 500, { ok: false, error: err.message || "Falha ao gerar apresentação PowerPoint (.pptx)." });
+      }
+    }
+
+    if (pathname === "/api/ai/card-presentation" && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const body = await readBody(req);
+      const card = body.card && typeof body.card === "object" ? body.card : null;
+      if (!card) return sendJson(res, 400, { ok: false, error: "Dados do cartão ausentes." });
+
+      const tripId = String(body.tripId || "").trim();
+      const trip = tripId ? db.trips[tripId] : null;
+      if (trip && !getTripAccess(trip, auth.user)) {
+        return sendJson(res, 403, { ok: false, error: "Sem acesso a este planejamento." });
+      }
+
+      const aiLang = resolveRequestLang(req, body, auth.user);
+      const includeFinancial = Boolean(body.includeFinancial);
+      const minutes = Array.isArray(body.minutes) ? body.minutes.slice(0, 12) : [];
+      const rawAtts = Array.isArray(body.attachments) ? body.attachments.slice(0, 12) : [];
+
+      // Ler anexos reais do disco (imagens viram dataUrl para embutir no slide; PDFs/textos vão para o Gemini)
+      const aiParts = [];
+      const attOutputs = [];
+      const resolvedUploadsDir = path.resolve(UPLOADS_DIR) + path.sep;
+
+      for (const item of rawAtts) {
+        const entry = {
+          id: item.id || "",
+          name: String(item.name || "Anexo").slice(0, 140),
+          mime: String(item.mime || item.type || ""),
+          url: String(item.url || ""),
+          date: String(item.createdAt || item.date || ""),
+          summary: "",
+          imageDataUrl: null,
+          isLinkOnly: Boolean(item.url && !item.id)
+        };
+
+        if (item.id && db.attachments[item.id]) {
+          const attMeta = db.attachments[item.id];
+          if (!trip || attMeta.tripId === trip.id) {
+            const fullPath = path.resolve(UPLOADS_DIR, attMeta.storedName || "");
+            if (fullPath.startsWith(resolvedUploadsDir) && fs.existsSync(fullPath)) {
+              try {
+                const stat = fs.statSync(fullPath);
+                const mime = String(attMeta.mime || item.mime || "").toLowerCase();
+                entry.mime = mime || entry.mime;
+                if (stat.size > 0 && stat.size <= 5 * 1024 * 1024) {
+                  const buf = fs.readFileSync(fullPath);
+                  if (/^image\/(png|jpe?g)$/.test(mime)) {
+                    const b64 = buf.toString("base64");
+                    entry.imageDataUrl = `data:${mime};base64,${b64}`;
+                    if (aiParts.length < 6) {
+                      aiParts.push({ text: `[Anexo Imagem: ${entry.name}]` });
+                      aiParts.push({ inline_data: { mime_type: mime, data: b64 } });
+                    }
+                  } else if (mime === "application/pdf") {
+                    if (aiParts.length < 6) {
+                      aiParts.push({ text: `[Anexo PDF: ${entry.name}]` });
+                      aiParts.push({ inline_data: { mime_type: "application/pdf", data: buf.toString("base64") } });
+                    }
+                  } else if (/^text\/|json|csv|xml|markdown/.test(mime) || /\.(txt|md|csv|json|html|log)$/i.test(entry.name)) {
+                    const txt = buf.toString("utf8").slice(0, 8000);
+                    aiParts.push({ text: `[Anexo Texto: ${entry.name}]\n${txt}` });
+                  }
+                }
+              } catch {}
+            }
+          }
+        }
+        attOutputs.push(entry);
+      }
+
+      const cardContext = {
+        projectTitle: String(body.projectTitle || trip?.name || "My Plan"),
+        mode: String(body.mode || "professional"),
+        name: String(card.name || ""),
+        type: String(card.type || ""),
+        status: String(card.columnTitle || card.status || ""),
+        start: String(card.start || ""),
+        end: String(card.end || ""),
+        location: String(card.location || card.to || ""),
+        from: String(card.from || ""),
+        to: String(card.to || ""),
+        assignees: Array.isArray(card.assignees) ? card.assignees.map(x => (typeof x === "string" ? x : x?.name)).filter(Boolean) : [],
+        tags: Array.isArray(card.tags) ? card.tags : [],
+        progress: Number(card.progress || 0),
+        notes: String(card.notes || card.description || "").slice(0, 4000),
+        checklist: Array.isArray(card.checklist) ? card.checklist.slice(0, 40).map(ch => ({ text: ch.text, done: Boolean(ch.done), dueDate: ch.dueDate || "" })) : [],
+        financial: includeFinancial ? { amount: card.amount || card.cost || card.extraCost || 0, actualAmount: card.actualAmount || 0, direction: card.finDirection || "" } : null,
+        minutes: minutes.map(m => ({ title: m.title || "", date: m.date || "", content: String(m.plainText || m.content || "").replace(/<[^>]+>/g, " ").slice(0, 2500) })),
+        attachments: attOutputs.map(a => ({ name: a.name, mime: a.mime, url: a.url }))
+      };
+
+      const creds = getEffectiveCredentials(auth.user);
+      let aiSynthesis = null;
+
+      if (creds.geminiKey) {
+        const sysPres = withAiLanguageDirective(`Você é um consultor executivo sênior. Analise todos os dados deste cartão/atividade, suas atas de reunião e anexos (PDFs, textos e imagens enviadas) para estruturar o conteúdo de uma apresentação executiva de slides limpa e objetiva.
+Responda EXCLUSIVAMENTE com um JSON válido no formato:
+{
+  "executiveSummary": "Parágrafo executivo claro (3 a 5 frases) sintetizando o objetivo, o que foi planejado e o status real da execução.",
+  "highlights": ["3 a 5 pontos-chave objetivos sobre entregas, marcos ou contexto"],
+  "minutesSummaries": [
+    { "title": "Título/Data da reunião", "summary": "Resumo direto das pautas discutidas", "decisions": ["Decisão ou encaminhamento objetivo"] }
+  ],
+  "attachmentSummaries": [
+    { "name": "Nome exato do anexo", "summary": "Resumo executivo de 2 a 3 frases sobre o que é o documento, principais pontos/conclusões e relevância para a atividade." }
+  ],
+  "nextSteps": ["3 a 5 próximos passos prioritários e prazos sugeridos com base nas pendências"]
+}
+Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arrays vazios. Nunca use emojis.`, aiLang);
+
+        try {
+          const allParts = [
+            { text: `Dados estruturados do cartão:\n${JSON.stringify(cardContext, null, 2)}` },
+            ...aiParts
+          ];
+          const resAi = await callGeminiJSON(creds.geminiKey, allParts, sysPres);
+          if (resAi && typeof resAi === "object") {
+            aiSynthesis = {
+              executiveSummary: String(resAi.executiveSummary || "").trim(),
+              highlights: Array.isArray(resAi.highlights) ? resAi.highlights.map(s => String(s || "").trim()).filter(Boolean).slice(0, 6) : [],
+              minutesSummaries: Array.isArray(resAi.minutesSummaries) ? resAi.minutesSummaries.slice(0, 12) : [],
+              attachmentSummaries: Array.isArray(resAi.attachmentSummaries) ? resAi.attachmentSummaries.slice(0, 12) : [],
+              nextSteps: Array.isArray(resAi.nextSteps) ? resAi.nextSteps.map(s => String(s || "").trim()).filter(Boolean).slice(0, 6) : []
+            };
+          }
+        } catch {}
+      }
+
+      // Mesclar resumos da IA com os metadados/imagens dos anexos
+      const attMapAi = new Map((aiSynthesis?.attachmentSummaries || []).map(x => [String(x?.name || "").toLowerCase(), String(x?.summary || "").trim()]));
+      const finalAttachments = attOutputs.map(a => ({
+        ...a,
+        summary: attMapAi.get(a.name.toLowerCase()) || a.summary || ""
+      }));
+
+      return sendJson(res, 200, {
+        ok: true,
+        usedAi: Boolean(aiSynthesis),
+        lang: aiLang,
+        synthesis: aiSynthesis,
+        attachments: finalAttachments
+      });
     }
 
     /* ---------- PROXY STATIC ROUTE MAP (EVITA QUEBRA NO RELATÓRIO PDF) ---------- */

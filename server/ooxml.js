@@ -280,70 +280,189 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
       + `<a:t>${xmlEsc(text)}</a:t></a:r></a:p>`;
   };
 
+  const makeRect = (id, name, x, y, cx, cy, fillHex, borderHex = null) => `
+    <p:sp>
+      <p:nvSpPr><p:cNvPr id="${id}" name="${xmlEsc(name)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+      <p:spPr>
+        <a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>
+        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+        <a:solidFill><a:srgbClr val="${fillHex}"/></a:solidFill>
+        ${borderHex ? `<a:ln w="9525"><a:solidFill><a:srgbClr val="${borderHex}"/></a:solidFill></a:ln>` : `<a:ln><a:noFill/></a:ln>`}
+      </p:spPr>
+    </p:sp>`;
+
+  const makeTableFrame = (id, name, x, y, cx, cy, headers, rows) => {
+    const cols = Array.isArray(headers) && headers.length ? headers : ["Item", "Detalhe"];
+    const nCols = cols.length;
+    const colW = Math.floor(cx / nCols);
+    const gridCols = cols.map(() => `<a:gridCol w="${colW}"/>`).join("");
+    const cellBorder = `<a:lnL w="6350" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:lnL>`
+      + `<a:lnR w="6350" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:lnR>`
+      + `<a:lnT w="6350" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:lnT>`
+      + `<a:lnB w="6350" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:lnB>`;
+    const makeCell = (txt, isHeader, altRow) => {
+      const fill = isHeader ? "F3F4F6" : (altRow ? "F9FAFB" : "FFFFFF");
+      const sz = isHeader ? 1200 : 1100;
+      const b = isHeader ? 1 : 0;
+      const clr = isHeader ? "111827" : "1F2937";
+      return `<a:tc><a:txBody><a:bodyPr wrap="square" lIns="76200" rIns="76200" tIns="45720" bIns="45720"/><a:lstStyle/>`
+        + `<a:p><a:pPr algn="l"/><a:r><a:rPr lang="pt-BR" sz="${sz}" b="${b}" dirty="0"><a:solidFill><a:srgbClr val="${clr}"/></a:solidFill><a:latin typeface="Arial"/></a:rPr><a:t>${xmlEsc(String(txt ?? ""))}</a:t></a:r></a:p>`
+        + `</a:txBody><a:tcPr marL="76200" marR="76200" marT="45720" marB="45720" anchor="ctr">${cellBorder}<a:solidFill><a:srgbClr val="${fill}"/></a:solidFill></a:tcPr></a:tc>`;
+    };
+    const headerTr = `<a:tr h="380000">${cols.map(h => makeCell(h, true, false)).join("")}</a:tr>`;
+    const safeRows = (Array.isArray(rows) ? rows : []).slice(0, 12);
+    const rowH = safeRows.length > 8 ? 340000 : 410000;
+    const bodyTrs = safeRows.map((r, ri) => {
+      const arr = Array.isArray(r) ? r : [String(r ?? "")];
+      const padded = cols.map((_, ci) => arr[ci] ?? "");
+      return `<a:tr h="${rowH}">${padded.map(v => makeCell(v, false, ri % 2 === 1)).join("")}</a:tr>`;
+    }).join("");
+    return `
+      <p:graphicFrame>
+        <p:nvGraphicFramePr><p:cNvPr id="${id}" name="${xmlEsc(name)}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>
+        <p:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></p:xfrm>
+        <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1" bandRow="1"/><a:tblGrid>${gridCols}</a:tblGrid>${headerTr}${bodyTrs}</a:tbl></a:graphicData></a:graphic>
+      </p:graphicFrame>`;
+  };
+
   const slideXmlFiles = [];
   const slideRelsFiles = [];
+  const footerBrand = String(spec.footerBrand || spec.projectTitle || "My Plan").trim();
 
   slides.forEach((sl, idx) => {
     const sNum = idx + 1;
+    let nextShapeId = 2;
+    const sid = () => nextShapeId++;
     const shapes = [];
     const sRels = [
       `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>`
     ];
+    let nextRelNum = 2;
 
-    if (sl.kind === "cover" || idx === 0) {
-      // Slide 1: Capa Clean — Fundo 100% branco, Título do Cartão em destaque preto, subtítulo/metadados
-      shapes.push(makeTextShape(2, "Titulo", 914400, 1950000, 10363200, 1800000,
-        makePara(sl.title || "Apresentação", { sizePt: 38, bold: true, color: "111111", align: "center", spaceAfter: 180 })
+    if (sl.kind === "cover" || (idx === 0 && !sl.kind)) {
+      // Slide 1: Capa Executiva Ultra Clean — Fundo #FFFFFF, barra fina superior preta, texto #000000
+      shapes.push(makeRect(sid(), "TopAccent", 762000, 680000, 1400000, 45000, "111827"));
+      if (sl.kicker) {
+        shapes.push(makeTextShape(sid(), "Kicker", 762000, 860000, 10668000, 380000,
+          makePara(String(sl.kicker).toUpperCase(), { sizePt: 11, bold: true, color: "6B7280", align: "l", spaceAfter: 40 })
+        ));
+      }
+      shapes.push(makeTextShape(sid(), "Titulo", 762000, 1420000, 10668000, 1750000,
+        makePara(sl.title || "Apresentação", { sizePt: 38, bold: true, color: "000000", align: "l", spaceAfter: 160 })
       ));
       const subLines = [sl.subtitle, ...(Array.isArray(sl.metaLines) ? sl.metaLines : [])].filter(Boolean);
       if (subLines.length) {
-        shapes.push(makeTextShape(3, "Subtitulo", 1371600, 3850000, 9448800, 1800000,
-          subLines.map((ln, i) => makePara(ln, { sizePt: i === 0 ? 18 : 14, bold: i === 0, color: i === 0 ? "111111" : "444444", align: "center", spaceAfter: 100 })).join("")
+        shapes.push(makeRect(sid(), "DivisorCapa", 762000, 3360000, 10668000, 14000, "E5E7EB"));
+        shapes.push(makeTextShape(sid(), "Subtitulo", 762000, 3620000, 10668000, 2200000,
+          subLines.map((ln, i) => makePara(ln, { sizePt: i === 0 ? 18 : 13, bold: i === 0, color: i === 0 ? "111827" : "4B5563", align: "l", spaceAfter: 110 })).join("")
         ));
       }
-    } else {
-      // Slide padrão (Roteiro, Tópicos, Decisões) — Ultra Clean
-      shapes.push(makeTextShape(2, "Titulo", 762000, 480000, 10668000, 900000,
-        makePara(sl.title || `Tópico ${sNum}`, { sizePt: 28, bold: true, color: "111111", align: "l", spaceAfter: 60 })
+      shapes.push(makeTextShape(sid(), "RodapeCapaLeft", 762000, 6320000, 7200000, 320000,
+        makePara(footerBrand, { sizePt: 10, color: "6B7280", align: "l", spaceAfter: 0 })
       ));
+      shapes.push(makeTextShape(sid(), "RodapeCapaRight", 8600000, 6320000, 2830000, 320000,
+        makePara(`Slide ${sNum} / ${slides.length}`, { sizePt: 10, color: "6B7280", align: "right", spaceAfter: 0 })
+      ));
+    } else {
+      // Cabeçalho Ultra Clean (Fundo #FFFFFF, Título #000000, Linha #E5E7EB)
+      if (sl.sectionTag) {
+        shapes.push(makeTextShape(sid(), "SectionTag", 762000, 320000, 10668000, 260000,
+          makePara(String(sl.sectionTag).toUpperCase(), { sizePt: 9.5, bold: true, color: "6B7280", align: "l", spaceAfter: 0 })
+        ));
+      }
+      shapes.push(makeTextShape(sid(), "Titulo", 762000, sl.sectionTag ? 540000 : 440000, 10668000, 760000,
+        makePara(sl.title || `Slide ${sNum}`, { sizePt: 26, bold: true, color: "000000", align: "l", spaceAfter: 40 })
+      ));
+      shapes.push(makeRect(sid(), "Linha", 762000, 1340000, 10668000, 14000, "E5E7EB"));
 
-      // Linha divisória fina sob o título
-      shapes.push(`
-        <p:sp>
-          <p:nvSpPr><p:cNvPr id="3" name="Linha"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
-          <p:spPr><a:xfrm><a:off x="762000" y="1380000"/><a:ext cx="10668000" cy="18000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="E2E8F0"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr>
-        </p:sp>`);
+      let contentTop = 1560000;
 
-      const imgParsed = sl.imageDataUrl ? parseDataUrlImage(sl.imageDataUrl) : null;
-      const textWidth = imgParsed ? 6100000 : 10668000;
-      const bullets = Array.isArray(sl.bullets) ? sl.bullets.filter(Boolean).slice(0, 10) : [];
-      const bulletSize = bullets.length > 6 ? 15 : 18;
-      const parasXml = bullets.length
-        ? bullets.map((b, bi) => makePara(
-            sl.kind === "agenda" ? `${bi + 1}.  ${b}` : b,
-            { sizePt: bulletSize, bold: false, color: "111111", align: "l", bullet: sl.kind !== "agenda", spaceAfter: 160 }
-          )).join("")
-        : makePara(sl.subtitle || "", { sizePt: 18, color: "111111" });
-
-      shapes.push(makeTextShape(4, "Conteudo", 762000, 1650000, textWidth, 4550000, parasXml));
-
-      if (imgParsed) {
-        const iId = imgCounter++;
-        const rId = "rId2";
-        const fname = `image${iId}.${imgParsed.ext}`;
-        mediaFiles.push({ name: `ppt/media/${fname}`, data: imgParsed.buf, ext: imgParsed.ext });
-        sRels.push(`<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${fname}"/>`);
-        shapes.push(`
-          <p:pic>
-            <p:nvPicPr><p:cNvPr id="5" name="Imagem ${iId}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
-            <p:blipFill><a:blip r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
-            <p:spPr><a:xfrm><a:off x="7162800" y="1750000"/><a:ext cx="4267200" cy="3400000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
-          </p:pic>`);
+      // Cards KPI (quando sl.kpis estiver presente)
+      if (Array.isArray(sl.kpis) && sl.kpis.length) {
+        const kpis = sl.kpis.slice(0, 4);
+        const gap = 220000;
+        const cardW = Math.floor((10668000 - gap * (kpis.length - 1)) / kpis.length);
+        const cardH = 1050000;
+        kpis.forEach((kp, ki) => {
+          const kx = 762000 + ki * (cardW + gap);
+          shapes.push(makeRect(sid(), `KpiBox${ki}`, kx, contentTop, cardW, cardH, "F9FAFB", "E5E7EB"));
+          shapes.push(makeTextShape(sid(), `KpiTxt${ki}`, kx + 110000, contentTop + 100000, cardW - 220000, cardH - 180000,
+            makePara(String(kp.label || "").toUpperCase(), { sizePt: 9.5, bold: true, color: "6B7280", align: "l", spaceAfter: 80 }) +
+            makePara(String(kp.value ?? "—"), { sizePt: 22, bold: true, color: "000000", align: "l", spaceAfter: 40 }) +
+            (kp.sub ? makePara(String(kp.sub), { sizePt: 9.5, color: "4B5563", align: "l", spaceAfter: 0 }) : "")
+          ));
+        });
+        contentTop += cardH + 260000;
       }
 
-      // Rodapé discreto com número do slide
-      shapes.push(makeTextShape(6, "Rodape", 10400000, 6350000, 1030000, 320000,
-        makePara(`${sNum} / ${slides.length}`, { sizePt: 10, color: "666666", align: "right", spaceAfter: 0 })
+      // Tabela nativa OOXML (quando sl.table estiver presente)
+      if (sl.table && Array.isArray(sl.table.headers) && sl.table.headers.length) {
+        const tblH = Math.max(1800000, 6100000 - contentTop);
+        shapes.push(makeTableFrame(sid(), "Tabela", 762000, contentTop, 10668000, tblH, sl.table.headers, sl.table.rows || []));
+      } else {
+        const imgParsed = sl.imageDataUrl ? parseDataUrlImage(sl.imageDataUrl) : null;
+        const textWidth = imgParsed ? 6100000 : 10668000;
+        const textHeight = Math.max(1800000, 6150000 - contentTop);
+
+        const paraParts = [];
+        if (sl.lead) {
+          paraParts.push(makePara(String(sl.lead), { sizePt: 15, bold: false, color: "111827", align: "l", spaceAfter: 180 }));
+        }
+        if (Array.isArray(sl.blocks) && sl.blocks.length) {
+          sl.blocks.forEach(bl => {
+            if (bl.heading) {
+              paraParts.push(makePara(String(bl.heading), { sizePt: 14, bold: true, color: "000000", align: "l", spaceAfter: 60 }));
+            }
+            if (bl.body) {
+              paraParts.push(makePara(String(bl.body), { sizePt: 12.5, bold: false, color: "374151", align: "l", spaceAfter: 140 }));
+            }
+            if (Array.isArray(bl.bullets)) {
+              bl.bullets.forEach(b => {
+                paraParts.push(makePara(String(b), { sizePt: 12.5, color: "1F2937", align: "l", bullet: true, spaceAfter: 80 }));
+              });
+            }
+          });
+        } else {
+          const bullets = Array.isArray(sl.bullets) ? sl.bullets.filter(Boolean).slice(0, 12) : [];
+          const bulletSize = bullets.length > 7 ? 13.5 : 16;
+          if (bullets.length) {
+            bullets.forEach((b, bi) => {
+              paraParts.push(makePara(
+                sl.kind === "agenda" ? `${bi + 1}.  ${b}` : b,
+                { sizePt: bulletSize, bold: false, color: "111827", align: "l", bullet: sl.kind !== "agenda", spaceAfter: 130 }
+              ));
+            });
+          } else if (sl.subtitle && !sl.lead) {
+            paraParts.push(makePara(sl.subtitle, { sizePt: 16, color: "111827" }));
+          }
+        }
+
+        if (paraParts.length) {
+          shapes.push(makeTextShape(sid(), "Conteudo", 762000, contentTop, textWidth, textHeight, paraParts.join("")));
+        }
+
+        if (imgParsed) {
+          const iId = imgCounter++;
+          const rId = `rId${nextRelNum++}`;
+          const fname = `image${iId}.${imgParsed.ext}`;
+          mediaFiles.push({ name: `ppt/media/${fname}`, data: imgParsed.buf, ext: imgParsed.ext });
+          sRels.push(`<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${fname}"/>`);
+          shapes.push(`
+            <p:pic>
+              <p:nvPicPr><p:cNvPr id="${sid()}" name="Imagem ${iId}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
+              <p:blipFill><a:blip r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
+              <p:spPr><a:xfrm><a:off x="7162800" y="${contentTop}"/><a:ext cx="4267200" cy="3600000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:ln w="6350"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:ln></p:spPr>
+            </p:pic>`);
+        }
+      }
+
+      // Rodapé discreto em cinza com nome do projeto + Slide X / Y
+      shapes.push(makeRect(sid(), "LinhaRodape", 762000, 6240000, 10668000, 9525, "E5E7EB"));
+      shapes.push(makeTextShape(sid(), "RodapeLeft", 762000, 6310000, 7400000, 320000,
+        makePara(footerBrand, { sizePt: 9.5, color: "6B7280", align: "l", spaceAfter: 0 })
+      ));
+      shapes.push(makeTextShape(sid(), "RodapeRight", 8600000, 6310000, 2830000, 320000,
+        makePara(`Slide ${sNum} / ${slides.length}`, { sizePt: 9.5, color: "6B7280", align: "right", spaceAfter: 0 })
       ));
     }
 
