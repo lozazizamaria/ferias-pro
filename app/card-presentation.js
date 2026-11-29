@@ -152,6 +152,28 @@
       });
     }
 
+    // SLIDE 3B+ — AÇÕES ADOTADAS (v80 — PAGINAÇÃO AUTOMÁTICA: 6 AÇÕES POR SLIDE)
+    const actionsLog = Array.isArray(card.actionsLog) ? card.actionsLog : [];
+    if (actionsLog.length > 0) {
+      const pages = chunkArray(actionsLog, 6);
+      pages.forEach((pg, pi) => {
+        const suffix = pages.length > 1 ? ` (${t("pres.part", "Parte")} ${pi + 1}/${pages.length})` : "";
+        slides.push({
+          kind: "table",
+          sectionTag: t("actions.title", "Ações Adotadas"),
+          title: `${t("actions.title", "Ações Adotadas")}${suffix}`,
+          table: {
+            headers: [t("pres.col_date", "Data / Hora"), t("pres.col_author", "Autor"), t("pres.col_action", "Ação Registrada")],
+            rows: pg.map(al => [
+              window.MyPlanActionsLog?.formatExactDateTime ? window.MyPlanActionsLog.formatExactDateTime(al.createdAt) : fmtDateBr(al.createdAt),
+              String(al.authorName || "—"),
+              String(al.text || "").slice(0, 140) + (al.attachments?.length ? ` [${al.attachments.map(x => x.name).join(", ")}]` : "")
+            ])
+          }
+        });
+      });
+    }
+
     // SLIDE 4+ — LOGÍSTICA / VIAGEM (QUANDO HOUVER)
     const isTravel = Boolean(card.from || card.to || card.km || card.type === "Viagem" || (Array.isArray(card.assignees) && card.assignees.some(a => a && a.travels)));
     if (secPrefs.logistics && (isTravel || locationStr)) {
@@ -541,11 +563,13 @@
     const allMinutes = Array.isArray(state?.minutes) ? state.minutes : [];
     const linkedMinutes = allMinutes.filter(m => m && (m.cardId === card.id || m.activityId === card.id));
 
-    // Coletar anexos e links do cartão
+    // Coletar anexos e links do cartão (incluindo anexos das Ações Adotadas)
     const rawAtts = Array.isArray(card.attachments) ? card.attachments : [];
     const rawLinks = Array.isArray(card.links) ? card.links : [];
+    const actionAtts = (Array.isArray(card.actionsLog) ? card.actionsLog : []).flatMap(al => Array.isArray(al?.attachments) ? al.attachments : []);
     const attachments = [
       ...rawAtts.map(a => ({ id: a.id || "", name: a.name || a.fileName || "Anexo", mime: a.mime || a.type || "", url: a.url || "", createdAt: a.createdAt || "" })),
+      ...actionAtts.map(a => ({ id: a.id || "", name: a.name || "Anexo da Ação", mime: a.mime || "", url: a.url || "", createdAt: "" })),
       ...rawLinks.map(l => ({ id: "", name: l.label || l.title || l.url || "Link", mime: "text/uri-list", url: l.url || "", createdAt: "" }))
     ];
 

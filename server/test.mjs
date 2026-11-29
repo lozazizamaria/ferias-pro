@@ -1135,3 +1135,116 @@ test("v79 — Condensação de Viagens Simultâneas, Central de Notificações (
   assert.equal(pptBuf.slice(0, 4).toString("hex"), "504b0304", "PPTX deve ser ZIP OOXML válido");
   assert.equal(rPptx.headers.get("x-slides-count"), "3");
 });
+
+
+test("v80 — Nickname Sincronizado, Ações Adotadas (Notificações) e Painel Admin do Usuário (Isolado do Super Admin)", async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "myplan-test-v80-"));
+  const port = await getFreePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const srv = startServerInstance(tmpDir, port);
+
+  t.after(async () => {
+    await srv.stop();
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+  });
+
+  await waitForHealth(baseUrl, srv.child);
+
+  const regOwner = await apiJson(baseUrl, "/api/auth/register", {
+    method: "POST",
+    body: { name: "Rodrigo Silva", email: "rod80@example.com", password: "Forte!Password2026" }
+  });
+  assert.equal(regOwner.resp.status, 201);
+  const ownerCookie = regOwner.setCookie;
+  assert.equal(regOwner.json.user.displayName, "Rodrigo Silva", "Sem nickname, displayName deve ser o Nome Completo");
+
+  const regCollab = await apiJson(baseUrl, "/api/auth/register", {
+    method: "POST",
+    body: { name: "Ana Paula", email: "ana80@example.com", password: "Forte!Password2026" }
+  });
+  assert.equal(regCollab.resp.status, 201);
+  const collabCookie = regCollab.setCookie;
+
+  // 1. Definir Nickname via /api/auth/profile e confirmar atualização de displayName
+  const rNick = await apiJson(baseUrl, "/api/auth/profile", {
+    method: "PUT",
+    cookie: ownerCookie,
+    body: { nickname: "ROD" }
+  });
+  assert.equal(rNick.resp.status, 200);
+  assert.equal(rNick.json.user.nickname, "ROD");
+  assert.equal(rNick.json.user.displayName, "ROD");
+
+  // 2. Criar planejamento e compartilhar com Ana
+  const rTrip = await apiJson(baseUrl, "/api/trips", {
+    method: "POST",
+    cookie: ownerCookie,
+    body: { name: "Operação V80", mode: "professional", data: { mode: "professional", title: "Operação V80", activities: [{ id: "c80", name: "Entrega Fornecedor", actionsLog: [] }] } }
+  });
+  assert.equal(rTrip.resp.status, 201);
+  const tripId = rTrip.json.trip.id;
+
+  const rShare = await apiJson(baseUrl, `/api/trips/${tripId}/share`, {
+    method: "POST",
+    cookie: ownerCookie,
+    body: { email: "ana80@example.com", role: "editor" }
+  });
+  assert.equal(rShare.resp.status, 201);
+  const rAccept = await apiJson(baseUrl, `/api/shares/${rShare.json.share.id}/respond`, {
+    method: "POST",
+    cookie: collabCookie,
+    body: { action: "accept" }
+  });
+  assert.equal(rAccept.resp.status, 200);
+
+  // 3. GET /api/trips/:id retorna participants com Nickname ("ROD") e Nome Completo ("Ana Paula")
+  const rGetTrip = await apiJson(baseUrl, `/api/trips/${tripId}`, { cookie: ownerCookie });
+  assert.equal(rGetTrip.resp.status, 200);
+  const partNames = (rGetTrip.json.trip.participants || []).map(p => p.displayName);
+  assert.ok(partNames.includes("ROD"), "Participants deve exibir o Nickname do criador");
+  assert.ok(partNames.includes("Ana Paula"), "Participants deve exibir o Nome Completo do colaborador sem nickname");
+
+  // Zerar notificações da Ana antes de registrar uma Ação Adotada
+  await apiJson(baseUrl, "/api/notifications", { cookie: collabCookie });
+  await apiJson(baseUrl, "/api/notifications/mark-read", { method: "POST", cookie: collabCookie, body: {} });
+
+  // 4. Registrar uma Ação Adotada no cartão -> dispara notificação com actorName = "ROD" e section = "actionsLog"
+  const rPutAct = await apiJson(baseUrl, `/api/trips/${tripId}`, {
+    method: "PUT",
+    cookie: ownerCookie,
+    body: {
+      mode: "professional",
+      data: {
+        mode: "professional",
+        title: "Operação V80",
+        activities: [{
+          id: "c80",
+          name: "Entrega Fornecedor",
+          actionsLog: [{ id: "al1", text: "Contato realizado com fornecedor X", authorName: "ROD", createdAt: new Date().toISOString(), attachments: [] }]
+        }]
+      }
+    }
+  });
+  assert.equal(rPutAct.resp.status, 200);
+
+  const anaNotif = await apiJson(baseUrl, "/api/notifications", { cookie: collabCookie });
+  assert.equal(anaNotif.json.unreadCount, 1);
+  assert.equal(anaNotif.json.notifications[0].actionKey, "card_action_added");
+  assert.equal(anaNotif.json.notifications[0].actorName, "ROD");
+  assert.equal(anaNotif.json.notifications[0].section, "actionsLog");
+
+  // 5. Painel Admin do Usuário (/api/user-admin/overview) acessível a usuários comuns + Super Admin bloqueado (403)
+  const rOwnerAdmin = await apiJson(baseUrl, "/api/user-admin/overview", { cookie: ownerCookie });
+  assert.equal(rOwnerAdmin.resp.status, 200);
+  assert.equal(rOwnerAdmin.json.mySharedTrips.length, 1);
+  assert.equal(rOwnerAdmin.json.connectedPeople.length, 1);
+  assert.equal(rOwnerAdmin.json.connectedPeople[0].displayName, "Ana Paula");
+
+  const rCollabAdmin = await apiJson(baseUrl, "/api/user-admin/overview", { cookie: collabCookie });
+  assert.equal(rCollabAdmin.resp.status, 200);
+  assert.equal(rCollabAdmin.json.sharedWithMe.length, 1);
+  assert.equal(rCollabAdmin.json.sharedWithMe[0].ownerDisplayName, "ROD");
+
+  const rSuperDenied = await apiJson(baseUrl, "/api/admin/overview", { cookie: collabCookie });
+  assert.equal(rSuperDenied.resp.status, 403, "Super Admin deve continuar 100% bloqueado para usuários comuns");
+});

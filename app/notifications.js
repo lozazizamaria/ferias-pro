@@ -53,6 +53,7 @@
       case "card_moved": return "kanban";
       case "card_checklist_added":
       case "card_checklist_updated": return "checkSquare";
+      case "card_action_added": return "fileText";
       case "card_meet_updated": return "video";
       case "card_attachment_updated": return "paperclip";
       case "minute_created":
@@ -77,6 +78,7 @@
       card_completed: t("notif.act_card_completed", "{actor} concluiu o cartão {entity}"),
       card_checklist_added: t("notif.act_checklist_added", "{actor} inseriu um item de checklist no cartão {entity}"),
       card_checklist_updated: t("notif.act_checklist_updated", "{actor} atualizou o checklist do cartão {entity}"),
+      card_action_added: t("notif.act_action_added", "{actor} registrou uma ação no cartão {entity}"),
       card_meet_updated: t("notif.act_meet_updated", "{actor} atualizou o link de reunião no cartão {entity}"),
       card_attachment_updated: t("notif.act_attachment_updated", "{actor} atualizou anexos no cartão {entity}"),
       minute_created: t("notif.act_minute_created", "{actor} criou a ata {entity}"),

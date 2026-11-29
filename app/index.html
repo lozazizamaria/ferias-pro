@@ -11,12 +11,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="My Plan">
-<link rel="manifest" href="/manifest.webmanifest?v=79">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=79">
-<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=79">
+<link rel="manifest" href="/manifest.webmanifest?v=80">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=80">
+<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=80">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=79">
+<link rel="stylesheet" href="styles.css?v=80">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 </head>
 <body>
@@ -28,7 +28,7 @@
     <div class="auth-top">
       <div class="brand">
         <span class="logo" aria-hidden="true">
-          <img src="icons/icon.svg?v=79" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
+          <img src="icons/icon.svg?v=80" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
         </span>
         <h1 id="authBrandName">My Plan</h1>
       </div>
@@ -136,7 +136,7 @@
       <div class="brand-group">
         <div class="brand">
           <span class="logo" id="appBrandLogoWrap" aria-hidden="true">
-            <img src="icons/icon.svg?v=79" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
+            <img src="icons/icon.svg?v=80" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
           </span>
           <h1 id="appBrand"><span id="appBrandName">My Plan</span> <span class="brand-mode-tag" id="brandModeTag" data-i18n="nav.modePersonal">Pessoal</span></h1>
           <button type="button" class="btn ghost icon-only sb-collapse-btn" id="btnSidebarCollapse" title="Recolher/expandir barra lateral" aria-label="Recolher ou expandir barra lateral" aria-expanded="true">
@@ -210,18 +210,23 @@
             <div class="menu-sync-row" id="menuSyncStatus" data-i18n="common.syncedCloud"> Sincronizado na nuvem</div>
             <hr>
             <button type="button" id="btnMenuParams" class="menu-item-featured" data-i18n="nav.menu.settings"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Configurações</button>
-            <button type="button" id="btnPrintReport" data-i18n="nav.menu.printReport"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> Imprimir relatório completo</button>
-            <button type="button" id="btnMenuMobileExport"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg> Exportar para Celular</button>
             <button type="button" id="btnMenuProfile" class="menu-icon-row">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6"/></svg>
               <span data-i18n="nav.menu.profile">Meu Perfil &amp; Credenciais</span>
             </button>
+            <button type="button" id="btnMenuUserAdmin" class="menu-icon-row">
+              <svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.25a3.5 3.5 0 0 1 0 6.5"/></svg>
+              <span data-i18n="uadmin.menu_label">Admin</span>
+            </button>
+            <hr>
+            <button type="button" id="btnPrintReport" data-i18n="nav.menu.printReport"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> Imprimir relatório completo</button>
+            <button type="button" id="btnMenuMobileExport"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg> Exportar para Celular</button>
             <button type="button" id="btnShareTrip" class="menu-icon-row">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.25a3.5 3.5 0 0 1 0 6.5"/></svg>
               <span id="btnShareTripLabel" data-i18n="nav.menu.shareTrip">Compartilhar viagem</span>
             </button>
             <button type="button" id="btnMenuCrossings" hidden data-i18n="nav.menu.crossings"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Cruzamentos de Viagens</button>
-            <button type="button" id="btnMenuAdmin" hidden data-i18n="nav.menu.admin"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Admin (Super Painel)</button>
+            <button type="button" id="btnMenuAdmin" hidden data-i18n="nav.menu.superAdmin"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Super Painel (Super Admin)</button>
             <button type="button" id="btnMenuAllCards" data-i18n="nav.menu.allCards"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg> Mostrar todos os cartões</button>
             <button type="button" id="btnMenuArchivedCards" data-i18n="nav.menu.archivedCards"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg> Mostrar cartões arquivados</button>
             <button type="button" id="btnMenuSyncDrive" class="menu-icon-row">
@@ -880,6 +885,19 @@
       </div>
 
       <div class="cfg-broad-grid">
+        <div class="card cfg-broad-card">
+          <div class="card-head">
+            <div>
+              <h2 data-i18n="nick.cfg_title"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6"/></svg> Meu Nickname (Apelido)</h2>
+              <span class="muted small" data-i18n="nick.cfg_sub">Como você aparece em cartões, responsáveis, ações adotadas e notificações (vazio = Nome Completo)</span>
+            </div>
+          </div>
+          <div class="key-input-row" style="margin-top:8px">
+            <input type="text" id="perCfgNickname" maxlength="40" data-i18n-placeholder="nick.placeholder" placeholder="Ex: ROD, Ana, João...">
+            <button type="button" class="btn primary small" id="btnSavePerNickname" data-i18n="common.save">Salvar</button>
+          </div>
+        </div>
+
         <div class="card cfg-broad-card cfg-region-card">
           <div class="card-head">
             <div>
@@ -2867,6 +2885,19 @@
       </div>
 
       <div class="cfg-broad-grid">
+        <div class="card cfg-broad-card">
+          <div class="card-head">
+            <div>
+              <h2 data-i18n="nick.cfg_title"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6"/></svg> Meu Nickname (Apelido)</h2>
+              <span class="muted small" data-i18n="nick.cfg_sub">Como você aparece em cartões, responsáveis, ações adotadas e notificações (vazio = Nome Completo)</span>
+            </div>
+          </div>
+          <div class="key-input-row" style="margin-top:8px">
+            <input type="text" id="proCfgNickname" maxlength="40" data-i18n-placeholder="nick.placeholder" placeholder="Ex: ROD, Ana, João...">
+            <button type="button" class="btn primary small" id="btnSaveProNickname" data-i18n="common.save">Salvar</button>
+          </div>
+        </div>
+
         <div class="card cfg-broad-card cfg-region-card">
           <div class="card-head">
             <div>
@@ -3627,6 +3658,9 @@
           </div>
         </details>
 
+        <!-- AÇÕES ADOTADAS DO CARTÃO PESSOAL (LOGO ABAIXO DO CHECKLIST) v80 -->
+        <div class="actlog-box" id="f-actionsLogBox"></div>
+
         <!-- ANEXOS, CONTRATOS & LINKS (ACORDEÃO NO MOBILE) -->
         <details class="pmob-acc" id="pmobAccAttach" open>
           <summary class="pmob-acc-sum">
@@ -4268,6 +4302,10 @@
       <label class="span2">Nome completo *
         <input type="text" id="prof-name" required placeholder="Seu nome completo">
       </label>
+      <label class="span2"><span data-i18n="nick.profile_label">Nickname / Apelido (opcional)</span>
+        <input type="text" id="prof-nickname" maxlength="40" data-i18n-placeholder="nick.placeholder" placeholder="Ex: ROD, Ana, João...">
+        <small class="muted" data-i18n="nick.profile_hint">Se ficar em branco, exibiremos automaticamente seu Nome Completo.</small>
+      </label>
       <label class="span2">E-mail *
         <input type="email" id="prof-email" required placeholder="seu@email.com">
       </label>
@@ -4653,6 +4691,9 @@
             <button type="button" class="btn ghost small" id="btnProAddSubtask"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg> Adicionar</button>
           </div>
         </div>
+
+        <!-- AÇÕES ADOTADAS DO CARTÃO PROFISSIONAL (LOGO ABAIXO DO CHECKLIST) v80 -->
+        <div class="actlog-box" id="pc-actionsLogBox"></div>
 
         <!-- ANEXOS / DOCUMENTOS -->
         <div class="attach-box">
@@ -5782,32 +5823,50 @@
   </div>
 </dialog>
 
+<!-- MODAL PAINEL ADMIN DO USUÁRIO (SEPARADO DO SUPER ADMIN) v80 -->
+<dialog id="userAdminModal" class="user-admin-dialog">
+  <div class="user-admin-shell">
+    <div class="modal-head">
+      <h2><svg class="mp-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.25a3.5 3.5 0 0 1 0 6.5"/></svg> <span data-i18n="uadmin.modal_title">Admin — Meus Compartilhamentos</span></h2>
+      <button type="button" class="icon-btn modal-close" id="btnUserAdminClose" aria-label="Fechar">✕</button>
+    </div>
+    <div class="uadmin-tabs" role="tablist">
+      <button type="button" class="uadmin-tab active" data-uadmin-tab="mine" role="tab" aria-selected="true"><span data-i18n="uadmin.tab_mine">Meus Compartilhados</span> <span class="pill" id="uadminCntMine">0</span></button>
+      <button type="button" class="uadmin-tab" data-uadmin-tab="withMe" role="tab" aria-selected="false"><span data-i18n="uadmin.tab_with_me">Compartilhados Comigo</span> <span class="pill" id="uadminCntWithMe">0</span></button>
+      <button type="button" class="uadmin-tab" data-uadmin-tab="pending" role="tab" aria-selected="false"><span data-i18n="uadmin.tab_pending">Pendências &amp; Pessoas</span> <span class="pill" id="uadminCntPending">0</span></button>
+    </div>
+    <div id="userAdminBody" class="uadmin-body"></div>
+  </div>
+</dialog>
+
 <input type="file" id="fileJson" accept=".json" hidden>
 <input type="file" id="fileXlsx" accept=".xlsx,.xls" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="i18n.js?v=79"></script>
-<script src="shared-utils.js?v=79"></script>
-<script src="config.example.js?v=79"></script>
-<script src="vehicles.js?v=79"></script>
-<script src="countries.js?v=79"></script>
-<script src="data.js?v=79"></script>
-<script src="maps.js?v=79"></script>
-<script src="calendar.js?v=79"></script>
-<script src="drive.js?v=79"></script>
-<script src="report.js?v=79"></script>
-<script src="api.js?v=79"></script>
-<script src="minutes.js?v=79"></script>
-<script src="pro-annual.js?v=79"></script>
-<script src="checklists.js?v=79"></script>
-<script src="pro-bi.js?v=79"></script>
-<script src="pro.js?v=79"></script>
-<script src="personal-map.js?v=79"></script>
-<script src="splitwise.js?v=79"></script>
-<script src="journey.js?v=79"></script>
-<script src="mobile-export.js?v=79"></script>
-<script src="notifications.js?v=79"></script>
-<script src="card-presentation.js?v=79"></script>
-<script src="app.js?v=79"></script>
+<script src="i18n.js?v=80"></script>
+<script src="shared-utils.js?v=80"></script>
+<script src="config.example.js?v=80"></script>
+<script src="vehicles.js?v=80"></script>
+<script src="countries.js?v=80"></script>
+<script src="data.js?v=80"></script>
+<script src="maps.js?v=80"></script>
+<script src="calendar.js?v=80"></script>
+<script src="drive.js?v=80"></script>
+<script src="report.js?v=80"></script>
+<script src="api.js?v=80"></script>
+<script src="minutes.js?v=80"></script>
+<script src="pro-annual.js?v=80"></script>
+<script src="checklists.js?v=80"></script>
+<script src="pro-bi.js?v=80"></script>
+<script src="actions-log.js?v=80"></script>
+<script src="user-admin.js?v=80"></script>
+<script src="pro.js?v=80"></script>
+<script src="personal-map.js?v=80"></script>
+<script src="splitwise.js?v=80"></script>
+<script src="journey.js?v=80"></script>
+<script src="mobile-export.js?v=80"></script>
+<script src="notifications.js?v=80"></script>
+<script src="card-presentation.js?v=80"></script>
+<script src="app.js?v=80"></script>
 </body>
 </html>

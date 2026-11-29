@@ -209,6 +209,7 @@ let dbWriteInFlight = Promise.resolve();
    CENTRAL DE NOTIFICAÇÕES (v79) — RELEASES & ATIVIDADES COMPARTILHADAS
    ========================================================================== */
 const APP_UPDATES = [
+  { id: "rel_v80", version: "v80", date: "2026-11-29", titleKey: "notif.rel_v80_title", bodyKey: "notif.rel_v80_body" },
   { id: "rel_v79", version: "v79", date: "2026-11-29", titleKey: "notif.rel_v79_title", bodyKey: "notif.rel_v79_body" },
   { id: "rel_v78", version: "v78", date: "2026-11-28", titleKey: "notif.rel_v78_title", bodyKey: "notif.rel_v78_body" },
   { id: "rel_v77", version: "v77", date: "2026-11-27", titleKey: "notif.rel_v77_title", bodyKey: "notif.rel_v77_body" },
@@ -311,7 +312,7 @@ function diffAndNotifySharedTrip(trip, prevData, nextData, actorUser) {
   const recipients = getSharedTripRecipientIds(trip, actorUser.id);
   if (!recipients.length) return;
 
-  const actorName = String(actorUser.name || actorUser.email || "Colaborador").trim();
+  const actorName = getUserDisplayName(actorUser) || "Colaborador";
   const mode = getTripMode(trip);
   const projectTitle = String(nextData?.title || trip.name || "Planejamento").trim();
   const events = [];
@@ -347,6 +348,19 @@ function diffAndNotifySharedTrip(trip, prevData, nextData, actorUser) {
         entityType: "card",
         entityId: a.id,
         section: "checklist"
+      });
+      continue;
+    }
+    const oldActLog = Array.isArray(old.actionsLog) ? old.actionsLog : [];
+    const newActLog = Array.isArray(a.actionsLog) ? a.actionsLog : [];
+    if (newActLog.length > oldActLog.length) {
+      events.push({
+        actionKey: "card_action_added",
+        entityTitle: a.name || "Cartão",
+        targetTab: mode === "professional" ? "pro-board" : "gantt",
+        entityType: "card",
+        entityId: a.id,
+        section: "actionsLog"
       });
       continue;
     }
@@ -1446,11 +1460,54 @@ function sniffImageMime(buf, headerMime = "") {
   return "";
 }
 
+function getUserDisplayName(u) {
+  if (!u) return "";
+  return String(u.nickname || "").trim() || String(u.name || u.email || "").trim();
+}
+
+function getTripParticipants(trip) {
+  if (!trip) return [];
+  const seen = new Set();
+  const out = [];
+  const pushUser = (u, role, status = "accepted", fallbackEmail = "") => {
+    const emailLow = String(u?.email || fallbackEmail || "").trim().toLowerCase();
+    const key = u?.id || emailLow;
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    const fullName = String(u?.name || fallbackEmail || "Usuário").trim();
+    const nickname = String(u?.nickname || "").trim();
+    const displayName = nickname || fullName;
+    out.push({
+      userId: u?.id || "",
+      email: u?.email || fallbackEmail || "",
+      name: fullName,
+      nickname,
+      displayName,
+      role,
+      status
+    });
+  };
+  const owner = db.users[trip.ownerId];
+  if (owner) pushUser(owner, "owner", "accepted");
+  (db.shares || []).forEach(s => {
+    if (!s || s.tripId !== trip.id || s.status === "declined" || s.status === "revoked") return;
+    let targetU = s.targetUserId ? db.users[s.targetUserId] : null;
+    if (!targetU && s.targetEmail) {
+      const low = String(s.targetEmail).trim().toLowerCase();
+      targetU = Object.values(db.users || {}).find(u => u && String(u.email || "").toLowerCase() === low) || null;
+    }
+    pushUser(targetU, s.role || "editor", s.status || "pending", s.targetEmail || "");
+  });
+  return out;
+}
+
 function publicUser(u) {
   const creds = getEffectiveCredentials(u);
   return {
     id: u.id,
     name: u.name,
+    nickname: u.nickname || "",
+    displayName: getUserDisplayName(u),
     email: u.email,
     avatar: u.avatar || "",
     isAdmin: isAdminUser(u),
@@ -3354,6 +3411,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const u = auth.user;
       if (typeof body.name === "string" && body.name.trim()) u.name = body.name.trim().slice(0, 80);
+      if (body.nickname !== undefined) u.nickname = String(body.nickname ?? "").trim().slice(0, 40);
       if (typeof body.email === "string") {
         const nextEmail = body.email.trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
@@ -4294,12 +4352,13 @@ const server = http.createServer(async (req, res) => {
             name: trip.name,
             mode: getTripMode(trip),
             ownerId: trip.ownerId,
-            ownerName: owner ? owner.name : "",
+            ownerName: owner ? getUserDisplayName(owner) : "",
             role: access,
             calToken: trip.calToken,
             updatedAt: trip.updatedAt || 0,
             revision: trip.revision || 1,
             gmapsKey: trip.gmapsKey || "",
+            participants: getTripParticipants(trip),
             data: trip.data
           },
           shares
@@ -5560,6 +5619,153 @@ REGRAS INVIOLÁVEIS:
       return sendJson(res, 200, { ok: true, unreadCount: 0 });
     }
 
+    /* ---------- PAINEL ADMIN DO USUÁRIO (SEPARADO DO SUPER ADMIN) v80 ---------- */
+    if (pathname === "/api/user-admin/overview" && req.method === "GET") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      processExpiredDeletionRequests();
+      const me = auth.user;
+      const myEmailLow = String(me.email || "").trim().toLowerCase();
+
+      const resolvePerson = (uid, email) => {
+        let u = uid ? db.users[uid] : null;
+        if (!u && email) {
+          const low = String(email).trim().toLowerCase();
+          u = Object.values(db.users || {}).find(x => x && String(x.email || "").toLowerCase() === low) || null;
+        }
+        return {
+          userId: u?.id || "",
+          email: u?.email || email || "",
+          name: u?.name || email || "Usuário",
+          nickname: u?.nickname || "",
+          displayName: u ? getUserDisplayName(u) : (email || "Usuário")
+        };
+      };
+
+      const peopleMap = new Map();
+      const touchPerson = (p, tripId) => {
+        const key = String(p.email || p.userId || "").toLowerCase();
+        if (!key || key === myEmailLow || p.userId === me.id) return;
+        if (!peopleMap.has(key)) peopleMap.set(key, { ...p, trips: new Set() });
+        peopleMap.get(key).trips.add(tripId);
+      };
+
+      // 1. Meus Planejamentos Compartilhados (criados por mim com shares ou link Splitwise ativo)
+      const mySharedTrips = Object.values(db.trips || {})
+        .filter(t => t && t.ownerId === me.id)
+        .map(t => {
+          const tShares = (db.shares || [])
+            .filter(s => s && s.tripId === t.id && s.status !== "declined" && s.status !== "revoked")
+            .map(s => {
+              const p = resolvePerson(s.targetUserId, s.targetEmail);
+              touchPerson(p, t.id);
+              return {
+                shareId: s.id,
+                email: p.email,
+                displayName: p.displayName,
+                nickname: p.nickname,
+                role: s.role || "editor",
+                status: s.status || "pending"
+              };
+            });
+          const hasSplitwiseLink = Boolean(t.data?.splitwise?.publicInviteToken);
+          return {
+            id: t.id,
+            name: t.name,
+            mode: getTripMode(t),
+            shares: tShares,
+            hasSplitwiseLink
+          };
+        })
+        .filter(t => t.shares.length > 0 || t.hasSplitwiseLink);
+
+      // 2. Compartilhados Comigo (criados por terceiros onde eu participo)
+      const sharedWithMe = (db.shares || [])
+        .filter(s => s && s.status === "accepted" && (s.targetUserId === me.id || String(s.targetEmail || "").toLowerCase() === myEmailLow))
+        .map(s => {
+          const t = db.trips[s.tripId];
+          if (!t || t.ownerId === me.id) return null;
+          const owner = resolvePerson(t.ownerId, "");
+          touchPerson(owner, t.id);
+          return {
+            tripId: t.id,
+            shareId: s.id,
+            name: t.name,
+            mode: getTripMode(t),
+            role: s.role || "editor",
+            ownerDisplayName: owner.displayName,
+            ownerEmail: owner.email
+          };
+        })
+        .filter(Boolean);
+
+      // 3. Solicitações de Exclusão Pendentes (10 dias) onde sou criador ou solicitante
+      const now = Date.now();
+      const pendingDeletions = (db.deletionRequests || [])
+        .filter(r => r && r.status === "pending" && (r.ownerId === me.id || r.requesterId === me.id))
+        .map(r => {
+          const t = db.trips[r.tripId];
+          const reqUser = resolvePerson(r.requesterId, r.requesterEmail);
+          const ownUser = resolvePerson(r.ownerId, "");
+          const daysRemaining = Math.max(0, Math.ceil(((r.expiresAt || now) - now) / (24 * 60 * 60 * 1000)));
+          return {
+            id: r.id,
+            tripId: r.tripId,
+            tripName: t?.name || r.tripName || "Planejamento",
+            isOwner: r.ownerId === me.id,
+            requesterName: reqUser.displayName,
+            requesterEmail: reqUser.email,
+            ownerName: ownUser.displayName,
+            daysRemaining,
+            createdAt: r.createdAt
+          };
+        });
+
+      const connectedPeople = [...peopleMap.values()]
+        .map(p => ({
+          email: p.email,
+          displayName: p.displayName,
+          nickname: p.nickname,
+          tripsCount: p.trips.size
+        }))
+        .sort((a, b) => b.tripsCount - a.tripsCount || a.displayName.localeCompare(b.displayName));
+
+      return sendJson(res, 200, {
+        ok: true,
+        mySharedTrips,
+        sharedWithMe,
+        pendingDeletions,
+        connectedPeople
+      });
+    }
+
+    const leaveShareMatch = pathname.match(/^\/api\/user-admin\/leave-share\/([a-zA-Z0-9_]+)$/);
+    if (leaveShareMatch && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const sid = leaveShareMatch[1];
+      const myEmailLow = String(auth.user.email || "").trim().toLowerCase();
+      const idx = (db.shares || []).findIndex(s => s && s.id === sid && (s.targetUserId === auth.user.id || String(s.targetEmail || "").toLowerCase() === myEmailLow));
+      if (idx === -1) return sendJson(res, 404, { ok: false, error: "Compartilhamento não encontrado." });
+      db.shares.splice(idx, 1);
+      saveDb();
+      return sendJson(res, 200, { ok: true });
+    }
+
+    const revokeSwMatch = pathname.match(/^\/api\/user-admin\/revoke-splitwise-link\/([a-zA-Z0-9_]+)$/);
+    if (revokeSwMatch && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const trip = db.trips[revokeSwMatch[1]];
+      if (!trip || trip.ownerId !== auth.user.id) return sendJson(res, 403, { ok: false, error: "Sem permissão." });
+      if (trip.data?.splitwise) {
+        delete trip.data.splitwise.publicInviteToken;
+        trip.updatedAt = Date.now();
+        saveDb();
+      }
+      return sendJson(res, 200, { ok: true });
+    }
+
     /* ---------- GERADOR DE APRESENTAÇÃO DE SLIDES POR CARTÃO (v79) ---------- */
     if (pathname === "/api/export/card-deck-pptx" && req.method === "POST") {
       const auth = getAuthUser(req);
@@ -5667,6 +5873,7 @@ REGRAS INVIOLÁVEIS:
         progress: Number(card.progress || 0),
         notes: String(card.notes || card.description || "").slice(0, 4000),
         checklist: Array.isArray(card.checklist) ? card.checklist.slice(0, 40).map(ch => ({ text: ch.text, done: Boolean(ch.done), dueDate: ch.dueDate || "" })) : [],
+        actionsLog: Array.isArray(card.actionsLog) ? card.actionsLog.slice(0, 40).map(al => ({ author: al.authorName || "", date: al.createdAt || "", text: al.text || "", attachments: (al.attachments || []).map(x => x.name) })) : [],
         financial: includeFinancial ? { amount: card.amount || card.cost || card.extraCost || 0, actualAmount: card.actualAmount || 0, direction: card.finDirection || "" } : null,
         minutes: minutes.map(m => ({ title: m.title || "", date: m.date || "", content: String(m.plainText || m.content || "").replace(/<[^>]+>/g, " ").slice(0, 2500) })),
         attachments: attOutputs.map(a => ({ name: a.name, mime: a.mime, url: a.url }))

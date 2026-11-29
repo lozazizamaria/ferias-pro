@@ -7882,6 +7882,22 @@ window.openModal = function (idOrOpts) {
   modalTravelSegments = Array.isArray(pTd.segments) ? clone(pTd.segments) : [];
   modalMinutes = Array.isArray(a.minutes) ? clone(a.minutes) : [];
   renderPersonalModalSubtasks();
+  if (!window._personalActionsLogCtrl && window.MyPlanActionsLog?.createController) {
+    window._personalActionsLogCtrl = window.MyPlanActionsLog.createController({
+      hostId: "f-actionsLogBox",
+      getTripId: () => activeTrip?.id || "",
+      onChange: (nextEntries) => {
+        if (editing) {
+          const curAct = (state.activities || []).find(x => x.id === editing);
+          if (curAct) {
+            curAct.actionsLog = nextEntries;
+            save(null);
+          }
+        }
+      }
+    });
+  }
+  window._personalActionsLogCtrl?.setEntries(a?.actionsLog || []);
   renderPersonalModalTravelTickets();
   renderPersonalModalSegments();
   renderPersonalModalMinutes();
@@ -8181,6 +8197,7 @@ function readForm() {
     }
   }
   a.subtasks = clone(modalSubtasks || []);
+  a.actionsLog = window._personalActionsLogCtrl ? window._personalActionsLogCtrl.getEntries() : (Array.isArray(a.actionsLog) ? a.actionsLog : []);
   a.travelDetails = {
     tickets: clone(modalTravelTickets || []),
     segments: clone(modalTravelSegments || [])
@@ -9061,17 +9078,42 @@ function updateAdminMenuVisibility() {
   }
 }
 
+function syncNicknameInputs() {
+  const u = window.FeriasApi?.getUser?.() || {};
+  const nick = u.nickname || "";
+  if ($("#prof-nickname")) $("#prof-nickname").value = nick;
+  if ($("#perCfgNickname")) $("#perCfgNickname").value = nick;
+  if ($("#proCfgNickname")) $("#proCfgNickname").value = nick;
+}
+
+async function saveNicknameFromSettings(rawVal) {
+  const nick = String(rawVal ?? "").trim().slice(0, 40);
+  try {
+    await window.FeriasApi.updateProfile({ nickname: nick });
+    syncNicknameInputs();
+    updateUserMenu();
+    if (window.MyPlanPro?.populateProAssigneeSelect) window.MyPlanPro.populateProAssigneeSelect();
+    if (appMode === "professional" && window.MyPlanPro?.renderAll) window.MyPlanPro.renderAll();
+    else renderAll();
+    toast(window.MyPlanI18n?.t?.("nick.saved_ok", "Nickname atualizado!") || "Nickname atualizado!");
+  } catch (err) {
+    toast(err?.message || "Erro ao salvar nickname.");
+  }
+}
+
 function updateUserMenu() {
   const u = window.FeriasApi.getUser();
   const box = $("#menuUserInfo");
   if (u) {
     const roleTag = u.isSuperAdmin ? " · Super Admin" : (u.isAdmin ? " · Admin" : "");
-    box.innerHTML = `<strong>${esc(u.name)}${roleTag}</strong><span>${esc(u.email)}</span>`;
+    const shownName = u.nickname?.trim() || u.displayName || u.name;
+    box.innerHTML = `<strong>${esc(shownName)}${roleTag}</strong><span>${esc(u.email)}</span>`;
     $("#btnLogout").hidden = false;
   } else {
     box.innerHTML = `<strong>Modo Offline</strong><span>Somente este aparelho</span>`;
     $("#btnLogout").hidden = true;
   }
+  syncNicknameInputs();
   updateAdminMenuVisibility();
 }
 
@@ -9134,9 +9176,10 @@ async function enterApp() {
           if (n.section) {
             setTimeout(() => {
               const secMap = {
-                checklist: targetMode === "professional" ? "#pc-checklistList" : "#f-checklistList",
+                checklist: targetMode === "professional" ? "#pc-subtasksList" : "#f-subtasksList",
+                actionsLog: targetMode === "professional" ? "#pc-actionsLogBox" : "#f-actionsLogBox",
                 attachments: targetMode === "professional" ? "#pc-attList" : "#f-attList",
-                meet: targetMode === "professional" ? "#pc-meetUrl" : "#f-meetUrl",
+                meet: targetMode === "professional" ? "#pc-meetingLink" : "#f-meetUrl",
                 minutes: targetMode === "professional" ? "#pc-minutesList" : "#f-minutesList"
               };
               const targetEl = secMap[n.section] ? document.querySelector(secMap[n.section]) : null;
@@ -13793,6 +13836,7 @@ async function refreshProfileSessionsSection() {
 function openProfileModal() {
   const u = window.FeriasApi.getUser() || {};
   $("#prof-name").value = u.name || "";
+  if ($("#prof-nickname")) $("#prof-nickname").value = u.nickname || "";
   if ($("#prof-email")) $("#prof-email").value = u.email || "";
   $("#prof-waCountry").value = u.whatsappCountry || "+55";
   $("#prof-waNumber").value = u.whatsappNumber ? window.FeriasCountries.formatPhoneMask(u.whatsappCountry || "+55", u.whatsappNumber) : "";
@@ -13823,6 +13867,25 @@ if ($("#btnRevokeOtherSessions")) {
 
 if ($("#btnOpenProfile")) $("#btnOpenProfile").onclick = openProfileModal;
 $("#btnMenuProfile").onclick = $("#btnParamProfile").onclick = openProfileModal;
+if ($("#btnSavePerNickname")) {
+  $("#btnSavePerNickname").onclick = () => saveNicknameFromSettings($("#perCfgNickname")?.value || "");
+}
+if ($("#btnSaveProNickname")) {
+  $("#btnSaveProNickname").onclick = () => saveNicknameFromSettings($("#proCfgNickname")?.value || "");
+}
+if ($("#btnMenuUserAdmin")) {
+  $("#btnMenuUserAdmin").onclick = () => {
+    $("#menu")?.classList.remove("open");
+    window.MyPlanUserAdmin?.open({
+      onOpenTrip: async (tripId, mode) => {
+        const tgtMode = mode === "personal" ? "personal" : "professional";
+        if (appMode !== tgtMode) await setAppMode(tgtMode, { skipLoad: true });
+        await refreshTripsAndLoad(tripId);
+      },
+      onTripsChanged: () => refreshTripsAndLoad()
+    });
+  };
+}
 if ($("#syncBadge")) $("#syncBadge").onclick = () => toast($("#menuSyncStatus")?.textContent || "Sincronizado na nuvem");
 $("#btnCloseProfile").onclick = $("#btnCancelProfile").onclick = () => $("#profileModal").close();
 
@@ -13885,6 +13948,7 @@ async function saveProfileAndCredentials() {
 
   await window.FeriasApi.updateProfile({
     name,
+    nickname: $("#prof-nickname")?.value?.trim() || "",
     email,
     whatsappCountry: dial,
     whatsappNumber: rawWa,

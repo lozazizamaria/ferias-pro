@@ -758,7 +758,17 @@
     const st = core?.getState?.();
     if (Array.isArray(st?.assignees)) st.assignees.forEach(add);
     (st?.activities || []).forEach(addFromCard);
+    // Propagar automaticamente Nickname / Nome Completo do criador + colaboradores do calendário (v80)
+    const activeTr = core?.getActiveTrip?.();
+    if (Array.isArray(activeTr?.participants)) {
+      activeTr.participants.forEach(p => add(p?.displayName || p?.nickname || p?.name));
+    }
+    const meUser = window.FeriasApi?.getUser?.();
+    if (meUser) add(meUser.nickname?.trim() || meUser.displayName || meUser.name);
     (core?.getSelectedTrips?.() || []).forEach(tr => {
+      if (Array.isArray(tr?.participants)) {
+        tr.participants.forEach(p => add(p?.displayName || p?.nickname || p?.name));
+      }
       if (Array.isArray(tr?.data?.assignees)) tr.data.assignees.forEach(add);
       (tr?.data?.activities || []).forEach(addFromCard);
     });
@@ -10633,6 +10643,22 @@
     proModalDraftTags = a && Array.isArray(a.tags) ? [...a.tags] : [];
 
     renderProModalSubtasks();
+    if (!window._proActionsLogCtrl && window.MyPlanActionsLog?.createController) {
+      window._proActionsLogCtrl = window.MyPlanActionsLog.createController({
+        hostId: "pc-actionsLogBox",
+        getTripId: () => editingProTripRef?.id || core.getActiveTrip?.()?.id || "",
+        onChange: (nextEntries) => {
+          if (editingProCardId) {
+            const ctx = findProCardContext(editingProCardId);
+            if (ctx?.card) {
+              ctx.card.actionsLog = nextEntries;
+              core.save(null, { silent: true });
+            }
+          }
+        }
+      });
+    }
+    window._proActionsLogCtrl?.setEntries(a?.actionsLog || []);
     renderProModalAttachments();
     renderProModalCoverAndLabels();
     refreshProModalTagsSelector(proModalDraftTags);
@@ -10755,6 +10781,7 @@
       finStatus: $("#pc-finStatus").value || "Previsto",
       finDueDate: $("#pc-finDueDate").value || endVal || startVal || "",
       subtasks: core.clone(proModalSubtasks),
+      actionsLog: window._proActionsLogCtrl ? window._proActionsLogCtrl.getEntries() : [],
       notes: $("#pc-notes").value,
       attachments: core.clone(proModalAttachments)
     };
