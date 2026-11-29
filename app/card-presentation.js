@@ -69,12 +69,17 @@
       ? (card.end && card.end !== card.start ? `${fmtDateBr(card.start)} – ${fmtDateBr(card.end)}` : fmtDateBr(card.start))
       : t("pres.no_date", "Sem data definida");
     const durDays = computeDurationDays(card);
-    const assignees = Array.isArray(card.assignees)
-      ? card.assignees.map(a => (typeof a === "string" ? a : a?.name)).filter(Boolean)
+    const rawAsgList = Array.isArray(card.assigneesList) && card.assigneesList.length
+      ? card.assigneesList
+      : (Array.isArray(card.assignees) ? card.assignees : []);
+    const assignees = rawAsgList.length
+      ? rawAsgList.map(a => (typeof a === "string" ? a : a?.name)).filter(Boolean)
       : (card.assignee ? [card.assignee] : []);
     const locationStr = String(card.location || (card.from && card.to ? `${card.from} → ${card.to}` : (card.to || ""))).trim();
     const statusStr = String(card.columnTitle || card.status || (Number(card.progress) >= 100 ? t("pres.done", "Concluído") : t("pres.in_progress", "Em andamento"))).trim();
-    const checklist = Array.isArray(card.checklist) ? card.checklist : [];
+    const checklist = (Array.isArray(card.subtasks) && card.subtasks.length)
+      ? card.subtasks
+      : (Array.isArray(card.checklist) ? card.checklist : []);
     const chkDone = checklist.filter(c => c.done).length;
     const chkPct = checklist.length ? Math.round((chkDone / checklist.length) * 100) : (Number(card.progress) || 0);
     const emittedAt = new Date().toLocaleDateString(window.MyPlanI18n?.getLang?.() || "pt-BR");
@@ -184,7 +189,8 @@
       if (card.from && card.to) rows.push([t("pres.lbl_route", "Trecho"), `${card.from} → ${card.to}`]);
       if (Number(card.km) > 0) rows.push([t("pres.lbl_distance", "Distância"), `${Math.round(Number(card.km))} km`]);
       if (assignees.length) rows.push([t("pres.lbl_travelers", "Participantes / Viajantes"), assignees.join(", ")]);
-      if (card.meetUrl) rows.push(["Google Meet", String(card.meetUrl)]);
+      const meetLink = card.meetingLink || card.meetUrl || "";
+      if (meetLink) rows.push(["Google Meet", String(meetLink)]);
 
       slides.push({
         kind: "table",
@@ -395,14 +401,51 @@
     if (nextBtn) nextBtn.disabled = activeSlideIdx >= currentSlides.length - 1;
   }
 
+  function setProgress(pct, label, show = true) {
+    const wrap = $("#cardPresProgressWrap");
+    const bar = $("#cardPresProgressBar");
+    const lbl = $("#cardPresProgressLabel");
+    const pctEl = $("#cardPresProgressPct");
+    if (!wrap) return;
+    wrap.hidden = !show;
+    const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+    if (bar) bar.style.width = `${clamped}%`;
+    if (pctEl) pctEl.textContent = `${clamped}%`;
+    if (lbl && label) lbl.textContent = label;
+  }
+
   async function runAiSynthesis() {
     if (!currentContext) return;
     const statusEl = $("#cardPresStatus");
-    if (statusEl) {
-      statusEl.hidden = false;
-      statusEl.innerHTML = `${ico("sparkles", 14)} ${esc(t("pres.generating_ai", "Compilando cartão, atas e anexos com IA..."))}`;
-    }
+    const btnPptx = $("#btnCardPresPptx");
+    const btnPdf = $("#btnCardPresPdf");
+    const btnRegen = $("#btnCardPresRegen");
+    if (btnPptx) btnPptx.disabled = true;
+    if (btnPdf) btnPdf.disabled = true;
+    if (btnRegen) btnRegen.disabled = true;
+    if (statusEl) statusEl.hidden = true;
+
+    setProgress(15, t("pres.step_collect", "Coletando dados do cartão, checklist, ações e atas..."), true);
+
+    let fakePct = 15;
+    const progTimer = setInterval(() => {
+      if (fakePct < 82) {
+        fakePct += fakePct < 45 ? 9 : 4;
+        setProgress(fakePct, t("pres.generating_ai", "Compilando cartão, atas e anexos com IA..."), true);
+      }
+    }, 350);
+
     try {
+      const normalizedCard = {
+        ...currentContext.card,
+        checklist: (Array.isArray(currentContext.card.subtasks) && currentContext.card.subtasks.length)
+          ? currentContext.card.subtasks
+          : (Array.isArray(currentContext.card.checklist) ? currentContext.card.checklist : []),
+        assignees: (Array.isArray(currentContext.card.assigneesList) && currentContext.card.assigneesList.length)
+          ? currentContext.card.assigneesList
+          : (Array.isArray(currentContext.card.assignees) ? currentContext.card.assignees : (currentContext.card.assignee ? [currentContext.card.assignee] : []))
+      };
+
       const res = await fetch("/api/ai/card-presentation", {
         method: "POST",
         credentials: "same-origin",
@@ -413,30 +456,47 @@
           mode: currentContext.mode || "professional",
           lang: window.MyPlanI18n?.getLang?.() || "pt-BR",
           includeFinancial: secPrefs.financial,
-          card: currentContext.card,
+          card: normalizedCard,
           minutes: currentContext.minutes,
           attachments: currentContext.attachments
         })
       });
       const data = await res.json();
+      clearInterval(progTimer);
+      setProgress(92, t("pres.step_render", "Montando slides executivos 16:9..."), true);
       if (res.ok && data.ok) {
         currentAiResult = data;
         if (statusEl) {
+          statusEl.hidden = false;
           statusEl.innerHTML = data.usedAi
             ? `${ico("checkCircle", 14)} ${esc(t("pres.ai_ready", "Apresentação estruturada com IA Gemini."))}`
             : `${ico("checkCircle", 14)} ${esc(t("pres.std_ready", "Apresentação executiva estruturada."))}`;
         }
       }
+      renderPreview();
+      setProgress(100, t("pres.step_done", "Apresentação pronta para download!"), true);
+      setTimeout(() => setProgress(100, "", false), 1400);
     } catch {
-      if (statusEl) statusEl.innerHTML = `${ico("info", 14)} ${esc(t("pres.std_ready", "Apresentação executiva estruturada."))}`;
+      clearInterval(progTimer);
+      renderPreview();
+      setProgress(100, t("pres.std_ready", "Apresentação executiva estruturada."), true);
+      if (statusEl) {
+        statusEl.hidden = false;
+        statusEl.innerHTML = `${ico("info", 14)} ${esc(t("pres.std_ready", "Apresentação executiva estruturada."))}`;
+      }
+      setTimeout(() => setProgress(100, "", false), 1400);
+    } finally {
+      if (btnPptx) btnPptx.disabled = false;
+      if (btnPdf) btnPdf.disabled = false;
+      if (btnRegen) btnRegen.disabled = false;
     }
-    renderPreview();
   }
 
   async function downloadPptx() {
     if (!currentSlides.length) return;
     const btn = $("#btnCardPresPptx");
     if (btn) btn.disabled = true;
+    setProgress(35, t("pres.step_pptx", "Gerando arquivo PowerPoint (.pptx) editável..."), true);
     try {
       const footerBrand = String(currentContext?.state?.title || "My Plan").trim();
       const title = String(currentContext?.card?.name || "Apresentacao").trim();
@@ -453,6 +513,7 @@
         })
       });
       if (!res.ok) throw new Error("Falha ao gerar PPTX");
+      setProgress(85, t("pres.step_downloading", "Baixando apresentação..."), true);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -462,8 +523,11 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
+      setProgress(100, t("pres.pptx_downloaded", "PowerPoint (.pptx) editável baixado!"), true);
       window.MyPlanUtils?.toast?.(t("pres.pptx_downloaded", "PowerPoint (.pptx) editável baixado!"));
+      setTimeout(() => setProgress(100, "", false), 1600);
     } catch (err) {
+      setProgress(0, "", false);
       window.MyPlanUtils?.toast?.(err.message || "Erro ao gerar PowerPoint.");
     } finally {
       if (btn) btn.disabled = false;

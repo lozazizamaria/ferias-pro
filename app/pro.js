@@ -10650,8 +10650,8 @@
         onChange: (nextEntries) => {
           if (editingProCardId) {
             const ctx = findProCardContext(editingProCardId);
-            if (ctx?.card) {
-              ctx.card.actionsLog = nextEntries;
+            if (ctx?.activity) {
+              ctx.activity.actionsLog = nextEntries;
               core.save(null, { silent: true });
             }
           }
@@ -12436,18 +12436,17 @@
     }
     if ($("#btnProCardPresentation")) {
       $("#btnProCardPresentation").onclick = () => {
-        if (!editingProCardId) return;
-        const ctx = findProCardContext(editingProCardId);
-        const card = ctx?.card;
-        if (!card) return;
-        const st = core.getState();
+        const ctx = editingProCardId ? findProCardContext(editingProCardId) : null;
+        const formCard = { id: editingProCardId || proModalDraftId, ...readProCardForm() };
+        const baseCard = ctx?.activity ? { ...ctx.activity, ...formCard } : formCard;
+        const st = editingProTripRef?.data || core.getState();
         const cols = getMergedColumns();
-        const colTitle = cols.find(col => col.id === card.columnId)?.title || card.columnTitle || "";
+        const colTitle = cols.find(col => col.id === baseCard.columnId)?.title || baseCard.columnTitle || "";
         window.MyPlanCardPresentation?.openForCard({
-          card: { ...card, columnTitle: colTitle },
+          card: { ...baseCard, columnTitle: colTitle },
           state: st,
           mode: "professional",
-          tripId: ctx?.tripId || core.getActiveTrip?.()?.id || ""
+          tripId: ctx?.trip?.id || editingProTripRef?.id || core.getActiveTrip?.()?.id || ""
         });
       };
     }
