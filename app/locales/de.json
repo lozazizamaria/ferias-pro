@@ -982,7 +982,7 @@
   "pres.btn_regen": "Mit KI neu erstellen",
   "pres.prev": "Zurück",
   "pres.next": "Weiter",
-  "pres.btn_pdf": "PDF herunterladen (16:9)",
+  "pres.btn_pdf": "PDF herunterladen (16:9-Folien)",
   "pres.btn_pptx": "PowerPoint herunterladen (.pptx)",
   "pres.generating_ai": "Karte, Protokolle und Anhänge werden mit KI zusammengestellt...",
   "pres.ai_ready": "Präsentation mit Gemini KI strukturiert.",
@@ -1039,5 +1039,6 @@
   "uadmin.plan_many": "Pläne",
   "pres.col_date": "Datum / Uhrzeit",
   "pres.col_author": "Autor",
-  "pres.col_action": "Erfasste Maßnahme"
+  "pres.col_action": "Erfasste Maßnahme",
+  "pres.sec_description": "Beschreibung"
 }

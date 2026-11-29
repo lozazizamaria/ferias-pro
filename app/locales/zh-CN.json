@@ -982,7 +982,7 @@
   "pres.btn_regen": "用 AI 重新生成",
   "pres.prev": "上一页",
   "pres.next": "下一页",
-  "pres.btn_pdf": "下载 PDF (16:9)",
+  "pres.btn_pdf": "下载 PDF（16:9 幻灯片）",
   "pres.btn_pptx": "下载 PowerPoint (.pptx)",
   "pres.generating_ai": "正在使用 AI 整理卡片、纪要和附件...",
   "pres.ai_ready": "已通过 Gemini AI 生成演示文稿。",
@@ -1039,5 +1039,6 @@
   "uadmin.plan_many": "个计划",
   "pres.col_date": "日期 / 时间",
   "pres.col_author": "作者",
-  "pres.col_action": "已记录行动"
+  "pres.col_action": "已记录行动",
+  "pres.sec_description": "描述"
 }

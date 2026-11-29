@@ -982,7 +982,7 @@
   "pres.btn_regen": "Regenerate with AI",
   "pres.prev": "Previous",
   "pres.next": "Next",
-  "pres.btn_pdf": "Download PDF (16:9)",
+  "pres.btn_pdf": "Download PDF (16:9 Slides)",
   "pres.btn_pptx": "Download PowerPoint (.pptx)",
   "pres.generating_ai": "Compiling card, minutes, and attachments with AI...",
   "pres.ai_ready": "Presentation structured with Gemini AI.",
@@ -1039,5 +1039,6 @@
   "uadmin.plan_many": "plans",
   "pres.col_date": "Date / Time",
   "pres.col_author": "Author",
-  "pres.col_action": "Logged Action"
+  "pres.col_action": "Logged Action",
+  "pres.sec_description": "Description"
 }

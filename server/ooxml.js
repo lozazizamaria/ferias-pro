@@ -309,9 +309,9 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
         + `<a:p><a:pPr algn="l"/><a:r><a:rPr lang="pt-BR" sz="${sz}" b="${b}" dirty="0"><a:solidFill><a:srgbClr val="${clr}"/></a:solidFill><a:latin typeface="Arial"/></a:rPr><a:t>${xmlEsc(String(txt ?? ""))}</a:t></a:r></a:p>`
         + `</a:txBody><a:tcPr marL="76200" marR="76200" marT="45720" marB="45720" anchor="ctr">${cellBorder}<a:solidFill><a:srgbClr val="${fill}"/></a:solidFill></a:tcPr></a:tc>`;
     };
-    const headerTr = `<a:tr h="380000">${cols.map(h => makeCell(h, true, false)).join("")}</a:tr>`;
-    const safeRows = (Array.isArray(rows) ? rows : []).slice(0, 12);
-    const rowH = safeRows.length > 8 ? 340000 : 410000;
+    const headerTr = `<a:tr h="360000">${cols.map(h => makeCell(h, true, false)).join("")}</a:tr>`;
+    const safeRows = (Array.isArray(rows) ? rows : []).slice(0, 20);
+    const rowH = safeRows.length > 9 ? 310000 : 380000;
     const bodyTrs = safeRows.map((r, ri) => {
       const arr = Array.isArray(r) ? r : [String(r ?? "")];
       const padded = cols.map((_, ci) => arr[ci] ?? "");
@@ -327,7 +327,7 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
 
   const slideXmlFiles = [];
   const slideRelsFiles = [];
-  const footerBrand = String(spec.footerBrand || spec.projectTitle || "My Plan").trim();
+  const footerBrand = String(spec.footerLeft || spec.footerBrand || spec.projectTitle || "My Plan").trim();
 
   slides.forEach((sl, idx) => {
     const sNum = idx + 1;
@@ -411,20 +411,25 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
         if (Array.isArray(sl.blocks) && sl.blocks.length) {
           sl.blocks.forEach(bl => {
             if (bl.heading) {
-              paraParts.push(makePara(String(bl.heading), { sizePt: 14, bold: true, color: "000000", align: "l", spaceAfter: 60 }));
+              paraParts.push(makePara(String(bl.heading), { sizePt: 13.5, bold: true, color: "000000", align: "l", spaceAfter: 40 }));
+            }
+            if (bl.meta) {
+              paraParts.push(makePara(String(bl.meta), { sizePt: 10.5, bold: true, color: "6B7280", align: "l", spaceAfter: 50 }));
             }
             if (bl.body) {
-              paraParts.push(makePara(String(bl.body), { sizePt: 12.5, bold: false, color: "374151", align: "l", spaceAfter: 140 }));
+              String(bl.body).split(/\r?\n/).filter(Boolean).forEach(line => {
+                paraParts.push(makePara(line, { sizePt: 12, bold: false, color: "1F2937", align: "l", spaceAfter: 90 }));
+              });
             }
             if (Array.isArray(bl.bullets)) {
               bl.bullets.forEach(b => {
-                paraParts.push(makePara(String(b), { sizePt: 12.5, color: "1F2937", align: "l", bullet: true, spaceAfter: 80 }));
+                paraParts.push(makePara(String(b), { sizePt: 12, color: "111827", align: "l", bullet: true, spaceAfter: 70 }));
               });
             }
           });
         } else {
-          const bullets = Array.isArray(sl.bullets) ? sl.bullets.filter(Boolean).slice(0, 12) : [];
-          const bulletSize = bullets.length > 7 ? 13.5 : 16;
+          const bullets = Array.isArray(sl.bullets) ? sl.bullets.filter(Boolean) : [];
+          const bulletSize = bullets.length > 8 ? 12.5 : 14.5;
           if (bullets.length) {
             bullets.forEach((b, bi) => {
               paraParts.push(makePara(

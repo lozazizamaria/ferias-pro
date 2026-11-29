@@ -5802,10 +5802,10 @@ REGRAS INVIOLÁVEIS:
 
       const aiLang = resolveRequestLang(req, body, auth.user);
       const includeFinancial = Boolean(body.includeFinancial);
-      const minutes = Array.isArray(body.minutes) ? body.minutes.slice(0, 12) : [];
-      const rawAtts = Array.isArray(body.attachments) ? body.attachments.slice(0, 12) : [];
+      const minutes = Array.isArray(body.minutes) ? body.minutes : [];
+      const rawAtts = Array.isArray(body.attachments) ? body.attachments : [];
 
-      // Ler anexos reais do disco (imagens viram dataUrl para embutir no slide; PDFs/textos vão para o Gemini)
+      // Ler TODOS os anexos reais do disco (imagens viram dataUrl para embutir no slide; PDFs/textos vão para o Gemini)
       const aiParts = [];
       const attOutputs = [];
       const resolvedUploadsDir = path.resolve(UPLOADS_DIR) + path.sep;
@@ -5813,13 +5813,14 @@ REGRAS INVIOLÁVEIS:
       for (const item of rawAtts) {
         const entry = {
           id: item.id || "",
-          name: String(item.name || "Anexo").slice(0, 140),
+          name: String(item.name || "Anexo").slice(0, 160),
           mime: String(item.mime || item.type || ""),
           url: String(item.url || ""),
           date: String(item.createdAt || item.date || ""),
+          origin: String(item.origin || ""),
           summary: "",
-          imageDataUrl: null,
-          isLinkOnly: Boolean(item.url && !item.id)
+          imageDataUrl: (typeof item.imageDataUrl === "string" && /^data:image\/(png|jpe?g);base64,/i.test(item.imageDataUrl)) ? item.imageDataUrl : null,
+          isLinkOnly: Boolean(item.url && !item.id && !item.imageDataUrl)
         };
 
         if (item.id && db.attachments[item.id]) {
@@ -5831,22 +5832,22 @@ REGRAS INVIOLÁVEIS:
                 const stat = fs.statSync(fullPath);
                 const mime = String(attMeta.mime || item.mime || "").toLowerCase();
                 entry.mime = mime || entry.mime;
-                if (stat.size > 0 && stat.size <= 5 * 1024 * 1024) {
+                if (stat.size > 0 && stat.size <= 6 * 1024 * 1024) {
                   const buf = fs.readFileSync(fullPath);
                   if (/^image\/(png|jpe?g)$/.test(mime)) {
                     const b64 = buf.toString("base64");
                     entry.imageDataUrl = `data:${mime};base64,${b64}`;
-                    if (aiParts.length < 6) {
+                    if (aiParts.length < 16) {
                       aiParts.push({ text: `[Anexo Imagem: ${entry.name}]` });
                       aiParts.push({ inline_data: { mime_type: mime, data: b64 } });
                     }
                   } else if (mime === "application/pdf") {
-                    if (aiParts.length < 6) {
+                    if (aiParts.length < 16) {
                       aiParts.push({ text: `[Anexo PDF: ${entry.name}]` });
                       aiParts.push({ inline_data: { mime_type: "application/pdf", data: buf.toString("base64") } });
                     }
                   } else if (/^text\/|json|csv|xml|markdown/.test(mime) || /\.(txt|md|csv|json|html|log)$/i.test(entry.name)) {
-                    const txt = buf.toString("utf8").slice(0, 8000);
+                    const txt = buf.toString("utf8").slice(0, 12000);
                     aiParts.push({ text: `[Anexo Texto: ${entry.name}]\n${txt}` });
                   }
                 }
@@ -5871,12 +5872,17 @@ REGRAS INVIOLÁVEIS:
         assignees: Array.isArray(card.assignees) ? card.assignees.map(x => (typeof x === "string" ? x : x?.name)).filter(Boolean) : [],
         tags: Array.isArray(card.tags) ? card.tags : [],
         progress: Number(card.progress || 0),
-        notes: String(card.notes || card.description || "").slice(0, 4000),
-        checklist: Array.isArray(card.checklist) ? card.checklist.slice(0, 40).map(ch => ({ text: ch.text, done: Boolean(ch.done), dueDate: ch.dueDate || "" })) : [],
-        actionsLog: Array.isArray(card.actionsLog) ? card.actionsLog.slice(0, 40).map(al => ({ author: al.authorName || "", date: al.createdAt || "", text: al.text || "", attachments: (al.attachments || []).map(x => x.name) })) : [],
+        notes: String(card.notes || card.description || "").slice(0, 10000),
+        checklist: Array.isArray(card.checklist) ? card.checklist.map(ch => ({ text: ch.text, done: Boolean(ch.done), dueDate: ch.dueDate || "" })) : [],
+        actionsLog: Array.isArray(card.actionsLog) ? card.actionsLog.map(al => ({ author: al.authorName || "", date: al.createdAt || "", text: al.text || "", attachments: (al.attachments || []).map(x => x.name) })) : [],
         financial: includeFinancial ? { amount: card.amount || card.cost || card.extraCost || 0, actualAmount: card.actualAmount || 0, direction: card.finDirection || "" } : null,
-        minutes: minutes.map(m => ({ title: m.title || "", date: m.date || "", content: String(m.plainText || m.content || "").replace(/<[^>]+>/g, " ").slice(0, 2500) })),
-        attachments: attOutputs.map(a => ({ name: a.name, mime: a.mime, url: a.url }))
+        minutes: minutes.map(m => ({
+          id: m.id || "",
+          title: m.title || "",
+          date: m.meetingDate || m.date || "",
+          content: String(m.plainText || m.html || m.content || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 5000)
+        })),
+        attachments: attOutputs.map(a => ({ name: a.name, mime: a.mime, url: a.url, origin: a.origin }))
       };
 
       const creds = getEffectiveCredentials(auth.user);

@@ -982,7 +982,7 @@
   "pres.btn_regen": "Regenerar con IA",
   "pres.prev": "Anterior",
   "pres.next": "Siguiente",
-  "pres.btn_pdf": "Descargar PDF (16:9)",
+  "pres.btn_pdf": "Descargar PDF (Diapositivas 16:9)",
   "pres.btn_pptx": "Descargar PowerPoint (.pptx)",
   "pres.generating_ai": "Compilando tarjeta, actas y adjuntos con IA...",
   "pres.ai_ready": "Presentación estructurada con IA Gemini.",
@@ -1039,5 +1039,6 @@
   "uadmin.plan_many": "planes",
   "pres.col_date": "Fecha / Hora",
   "pres.col_author": "Autor",
-  "pres.col_action": "Acción Registrada"
+  "pres.col_action": "Acción Registrada",
+  "pres.sec_description": "Descripción"
 }

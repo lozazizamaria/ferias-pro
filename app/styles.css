@@ -16160,3 +16160,10 @@ dialog.user-admin-dialog {
   background: linear-gradient(90deg, var(--accent, #2563eb), #0ea5e9);
   transition: width 0.28s ease;
 }
+
+.cp-block-meta {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #6b7280;
+  margin-bottom: 3px;
+}
