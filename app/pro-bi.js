@@ -131,7 +131,8 @@
     const baseCards = ctx.baseCards || cards;
     const cols = ctx.cols || [];
     const today = ctx.today;
-    const key = `${cards.length}|${baseCards.length}|${ctx.crossSignature || ""}|${ctx.state?.title || ""}|${activeTab}`;
+    const trSig = ctx.travelRep ? `${ctx.travelRep.projectTotalDays}|${ctx.travelRep.projectTotalTrips}|${ctx.travelRep.finance?.total || 0}|${ctx.travelRep.teamCount || 0}` : "";
+    const key = `${cards.length}|${baseCards.length}|${ctx.crossSignature || ""}|${ctx.state?.title || ""}|${activeTab}|${trSig}`;
     if (memoKey === key && memoData) return memoData;
 
     const u = window.MyPlanUtils || {};
@@ -182,7 +183,7 @@
       const asgList = ctx.getCardAssigneesList(c);
       const rawLoc = String(c.location || "").trim();
       const city = rawLoc ? ctx.shortLocationCityName(rawLoc) : "";
-      const isTravel = asgList.some(a => a.travels) || c.type === "Viagem" || c.type === "Deslocamento";
+      const isTravel = ctx.isTravelCard ? ctx.isTravelCard(c) : asgList.some(a => a.travels);
 
       if (isTravel) travelCardsCount++;
       else seatCards++;
@@ -826,11 +827,16 @@
           auditRows.push([p.name, "Conflito de Localidade", `${cf.a.card.name} (${cf.a.city})`, `${cf.b.card.name} (${cf.b.city})`]);
         });
       });
+      const trTot = tr.totals || {};
+      const trFin = tr.finance || {};
+      const money = ctx.money || (v => String(v));
       const kpiHtml = `<div class="pro-travels-person-stats">
+        <div class="pro-travels-pstat"><span>${esc(t("trv.kpiPeople", "Pessoas em viagem"))}</span><strong>${trTot.travelersCount || 0}/${trTot.teamCount || 0}</strong></div>
         <div class="pro-travels-pstat"><span>${esc(t("ui.tr_stat_trips", "Viagens"))}</span><strong>${tr.projectTotalTrips}</strong></div>
         <div class="pro-travels-pstat"><span>${esc(t("ui.tr_stat_days", "Dias Únicos"))}</span><strong>${tr.projectTotalDays}d</strong></div>
         <div class="pro-travels-pstat"><span>${esc(t("ui.tr_stat_avg", "Média"))}</span><strong>${(tr.projectAvgDays || 0).toFixed(1).replace(".", ",")}d</strong></div>
         <div class="pro-travels-pstat"><span>${esc(t("ui.tr_stat_dests", "Destinos"))}</span><strong>${tr.projectUniqueCitiesCount}</strong></div>
+        ${ctx.isBrazilianMilitary ? `<div class="pro-travels-pstat"><span>${esc(t("trv.biFinance", "Diárias + GratRep"))}</span><strong>${esc(money(trFin.total || 0))}</strong></div>` : ""}
       </div>`;
       return [
         { id: "c20_tr_kpis", title: t("ui.bi_c20", "KPIs Consolidados de Viagem (Deduplicados)"), span2: true, chartHtml: kpiHtml, headers: ["Métrica", "Valor"], rows: [["Viagens", tr.projectTotalTrips], ["Dias Únicos", tr.projectTotalDays], ["Média", (tr.projectAvgDays || 0).toFixed(1)], ["Destinos", tr.projectUniqueCitiesCount]], drillCards: (tr.projectEntries || []).map(e => e.card) },
@@ -995,7 +1001,25 @@
         { label: "Impostos Est.", val: tObj.taxAmount || 0, valText: mny(tObj.taxAmount || 0), color: "#f59e0b" }
       ];
 
+      const trFinDash = tr.finance || {};
+      const travelFinRows = (tr.people || []).map(p => ({ key: p.key, label: p.name, val: Number(p.finance?.total) || 0, valText: `${mny(Number(p.finance?.total) || 0)} · ${p.totalDays}d`, color: p.color?.hex }));
+      const travelFinCard = ctx.isBrazilianMilitary ? [{
+        id: "c54_travel_fin",
+        title: t("trv.biFinanceTitle", "Diárias & GratRep (consolidado, sem duplicidade)"),
+        subtitle: t("trv.biFinanceSub", "Mesmos valores do menu Controle"),
+        span2: true,
+        chartHtml: `<div class="bi-kpi-strip">
+          <div class="bi-kpi-card" style="--kc:#10b981"><span>${esc(t("trv.ctrlKpiDiarias", "Total em Diárias"))}</span><strong>${esc(mny(trFinDash.diariaValue || 0))}</strong><small>${esc(String(trFinDash.diariasQtyEff || 0).replace(".", ","))} diár.</small></div>
+          <div class="bi-kpi-card" style="--kc:#a855f7"><span>${esc(t("trv.ctrlKpiGrat", "GratRep (Líquida)"))}</span><strong>${esc(mny(trFinDash.gratLiquida || 0))}</strong><small>${esc(mny(trFinDash.gratBruta || 0))}</small></div>
+          <div class="bi-kpi-card" style="--kc:#22d3ee"><span>${esc(t("trv.ctrlKpiTotal", "Total Geral Recebido"))}</span><strong>${esc(mny(trFinDash.total || 0))}</strong><small>${tr.projectTotalDays}d · ${tr.projectTotalTrips} ${esc(t("ui.tr_stat_trips", "Viagens").toLowerCase())}</small></div>
+        </div>${renderHBars(travelFinRows, { dim: "assignees", selectedSet: cross.assignees })}`,
+        headers: ["Responsável", "Total", "Dias"],
+        rows: (tr.people || []).map(p => [p.name, mny(Number(p.finance?.total) || 0), p.totalDays]),
+        drillCards: cards
+      }] : [];
+
       return [
+        ...travelFinCard,
         { id: "c55_fin_kpis", title: t("ui.bi_c55", "KPIs Financeiros"), span2: true, chartHtml: finKpiHtml, headers: ["Indicador", "Valor"], rows: [["Recebimentos", mny(tObj.totalIncome)], ["Despesas", mny(tObj.totalExpense)], ["Saldo Líquido", mny(tObj.netPlanned - tObj.taxAmount)]], drillCards: finCards },
         { id: "c56_fin_mo", title: t("ui.bi_c56", "Evolução Financeira Mensal"), chartHtml: renderVBars(finMoRows, { dim: "months", selectedSet: cross.months }), headers: ["Mês", "Valor"], rows: finMoRows.map(r => [r.label, r.valText]), drillCards: finCards },
         { id: "c57_fin_type", title: t("ui.bi_c57", "Custos por Categoria / Tipo"), chartHtml: renderDonut(finTypeSegs, { centerVal: mny(tObj.totalExpense), centerSub: "despesas", dim: "types", selectedSet: cross.types }), headers: ["Tipo", "Valor"], rows: finTypeSegs.map(r => [r.label, r.valText]), drillCards: finCards },
@@ -1022,7 +1046,7 @@
       case "city": return c.location ? ctx.shortLocationCityName(c.location) : "Sem local";
       case "tag": return (Array.isArray(c.tags) && c.tags[0]) ? `#${c.tags[0]}` : "Sem tag";
       case "priority": return c.priority || "Média";
-      case "travel": return ctx.getCardAssigneesList(c).some(a => a.travels) ? "Em Viagem" : "Em Sede";
+      case "travel": return (ctx.isTravelCard ? ctx.isTravelCard(c) : ctx.getCardAssigneesList(c).some(a => a.travels)) ? t("ui.bi_in_travel", "Em Viagem") : t("ui.bi_in_seat", "Em Sede");
       default: return "Todos";
     }
   }

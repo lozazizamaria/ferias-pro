@@ -11,12 +11,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="My Plan">
-<link rel="manifest" href="/manifest.webmanifest?v=83">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=83">
-<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=83">
+<link rel="manifest" href="/manifest.webmanifest?v=84">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=84">
+<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=84">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=83">
+<link rel="stylesheet" href="styles.css?v=84">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 </head>
 <body>
@@ -28,7 +28,7 @@
     <div class="auth-top">
       <div class="brand">
         <span class="logo" aria-hidden="true">
-          <img src="icons/icon.svg?v=83" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
+          <img src="icons/icon.svg?v=84" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
         </span>
         <h1 id="authBrandName">My Plan</h1>
       </div>
@@ -136,7 +136,7 @@
       <div class="brand-group">
         <div class="brand">
           <span class="logo" id="appBrandLogoWrap" aria-hidden="true">
-            <img src="icons/icon.svg?v=83" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
+            <img src="icons/icon.svg?v=84" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
           </span>
           <h1 id="appBrand"><span id="appBrandName">My Plan</span> <span class="brand-mode-tag" id="brandModeTag" data-i18n="nav.modePersonal">Pessoal</span></h1>
           <button type="button" class="btn ghost icon-only sb-collapse-btn" id="btnSidebarCollapse" title="Recolher/expandir barra lateral" aria-label="Recolher ou expandir barra lateral" aria-expanded="true">
@@ -1795,14 +1795,6 @@
                   </select>
                 </div>
                 <div class="gantt-pop-field">
-                  <span class="gantt-pop-lbl" data-i18n="filters.travel">Deslocamento / Viagem</span>
-                  <select id="proTravelsTravelFilter" aria-label="Filtrar viagem em deslocamentos">
-                    <option value="" data-i18n="common.all">Todos</option>
-                    <option value="travels" data-i18n="filters.withTraveler">Com responsável que viaja</option>
-                    <option value="local" data-i18n="filters.noTravel">Sem viagem</option>
-                  </select>
-                </div>
-                <div class="gantt-pop-field">
                   <span class="gantt-pop-lbl" data-i18n="filters.clientAccount">Cliente / Conta</span>
                   <input type="search" id="proTravelsClientFilter" placeholder="Filtrar cliente..." data-i18n-placeholder="filters.filterClient">
                 </div>
@@ -1844,23 +1836,30 @@
                   <span class="gantt-pop-lbl" data-i18n="filters.to">Até</span>
                   <input type="date" id="proTravelsDateTo" aria-label="Data final em deslocamentos">
                 </div>
-                <label class="gantt-pop-check-row span2">
-                  <input type="checkbox" id="proTravelsTripsOnlyFilter">
-                  <span data-i18n="filters.onlyTripsCheck">Mostrar apenas viagens (Data de Ida e Regresso)</span>
-                </label>
               </div>
             </div>
           </div>
 
-          <div class="pro-travels-quick-filters">
+          <div class="trv-toolbar-segs">
+            <div class="seg trv-seg" id="proTravelsViewSeg" role="group" aria-label="Visão da equipe" data-i18n-aria-label="trv.viewAria">
+              <button type="button" class="active" data-trv-view="all" aria-pressed="true"><span data-i18n="trv.viewAll">Todos da Equipe</span></button>
+              <button type="button" data-trv-view="travelers" aria-pressed="false"><span data-i18n="trv.viewTravelers">Somente Quem Viaja</span></button>
+              <button type="button" data-trv-view="home" aria-pressed="false"><span data-i18n="trv.viewHome">Sem Viagens (Em Sede)</span></button>
+            </div>
+            <div class="seg trv-seg" id="proTravelsGroupSeg" role="group" aria-label="Agrupamento" data-i18n-aria-label="trv.groupAria">
+              <button type="button" class="active" data-trv-group="person" aria-pressed="true"><span data-i18n="trv.groupPerson">Por Responsável</span></button>
+              <button type="button" data-trv-group="project" aria-pressed="false"><span data-i18n="trv.groupProject">Panorama Geral do Projeto</span></button>
+              <button type="button" data-trv-group="location" aria-pressed="false"><span data-i18n="trv.groupLocation">Por Localidade</span></button>
+            </div>
+          </div>
+
+          <div class="pro-travels-quick-filters trv-quick-filters">
             <select id="proTravelsQuickAssignee" class="pro-map-quick-sel" aria-label="Focar em um responsável">
-              <option value="">Todos os responsáveis</option>
+              <option value="" data-i18n="map.allPeople">Todos os responsáveis</option>
             </select>
-            <select id="proTravelsScopeSel" class="pro-map-quick-sel" aria-label="Escopo dos deslocamentos">
-              <option value="travels">Apenas marcados como "Viaja"</option>
-              <option value="with_location" data-i18n="pro.travelsScopeWithLoc">Todos os cartões com Local</option>
-              <option value="all" data-i18n="pro.travelsScopeAllAsg">Todos os cartões com responsável</option>
-            </select>
+            <input type="search" id="proTravelsQuickSearch" class="pro-map-quick-sel trv-quick-search" placeholder="Buscar..." data-i18n-placeholder="trv.quickSearch" aria-label="Busca rápida">
+            <label class="trv-quick-date"><span data-i18n="filters.from">De</span><input type="date" id="proTravelsQuickFrom" aria-label="Período inicial"></label>
+            <label class="trv-quick-date"><span data-i18n="filters.to">Até</span><input type="date" id="proTravelsQuickTo" aria-label="Período final"></label>
           </div>
 
           <div class="gantt-toolbar-right pro-travels-hdr-right">
@@ -1877,116 +1876,62 @@
       <!-- 1. CARDS DE KPIS EXECUTIVOS DE DESLOCAMENTOS -->
       <div class="pro-travels-kpis" id="proTravelsKpis"></div>
 
-      <!-- 2. GRÁFICOS INTERATIVOS DOS RESPONSÁVEIS POR VIAGEM -->
-      <div class="pro-travels-charts-grid" id="proTravelsChartsGrid">
-        <div class="card pro-travels-chart-card">
-          <div class="card-head">
-            <div>
-              <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg> Ranking de Viagens por Responsável</h2>
-              <span class="muted small">Clique em uma pessoa para filtrar todo o relatório</span>
-            </div>
-          </div>
-          <div id="proTravelsChartTripsByPerson" class="pro-map-chart-body"></div>
-        </div>
-
-        <div class="card pro-travels-chart-card">
-          <div class="card-head">
-            <div>
-              <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg> Carga de Dias Viajados por Responsável</h2>
-              <span class="muted small">Total de dias em missão e média por viagem</span>
-            </div>
-          </div>
-          <div id="proTravelsChartDaysByPerson" class="pro-map-chart-body"></div>
-        </div>
-
-        <div class="card pro-travels-chart-card">
-          <div class="card-head">
-            <div>
-              <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg> Participação por Responsável (Dias de Viagem)</h2>
-              <span class="muted small">Distribuição percentual da carga entre a equipe</span>
-            </div>
-          </div>
-          <div id="proTravelsChartShareDonut" class="pro-map-chart-body"></div>
-        </div>
-
-        <div class="card pro-travels-chart-card">
-          <div class="card-head">
-            <div>
-              <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> Top Destinos — Geral do Projeto</h2>
-              <span class="muted small">Cidades mais visitadas no projeto (idas, dias totais e participação)</span>
-            </div>
-          </div>
-          <div id="proTravelsChartDestGeneral" class="pro-map-chart-body"></div>
-        </div>
-
-        <div class="card pro-travels-chart-card">
-          <div class="card-head">
-            <div>
-              <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg> Top Destinos por Responsável</h2>
-              <span class="muted small">Segmentação colorida mostrando quem mais vai a cada cidade</span>
-            </div>
-          </div>
-          <div id="proTravelsChartDestByPerson" class="pro-map-chart-body"></div>
-        </div>
-
-        <div class="card pro-travels-chart-card pro-travels-span2">
-          <div class="card-head">
-            <div>
-              <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg> Evolução Mensal de Deslocamentos por Responsável</h2>
-              <span class="muted small">Volume de viagens empilhado por pessoa ao longo dos meses</span>
-            </div>
-          </div>
-          <div id="proTravelsChartMonthlyStacked" class="pro-map-chart-body"></div>
-        </div>
-
-        <div class="card pro-travels-chart-card pro-travels-span2">
-          <div class="card-head">
-            <div>
-              <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg> Matriz de Carga: Responsável × Mês</h2>
-              <span class="muted small">Intensidade de viagens e dias de cada pessoa mês a mês</span>
-            </div>
-          </div>
-          <div id="proTravelsChartHeatmap" class="pro-travels-heatmap-wrap"></div>
-        </div>
-      </div>
-
-      <!-- 2.5 SELETOR DE VISÃO: GERAL DO PROJETO × POR RESPONSÁVEL -->
-      <div class="pro-travels-report-tabs" id="proTravelsReportTabs" role="tablist" aria-label="Modo de exibição do relatório de viagens">
-        <button type="button" class="pro-travels-rtab active" data-tr-tab="both" role="tab" aria-selected="true"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg> Visão Completa</button>
-        <button type="button" class="pro-travels-rtab" data-tr-tab="general" role="tab" aria-selected="false"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> Relatório Geral do Projeto</button>
-        <button type="button" class="pro-travels-rtab" data-tr-tab="people" role="tab" aria-selected="false"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.25a3.5 3.5 0 0 1 0 6.5"/></svg> Por Responsável</button>
-      </div>
-
-      <!-- 3A. RELATÓRIO GERAL DO PROJETO (CONSOLIDADO — MESMO VISUAL APROVADO) -->
-      <div id="proTravelsGeneralSection">
+      <!-- 2. VISÃO HIERÁRQUICA: RESPONSÁVEL → LOCALIDADE → MISSÕES (v84 · motor consolidado) -->
+      <div class="trv-main-section">
         <div class="pro-travels-section-head">
           <div>
-            <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> Relatório Geral do Projeto</h2>
-            <span class="muted small">Visão consolidada de todas as viagens, dias totais, destinos únicos e distribuição percentual do projeto</span>
+            <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.25a3.5 3.5 0 0 1 0 6.5"/></svg> <span id="proTravelsMainTitle">Por responsável → localidade → missões</span></h2>
+            <span class="muted small" data-i18n="trv.mainSub">Dias reais deduplicados: atividades sobrepostas no mesmo local viram 1 viagem consolidada</span>
           </div>
-          <span class="pill" id="proTravelsGeneralBadge">0 viagens</span>
         </div>
-        <div id="proTravelsGeneralCard"></div>
+        <div id="proTravelsMain"></div>
       </div>
 
-      <!-- 3B. RELATÓRIO INDIVIDUAL DETALHADO POR RESPONSÁVEL -->
-      <div id="proTravelsPeopleSection">
-        <div class="pro-travels-section-head">
-          <div>
-            <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.25a3.5 3.5 0 0 1 0 6.5"/></svg> Relatório Individual por Responsável</h2>
-            <span class="muted small">Resumo completo, destinos frequentes, alertas de choque de datas e roteiro cronológico de cada viajante</span>
+      <!-- 3. ANÁLISES GRÁFICAS (MESMA FONTE DE DADOS) -->
+      <details class="card trv-charts-details">
+        <summary class="trv-charts-summary">
+          <svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+          <span data-i18n="trv.chartsTitle">Análises gráficas de viagens</span>
+          <span class="muted small" data-i18n="trv.chartsSub">Ranking, carga de dias, destinos e evolução mensal</span>
+        </summary>
+        <div class="pro-travels-charts-grid" id="proTravelsChartsGrid">
+          <div class="card pro-travels-chart-card">
+            <div class="card-head"><div><h2 data-i18n="trv.chartTrips">Viagens consolidadas por responsável</h2><span class="muted small" data-i18n="trv.chartClickPerson">Clique em uma pessoa para filtrar</span></div></div>
+            <div id="proTravelsChartTripsByPerson" class="pro-map-chart-body"></div>
           </div>
-          <span class="pill" id="proTravelsPeopleBadge">0 responsáveis</span>
+          <div class="card pro-travels-chart-card">
+            <div class="card-head"><div><h2 data-i18n="trv.chartDays">Dias reais por responsável</h2><span class="muted small" data-i18n="trv.chartDaysSub">Dias únicos de calendário e média por viagem</span></div></div>
+            <div id="proTravelsChartDaysByPerson" class="pro-map-chart-body"></div>
+          </div>
+          <div class="card pro-travels-chart-card">
+            <div class="card-head"><div><h2 data-i18n="trv.chartShare">Participação nos dias reais de viagem</h2><span class="muted small" data-i18n="trv.chartShareSub">Distribuição percentual da carga entre a equipe</span></div></div>
+            <div id="proTravelsChartShareDonut" class="pro-map-chart-body"></div>
+          </div>
+          <div class="card pro-travels-chart-card">
+            <div class="card-head"><div><h2 data-i18n="trv.chartDest">Localidades mais atendidas</h2><span class="muted small" data-i18n="trv.chartDestSub">Dias reais somados por pessoa em cada cidade</span></div></div>
+            <div id="proTravelsChartDestGeneral" class="pro-map-chart-body"></div>
+          </div>
+          <div class="card pro-travels-chart-card">
+            <div class="card-head"><div><h2 data-i18n="trv.chartDestPerson">Quem atende cada localidade</h2><span class="muted small" data-i18n="trv.chartDestPersonSub">Segmentação colorida por responsável</span></div></div>
+            <div id="proTravelsChartDestByPerson" class="pro-map-chart-body"></div>
+          </div>
+          <div class="card pro-travels-chart-card pro-travels-span2">
+            <div class="card-head"><div><h2 data-i18n="trv.chartMonthly">Evolução mensal de dias reais</h2><span class="muted small" data-i18n="trv.chartMonthlySub">Dias únicos por mês empilhados por pessoa</span></div></div>
+            <div id="proTravelsChartMonthlyStacked" class="pro-map-chart-body"></div>
+          </div>
+          <div class="card pro-travels-chart-card pro-travels-span2">
+            <div class="card-head"><div><h2 data-i18n="trv.chartHeatmap">Matriz responsável × mês</h2><span class="muted small" data-i18n="trv.chartHeatmapSub">Dias reais e viagens de cada pessoa mês a mês</span></div></div>
+            <div id="proTravelsChartHeatmap" class="pro-travels-heatmap-wrap"></div>
+          </div>
         </div>
-        <div class="pro-travels-person-grid" id="proTravelsPersonCards"></div>
-      </div>
+      </details>
 
       <!-- 4. TABELA CONSOLIDADA DE TODOS OS DESLOCAMENTOS (DESKTOP ORDENÁVEL + CARDS MOBILE) -->
       <div class="card pro-map-table-card">
         <div class="card-head">
           <div>
-            <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg> Relatório Completo de Deslocamentos</h2>
-            <span class="muted small" data-i18n="pro.travelsAllSub">Todas as viagens por responsável — clique nos títulos para ordenar ou abra o cartão para editar</span>
+            <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg> <span data-i18n="trv.tableTitle">Todas as viagens consolidadas</span></h2>
+            <span class="muted small" data-i18n="trv.tableSub">Uma linha por viagem consolidada (pessoa + localidade) — clique nos títulos para ordenar</span>
           </div>
           <span class="pill" id="proTravelsTableCountBadge">0 registros</span>
         </div>
@@ -2099,10 +2044,6 @@
                   <span class="gantt-pop-lbl" data-i18n="filters.to">Até</span>
                   <input type="date" id="proControlDateTo" aria-label="Data final no controle">
                 </div>
-                <label class="gantt-pop-check-row span2">
-                  <input type="checkbox" id="proControlTripsOnlyFilter">
-                  <span data-i18n="filters.onlyTripsCheck">Mostrar apenas viagens (Data de Ida e Regresso)</span>
-                </label>
               </div>
             </div>
           </div>
@@ -2122,10 +2063,6 @@
             </select>
             <select id="proControlQuickMonth" class="pro-map-quick-sel" aria-label="Filtrar mês">
               <option value="">Todos os meses</option>
-            </select>
-            <select id="proControlScopeSel" class="pro-map-quick-sel" aria-label="Escopo das viagens no controle">
-              <option value="travels">Apenas marcados "Viaja"</option>
-              <option value="with_location">Todos com Local</option>
             </select>
           </div>
 
@@ -5852,30 +5789,31 @@
 <input type="file" id="fileXlsx" accept=".xlsx,.xls" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="i18n.js?v=83"></script>
-<script src="shared-utils.js?v=83"></script>
-<script src="config.example.js?v=83"></script>
-<script src="vehicles.js?v=83"></script>
-<script src="countries.js?v=83"></script>
-<script src="data.js?v=83"></script>
-<script src="maps.js?v=83"></script>
-<script src="calendar.js?v=83"></script>
-<script src="drive.js?v=83"></script>
-<script src="report.js?v=83"></script>
-<script src="api.js?v=83"></script>
-<script src="minutes.js?v=83"></script>
-<script src="pro-annual.js?v=83"></script>
-<script src="checklists.js?v=83"></script>
-<script src="pro-bi.js?v=83"></script>
-<script src="actions-log.js?v=83"></script>
-<script src="user-admin.js?v=83"></script>
-<script src="pro.js?v=83"></script>
-<script src="personal-map.js?v=83"></script>
-<script src="splitwise.js?v=83"></script>
-<script src="journey.js?v=83"></script>
-<script src="mobile-export.js?v=83"></script>
-<script src="notifications.js?v=83"></script>
-<script src="card-presentation.js?v=83"></script>
-<script src="app.js?v=83"></script>
+<script src="i18n.js?v=84"></script>
+<script src="shared-utils.js?v=84"></script>
+  <script src="travel-engine.js?v=84"></script>
+<script src="config.example.js?v=84"></script>
+<script src="vehicles.js?v=84"></script>
+<script src="countries.js?v=84"></script>
+<script src="data.js?v=84"></script>
+<script src="maps.js?v=84"></script>
+<script src="calendar.js?v=84"></script>
+<script src="drive.js?v=84"></script>
+<script src="report.js?v=84"></script>
+<script src="api.js?v=84"></script>
+<script src="minutes.js?v=84"></script>
+<script src="pro-annual.js?v=84"></script>
+<script src="checklists.js?v=84"></script>
+<script src="pro-bi.js?v=84"></script>
+<script src="actions-log.js?v=84"></script>
+<script src="user-admin.js?v=84"></script>
+<script src="pro.js?v=84"></script>
+<script src="personal-map.js?v=84"></script>
+<script src="splitwise.js?v=84"></script>
+<script src="journey.js?v=84"></script>
+<script src="mobile-export.js?v=84"></script>
+<script src="notifications.js?v=84"></script>
+<script src="card-presentation.js?v=84"></script>
+<script src="app.js?v=84"></script>
 </body>
 </html>
