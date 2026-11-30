@@ -345,26 +345,12 @@
       a.assignee = String(a.assignee || "");
       a.assigneeTravels = Boolean(a.assigneeTravels);
       const normEntries = [];
-      const seenEntry = new Set();
       const pushEntry = (rawName, travelsFlag, travelModeRaw = "", travelStartRaw = "", travelEndRaw = "") => {
         const nm = String(rawName || "").trim();
         if (!nm) return;
         const k = nm.toLowerCase();
-        const tm = sanitizeTravelMode(travelModeRaw);
-        const ts = sanitizeTravelDateTime(travelStartRaw);
-        const te = sanitizeTravelDateTime(travelEndRaw);
-        if (seenEntry.has(k)) {
-          const ex = normEntries.find(e => e.name.toLowerCase() === k);
-          if (ex) {
-            if (travelsFlag) ex.travels = true;
-            if (!ex.travelMode && tm) ex.travelMode = tm;
-            if (!ex.travelStart && ts) ex.travelStart = ts;
-            if (!ex.travelEnd && te) ex.travelEnd = te;
-          }
-          return;
-        }
-        seenEntry.add(k);
-        normEntries.push({ name: nm, travels: Boolean(travelsFlag), travelMode: tm, travelStart: ts, travelEnd: te });
+        // Trechos múltiplos do mesmo responsável são preservados (regra única do motor de viagens)
+        pushAssigneeLegLocal(normEntries, { name: nm, travels: travelsFlag, travelMode: travelModeRaw, travelStart: travelStartRaw, travelEnd: travelEndRaw });
         if (!merged.assignees.some(x => x.toLowerCase() === k)) {
           merged.assignees.push(nm);
         }
@@ -620,7 +606,7 @@
   }
 
   function getCardTravelDateRange(card, assigneeFilter = "") {
-    const list = getCardAssigneesList(card).filter(e => e.travels);
+    const list = getCardAssigneeLegs(card).filter(e => e.travels);
     if (!list.length) return null;
     const filt = String(assigneeFilter || "").trim().toLowerCase();
     const matched = (filt && filt !== "__none__")
@@ -703,6 +689,41 @@
       });
     }
     if (a.assignee) push(a.assignee, a.assigneeTravels, a.assigneeTravelMode || "", a.assigneeTravelStart || "", a.assigneeTravelEnd || "");
+    return out;
+  }
+
+  /** Regra única de trechos (mesmo responsável repetido com Ida/Regresso diferentes = novo trecho). */
+  function pushAssigneeLegLocal(list, raw) {
+    const engine = window.MyPlanTravelEngine;
+    if (engine?.pushAssigneeLeg) return engine.pushAssigneeLeg(list, raw);
+    const clean = String(raw?.name || "").trim();
+    if (!clean) return list;
+    const entry = { name: clean, travels: Boolean(raw.travels), travelMode: sanitizeTravelMode(raw.travelMode), travelStart: sanitizeTravelDateTime(raw.travelStart), travelEnd: sanitizeTravelDateTime(raw.travelEnd) };
+    const same = list.filter(e => e.name.toLowerCase() === clean.toLowerCase());
+    const identical = same.find(e => e.travelStart === entry.travelStart && e.travelEnd === entry.travelEnd);
+    if (!same.length || (entry.travels && (entry.travelStart || entry.travelEnd) && !identical)) {
+      list.push(entry);
+      return list;
+    }
+    const ex = identical || same[0];
+    if (entry.travels) ex.travels = true;
+    if (!ex.travelMode && entry.travelMode) ex.travelMode = entry.travelMode;
+    if (!ex.travelStart && entry.travelStart) ex.travelStart = entry.travelStart;
+    if (!ex.travelEnd && entry.travelEnd) ex.travelEnd = entry.travelEnd;
+    return list;
+  }
+
+  /** Entradas do cartão preservando múltiplos trechos do mesmo responsável (modal, motor e modalidades). */
+  function getCardAssigneeLegs(a) {
+    if (!a) return [];
+    const engine = window.MyPlanTravelEngine;
+    if (engine?.getCardAssignees) return engine.getCardAssignees(a);
+    const out = [];
+    (Array.isArray(a.assigneesList) ? a.assigneesList : []).forEach(it => {
+      if (it && typeof it === "object") pushAssigneeLegLocal(out, it);
+      else if (typeof it === "string") pushAssigneeLegLocal(out, { name: it });
+    });
+    if (a.assignee) pushAssigneeLegLocal(out, { name: a.assignee, travels: a.assigneeTravels, travelMode: a.assigneeTravelMode, travelStart: a.assigneeTravelStart, travelEnd: a.assigneeTravelEnd });
     return out;
   }
 
@@ -5374,7 +5395,7 @@
     if (!ctx) return;
     if (ctx.trip?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
     const card = ctx.activity;
-    const list = getCardAssigneesList(card);
+    const list = getCardAssigneeLegs(card);
     const targetLow = String(personName || "").trim().toLowerCase();
     const updatedList = list.map(e => ({
       name: e.name,
@@ -5649,7 +5670,7 @@
       if (!ctx) return;
       if (ctx.trip?.role === "viewer") { blocked = true; return; }
       const card = ctx.activity;
-      const updatedList = getCardAssigneesList(card).map(e => ({
+      const updatedList = getCardAssigneeLegs(card).map(e => ({
         name: e.name,
         travels: Boolean(e.travels),
         travelMode: e.name.toLowerCase() === targetLow ? mode : sanitizeTravelMode(e.travelMode),
@@ -9999,13 +10020,14 @@
       });
     }
     proModalExtraAssignees.forEach(r => {
-      if (r.name && r.travels && !participants.some(p => p.name.toLowerCase() === r.name.toLowerCase())) {
-        participants.push({
+      if (r.name && r.travels) {
+        // Trechos adicionais do mesmo responsável aparecem como linhas próprias (regra única de trechos)
+        pushAssigneeLegLocal(participants, {
           name: r.name,
           travels: true,
-          travelMode: sanitizeTravelMode(r.travelMode),
-          travelStart: sanitizeTravelDateTime(r.travelStart),
-          travelEnd: sanitizeTravelDateTime(r.travelEnd)
+          travelMode: r.travelMode,
+          travelStart: r.travelStart,
+          travelEnd: r.travelEnd
         });
       }
     });
@@ -10253,7 +10275,7 @@
     proModalPrevProg = a ? (Number(a.prevProgress) < 100 ? Number(a.prevProgress) : (prog < 100 ? prog : 0)) : 0;
     updateProModalDoneBtn();
     $("#pc-client").value = a ? (a.client || "") : (core.getState().params?.clientDefault || "");
-    const existingAsgList = a ? getCardAssigneesList(a) : [];
+    const existingAsgList = a ? getCardAssigneeLegs(a) : [];
     const primaryAsg = existingAsgList[0] || {
       name: a?.assignee || "",
       travels: Boolean(a?.assigneeTravels),
@@ -10381,26 +10403,15 @@
     const tags = proModalTagsMsel ? proModalTagsMsel.getSelected() : proModalDraftTags;
 
     const assigneesList = [];
-    const seenAsg = new Set();
+    // Mesmo responsável pode ser repetido como novo TRECHO de viagem (Ida/Regresso diferentes)
     const pushAsg = (nm, tr, tm = "", ts = "", te = "") => {
-      const clean = String(nm || "").trim();
-      if (!clean) return;
-      const k = clean.toLowerCase();
-      const mode = sanitizeTravelMode(tm);
-      const tStart = tr ? sanitizeTravelDateTime(ts) : "";
-      const tEnd = tr ? sanitizeTravelDateTime(te) : "";
-      if (seenAsg.has(k)) {
-        const ex = assigneesList.find(e => e.name.toLowerCase() === k);
-        if (ex) {
-          if (tr) ex.travels = true;
-          if (!ex.travelMode && mode) ex.travelMode = mode;
-          if (!ex.travelStart && tStart) ex.travelStart = tStart;
-          if (!ex.travelEnd && tEnd) ex.travelEnd = tEnd;
-        }
-        return;
-      }
-      seenAsg.add(k);
-      assigneesList.push({ name: clean, travels: Boolean(tr), travelMode: mode, travelStart: tStart, travelEnd: tEnd });
+      pushAssigneeLegLocal(assigneesList, {
+        name: nm,
+        travels: Boolean(tr),
+        travelMode: tm,
+        travelStart: tr ? ts : "",
+        travelEnd: tr ? te : ""
+      });
     };
     const primaryName = ($("#pc-assignee")?.value || "").trim();
     const primaryTravels = Boolean($("#pc-assigneeTravels")?.checked);

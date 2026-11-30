@@ -198,6 +198,30 @@ test("Recorte por período: só dias dentro do filtro e sem meia-diária artific
   assert.equal(rep.totals.finance.diariasQty + rep2.totals.finance.diariasQty, 10.5);
 });
 
+test("Trechos múltiplos do mesmo responsável no mesmo cartão (ida/volta e retorno no fim do evento)", () => {
+  const c = {
+    id: "leg1", name: "Exercício Longo", type: "Tipo A", start: "2026-03-01", end: "2026-03-20", location: "Cidade X",
+    assignee: "Ana", assigneeTravels: true, assigneeTravelStart: "2026-03-01T08:00", assigneeTravelEnd: "2026-03-03T18:00",
+    assigneesList: [
+      { name: "Ana", travels: true, travelStart: "2026-03-01T08:00", travelEnd: "2026-03-03T18:00" },
+      { name: "Ana", travels: true, travelStart: "2026-03-18T08:00", travelEnd: "2026-03-20T18:00" },
+      { name: "Ana", travels: true, travelStart: "2026-03-18T08:00", travelEnd: "2026-03-20T18:00" } // duplicado idêntico → ignorado
+    ]
+  };
+  assert.equal(E.getCardAssignees(c).length, 2, "2 trechos preservados, duplicata idêntica mesclada");
+  const rep = E.consolidate([c], { financeResolver: resolver, team: ["Ana"] });
+  const p = rep.people[0];
+  assert.equal(p.trips.length, 2, "voltou à sede entre os trechos → 2 deslocamentos");
+  assert.equal(p.uniqueDays, 6);
+  assert.deepEqual(p.trips.map(t => `${t.start}>${t.end}`), ["2026-03-01>2026-03-03", "2026-03-18>2026-03-20"]);
+  assert.equal(rep.totals.finance.diariasQty, 5, "2,5 + 2,5 diárias (meia no regresso de cada trecho)");
+  assert.equal(rep.totals.finance.diariaValue, 500);
+
+  // Responsável repetido sem marcar viagem continua sendo mesclado (sem trecho fantasma)
+  const c2 = { id: "leg2", name: "X", start: "2026-04-01", end: "2026-04-02", assigneesList: [{ name: "Bia", travels: false }, { name: "Bia", travels: false }] };
+  assert.equal(E.getCardAssignees(c2).length, 1);
+});
+
 test("Teto absoluto: nunca mais de 366 dias por pessoa no ano", () => {
   const cards = [];
   for (let m = 1; m <= 12; m++) {

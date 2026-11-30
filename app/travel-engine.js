@@ -105,36 +105,55 @@
     return out;
   }
 
-  /* ---------- Leitura de responsáveis do cartão (mesma regra do modal) ---------- */
+  /* ---------- Trechos (legs) por responsável ----------
+     O mesmo responsável pode aparecer várias vezes no cartão quando viaja em
+     TRECHOS distintos (ex.: 3 primeiros dias + 3 últimos dias de um evento de 20 dias).
+     Regra: uma entrada repetida vira um NOVO trecho se for viajante com datas de
+     Ida/Regresso explícitas diferentes de todos os trechos já existentes da pessoa.
+     Caso contrário é mesclada à primeira entrada (comportamento legado). */
+  function pushAssigneeLeg(list, raw) {
+    const clean = String(raw?.name || "").trim();
+    if (!clean) return list;
+    const k = clean.toLowerCase();
+    const entry = {
+      name: clean,
+      travels: Boolean(raw.travels),
+      travelMode: sanitizeMode(raw.travelMode),
+      travelStart: sanitizeDateTime(raw.travelStart),
+      travelEnd: sanitizeDateTime(raw.travelEnd)
+    };
+    const same = list.filter(e => e.name.toLowerCase() === k);
+    if (!same.length) {
+      list.push(entry);
+      return list;
+    }
+    const hasDates = Boolean(entry.travelStart || entry.travelEnd);
+    const identical = same.find(e => e.travelStart === entry.travelStart && e.travelEnd === entry.travelEnd);
+    if (entry.travels && hasDates && !identical) {
+      list.push(entry);
+      return list;
+    }
+    const ex = identical || same[0];
+    if (entry.travels) ex.travels = true;
+    if (!ex.travelMode && entry.travelMode) ex.travelMode = entry.travelMode;
+    if (!ex.travelStart && entry.travelStart) ex.travelStart = entry.travelStart;
+    if (!ex.travelEnd && entry.travelEnd) ex.travelEnd = entry.travelEnd;
+    return list;
+  }
+
+  /** Todas as entradas do cartão preservando trechos repetidos do mesmo responsável. */
   function getCardAssignees(card) {
     if (!card) return [];
     const out = [];
-    const idx = new Map();
-    const push = (nm, tr, tm, ts, te) => {
-      const clean = String(nm || "").trim();
-      if (!clean) return;
-      const k = clean.toLowerCase();
-      const mode = sanitizeMode(tm);
-      const tStart = sanitizeDateTime(ts);
-      const tEnd = sanitizeDateTime(te);
-      if (idx.has(k)) {
-        const ex = out[idx.get(k)];
-        if (tr) ex.travels = true;
-        if (!ex.travelMode && mode) ex.travelMode = mode;
-        if (!ex.travelStart && tStart) ex.travelStart = tStart;
-        if (!ex.travelEnd && tEnd) ex.travelEnd = tEnd;
-        return;
-      }
-      idx.set(k, out.length);
-      out.push({ name: clean, travels: Boolean(tr), travelMode: mode, travelStart: tStart, travelEnd: tEnd });
-    };
     if (Array.isArray(card.assigneesList)) {
       card.assigneesList.forEach(it => {
-        if (it && typeof it === "object") push(it.name, it.travels, it.travelMode, it.travelStart, it.travelEnd);
-        else if (typeof it === "string") push(it, false, "", "", "");
+        if (it && typeof it === "object") pushAssigneeLeg(out, it);
+        else if (typeof it === "string") pushAssigneeLeg(out, { name: it });
       });
     }
-    if (card.assignee) push(card.assignee, card.assigneeTravels, card.assigneeTravelMode, card.assigneeTravelStart, card.assigneeTravelEnd);
+    if (card.assignee) {
+      pushAssigneeLeg(out, { name: card.assignee, travels: card.assigneeTravels, travelMode: card.assigneeTravelMode, travelStart: card.assigneeTravelStart, travelEnd: card.assigneeTravelEnd });
+    }
     return out;
   }
 
@@ -187,7 +206,7 @@
       if (seenCardIds.has(cardId)) return; // nunca contar o mesmo cartão duas vezes
       seenCardIds.add(cardId);
       const asg = getCardAssignees(card);
-      asg.forEach(entry => {
+      asg.forEach((entry, legIdx) => {
         if (!isTravelAssignment(entry)) return;
         const personKey = entry.name.toLowerCase();
         if (filt && filt !== "__none__" && personKey !== filt) return;
@@ -195,7 +214,8 @@
         const rawLoc = String(card.location || "").trim();
         const label = rawLoc ? (cityLabelFn(rawLoc) || shortCityLabel(rawLoc)) : "";
         const seg = {
-          id: `${cardId}|${personKey}`,
+          id: `${cardId}|${personKey}|${legIdx}`,
+          legIndex: legIdx,
           cardId,
           card,
           cardName: String(card.name || "").trim(),
@@ -577,6 +597,7 @@
     sanitizeMode,
     sanitizeDateTime,
     getCardAssignees,
+    pushAssigneeLeg,
     isTravelAssignment,
     getPersonTravelRange,
     isTravelCard,
