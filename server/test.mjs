@@ -1248,3 +1248,53 @@ test("v80 — Nickname Sincronizado, Ações Adotadas (Notificações) e Painel 
   const rSuperDenied = await apiJson(baseUrl, "/api/admin/overview", { cookie: collabCookie });
   assert.equal(rSuperDenied.resp.status, 403, "Super Admin deve continuar 100% bloqueado para usuários comuns");
 });
+
+
+test("v83 — UI Themes Engine (Estilos Visuais Pré-Prontos independentes por modo + sanitização)", async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "myplan-test-v83-"));
+  const port = await getFreePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const srv = startServerInstance(tmpDir, port);
+
+  t.after(async () => {
+    await srv.stop();
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+  });
+
+  await waitForHealth(baseUrl, srv.child);
+
+  const reg = await apiJson(baseUrl, "/api/auth/register", {
+    method: "POST",
+    body: { name: "Designer V83", email: "ui83@example.com", password: "Forte!Password2026" }
+  });
+  assert.equal(reg.resp.status, 201);
+  assert.equal(reg.json.user.appearance.professional.uiStyle, "default", "Padrão de fábrica deve ser default");
+  assert.equal(reg.json.user.appearance.personal.uiStyle, "default", "Padrão de fábrica deve ser default");
+
+  const put1 = await apiJson(baseUrl, "/api/auth/preferences", {
+    method: "PUT",
+    cookie: reg.setCookie,
+    body: {
+      appearance: {
+        professional: { uiStyle: "organic-bento" },
+        personal: { uiStyle: "glassmorphism" }
+      }
+    }
+  });
+  assert.equal(put1.resp.status, 200);
+  assert.equal(put1.json.user.appearance.professional.uiStyle, "organic-bento");
+  assert.equal(put1.json.user.appearance.personal.uiStyle, "glassmorphism");
+
+  // Valor inválido deve cair com segurança para "default"
+  const putBad = await apiJson(baseUrl, "/api/auth/preferences", {
+    method: "PUT",
+    cookie: reg.setCookie,
+    body: {
+      appearance: {
+        professional: { uiStyle: "invalid-style-xss" }
+      }
+    }
+  });
+  assert.equal(putBad.resp.status, 200);
+  assert.equal(putBad.json.user.appearance.professional.uiStyle, "default");
+});

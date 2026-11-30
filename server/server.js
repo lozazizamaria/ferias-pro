@@ -1242,6 +1242,9 @@ function sanitizeModeAppearance(raw, prev = {}) {
   const appName = appNameRaw.replace(/[\r\n\t]+/g, " ").trim().slice(0, 48);
   const densRaw = typeof src.density === "string" ? src.density.trim().toLowerCase() : (base.density || "comfortable");
   const density = densRaw === "compact" ? "compact" : "comfortable";
+  const uiStyleRaw = typeof src.uiStyle === "string" ? src.uiStyle.trim().toLowerCase() : (base.uiStyle || "default");
+  const ALLOWED_UI_STYLES = ["default", "organic-bento", "glassmorphism", "soft-tactile", "executive-precision", "editorial-swiss"];
+  const uiStyle = ALLOWED_UI_STYLES.includes(uiStyleRaw) ? uiStyleRaw : "default";
   let menuOrder = Array.isArray(base.menuOrder) ? base.menuOrder : [];
   if (Array.isArray(src.menuOrder)) {
     menuOrder = [...new Set(src.menuOrder
@@ -1250,7 +1253,7 @@ function sanitizeModeAppearance(raw, prev = {}) {
   }
   return {
     paletteId, customPrimary, customAccent, customBg, customCard, customSidebar, borderRadius,
-    logoDataUrl, appName, density, menuOrder
+    logoDataUrl, appName, density, uiStyle, menuOrder
   };
 }
 

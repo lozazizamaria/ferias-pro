@@ -16167,3 +16167,590 @@ dialog.user-admin-dialog {
   color: #6b7280;
   margin-bottom: 3px;
 }
+
+
+/* ==========================================================================
+   v83 — SELETOR DE ESTILOS VISUAIS PRÉ-PRONTOS (UI THEMES ENGINE)
+   Controlado via document.documentElement.dataset.uiStyle
+   100% compatível com Modo Dia/Noite, Paletas de Cores, Pro/Pessoal e Mobile
+   ========================================================================== */
+
+/* 1. Grade de Cards de Pré-visualização em Configurações -> Aparência */
+.ui-style-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.ui-style-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border, #e2e8f0);
+  background: var(--panel, #ffffff);
+  color: var(--text, #0f172a);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ui-style-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent, #2563eb);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+.ui-style-card.is-active {
+  border-color: var(--accent, #2563eb);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #2563eb) 22%, transparent);
+}
+
+.ui-style-mockup {
+  height: 76px;
+  border-radius: 8px;
+  padding: 6px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: #f1f5f9;
+}
+
+html[data-theme="dark"] .ui-style-mockup {
+  background: #0f172a;
+}
+
+.usm-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 4px;
+  border-radius: 5px;
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+html[data-theme="dark"] .usm-sidebar {
+  background: #1e293b;
+}
+
+.usm-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent, #2563eb);
+  margin-bottom: 2px;
+}
+
+.usm-nav {
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.45);
+}
+
+.usm-nav.is-on {
+  background: var(--accent, #2563eb);
+}
+
+.usm-main {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.usm-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.usm-title {
+  height: 6px;
+  width: 55%;
+  border-radius: 99px;
+  background: rgba(100, 116, 139, 0.55);
+}
+
+.usm-pill {
+  height: 8px;
+  width: 24px;
+  border-radius: 99px;
+  background: var(--accent, #2563eb);
+  opacity: 0.85;
+}
+
+.usm-kpis {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  flex: 1;
+}
+
+.usm-kpi {
+  border-radius: 5px;
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+html[data-theme="dark"] .usm-kpi {
+  background: #1e293b;
+}
+
+.usm-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.usm-bars span {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--accent, #2563eb);
+  opacity: 0.72;
+}
+
+/* Mini-mockups fiéis por estilo */
+.ui-style-mockup.is-mock-organic-bento {
+  background: color-mix(in srgb, #f1f5f9 88%, var(--accent, #2563eb) 12%);
+  border-radius: 12px;
+}
+html[data-theme="dark"] .ui-style-mockup.is-mock-organic-bento {
+  background: color-mix(in srgb, #0b1116 88%, var(--accent, #2563eb) 12%);
+}
+.is-mock-organic-bento .usm-sidebar {
+  border-radius: 10px;
+  background: #0f172a;
+  border: none;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.2);
+}
+.is-mock-organic-bento .usm-kpi {
+  border-radius: 10px;
+  border: none;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+.is-mock-organic-bento .usm-bars span {
+  border-radius: 999px;
+}
+
+.ui-style-mockup.is-mock-glassmorphism {
+  background: radial-gradient(circle at 18% 20%, color-mix(in srgb, var(--accent, #2563eb) 36%, transparent), transparent 62%),
+              radial-gradient(circle at 88% 85%, color-mix(in srgb, #06b6d4 28%, transparent), transparent 60%),
+              #e2e8f0;
+}
+html[data-theme="dark"] .ui-style-mockup.is-mock-glassmorphism {
+  background: radial-gradient(circle at 18% 20%, color-mix(in srgb, var(--accent, #2563eb) 38%, transparent), transparent 62%),
+              radial-gradient(circle at 88% 85%, color-mix(in srgb, #06b6d4 24%, transparent), transparent 60%),
+              #090d16;
+}
+.is-mock-glassmorphism .usm-sidebar,
+.is-mock-glassmorphism .usm-kpi {
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+}
+html[data-theme="dark"] .is-mock-glassmorphism .usm-sidebar,
+html[data-theme="dark"] .is-mock-glassmorphism .usm-kpi {
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.ui-style-mockup.is-mock-soft-tactile {
+  background: #e6ebf2;
+}
+html[data-theme="dark"] .ui-style-mockup.is-mock-soft-tactile {
+  background: #171c26;
+}
+.is-mock-soft-tactile .usm-sidebar,
+.is-mock-soft-tactile .usm-kpi {
+  background: #eef2f7;
+  border: none;
+  box-shadow: -2px -2px 5px rgba(255, 255, 255, 0.85), 2px 2px 6px rgba(15, 23, 42, 0.14);
+}
+html[data-theme="dark"] .is-mock-soft-tactile .usm-sidebar,
+html[data-theme="dark"] .is-mock-soft-tactile .usm-kpi {
+  background: #1e2430;
+  box-shadow: -2px -2px 5px rgba(255, 255, 255, 0.05), 2px 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.ui-style-mockup.is-mock-executive-precision {
+  background: #f8fafc;
+  border-radius: 4px;
+}
+html[data-theme="dark"] .ui-style-mockup.is-mock-executive-precision {
+  background: #0a0c10;
+}
+.is-mock-executive-precision .usm-sidebar,
+.is-mock-executive-precision .usm-kpi {
+  border-radius: 3px;
+  border: 1px solid rgba(100, 116, 139, 0.42);
+  box-shadow: none;
+}
+
+.ui-style-mockup.is-mock-editorial-swiss {
+  background: #f5f2eb;
+  border-radius: 4px;
+}
+html[data-theme="dark"] .ui-style-mockup.is-mock-editorial-swiss {
+  background: #141517;
+}
+.is-mock-editorial-swiss .usm-sidebar,
+.is-mock-editorial-swiss .usm-kpi {
+  background: #fffdf9;
+  border-radius: 3px;
+  border: 1px solid rgba(120, 113, 108, 0.34);
+}
+html[data-theme="dark"] .is-mock-editorial-swiss .usm-sidebar,
+html[data-theme="dark"] .is-mock-editorial-swiss .usm-kpi {
+  background: #1c1d20;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ui-style-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ui-style-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ui-style-name {
+  font-size: 0.83rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.ui-style-active-badge {
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent, #2563eb);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.ui-style-desc {
+  font-size: 0.72rem;
+  color: var(--muted, #64748b);
+  line-height: 1.35;
+}
+
+/* ==========================================================================
+   2. CONSUMO GLOBAL DOS DESIGN TOKENS (SOMENTE QUANDO data-ui-style != default)
+   ========================================================================== */
+html[data-ui-style]:not([data-ui-style="default"]) body {
+  background: var(--ui-shell-bg, var(--bg));
+  transition: background-color 0.2s ease;
+}
+
+html[data-ui-style]:not([data-ui-style="default"]) .card,
+html[data-ui-style]:not([data-ui-style="default"]) .bi-card,
+html[data-ui-style]:not([data-ui-style="default"]) .kpi,
+html[data-ui-style]:not([data-ui-style="default"]) .pro-col {
+  border-radius: var(--ui-radius-card);
+  box-shadow: var(--ui-shadow-card);
+  border-width: var(--ui-border-width, 1px);
+  border-color: var(--ui-border-color, var(--border));
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+html[data-ui-style]:not([data-ui-style="default"]) .btn {
+  border-radius: var(--ui-radius-button);
+  transition: transform 0.16s ease, box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+html[data-ui-style]:not([data-ui-style="default"]) input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+html[data-ui-style]:not([data-ui-style="default"]) select,
+html[data-ui-style]:not([data-ui-style="default"]) textarea {
+  border-radius: var(--ui-radius-input);
+}
+
+html[data-ui-style]:not([data-ui-style="default"]) .pill,
+html[data-ui-style]:not([data-ui-style="default"]) .bi-chip {
+  border-radius: var(--ui-radius-pill);
+}
+
+html[data-ui-style]:not([data-ui-style="default"]) .bi-hbar-fill,
+html[data-ui-style]:not([data-ui-style="default"]) .bi-vbar-fill,
+html[data-ui-style]:not([data-ui-style="default"]) .pro-map-hbar-fill,
+html[data-ui-style]:not([data-ui-style="default"]) .pro-travels-prog-fill {
+  border-radius: var(--ui-chart-bar-radius, 6px);
+}
+
+/* ==========================================================================
+   ESTILO 2: ORGANIC BENTO (Moderno, Fluido, Cards Amplos & Sidebar Flutuante)
+   ========================================================================== */
+html[data-ui-style="organic-bento"] {
+  --ui-radius-card: 22px;
+  --ui-radius-button: 12px;
+  --ui-radius-input: 12px;
+  --ui-radius-pill: 999px;
+  --ui-border-width: 1px;
+  --ui-border-color: rgba(15, 23, 42, 0.06);
+  --ui-shadow-card: 0 2px 6px rgba(15, 23, 42, 0.04), 0 10px 26px rgba(15, 23, 42, 0.05);
+  --ui-shadow-hover: 0 6px 14px rgba(15, 23, 42, 0.06), 0 18px 34px rgba(15, 23, 42, 0.09);
+  --ui-shell-bg: color-mix(in srgb, var(--bg, #f1f5f9) 93%, var(--accent, #2563eb) 7%);
+  --ui-chart-bar-radius: 999px;
+}
+
+html[data-ui-style="organic-bento"][data-theme="dark"] {
+  --ui-border-color: rgba(255, 255, 255, 0.07);
+  --ui-shadow-card: 0 4px 12px rgba(0, 0, 0, 0.25), 0 14px 32px rgba(0, 0, 0, 0.28);
+  --ui-shadow-hover: 0 8px 20px rgba(0, 0, 0, 0.34), 0 20px 42px rgba(0, 0, 0, 0.38);
+  --ui-shell-bg: color-mix(in srgb, var(--bg, #0b0f1a) 92%, var(--accent, #2563eb) 8%);
+}
+
+html[data-ui-style="organic-bento"] .card:hover,
+html[data-ui-style="organic-bento"] .bi-card:hover,
+html[data-ui-style="organic-bento"] .kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ui-shadow-hover);
+}
+
+html[data-ui-style="organic-bento"] dialog {
+  border-radius: 24px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+}
+
+@media (min-width: 1024px) {
+  html[data-ui-style="organic-bento"][data-nav-pos="left"] .topbar,
+  html[data-ui-style="organic-bento"][data-nav-pos="right"] .topbar {
+    margin: 12px;
+    border-radius: 22px;
+    height: calc(100vh - 24px);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+    border: 1px solid var(--ui-border-color);
+  }
+  html[data-ui-style="organic-bento"] .tabs .tab.active,
+  html[data-ui-style="organic-bento"] .pro-tabs .tab.active {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent, #2563eb) 16%, transparent);
+  }
+}
+
+/* ==========================================================================
+   ESTILO 3: GLASS STUDIO (Vidro Translúcido — macOS / Apple VisionOS)
+   ========================================================================== */
+html[data-ui-style="glassmorphism"] {
+  --ui-radius-card: 18px;
+  --ui-radius-button: 11px;
+  --ui-radius-input: 11px;
+  --ui-radius-pill: 999px;
+  --ui-border-width: 1px;
+  --ui-border-color: rgba(255, 255, 255, 0.52);
+  --ui-shadow-card: 0 8px 28px rgba(15, 23, 42, 0.08);
+  --ui-shadow-hover: 0 12px 36px rgba(15, 23, 42, 0.13);
+  --ui-surface-blur: blur(16px) saturate(140%);
+  --ui-chart-bar-radius: 8px;
+  --ui-shell-bg:
+    radial-gradient(circle at 12% 10%, color-mix(in srgb, var(--accent, #2563eb) 16%, transparent), transparent 44%),
+    radial-gradient(circle at 88% 88%, color-mix(in srgb, #06b6d4 14%, transparent), transparent 46%),
+    var(--bg, #eef2f7);
+}
+
+html[data-ui-style="glassmorphism"][data-theme="dark"] {
+  --ui-border-color: rgba(255, 255, 255, 0.11);
+  --ui-shadow-card: 0 10px 32px rgba(0, 0, 0, 0.34);
+  --ui-shadow-hover: 0 14px 40px rgba(0, 0, 0, 0.45);
+  --ui-shell-bg:
+    radial-gradient(circle at 12% 10%, color-mix(in srgb, var(--accent, #2563eb) 22%, transparent), transparent 46%),
+    radial-gradient(circle at 88% 88%, color-mix(in srgb, #0ea5e9 14%, transparent), transparent 48%),
+    var(--bg, #070b14);
+}
+
+html[data-ui-style="glassmorphism"] .card,
+html[data-ui-style="glassmorphism"] .bi-card,
+html[data-ui-style="glassmorphism"] .kpi,
+html[data-ui-style="glassmorphism"] .topbar,
+html[data-ui-style="glassmorphism"] .notif-panel,
+html[data-ui-style="glassmorphism"] .menu,
+html[data-ui-style="glassmorphism"] dialog {
+  background: rgba(255, 255, 255, 0.68);
+  backdrop-filter: var(--ui-surface-blur);
+  -webkit-backdrop-filter: var(--ui-surface-blur);
+  border-color: var(--ui-border-color);
+}
+
+html[data-ui-style="glassmorphism"][data-theme="dark"] .card,
+html[data-ui-style="glassmorphism"][data-theme="dark"] .bi-card,
+html[data-ui-style="glassmorphism"][data-theme="dark"] .kpi,
+html[data-ui-style="glassmorphism"][data-theme="dark"] .topbar,
+html[data-ui-style="glassmorphism"][data-theme="dark"] .notif-panel,
+html[data-ui-style="glassmorphism"][data-theme="dark"] .menu,
+html[data-ui-style="glassmorphism"][data-theme="dark"] dialog {
+  background: rgba(15, 23, 42, 0.62);
+}
+
+html[data-ui-style="glassmorphism"] .card:hover,
+html[data-ui-style="glassmorphism"] .bi-card:hover,
+html[data-ui-style="glassmorphism"] .kpi:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--accent, #2563eb) 42%, var(--ui-border-color));
+  box-shadow: var(--ui-shadow-hover);
+}
+
+/* Performance 60fps Mobile: evitar blur excessivo em cartões internos repetitivos */
+@media (max-width: 720px) {
+  html[data-ui-style="glassmorphism"] .pro-card,
+  html[data-ui-style="glassmorphism"] .kpi {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* ==========================================================================
+   ESTILO 4: SOFT SKEUO / TÁTIL 3D (Neumorfismo Contemporâneo Refinado)
+   ========================================================================== */
+html[data-ui-style="soft-tactile"] {
+  --ui-radius-card: 18px;
+  --ui-radius-button: 11px;
+  --ui-radius-input: 11px;
+  --ui-radius-pill: 999px;
+  --ui-border-width: 1px;
+  --ui-border-color: rgba(255, 255, 255, 0.68);
+  --ui-shell-bg: #e7ecf3;
+  --ui-shadow-card: -4px -4px 10px rgba(255, 255, 255, 0.86), 5px 6px 14px rgba(15, 23, 42, 0.11);
+  --ui-shadow-hover: -5px -5px 12px rgba(255, 255, 255, 0.92), 7px 9px 18px rgba(15, 23, 42, 0.14);
+  --ui-shadow-inset: inset 2px 2px 5px rgba(15, 23, 42, 0.1), inset -2px -2px 5px rgba(255, 255, 255, 0.82);
+  --ui-chart-bar-radius: 999px;
+}
+
+html[data-ui-style="soft-tactile"][data-theme="dark"] {
+  --ui-border-color: rgba(255, 255, 255, 0.06);
+  --ui-shell-bg: #141923;
+  --ui-shadow-card: -3px -3px 9px rgba(255, 255, 255, 0.035), 6px 7px 16px rgba(0, 0, 0, 0.48);
+  --ui-shadow-hover: -4px -4px 11px rgba(255, 255, 255, 0.05), 8px 10px 20px rgba(0, 0, 0, 0.56);
+  --ui-shadow-inset: inset 2px 2px 6px rgba(0, 0, 0, 0.52), inset -2px -2px 5px rgba(255, 255, 255, 0.035);
+}
+
+html[data-ui-style="soft-tactile"] .card,
+html[data-ui-style="soft-tactile"] .bi-card,
+html[data-ui-style="soft-tactile"] .kpi,
+html[data-ui-style="soft-tactile"] .pro-col {
+  background: #edf1f7;
+}
+
+html[data-ui-style="soft-tactile"][data-theme="dark"] .card,
+html[data-ui-style="soft-tactile"][data-theme="dark"] .bi-card,
+html[data-ui-style="soft-tactile"][data-theme="dark"] .kpi,
+html[data-ui-style="soft-tactile"][data-theme="dark"] .pro-col {
+  background: #1a202c;
+}
+
+html[data-ui-style="soft-tactile"] .btn.primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent, #2563eb) 92%, #ffffff 8%), var(--accent, #2563eb));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 3px 8px color-mix(in srgb, var(--accent, #2563eb) 34%, transparent);
+}
+
+html[data-ui-style="soft-tactile"] .btn:active {
+  transform: translateY(1px);
+}
+
+html[data-ui-style="soft-tactile"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+html[data-ui-style="soft-tactile"] select,
+html[data-ui-style="soft-tactile"] textarea {
+  box-shadow: var(--ui-shadow-inset);
+}
+
+/* ==========================================================================
+   ESTILO 5: EXECUTIVE PRECISION (Estilo Linear / Raycast — Geometria Cirúrgica)
+   ========================================================================== */
+html[data-ui-style="executive-precision"] {
+  --ui-radius-card: 8px;
+  --ui-radius-button: 6px;
+  --ui-radius-input: 6px;
+  --ui-radius-pill: 5px;
+  --ui-border-width: 1px;
+  --ui-border-color: rgba(100, 116, 139, 0.24);
+  --ui-shadow-card: none;
+  --ui-shadow-hover: none;
+  --ui-shell-bg: #f6f8fa;
+  --ui-chart-bar-radius: 3px;
+}
+
+html[data-ui-style="executive-precision"][data-theme="dark"] {
+  --ui-border-color: rgba(255, 255, 255, 0.11);
+  --ui-shell-bg: #0a0c10;
+}
+
+html[data-ui-style="executive-precision"] .card:hover,
+html[data-ui-style="executive-precision"] .bi-card:hover,
+html[data-ui-style="executive-precision"] .kpi:hover {
+  border-color: color-mix(in srgb, var(--accent, #2563eb) 52%, var(--ui-border-color));
+}
+
+html[data-ui-style="executive-precision"] .kpi .val,
+html[data-ui-style="executive-precision"] .bi-kpi-val,
+html[data-ui-style="executive-precision"] td,
+html[data-ui-style="executive-precision"] .pro-travels-pstat strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* ==========================================================================
+   ESTILO 6: EDITORIAL CLEAN (Estilo Swiss / Relatório Premium)
+   ========================================================================== */
+html[data-ui-style="editorial-swiss"] {
+  --ui-radius-card: 6px;
+  --ui-radius-button: 6px;
+  --ui-radius-input: 6px;
+  --ui-radius-pill: 4px;
+  --ui-border-width: 1px;
+  --ui-border-color: rgba(120, 113, 108, 0.28);
+  --ui-shadow-card: 0 1px 2px rgba(28, 25, 23, 0.04);
+  --ui-shadow-hover: 0 3px 10px rgba(28, 25, 23, 0.07);
+  --ui-shell-bg: #f6f4ef;
+  --ui-chart-bar-radius: 2px;
+}
+
+html[data-ui-style="editorial-swiss"][data-theme="dark"] {
+  --ui-border-color: rgba(255, 255, 255, 0.13);
+  --ui-shadow-card: none;
+  --ui-shell-bg: #141517;
+}
+
+html[data-ui-style="editorial-swiss"] .card,
+html[data-ui-style="editorial-swiss"] .bi-card,
+html[data-ui-style="editorial-swiss"] .kpi {
+  background: #fffdf9;
+}
+
+html[data-ui-style="editorial-swiss"][data-theme="dark"] .card,
+html[data-ui-style="editorial-swiss"][data-theme="dark"] .bi-card,
+html[data-ui-style="editorial-swiss"][data-theme="dark"] .kpi {
+  background: #1b1c1f;
+}
+
+html[data-ui-style="editorial-swiss"] .card-head,
+html[data-ui-style="editorial-swiss"] .bi-card-head {
+  border-bottom: 1px solid var(--ui-border-color);
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+}
+
+/* Proteção absoluta de Apresentação de Slides & Impressão (sempre #FFFFFF / #000000) */
+.cp-slide,
+#cardPresStage .cp-slide {
+  background: #ffffff !important;
+  color: #000000 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+@media print {
+  html[data-ui-style] body {
+    background: #ffffff !important;
+  }
+}

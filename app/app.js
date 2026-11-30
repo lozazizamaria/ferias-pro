@@ -738,6 +738,16 @@ const APPEARANCE_PALETTES = [
   }
 ];
 
+const UI_STYLE_PRESETS = [
+  { id: "default", nameKey: "appearance.styles.default.name", descKey: "appearance.styles.default.desc", fallbackName: "Padrão (Atual)", fallbackDesc: "Visual original equilibrado do My Plan" },
+  { id: "organic-bento", nameKey: "appearance.styles.organic-bento.name", descKey: "appearance.styles.organic-bento.desc", fallbackName: "Organic Bento", fallbackDesc: "Cards amplos, menu flutuante e cápsulas suaves" },
+  { id: "glassmorphism", nameKey: "appearance.styles.glassmorphism.name", descKey: "appearance.styles.glassmorphism.desc", fallbackName: "Glass Studio", fallbackDesc: "Vidro translúcido, blur ambiental e micro-bordas" },
+  { id: "soft-tactile", nameKey: "appearance.styles.soft-tactile.name", descKey: "appearance.styles.soft-tactile.desc", fallbackName: "Soft Skeuo / Tátil 3D", fallbackDesc: "Relevo suave, profundidade física e controles táteis" },
+  { id: "executive-precision", nameKey: "appearance.styles.executive-precision.name", descKey: "appearance.styles.executive-precision.desc", fallbackName: "Executive Precision", fallbackDesc: "Geometria cirúrgica, bordas nítidas e números tabulares" },
+  { id: "editorial-swiss", nameKey: "appearance.styles.editorial-swiss.name", descKey: "appearance.styles.editorial-swiss.desc", fallbackName: "Editorial Clean", fallbackDesc: "Superfícies tipo papel/grafite fosco e divisórias refinadas" }
+];
+const ALLOWED_UI_STYLES = UI_STYLE_PRESETS.map(s => s.id);
+
 function createEmptyAppearance() {
   return {
     personal: {
@@ -751,6 +761,7 @@ function createEmptyAppearance() {
       logoDataUrl: "",
       appName: "",
       density: "comfortable",
+      uiStyle: "default",
       menuOrder: []
     },
     professional: {
@@ -764,6 +775,7 @@ function createEmptyAppearance() {
       logoDataUrl: "",
       appName: "",
       density: "comfortable",
+      uiStyle: "default",
       menuOrder: []
     },
     layout: { navPos: "left", sidebarCollapsed: false, autoCollapseHeavy: false },
@@ -970,6 +982,7 @@ function loadAppearanceFromLocal() {
             logoDataUrl: typeof raw[m].logoDataUrl === "string" ? raw[m].logoDataUrl : "",
             appName: typeof raw[m].appName === "string" ? raw[m].appName.trim().slice(0, 48) : "",
             density: raw[m].density === "compact" ? "compact" : "comfortable",
+            uiStyle: ALLOWED_UI_STYLES.includes(raw[m].uiStyle) ? raw[m].uiStyle : "default",
             menuOrder: Array.isArray(raw[m].menuOrder) ? raw[m].menuOrder : []
           };
         }
@@ -1042,6 +1055,7 @@ function hydrateAppearanceFromUser(user) {
     if (s.logoDataUrl) appearancePrefs[m].logoDataUrl = s.logoDataUrl;
     if (typeof s.appName === "string" && s.appName.trim()) appearancePrefs[m].appName = s.appName.trim().slice(0, 48);
     if (s.density === "compact" || s.density === "comfortable") appearancePrefs[m].density = s.density;
+    if (ALLOWED_UI_STYLES.includes(s.uiStyle)) appearancePrefs[m].uiStyle = s.uiStyle;
     if (Array.isArray(s.menuOrder) && s.menuOrder.length) appearancePrefs[m].menuOrder = [...s.menuOrder];
   });
   if (srv.layout && typeof srv.layout === "object") {
@@ -1367,10 +1381,12 @@ function applyCurrentAppearance() {
     APPEARANCE_PALETTE_VARS.forEach(v => root.style.removeProperty(v));
   }
 
-  // Densidade Visual & Estilo de Bordas / Arredondamento
+  // Densidade Visual, Estilo de Bordas & UI Themes Engine (data-ui-style)
   root.setAttribute("data-density", cfg.density === "compact" ? "compact" : "comfortable");
   const rad = ["sharp", "soft", "rounded"].includes(cfg.borderRadius) ? cfg.borderRadius : "rounded";
   root.setAttribute("data-radius", rad);
+  const uiStyle = ALLOWED_UI_STYLES.includes(cfg.uiStyle) ? cfg.uiStyle : "default";
+  root.dataset.uiStyle = uiStyle;
 
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
@@ -1576,7 +1592,54 @@ function renderAppearancePanel(hostEl, mode) {
     </div>
   `).join("");
 
+  const currentUiStyle = ALLOWED_UI_STYLES.includes(cfg.uiStyle) ? cfg.uiStyle : "default";
+  const activeTagTxt = tr("appearance.styles.activeBadge", "Ativo");
+  const uiStyleCardsHtml = UI_STYLE_PRESETS.map(st => {
+    const isAct = currentUiStyle === st.id;
+    const sName = tr(st.nameKey, st.fallbackName);
+    const sDesc = tr(st.descKey, st.fallbackDesc);
+    return `<button type="button" class="ui-style-card${isAct ? " is-active" : ""}" data-ui-style-pick="${esc(st.id)}" aria-pressed="${isAct ? "true" : "false"}">
+      <div class="ui-style-mockup is-mock-${esc(st.id)}" aria-hidden="true">
+        <div class="usm-sidebar">
+          <span class="usm-dot"></span>
+          <span class="usm-nav is-on"></span>
+          <span class="usm-nav"></span>
+          <span class="usm-nav"></span>
+        </div>
+        <div class="usm-main">
+          <div class="usm-top">
+            <span class="usm-title"></span>
+            <span class="usm-pill"></span>
+          </div>
+          <div class="usm-kpis">
+            <span class="usm-kpi"></span>
+            <span class="usm-kpi"></span>
+          </div>
+          <div class="usm-bars">
+            <span style="width:76%"></span>
+            <span style="width:52%"></span>
+          </div>
+        </div>
+      </div>
+      <div class="ui-style-info">
+        <div class="ui-style-head">
+          <strong class="ui-style-name">${esc(sName)}</strong>
+          ${isAct ? `<span class="ui-style-active-badge">${esc(activeTagTxt)}</span>` : ""}
+        </div>
+        <span class="ui-style-desc">${esc(sDesc)}</span>
+      </div>
+    </button>`;
+  }).join("");
+
   hostEl.innerHTML = `
+    <div class="app-subblock">
+      <div class="app-subblock-head">
+        <span class="app-subblock-title">${esc(tr("appearance.styles.sectionTitle", "Estilos Visuais Pré-Prontos"))}</span>
+        <span class="muted small">${esc(tr("appearance.styles.sectionSub", "Troca instantânea da camada visual — combina com Dia/Noite e Paleta de Cores"))}</span>
+      </div>
+      <div class="ui-style-grid">${uiStyleCardsHtml}</div>
+    </div>
+
     <div class="app-subblock">
       <div class="app-subblock-head">
         <span class="app-subblock-title">${esc(tr("appearance.appNameTitle", "Nome do App (White-Label)"))}</span>
@@ -1719,6 +1782,20 @@ function renderAppearancePanel(hostEl, mode) {
       renderAppearancePanel(hostEl, m);
     };
   }
+
+  // Eventos: Estilos Visuais Pré-Prontos (UI Themes Engine — tempo real)
+  hostEl.querySelectorAll("[data-ui-style-pick]").forEach(btn => {
+    btn.onclick = () => {
+      const nextStyle = btn.dataset.uiStylePick;
+      if (!ALLOWED_UI_STYLES.includes(nextStyle)) return;
+      appearancePrefs[m].uiStyle = nextStyle;
+      applyCurrentAppearance();
+      const preset = UI_STYLE_PRESETS.find(s => s.id === nextStyle);
+      const sLabel = preset ? tr(preset.nameKey, preset.fallbackName) : nextStyle;
+      persistAppearance(tr("appearance.styles.toastApplied", `Estilo visual "${sLabel}" aplicado!`, { name: sLabel }));
+      renderAppearancePanel(hostEl, m);
+    };
+  });
 
   // Eventos: Dia / Noite
   hostEl.querySelectorAll("[data-app-theme]").forEach(btn => {
@@ -2514,10 +2591,34 @@ function buildCommandPaletteItems(query) {
     },
     {
       group: "Ações rápidas", ico: "", title: "Abrir Configurações & Aparência",
-      sub: "White-label, paletas, logos, menus e integrações", kbd: "",
-      hay: "configuracoes parametros aparencia paleta logo menus white-label",
+      sub: "White-label, paletas, estilos visuais, logos, menus e integrações", kbd: "",
+      hay: "configuracoes parametros aparencia paleta estilo visual tema logo menus white-label",
       run: () => (isPro ? switchProView("pro-params") : switchAppView("params"))
-    }
+    },
+    ...UI_STYLE_PRESETS.map(st => {
+      const sName = window.MyPlanI18n?.t ? window.MyPlanI18n.t(st.nameKey, null, st.fallbackName) : st.fallbackName;
+      const sDesc = window.MyPlanI18n?.t ? window.MyPlanI18n.t(st.descKey, null, st.fallbackDesc) : st.fallbackDesc;
+      const lblPrefix = window.MyPlanI18n?.t ? window.MyPlanI18n.t("appearance.styles.cmdkPrefix", null, "Alterar Estilo Visual:") : "Alterar Estilo Visual:";
+      return {
+        group: window.MyPlanI18n?.t ? window.MyPlanI18n.t("appearance.styles.cmdkGroup", null, "Estilos Visuais") : "Estilos Visuais",
+        ico: "",
+        title: `${lblPrefix} ${sName}`,
+        sub: sDesc,
+        kbd: "",
+        hay: `estilo visual theme ui style aparencia ${st.id} ${sName} ${sDesc} bento glass skeuo linear editorial padrao`,
+        run: () => {
+          const curMode = appMode === "professional" ? "professional" : "personal";
+          appearancePrefs[curMode].uiStyle = st.id;
+          applyCurrentAppearance();
+          const msg = window.MyPlanI18n?.t
+            ? window.MyPlanI18n.t("appearance.styles.toastApplied", { name: sName }, `Estilo visual "${sName}" aplicado!`)
+            : `Estilo visual "${sName}" aplicado!`;
+          persistAppearance(msg);
+          if (curMode === "professional" && $("#proAppearanceHost")) renderAppearancePanel($("#proAppearanceHost"), "professional");
+          if (curMode === "personal" && $("#personalAppearanceHost")) renderAppearancePanel($("#personalAppearanceHost"), "personal");
+        }
+      };
+    })
   ];
 
   if (!isPro && window.MyPlanJourney?.openModal) {
