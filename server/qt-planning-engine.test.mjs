@@ -1,0 +1,154 @@
+/* ============================================================================
+   Suíte de Testes Obrigatórios — Motor Planejamento QT F-39 & F-5 (v86)
+   Executar: node --test server/qt-planning-engine.test.mjs
+   ============================================================================ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const E = require("../app/qt-planning-engine.js");
+
+test("1. Regra de Virada de Posto — Turma 2008: MJ em 2026, MJ (MJ/TC) em 2027, TC em 2028 + Presets A e B", () => {
+  const tmppA = E.CAREER_PRESETS.qoav_default;
+  const r2026 = E.computeRankForYear(2008, 2026, tmppA);
+  const r2027 = E.computeRankForYear(2008, 2027, tmppA);
+  const r2028 = E.computeRankForYear(2008, 2028, tmppA);
+
+  assert.equal(r2026.rank, "MJ");
+  assert.equal(r2027.rank, "MJ", "Ano de promoção MJ/TC deve contar no posto anterior (MJ)");
+  assert.equal(r2027.stageLabel, "MJ/TC");
+  assert.equal(r2027.isPromoYear, true);
+  assert.equal(r2028.rank, "TC", "Ano seguinte à promoção vira TC");
+  assert.equal(r2028.stageLabel, "TC_1");
+
+  // Preset B (5+5): 1T/CP em Turma+9, CP/MJ em Turma+14, MJ/TC em Turma+19
+  const tmppB = E.CAREER_PRESETS.ref_5_5;
+  assert.equal(E.computeRankForYear(2018, 2027, tmppB).stageLabel, "1T/CP");
+  assert.equal(E.computeRankForYear(2018, 2027, tmppB).rank, "1T");
+  assert.equal(E.computeRankForYear(2018, 2028, tmppB).rank, "CP");
+
+  // Override individual opcional
+  const ov = E.computeRankForYear(2015, 2026, tmppA, { manualRankOverride: "MJ" });
+  assert.equal(ov.rank, "MJ");
+});
+
+test("2. Regra Estrita de Ocultação de Postos Zerados (CL = 0 e 2T = 0 omitidos das séries)", () => {
+  const sc = E.createDefaultScenario("Teste Zero Ranks", { groupTenentes: false });
+  const sim = E.simulateScenario(sc);
+  assert.equal(sim.f39ActiveRanks.includes("CL"), false, "CL=0 deve ser omitido");
+  assert.equal(sim.f39ActiveRanks.includes("2T"), false, "2T=0 deve ser omitido");
+  assert.equal(sim.f39ActiveRanks.includes("CP"), true);
+  assert.equal(sim.f39ActiveRanks.includes("MJ"), true);
+  assert.equal(sim.f39ActiveRanks.includes("TC"), true);
+});
+
+test("3. Relação F-5 Pré-Populada (30 Pilotos: 14 1° GAVCA, 16 1°/14° GAV, 2 CMT, 2 OP, 5 PFO em 2026 -> 0 em 2027, 1 Não Orgânico)", () => {
+  const sc = E.createDefaultScenario("Base F-5");
+  const sim = E.simulateScenario(sc);
+  const roster = sim.f5RosterResolved;
+
+  assert.equal(roster.length, 30);
+  assert.equal(roster.filter(p => p.uae === "1° GAVCA").length, 14);
+  assert.equal(roster.filter(p => p.uae === "1°/14° GAV").length, 16);
+
+  const cmts = roster.filter(p => p.isComandante).map(p => p.warName).sort();
+  assert.deepEqual(cmts, ["FLORENÇA", "FREITAS"]);
+
+  const ops = roster.filter(p => p.isOperacoes).map(p => p.warName).sort();
+  assert.deepEqual(ops, ["DUARTE", "TICIANELLI"]);
+
+  const pfos2026 = roster.filter(p => p.isPfo2026);
+  assert.equal(pfos2026.length, 5);
+  assert.equal(pfos2026.every(p => p.turmaAfa === 2019), true);
+  assert.equal(pfos2026.filter(p => p.isPfo2027).length, 0, "Nenhum dos 5 PFOs de 2026 deve continuar como PFO em 2027");
+  assert.equal(ops.some(n => pfos2026.map(p => p.warName).includes(n)), false, "Operações nunca é classificado como PFO");
+
+  const naoOrg = roster.filter(p => p.isNaoOrganico);
+  assert.equal(naoOrg.length, 1);
+  assert.equal(naoOrg[0].warName, "TOSTO");
+});
+
+test("4. Regra do 5º Ano + Prorrogação no F-5 & Gargalo de Drenagem", () => {
+  // Piloto no 5º ano em 2026 (THOMAS, tempoUae2026=5): sai em 2027 com prorrogação=0, fica em 2027 e sai em 2028 com prorrogação=+1
+  const sc0 = E.createDefaultScenario("Sem Prorrogação");
+  const thomas0 = sc0.f5Roster.find(p => p.warName === "THOMAS");
+  assert.equal(E.getF5NaturalExitYear(thomas0, 5), 2027);
+
+  const sc1 = E.createDefaultScenario("Com Prorrogação");
+  const thomas1 = sc1.f5Roster.find(p => p.warName === "THOMAS");
+  thomas1.prorrogacaoAnos = 1;
+  assert.equal(E.getF5NaturalExitYear(thomas1, 5), 2028);
+
+  // Gargalo: puxar 5 pilotos da Turma 2016 quando só existem 4 no 1°/14° GAV
+  const scGap = E.createDefaultScenario("Gargalo 2016");
+  scGap.f39Intakes = [{ id: "g1", year: 2027, origin: "F-5", turmaAfa: 2016, count: 5 }];
+  const simGap = E.simulateScenario(scGap);
+  assert.equal(simGap.bottlenecks.length >= 1, true);
+  const b = simGap.bottlenecks.find(x => x.turmaAfa === 2016 && x.year === 2027);
+  assert.ok(b);
+  assert.equal(b.available, 4);
+  assert.equal(b.deficit, 1);
+  assert.ok(b.affectedUnits.includes("1°/14° GAV"));
+});
+
+test("5. Efeito Cascata do Atraso do Biposto (0 -> 2 anos)", () => {
+  const baseSc = E.createDefaultScenario("Base 0", { bipostoDelayYears: 0 });
+  const delaySc = E.createDefaultScenario("Atraso 2", { bipostoDelayYears: 2 });
+
+  const sim0 = E.simulateScenario(baseSc);
+  const sim2 = E.simulateScenario(delaySc);
+
+  assert.equal(sim0.effectivePfoYear, 2030);
+  assert.equal(sim2.effectivePfoYear, 2032);
+  assert.equal(sim0.actualFirstA29Year, 2030);
+  assert.equal(sim2.actualFirstA29Year, 2032, "Entrada efetiva do A-29 deve deslocar de 2030 para 2032");
+
+  const f5_2030_0 = sim0.f5Yearly.find(r => r.year === 2030);
+  const f5_2030_2 = sim2.f5Yearly.find(r => r.year === 2030);
+  assert.ok(f5_2030_2.drainedToF39 > f5_2030_0.drainedToF39, "Drenagem do F-5 em 2030 deve aumentar com o atraso do Biposto");
+  assert.ok(f5_2030_2.suggestedPfos > f5_2030_0.suggestedPfos, "Necessidade de PFOs no F-5 deve atualizar automaticamente");
+
+  assert.ok(sim2.secondBase.openingYear > sim0.secondBase.openingYear, "Abertura da 2ª Base deve postergar no cenário atrasado");
+  assert.ok(sim2.secondBase.bipostoSensitivity && sim2.secondBase.bipostoSensitivity.deltaYears > 0);
+});
+
+test("6. Gatilho da 2ª Base nos 3 modos (pilots / aircraft / both) e 2 interpretações (per_base vs total)", () => {
+  // Modo pilots: 20 por base = 40 totais -> 2032 (42 pilotos) vs 20 totais = 10 por base -> 2026 (15 pilotos)
+  const sPerBase = E.simulateScenario(E.createDefaultScenario("Per Base", {
+    secondBase: { criteriaMode: "pilots", pilotsScope: "per_base", pilotsThreshold: 20 }
+  }));
+  assert.equal(sPerBase.secondBase.requiredTotalPilots, 40);
+  assert.equal(sPerBase.secondBase.openingYear, 2032);
+
+  const sTotal = E.simulateScenario(E.createDefaultScenario("Total", {
+    secondBase: { criteriaMode: "pilots", pilotsScope: "total", pilotsThreshold: 20 }
+  }));
+  assert.equal(sTotal.secondBase.requiredTotalPilots, 20);
+  assert.equal(sTotal.secondBase.openingYear, 2028); // 2028 tem exatamente 20 pilotos
+
+  // Modo aircraft: 18 por base = 36 ANV -> 2032 (36 ANV); 20 totais -> 2029 (20 ANV)
+  const sAnvPerBase = E.simulateScenario(E.createDefaultScenario("ANV Per Base", {
+    secondBase: { criteriaMode: "aircraft", aircraftScope: "per_base", aircraftThreshold: 18 }
+  }));
+  assert.equal(sAnvPerBase.secondBase.openingYear, 2032);
+
+  const sAnvTotal = E.simulateScenario(E.createDefaultScenario("ANV Total", {
+    secondBase: { criteriaMode: "aircraft", aircraftScope: "total", aircraftThreshold: 20 }
+  }));
+  assert.equal(sAnvTotal.secondBase.openingYear, 2029);
+
+  // Modo both: 20 pilotos por base (40) E 20 ANV por base (40) -> 2033 (49 pilotos e 40 ANV)
+  const sBoth = E.simulateScenario(E.createDefaultScenario("Both", {
+    secondBase: { criteriaMode: "both", pilotsScope: "per_base", pilotsThreshold: 20, aircraftScope: "per_base", aircraftThreshold: 20 }
+  }));
+  assert.equal(sBoth.secondBase.openingYear, 2033);
+});
+
+test("7. Segurança de Acesso — Exclusivo Modo Profissional + Super Admin", () => {
+  assert.equal(E.canAccessQtModule(null, "professional"), false);
+  assert.equal(E.canAccessQtModule({ email: "comum@example.com", isAdmin: false, isSuperAdmin: false }, "professional"), false);
+  assert.equal(E.canAccessQtModule({ email: "delegado@example.com", isAdmin: true, isSuperAdmin: false }, "professional"), false);
+  assert.equal(E.canAccessQtModule({ email: "adelphi86@gmail.com", isAdmin: true, isSuperAdmin: true }, "personal"), false);
+  assert.equal(E.canAccessQtModule({ email: "adelphi86@gmail.com", isAdmin: true, isSuperAdmin: true }, "professional"), true);
+});

@@ -11,12 +11,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="My Plan">
-<link rel="manifest" href="/manifest.webmanifest?v=85">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=85">
-<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=85">
+<link rel="manifest" href="/manifest.webmanifest?v=86">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=86">
+<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=86">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=85">
+<link rel="stylesheet" href="styles.css?v=86">
+<link rel="stylesheet" href="qt-planning.css?v=86">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 </head>
 <body>
@@ -28,7 +29,7 @@
     <div class="auth-top">
       <div class="brand">
         <span class="logo" aria-hidden="true">
-          <img src="icons/icon.svg?v=85" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
+          <img src="icons/icon.svg?v=86" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
         </span>
         <h1 id="authBrandName">My Plan</h1>
       </div>
@@ -136,7 +137,7 @@
       <div class="brand-group">
         <div class="brand">
           <span class="logo" id="appBrandLogoWrap" aria-hidden="true">
-            <img src="icons/icon.svg?v=85" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
+            <img src="icons/icon.svg?v=86" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
           </span>
           <h1 id="appBrand"><span id="appBrandName">My Plan</span> <span class="brand-mode-tag" id="brandModeTag" data-i18n="nav.modePersonal">Pessoal</span></h1>
           <button type="button" class="btn ghost icon-only sb-collapse-btn" id="btnSidebarCollapse" title="Recolher/expandir barra lateral" aria-label="Recolher ou expandir barra lateral" aria-expanded="true">
@@ -276,6 +277,7 @@
       <button class="tab" data-pro-view="pro-finance" id="tab-pro-finance" type="button" data-i18n-tab="nav.tabs.pro-finance"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg> Financeiro</button>
       <button class="tab" data-pro-view="pro-table" id="tab-pro-table" type="button" data-i18n-tab="nav.tabs.pro-table"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> Tabela</button>
       <button class="tab" data-pro-view="pro-checklist" id="tab-pro-checklist" type="button" data-i18n-tab="nav.tabs.pro-checklist"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Checklist</button>
+      <button class="tab" data-pro-view="pro-qt-f39" id="tab-pro-qt-f39" type="button" data-super-admin-only="1" hidden><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg> Planejamento QT F-39</button>
     </nav>
 
     <div class="sb-footer" id="sidebarFooter">
@@ -3250,6 +3252,9 @@
       </div>
     </section>
 
+    <!-- PLANEJAMENTO QT F-39 & F-5 (EXCLUSIVO MODO PROFISSIONAL + SUPER ADMIN) -->
+    <section class="view" id="view-pro-qt-f39" data-super-admin-only="1"></section>
+
     <!-- PAINEL SUPER ADMIN / ADMIN DELEGADO -->
     <section class="view" id="view-admin">
       <div class="card">
@@ -5789,31 +5794,34 @@
 <input type="file" id="fileXlsx" accept=".xlsx,.xls" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="i18n.js?v=85"></script>
-<script src="shared-utils.js?v=85"></script>
-  <script src="travel-engine.js?v=85"></script>
-<script src="config.example.js?v=85"></script>
-<script src="vehicles.js?v=85"></script>
-<script src="countries.js?v=85"></script>
-<script src="data.js?v=85"></script>
-<script src="maps.js?v=85"></script>
-<script src="calendar.js?v=85"></script>
-<script src="drive.js?v=85"></script>
-<script src="report.js?v=85"></script>
-<script src="api.js?v=85"></script>
-<script src="minutes.js?v=85"></script>
-<script src="pro-annual.js?v=85"></script>
-<script src="checklists.js?v=85"></script>
-<script src="pro-bi.js?v=85"></script>
-<script src="actions-log.js?v=85"></script>
-<script src="user-admin.js?v=85"></script>
-<script src="pro.js?v=85"></script>
-<script src="personal-map.js?v=85"></script>
-<script src="splitwise.js?v=85"></script>
-<script src="journey.js?v=85"></script>
-<script src="mobile-export.js?v=85"></script>
-<script src="notifications.js?v=85"></script>
-<script src="card-presentation.js?v=85"></script>
-<script src="app.js?v=85"></script>
+<script src="i18n.js?v=86"></script>
+<script src="shared-utils.js?v=86"></script>
+<script src="travel-engine.js?v=86"></script>
+<script src="qt-planning-engine.js?v=86"></script>
+<script src="qt-planning-export.js?v=86"></script>
+<script src="qt-planning-f39.js?v=86"></script>
+<script src="config.example.js?v=86"></script>
+<script src="vehicles.js?v=86"></script>
+<script src="countries.js?v=86"></script>
+<script src="data.js?v=86"></script>
+<script src="maps.js?v=86"></script>
+<script src="calendar.js?v=86"></script>
+<script src="drive.js?v=86"></script>
+<script src="report.js?v=86"></script>
+<script src="api.js?v=86"></script>
+<script src="minutes.js?v=86"></script>
+<script src="pro-annual.js?v=86"></script>
+<script src="checklists.js?v=86"></script>
+<script src="pro-bi.js?v=86"></script>
+<script src="actions-log.js?v=86"></script>
+<script src="user-admin.js?v=86"></script>
+<script src="pro.js?v=86"></script>
+<script src="personal-map.js?v=86"></script>
+<script src="splitwise.js?v=86"></script>
+<script src="journey.js?v=86"></script>
+<script src="mobile-export.js?v=86"></script>
+<script src="notifications.js?v=86"></script>
+<script src="card-presentation.js?v=86"></script>
+<script src="app.js?v=86"></script>
 </body>
 </html>

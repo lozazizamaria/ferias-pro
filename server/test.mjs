@@ -1298,3 +1298,108 @@ test("v83 — UI Themes Engine (Estilos Visuais Pré-Prontos independentes por m
   assert.equal(putBad.resp.status, 200);
   assert.equal(putBad.json.user.appearance.professional.uiStyle, "default");
 });
+
+test("v86 — Planejamento QT F-39 (Acesso Estrito Super Admin, Persistência SQLite WAL & Exportação PPTX Fundo Branco)", async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "myplan-test-v86-"));
+  const port = await getFreePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  let srv = startServerInstance(tmpDir, port);
+
+  t.after(async () => {
+    await srv.stop();
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+  });
+
+  await waitForHealth(baseUrl, srv.child);
+
+  const qtEngine = require(path.join(ROOT_DIR, "app", "qt-planning-engine.js"));
+  const scBase = qtEngine.createDefaultScenario("Cenário Teste V86", { bipostoDelayYears: 1 });
+
+  // 1. Sem autenticação -> 401
+  const unauth = await apiJson(baseUrl, "/api/admin/qt-planning");
+  assert.equal(unauth.resp.status, 401);
+
+  // 2. Super Admin cadastra/autentica e delega um Admin Delegado
+  const regSuper = await apiJson(baseUrl, "/api/auth/register", {
+    method: "POST",
+    body: { name: "Super", email: "adelphi86@gmail.com", password: "Forte!Password2026" }
+  });
+  assert.equal(regSuper.resp.status, 201);
+  const superCookie = regSuper.setCookie;
+
+  const regUser = await apiJson(baseUrl, "/api/auth/register", {
+    method: "POST",
+    body: { name: "Comum", email: "comum86@example.com", password: "Forte!Password2026" }
+  });
+  assert.equal(regUser.resp.status, 201);
+  const userCookie = regUser.setCookie;
+
+  const regDeleg = await apiJson(baseUrl, "/api/auth/register", {
+    method: "POST",
+    body: { name: "Delegado", email: "deleg86@example.com", password: "Forte!Password2026" }
+  });
+  assert.equal(regDeleg.resp.status, 201);
+  const delegCookie = regDeleg.setCookie;
+
+  const mkDeleg = await apiJson(baseUrl, "/api/admin/delegates", {
+    method: "POST",
+    cookie: superCookie,
+    body: { email: "deleg86@example.com", action: "add" }
+  });
+  assert.equal(mkDeleg.resp.status, 200);
+
+  // 3. Usuário comum e Admin Delegado DEVEM receber 403 em GET, PUT e export PPTX
+  for (const ck of [userCookie, delegCookie]) {
+    const rGet = await apiJson(baseUrl, "/api/admin/qt-planning", { cookie: ck });
+    assert.equal(rGet.resp.status, 403);
+    const rPut = await apiJson(baseUrl, "/api/admin/qt-planning", {
+      method: "PUT",
+      cookie: ck,
+      body: { activeScenarioId: scBase.id, scenarios: [scBase] }
+    });
+    assert.equal(rPut.resp.status, 403);
+    const rPpt = await apiJson(baseUrl, "/api/export/qt-planning-pptx", {
+      method: "POST",
+      cookie: ck,
+      body: { title: "Bloqueado", slides: [{ kind: "cover", title: "X" }] }
+    });
+    assert.equal(rPpt.resp.status, 403);
+  }
+
+  // 4. Super Admin salva cenários, reinicia servidor e verifica persistência SQLite WAL
+  const putOk = await apiJson(baseUrl, "/api/admin/qt-planning", {
+    method: "PUT",
+    cookie: superCookie,
+    body: { activeScenarioId: scBase.id, scenarios: [scBase] }
+  });
+  assert.equal(putOk.resp.status, 200);
+  assert.equal(putOk.json.qtPlanningF39.scenarios.length, 1);
+
+  await new Promise(r => setTimeout(r, 150));
+  await srv.stop();
+  const port2 = await getFreePort();
+  const baseUrl2 = `http://127.0.0.1:${port2}`;
+  srv = startServerInstance(tmpDir, port2);
+  await waitForHealth(baseUrl2, srv.child);
+
+  const getReload = await apiJson(baseUrl2, "/api/admin/qt-planning", { cookie: superCookie });
+  assert.equal(getReload.resp.status, 200);
+  assert.equal(getReload.json.qtPlanningF39.activeScenarioId, scBase.id);
+  assert.equal(getReload.json.qtPlanningF39.scenarios[0].bipostoDelayYears, 1);
+
+  // 5. Exportação PPTX do Super Admin gera OOXML válido (PK\x03\x04)
+  const pptxResp = await fetch(`${baseUrl2}/api/export/qt-planning-pptx`, {
+    method: "POST",
+    headers: { Cookie: superCookie, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title: "Briefing QT F-39",
+      slides: [
+        { kind: "cover", title: "Planejamento QT F-39", subtitle: "Fundo Branco Clean" },
+        { kind: "table", title: "Cronograma", table: { headers: ["Ano", "QT"], rows: [["2026", "15"], ["2030", "28"]], compact: true } }
+      ]
+    })
+  });
+  assert.equal(pptxResp.status, 200);
+  const pptBuf = Buffer.from(await pptxResp.arrayBuffer());
+  assert.equal(pptBuf.slice(0, 2).toString("utf8"), "PK");
+});

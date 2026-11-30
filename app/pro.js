@@ -2767,6 +2767,13 @@
       const firstVis = ordered.find(m => vis[m.id]);
       core?.switchProView?.(firstVis ? firstVis.id : "pro-params");
     }
+    const qtBtn = document.getElementById("tab-pro-qt-f39");
+    if (qtBtn) {
+      const u = window.FeriasApi?.getUser?.();
+      const canQt = Boolean(window.FeriasApi?.isServer?.() && u?.isSuperAdmin === true && document.documentElement.getAttribute("data-mode") === "professional");
+      if (nav && qtBtn.parentElement === nav) nav.appendChild(qtBtn);
+      qtBtn.hidden = !canQt;
+    }
   }
 
   let proMapRenderSeq = 0;

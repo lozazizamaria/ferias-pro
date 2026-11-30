@@ -291,27 +291,33 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
       </p:spPr>
     </p:sp>`;
 
-  const makeTableFrame = (id, name, x, y, cx, cy, headers, rows) => {
+  const makeTableFrame = (id, name, x, y, cx, cy, headers, rows, opts = {}) => {
     const cols = Array.isArray(headers) && headers.length ? headers : ["Item", "Detalhe"];
     const nCols = cols.length;
-    const colW = Math.floor(cx / nCols);
-    const gridCols = cols.map(() => `<a:gridCol w="${colW}"/>`).join("");
+    const rawWeights = Array.isArray(opts.colWeights) && opts.colWeights.length === nCols ? opts.colWeights : null;
+    const totalWeight = rawWeights ? rawWeights.reduce((a, b) => a + (Number(b) || 1), 0) : nCols;
+    const colWidths = rawWeights
+      ? rawWeights.map(w => Math.floor((cx * (Number(w) || 1)) / totalWeight))
+      : cols.map(() => Math.floor(cx / nCols));
+    const gridCols = colWidths.map(w => `<a:gridCol w="${w}"/>`).join("");
     const cellBorder = `<a:lnL w="6350" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:lnL>`
       + `<a:lnR w="6350" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:lnR>`
       + `<a:lnT w="6350" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:lnT>`
       + `<a:lnB w="6350" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:lnB>`;
+    const compact = Boolean(opts.compact) || (Array.isArray(rows) && rows.length > 11);
     const makeCell = (txt, isHeader, altRow) => {
       const fill = isHeader ? "F3F4F6" : (altRow ? "F9FAFB" : "FFFFFF");
-      const sz = isHeader ? 1200 : 1100;
+      const sz = isHeader ? (compact ? 950 : 1200) : (compact ? 900 : 1100);
       const b = isHeader ? 1 : 0;
       const clr = isHeader ? "111827" : "1F2937";
-      return `<a:tc><a:txBody><a:bodyPr wrap="square" lIns="76200" rIns="76200" tIns="45720" bIns="45720"/><a:lstStyle/>`
+      const pad = compact ? 30000 : 45720;
+      return `<a:tc><a:txBody><a:bodyPr wrap="square" lIns="54000" rIns="54000" tIns="${pad}" bIns="${pad}"/><a:lstStyle/>`
         + `<a:p><a:pPr algn="l"/><a:r><a:rPr lang="pt-BR" sz="${sz}" b="${b}" dirty="0"><a:solidFill><a:srgbClr val="${clr}"/></a:solidFill><a:latin typeface="Arial"/></a:rPr><a:t>${xmlEsc(String(txt ?? ""))}</a:t></a:r></a:p>`
-        + `</a:txBody><a:tcPr marL="76200" marR="76200" marT="45720" marB="45720" anchor="ctr">${cellBorder}<a:solidFill><a:srgbClr val="${fill}"/></a:solidFill></a:tcPr></a:tc>`;
+        + `</a:txBody><a:tcPr marL="54000" marR="54000" marT="${pad}" marB="${pad}" anchor="ctr">${cellBorder}<a:solidFill><a:srgbClr val="${fill}"/></a:solidFill></a:tcPr></a:tc>`;
     };
-    const headerTr = `<a:tr h="360000">${cols.map(h => makeCell(h, true, false)).join("")}</a:tr>`;
-    const safeRows = (Array.isArray(rows) ? rows : []).slice(0, 20);
-    const rowH = safeRows.length > 9 ? 310000 : 380000;
+    const headerTr = `<a:tr h="${compact ? 290000 : 360000}">${cols.map(h => makeCell(h, true, false)).join("")}</a:tr>`;
+    const safeRows = (Array.isArray(rows) ? rows : []).slice(0, compact ? 22 : 20);
+    const rowH = compact ? Math.max(210000, Math.floor((cy - 300000) / Math.max(1, safeRows.length))) : (safeRows.length > 9 ? 310000 : 380000);
     const bodyTrs = safeRows.map((r, ri) => {
       const arr = Array.isArray(r) ? r : [String(r ?? "")];
       const padded = cols.map((_, ci) => arr[ci] ?? "");
@@ -395,10 +401,36 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
         contentTop += cardH + 260000;
       }
 
-      // Tabela nativa OOXML (quando sl.table estiver presente)
-      if (sl.table && Array.isArray(sl.table.headers) && sl.table.headers.length) {
+      // Gráfico / Imagem em largura total (Fundo #FFFFFF, Briefing Executivo)
+      const fullImgParsed = sl.fullImageDataUrl ? parseDataUrlImage(sl.fullImageDataUrl) : null;
+      if (fullImgParsed) {
+        if (sl.lead) {
+          shapes.push(makeTextShape(sid(), "LeadFullImg", 762000, contentTop - 60000, 10668000, 380000,
+            makePara(String(sl.lead), { sizePt: 13, bold: false, color: "111827", align: "l", spaceAfter: 40 })
+          ));
+          contentTop += 340000;
+        }
+        const iId = imgCounter++;
+        const rId = `rId${nextRelNum++}`;
+        const fname = `image${iId}.${fullImgParsed.ext}`;
+        mediaFiles.push({ name: `ppt/media/${fname}`, data: fullImgParsed.buf, ext: fullImgParsed.ext });
+        sRels.push(`<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${fname}"/>`);
+        const picH = Math.max(2400000, 6100000 - contentTop);
+        shapes.push(`
+          <p:pic>
+            <p:nvPicPr><p:cNvPr id="${sid()}" name="Grafico ${iId}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
+            <p:blipFill><a:blip r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
+            <p:spPr><a:xfrm><a:off x="762000" y="${contentTop}"/><a:ext cx="10668000" cy="${picH}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:ln w="6350"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:ln></p:spPr>
+          </p:pic>`);
+      } else if (sl.table && Array.isArray(sl.table.headers) && sl.table.headers.length) {
+        if (sl.lead) {
+          shapes.push(makeTextShape(sid(), "LeadTbl", 762000, contentTop - 50000, 10668000, 340000,
+            makePara(String(sl.lead), { sizePt: 12.5, bold: false, color: "111827", align: "l", spaceAfter: 30 })
+          ));
+          contentTop += 300000;
+        }
         const tblH = Math.max(1800000, 6100000 - contentTop);
-        shapes.push(makeTableFrame(sid(), "Tabela", 762000, contentTop, 10668000, tblH, sl.table.headers, sl.table.rows || []));
+        shapes.push(makeTableFrame(sid(), "Tabela", 762000, contentTop, 10668000, tblH, sl.table.headers, sl.table.rows || [], { compact: sl.table.compact, colWeights: sl.table.colWeights }));
       } else {
         const imgParsed = sl.imageDataUrl ? parseDataUrlImage(sl.imageDataUrl) : null;
         const textWidth = imgParsed ? 6100000 : 10668000;

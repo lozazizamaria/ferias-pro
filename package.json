@@ -1,6 +1,6 @@
 {
   "name": "my-plan",
-  "version": "85.0.0",
+  "version": "86.0.0",
   "description": "My Plan — Planejador inteligente Pessoal e Profissional com Quadro Kanban Trello, Gantt avançado, Fluxo de Caixa, Google Maps, Google Agenda, IA Gemini multimodal e Super Admin.",
   "private": true,
   "engines": {
@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node server/server.js",
     "dev": "node --watch server/server.js",
-    "test": "node --test server/test.mjs server/travel-engine.test.mjs",
-    "check": "node --check server/ooxml.js && node --check server/storage.js && node --check server/server.js && node --check server/test.mjs && node --check app/i18n.js && node --check app/shared-utils.js && node --check app/travel-engine.js && node --check server/travel-engine.test.mjs && node --check app/data.js && node --check app/calendar.js && node --check app/drive.js && node --check app/report.js && node --check app/api.js && node --check app/minutes.js && node --check app/pro-annual.js && node --check app/checklists.js && node --check app/pro-bi.js && node --check app/actions-log.js && node --check app/user-admin.js && node --check app/pro.js && node --check app/personal-map.js && node --check app/splitwise.js && node --check app/journey.js && node --check app/mobile-export.js && node --check app/notifications.js && node --check app/card-presentation.js && node --check app/sobre.js && node --check app/app.js && node --check app/sw.js"
+    "test": "node --test server/test.mjs server/travel-engine.test.mjs server/qt-planning-engine.test.mjs",
+    "check": "node --check server/ooxml.js && node --check server/storage.js && node --check server/server.js && node --check server/test.mjs && node --check app/i18n.js && node --check app/shared-utils.js && node --check app/travel-engine.js && node --check server/travel-engine.test.mjs && node --check app/qt-planning-engine.js && node --check app/qt-planning-export.js && node --check app/qt-planning-f39.js && node --check server/qt-planning-engine.test.mjs && node --check app/data.js && node --check app/calendar.js && node --check app/drive.js && node --check app/report.js && node --check app/api.js && node --check app/minutes.js && node --check app/pro-annual.js && node --check app/checklists.js && node --check app/pro-bi.js && node --check app/actions-log.js && node --check app/user-admin.js && node --check app/pro.js && node --check app/personal-map.js && node --check app/splitwise.js && node --check app/journey.js && node --check app/mobile-export.js && node --check app/notifications.js && node --check app/card-presentation.js && node --check app/sobre.js && node --check app/app.js && node --check app/sw.js"
   }
 }

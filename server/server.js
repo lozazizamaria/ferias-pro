@@ -179,7 +179,8 @@ function emptyDb() {
     notifications: [],
     systemSettings: {},
     auditLogs: [],
-    meta: {}
+    meta: {},
+    qtPlanningF39: null
   };
 }
 
@@ -5767,6 +5768,66 @@ REGRAS INVIOLÁVEIS:
         saveDb();
       }
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (pathname === "/api/admin/qt-planning" && req.method === "GET") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      if (!isSuperAdminEmail(auth.user.email)) {
+        return sendJson(res, 403, { ok: false, error: "Acesso exclusivo ao Super Admin principal." });
+      }
+      return sendJson(res, 200, { ok: true, qtPlanningF39: db.qtPlanningF39 || null });
+    }
+
+    if (pathname === "/api/admin/qt-planning" && req.method === "PUT") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      if (!isSuperAdminEmail(auth.user.email)) {
+        return sendJson(res, 403, { ok: false, error: "Acesso exclusivo ao Super Admin principal." });
+      }
+      const body = await readBody(req);
+      const scenarios = Array.isArray(body?.scenarios) ? body.scenarios.slice(0, 40) : null;
+      if (!scenarios || !scenarios.length) {
+        return sendJson(res, 400, { ok: false, error: "Lista de cenários inválida." });
+      }
+      const activeScenarioId = String(body.activeScenarioId || scenarios[0]?.id || "").trim().slice(0, 120);
+      db.qtPlanningF39 = {
+        activeScenarioId,
+        scenarios,
+        updatedAt: Date.now(),
+        updatedBy: auth.user.email
+      };
+      auditLog("admin.qt_planning_save", {
+        userId: auth.user.id,
+        email: auth.user.email,
+        ip: getClientIp(req),
+        detail: `${scenarios.length} cenário(s) salvo(s)`
+      });
+      saveDbSync();
+      return sendJson(res, 200, { ok: true, qtPlanningF39: db.qtPlanningF39 });
+    }
+
+    if (pathname === "/api/export/qt-planning-pptx" && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      if (!isSuperAdminEmail(auth.user.email)) {
+        return sendJson(res, 403, { ok: false, error: "Acesso exclusivo ao Super Admin principal." });
+      }
+      const body = await readBody(req);
+      try {
+        const { buffer, slidesCount } = buildPptxBuffer(body, buildZipBuffer);
+        const baseName = String(body.fileName || body.title || "Planejamento_QT_F39").replace(/[^\w\-]+/g, "_").slice(0, 80) + ".pptx";
+        res.writeHead(200, applySecurityHeaders(res, {
+          "Content-Type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+          "Content-Disposition": buildContentDisposition(baseName, true),
+          "Content-Length": buffer.length,
+          "X-Slides-Count": String(slidesCount),
+          "Cache-Control": "no-store"
+        }));
+        return res.end(buffer);
+      } catch (err) {
+        return sendJson(res, 500, { ok: false, error: err.message || "Falha ao gerar PowerPoint (.pptx) do Planejamento QT F-39." });
+      }
     }
 
     /* ---------- GERADOR DE APRESENTAÇÃO DE SLIDES POR CARTÃO (v79) ---------- */

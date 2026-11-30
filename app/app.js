@@ -1123,6 +1123,7 @@ function getActiveTabTitle(viewId) {
     "pro-finance": "Financeiro",
     "pro-table": "Tabela",
     "pro-checklist": "Checklist",
+    "pro-qt-f39": "Planejamento QT F-39",
     "pro-params": "Configurações",
     "admin": "Admin"
   };
@@ -2098,6 +2099,7 @@ const PRO_TAB_ICON_MAP = {
   "pro-finance": "briefcase",
   "pro-table": "table",
   "pro-checklist": "checkSquare",
+  "pro-qt-f39": "gauge",
   "pro-params": "settings",
   "gantt": "calendar",
   "personal-map": "map",
@@ -2646,7 +2648,8 @@ function buildCommandPaletteItems(query) {
         { ico: "", title: "Dashboard", id: "pro-dashboard" },
         { ico: "", title: "Financeiro", id: "pro-finance" },
         { ico: "", title: "Tabela", id: "pro-table" },
-        { ico: "", title: "Checklist", id: "pro-checklist" }
+        { ico: "", title: "Checklist", id: "pro-checklist" },
+        ...(isSuperAdminProMode() ? [{ ico: "", title: "Planejamento QT F-39", id: "pro-qt-f39" }] : [])
       ]
     : [
         { ico: "", title: "Cronograma (Gantt)", id: "gantt" },
@@ -9164,15 +9167,31 @@ function setupGoogleSignInButton(clientId) {
   document.head.appendChild(s);
 }
 
+function isSuperAdminProMode() {
+  const u = window.FeriasApi?.getUser?.();
+  return Boolean(window.FeriasApi?.isServer?.() && u?.isSuperAdmin === true && appMode === "professional");
+}
+
 function updateAdminMenuVisibility() {
   const u = window.FeriasApi?.getUser();
   const isAdm = Boolean(window.FeriasApi?.isServer() && u?.isAdmin);
+  const isSuperPro = isSuperAdminProMode();
   const tabAdm = $("#tab-admin");
   const tabProAdm = $("#tab-pro-admin");
   const menuAdm = $("#btnMenuAdmin");
+  const tabProQt = $("#tab-pro-qt-f39");
   if (tabAdm) tabAdm.hidden = !isAdm;
   if (tabProAdm) tabProAdm.hidden = !isAdm;
   if (menuAdm) menuAdm.hidden = !isAdm;
+  if (tabProQt) tabProQt.hidden = !isSuperPro;
+  if (!isSuperPro) {
+    if (lastProView === "pro-qt-f39") lastProView = "pro-board";
+    if ($("#view-pro-qt-f39")?.classList.contains("active")) {
+      if (appMode === "professional") switchProView("pro-board");
+      else switchAppView("gantt");
+    }
+    if ($("#view-pro-qt-f39")) $("#view-pro-qt-f39").innerHTML = "";
+  }
   if (!isAdm && $("#view-admin")?.classList.contains("active")) {
     if (appMode === "professional") switchProView("pro-board");
     else switchAppView("gantt");
@@ -9920,6 +9939,7 @@ if ($("#btnCrossingsDone")) $("#btnCrossingsDone").onclick = () => $("#crossings
 $("#btnPendingInvites").onclick = () => $("#invitesBanner").scrollIntoView({ behavior: "smooth" });
 
 function switchAppView(viewId) {
+  if (viewId === "pro-qt-f39") viewId = "gantt";
   const prevView = currentActiveViewId;
   currentActiveViewId = viewId;
   sidebarManualExpandOnHeavy = false;
@@ -9945,6 +9965,9 @@ function switchAppView(viewId) {
 }
 
 function switchProView(viewId) {
+  if (viewId === "pro-qt-f39" && !isSuperAdminProMode()) {
+    viewId = "pro-board";
+  }
   const prevView = currentActiveViewId;
   currentActiveViewId = viewId;
   sidebarManualExpandOnHeavy = false;
@@ -9971,6 +9994,7 @@ function switchProView(viewId) {
     renderStartupSettingsPanel($("#proStartupHost"), "professional");
   }
   else if (viewId === "pro-map" && !renderedDirty && window.MyPlanPro?.renderProMap) window.MyPlanPro.renderProMap();
+  else if (viewId === "pro-qt-f39" && isSuperAdminProMode()) window.MyPlanQtF39?.mountAndRender?.();
   closeAllGanttPopovers();
   closeAllUnifiedCalMenus();
   $("#appMainScroll")?.scrollTo?.(0, 0);
