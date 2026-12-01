@@ -267,14 +267,15 @@ html[data-theme="light"] .qtp-badge.warn { color: #b45309; }
 }
 
 .qtp-input-sm {
-  width: 72px;
+  width: 74px;
   padding: 4px 6px;
   border-radius: 6px;
   border: 1px solid var(--border-strong);
   background: var(--bg3);
   color: var(--text-strong);
   font-size: 0.8rem;
-  text-align: right;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .qtp-stepper {
@@ -343,10 +344,20 @@ html[data-theme="light"] .qtp-badge.warn { color: #b45309; }
 
 .qtp-table th,
 .qtp-table td {
-  padding: 6px 8px;
+  padding: 7px 8px;
   border-bottom: 1px solid var(--border);
-  text-align: left;
+  text-align: center;
+  vertical-align: middle;
   white-space: nowrap;
+}
+
+.qtp-table td input[type="text"],
+.qtp-table td input[type="number"],
+.qtp-table td select {
+  text-align: center;
+  text-align-last: center;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .qtp-table.qtp-table-wrap-text th,
@@ -358,7 +369,7 @@ html[data-theme="light"] .qtp-badge.warn { color: #b45309; }
   background: var(--bg3);
   color: var(--text-strong);
   font-weight: 700;
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   position: sticky;
@@ -372,8 +383,275 @@ html[data-theme="light"] .qtp-badge.warn { color: #b45309; }
 
 .qtp-table td.num,
 .qtp-table th.num {
-  text-align: right;
+  text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+/* Cabeçalhos de coluna com botão de edição em lote (coluna inteira) */
+.qtp-th-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.qtp-col-bulk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.15s ease;
+}
+
+.qtp-col-bulk-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  transform: scale(1.06);
+}
+
+/* Segmentação por cores suaves e claras (Dark + Light) */
+.qtp-seg-indigo {
+  border-top: 3px solid #6366f1;
+  background: linear-gradient(180deg, rgba(99, 102, 241, 0.08) 0%, var(--bg2) 72px);
+}
+.qtp-seg-violet {
+  border-top: 3px solid #8b5cf6;
+  background: linear-gradient(180deg, rgba(139, 92, 246, 0.08) 0%, var(--bg2) 72px);
+}
+.qtp-seg-sky {
+  border-top: 3px solid #0ea5e9;
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.08) 0%, var(--bg2) 72px);
+}
+.qtp-seg-amber {
+  border-top: 3px solid #f59e0b;
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.09) 0%, var(--bg2) 72px);
+}
+.qtp-seg-teal {
+  border-top: 3px solid #14b8a6;
+  background: linear-gradient(180deg, rgba(20, 184, 166, 0.08) 0%, var(--bg2) 72px);
+}
+.qtp-seg-emerald {
+  border-top: 3px solid #10b981;
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.09) 0%, var(--bg2) 72px);
+}
+.qtp-seg-rose {
+  border-top: 3px solid #f43f5e;
+  background: linear-gradient(180deg, rgba(244, 63, 94, 0.08) 0%, var(--bg2) 72px);
+}
+
+html[data-theme="light"] .qtp-seg-indigo { background: linear-gradient(180deg, #eef2ff 0%, #ffffff 74px); }
+html[data-theme="light"] .qtp-seg-violet { background: linear-gradient(180deg, #f5f3ff 0%, #ffffff 74px); }
+html[data-theme="light"] .qtp-seg-sky { background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 74px); }
+html[data-theme="light"] .qtp-seg-amber { background: linear-gradient(180deg, #fffbeb 0%, #ffffff 74px); }
+html[data-theme="light"] .qtp-seg-teal { background: linear-gradient(180deg, #f0fdfa 0%, #ffffff 74px); }
+html[data-theme="light"] .qtp-seg-emerald { background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 74px); }
+html[data-theme="light"] .qtp-seg-rose { background: linear-gradient(180deg, #fff1f2 0%, #ffffff 74px); }
+
+/* Cores suaves nos KPIs e grupos de colunas */
+.qtp-kpi.kpi-sky { border-left: 3px solid #0ea5e9; background: rgba(14, 165, 233, 0.07); }
+.qtp-kpi.kpi-teal { border-left: 3px solid #14b8a6; background: rgba(20, 184, 166, 0.07); }
+.qtp-kpi.kpi-amber { border-left: 3px solid #f59e0b; background: rgba(245, 158, 11, 0.08); }
+.qtp-kpi.kpi-violet { border-left: 3px solid #8b5cf6; background: rgba(139, 92, 246, 0.08); }
+.qtp-kpi.kpi-emerald { border-left: 3px solid #10b981; background: rgba(16, 185, 129, 0.08); }
+
+.qtp-table thead th.qtp-th-f39 { background: rgba(14, 165, 233, 0.16); color: var(--text-strong); }
+.qtp-table thead th.qtp-th-f5 { background: rgba(245, 158, 11, 0.18); color: var(--text-strong); }
+.qtp-table thead th.qtp-th-b1 { background: rgba(37, 99, 235, 0.16); color: var(--text-strong); }
+.qtp-table thead th.qtp-th-b2 { background: rgba(16, 185, 129, 0.18); color: var(--text-strong); }
+
+/* Sub-abas coloridas com identidade suave */
+.qtp-subtab[data-qtp-subtab="premises"].active { background: rgba(99, 102, 241, 0.18); border-color: rgba(99, 102, 241, 0.45); }
+.qtp-subtab[data-qtp-subtab="f5"].active { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.45); }
+.qtp-subtab[data-qtp-subtab="f39"].active { background: rgba(20, 184, 166, 0.18); border-color: rgba(20, 184, 166, 0.45); }
+.qtp-subtab[data-qtp-subtab="dashboard"].active { background: rgba(14, 165, 233, 0.18); border-color: rgba(14, 165, 233, 0.45); }
+.qtp-subtab[data-qtp-subtab="base2"].active { background: rgba(16, 185, 129, 0.18); border-color: rgba(16, 185, 129, 0.45); }
+
+/* Texto auxiliar claro sob campos */
+.qtp-hint {
+  font-size: 0.72rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+/* Barra visual da pirâmide ideal */
+.qtp-pyr-bar {
+  display: flex;
+  width: 100%;
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+}
+.qtp-pyr-seg {
+  height: 100%;
+  transition: width 0.2s ease;
+}
+
+/* Barra do botão "Gerar explicação com IA" abaixo de cada gráfico */
+.qtp-chart-ai-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
+.qtp-ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(99, 102, 241, 0.42);
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.16), rgba(14, 165, 233, 0.14));
+  color: var(--text-strong);
+  font-size: 0.79rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.qtp-ai-btn:hover {
+  border-color: #6366f1;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(14, 165, 233, 0.24));
+  transform: translateY(-1px);
+}
+.qtp-ai-btn[disabled] {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+/* Painel único de saída IA (sempre limpa os anteriores ao gerar novo) */
+.qtp-ai-panel {
+  margin-top: 4px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1px solid rgba(99, 102, 241, 0.45);
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.11), rgba(20, 184, 166, 0.08));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  animation: qtpAiFadeIn 0.2s ease;
+}
+html[data-theme="light"] .qtp-ai-panel {
+  background: linear-gradient(135deg, #eef2ff, #f0fdfa);
+}
+@keyframes qtpAiFadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.qtp-ai-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.qtp-ai-panel-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.86rem;
+  color: var(--text-strong);
+}
+.qtp-ai-panel p {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+.qtp-ai-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--text);
+  line-height: 1.45;
+}
+.qtp-ai-recs {
+  display: grid;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(99, 102, 241, 0.3);
+}
+.qtp-ai-rec-item {
+  font-size: 0.8rem;
+  color: var(--text-strong);
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+/* Box explicativo do PORQUÊ da abertura da 2ª Base */
+.qtp-why-box {
+  background: var(--surface);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.qtp-why-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.qtp-why-metric {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 4px;
+}
+@media (max-width: 720px) {
+  .qtp-why-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Cores suaves nos blocos de ingresso anual */
+.qtp-intake-year.is-pre-bip {
+  border-left: 3px solid #f59e0b;
+  background: rgba(245, 158, 11, 0.05);
+}
+.qtp-intake-year.is-a29-open {
+  border-left: 3px solid #14b8a6;
+  background: rgba(20, 184, 166, 0.05);
+}
+.qtp-intake-year.is-base2-open {
+  border-left: 3px solid #10b981;
+  background: rgba(16, 185, 129, 0.09);
+}
+
+/* Barra comparativa Pirâmide Ideal vs Real */
+.qtp-pyr-comp-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 110px;
+}
+.qtp-pyr-comp-track {
+  flex: 1 1 auto;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg3);
+  overflow: hidden;
+  position: relative;
+}
+.qtp-pyr-comp-fill {
+  height: 100%;
+  border-radius: 999px;
 }
 
 .qtp-cell-f5 { background: rgba(37, 99, 235, 0.16); color: var(--text-strong); font-weight: 700; text-align: center !important; }

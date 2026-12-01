@@ -374,6 +374,9 @@
       roundingMode: "floor", // "floor" | "round" | "ceil"
       attritionPct: 0,
       f39StandardStayYears: 7,
+      f39MaxStayYears: 8,
+      f5MaxStayYears: 8,
+      enforceLeadership: false,
       maxPerTurma: 10,
       noSkipTurmas: true,
       pyramidMode: "ratio", // "percent" | "ratio"
@@ -403,14 +406,58 @@
     return merged;
   }
 
+  /* ---------- Padrão de Referência Estratégico (52 ANV · Biposto 2030 · 130h/anv · 90h/pil · 5-8a · 5% · 1TC/2MJ/8CP/7TEN) ---------- */
+  function createStandardFleet52_130h() {
+    const out = deepClone(DEFAULT_FLEET_2026_2040);
+    YEARS.forEach(y => {
+      if (out[y]) out[y].hoursPerAnv = 130;
+    });
+    return out;
+  }
+
+  function createStandardReferenceScenario(name = "Padrão Estratégico (52 ANV · 130h/90h)", overrides = {}) {
+    const fleet = createStandardFleet52_130h();
+    const base = createDefaultScenario(name, {
+      bipostoDelayYears: 0,
+      basePfoYear: 2030,
+      minHoursPerPilot: 90,
+      idealMaxHoursPerPilot: 130,
+      roundingMode: "floor",
+      attritionPct: 5,
+      f39StandardStayYears: 5,
+      f39MaxStayYears: 8,
+      f5StandardStayYears: 5,
+      f5MaxStayYears: 8,
+      enforceLeadership: true,
+      pyramidMode: "ratio",
+      pyramidRatios: { "2T": 0, "1T": 7, TEN: 7, CP: 8, MJ: 2, TC: 1, CL: 0 },
+      pyramidPercents: { "2T": 0, "1T": 38.9, TEN: 38.9, CP: 44.4, MJ: 11.1, TC: 5.6, CL: 0 },
+      secondBase: {
+        criteriaMode: "both",
+        pilotsScope: "per_base",
+        pilotsThreshold: 18,
+        aircraftScope: "total",
+        aircraftThreshold: 22,
+        splitScope: "full"
+      },
+      fleetByYear: fleet,
+      ...overrides
+    });
+    if (!overrides.f39Intakes) {
+      base.f39Intakes = generateSuggestedIntakes(base);
+    }
+    return base;
+  }
+
   function createPresetScenarios() {
+    const s0 = createStandardReferenceScenario("Padrão Estratégico (52 ANV · 130h/90h)", { id: "scn_std_52" });
     const s1 = createDefaultScenario("Cenário Base (0 Atraso)", { id: "scn_base_0", bipostoDelayYears: 0 });
     const s2 = createDefaultScenario("Atraso Biposto +1 Ano", { id: "scn_delay_1", bipostoDelayYears: 1 });
     const s3 = createDefaultScenario("Atraso Biposto +2 Anos", { id: "scn_delay_2", bipostoDelayYears: 2 });
     const s4Fleet = deepClone(DEFAULT_FLEET_2026_2040);
     s4Fleet[2036] = { mono: 44, bi: 8, totalManual: 52, hoursPerAnv: 150, totalHoursManual: null };
     const s4 = createDefaultScenario("2º Lote 52 Anv", { id: "scn_lote_52", bipostoDelayYears: 0, fleetByYear: s4Fleet });
-    return [s1, s2, s3, s4];
+    return [s0, s1, s2, s3, s4];
   }
 
   /* ---------- Auxiliares de Ciclo de Vida F-5 ---------- */
@@ -616,7 +663,10 @@
           }
         }
         if (remainingNeed > 0) {
-          const idealTurmaA29 = Math.max(lastTurmaUsed + 1, y - 9);
+          // Garante sequência contínua de turmas AFA (não pular turma quando noSkipTurmas está ativo)
+          const idealTurmaA29 = scenario.noSkipTurmas !== false
+            ? (lastTurmaUsed + 1)
+            : Math.max(lastTurmaUsed + 1, y - 9);
           const takeA29 = Math.min(remainingNeed, maxPerTurma);
           for (let k = 0; k < takeA29; k++) {
             f39Sim.push({ id: `sug_${y}_a29_${idealTurmaA29}_${k}`, turmaAfa: idealTurmaA29, origin: "A-29", entryYear: y, exitYear: y + f39Stay });
@@ -637,8 +687,17 @@
     const orderedRanks = getOrderedRanks(groupTenentes);
     const f5Stay = Math.max(1, Number(scenario.f5StandardStayYears) || 5);
     const f39Stay = Math.max(1, Number(scenario.f39StandardStayYears) || 7);
+    const f39MaxStay = Math.max(f39Stay, Number(scenario.f39MaxStayYears) || 8);
+    const enforceLeadership = Boolean(scenario.enforceLeadership);
     const includeNonOrg = Boolean(scenario.includeNonOrganicF5);
     const attritionRate = Math.max(0, Math.min(50, Number(scenario.attritionPct) || 0)) / 100;
+
+    // Pré-leitura dos critérios da 2ª Base para saber quando há 2 bases ativas (liderança por base)
+    const sbCfgPre = scenario.secondBase || {};
+    const sbCriteriaPre = sbCfgPre.criteriaMode || "pilots";
+    const sbReqPilPre = (sbCfgPre.pilotsScope === "total" ? 1 : 2) * Math.max(1, Number(sbCfgPre.pilotsThreshold) || 20);
+    const sbReqAnvPre = (sbCfgPre.aircraftScope === "total" ? 1 : 2) * Math.max(1, Number(sbCfgPre.aircraftThreshold) || 18);
+    let secondBaseActiveDuringSim = false;
 
     const basePfoYear = Math.max(BASE_YEAR, Number(scenario.basePfoYear) || 2030);
     const bipostoDelayYears = Math.max(0, Math.round(Number(scenario.bipostoDelayYears) || 0));
@@ -899,7 +958,112 @@
       }
 
       // ---- Consolidar F-39 no ano Y ----
-      const activeF39 = f39Pilots.filter(p => p.entryYear <= y && p.exitYear > y);
+      let activeF39 = f39Pilots.filter(p => p.entryYear <= y && p.exitYear > y);
+
+      // Verificar se 2ª Base já está ativa neste ano (para dimensionar liderança: 1 TC CMT + 1 MJ OP + 1 MJ adicional por base)
+      const okPilNow = activeF39.length >= sbReqPilPre;
+      const okAnvNow = fleet.totalAnv >= sbReqAnvPre;
+      const trigNow = sbCriteriaPre === "pilots" ? okPilNow : (sbCriteriaPre === "aircraft" ? okAnvNow : (okPilNow && okAnvNow));
+      if (trigNow) secondBaseActiveDuringSim = true;
+      const activeBasesCount = secondBaseActiveDuringSim ? 2 : 1;
+      const reqTc = activeBasesCount;          // 1 TC Comandante por base
+      const reqMjIdeal = activeBasesCount * 2; // 1 MJ Operações + 1 MJ adicional por base (ideal)
+
+      if (enforceLeadership) {
+        const rankOf = (p) => computeRankForYear(p.turmaAfa, y, tmpp, {
+          shiftYears: p.rankShiftYears,
+          manualRankOverride: p.manualRankOverride
+        }).rank;
+
+        // 1) Garantir TC Comandante (1 por base) — primeiro prorrogando até f39MaxStay (8 anos), depois vaga de continuidade
+        let tcActive = activeF39.filter(p => rankOf(p) === "TC");
+        while (tcActive.length < reqTc) {
+          const extCand = f39Pilots.find(p =>
+            p.exitYear === y &&
+            (y - p.entryYear) < f39MaxStay &&
+            rankOf(p) === "TC"
+          );
+          if (extCand) {
+            extCand.exitYear = y + 1;
+            extCand.isComandante = true;
+            extCand.extendedForLeadership = true;
+            activeF39.push(extCand);
+            tcActive.push(extCand);
+          } else {
+            const slot = {
+              id: `f39_lead_tc_${y}_${tcActive.length + 1}`,
+              warName: activeBasesCount === 2 ? `CMT Base ${tcActive.length + 1}` : "CMT 1º GDA",
+              turmaAfa: y - 20,
+              origin: "F-5",
+              entryYear: y,
+              exitYear: y + 1,
+              isComandante: true,
+              isOperacoes: false,
+              isPfo: false,
+              isNaoOrganico: false,
+              isLeadershipSlot: true,
+              priorF39Hours: 450,
+              accumulatedHours: 450,
+              rankShiftYears: 0,
+              manualRankOverride: "TC",
+              isBase2026: false
+            };
+            f39Pilots.push(slot);
+            activeF39.push(slot);
+            tcActive.push(slot);
+          }
+        }
+        // Garantir flag Comandante nos TCs até reqTc
+        let markedCmt = activeF39.filter(p => p.isComandante).length;
+        for (const tcP of tcActive) {
+          if (markedCmt >= reqTc) break;
+          if (!tcP.isComandante) { tcP.isComandante = true; markedCmt++; }
+        }
+
+        // 2) Garantir MJ (1 Operações + 1 MJ adicional por base = ideal 2 MJ por base)
+        let mjActive = activeF39.filter(p => rankOf(p) === "MJ");
+        while (mjActive.length < reqMjIdeal) {
+          const extCand = f39Pilots.find(p =>
+            p.exitYear === y &&
+            (y - p.entryYear) < f39MaxStay &&
+            rankOf(p) === "MJ"
+          );
+          if (extCand) {
+            extCand.exitYear = y + 1;
+            extCand.extendedForLeadership = true;
+            activeF39.push(extCand);
+            mjActive.push(extCand);
+          } else {
+            const slot = {
+              id: `f39_lead_mj_${y}_${mjActive.length + 1}`,
+              warName: mjActive.length < activeBasesCount ? `OP Base ${mjActive.length + 1}` : `MJ Base ${(mjActive.length % activeBasesCount) + 1}`,
+              turmaAfa: y - 16,
+              origin: "F-5",
+              entryYear: y,
+              exitYear: y + 1,
+              isComandante: false,
+              isOperacoes: mjActive.length < activeBasesCount,
+              isPfo: false,
+              isNaoOrganico: false,
+              isLeadershipSlot: true,
+              priorF39Hours: 350,
+              accumulatedHours: 350,
+              rankShiftYears: 0,
+              manualRankOverride: "MJ",
+              isBase2026: false
+            };
+            f39Pilots.push(slot);
+            activeF39.push(slot);
+            mjActive.push(slot);
+          }
+        }
+        let markedOp = activeF39.filter(p => p.isOperacoes).length;
+        for (const mjP of mjActive) {
+          if (markedOp >= activeBasesCount) break;
+          if (!mjP.isOperacoes && !mjP.isComandante) { mjP.isOperacoes = true; markedOp++; }
+        }
+      }
+
       const exitsF39 = y === BASE_YEAR ? [] : f39Pilots.filter(p => p.exitYear === y);
       const totalPilotsRaw = activeF39.length;
       const totalPilotsEffective = attritionRate > 0
@@ -962,6 +1126,16 @@
         byRank,
         byOrigin,
         roles: { cmt: cmtCount, op: opCount, pfo: pfoCountF39, naoOrg: naoOrgCountF39 },
+        leadership: {
+          bases: activeBasesCount,
+          tc: byRank.TC || 0,
+          mj: byRank.MJ || 0,
+          reqTc,
+          reqMjMin: activeBasesCount,
+          reqMjIdeal,
+          ok: (byRank.TC || 0) >= reqTc && (byRank.MJ || 0) >= activeBasesCount,
+          ideal: (byRank.TC || 0) >= reqTc && (byRank.MJ || 0) >= reqMjIdeal
+        },
         expBands: expCounts,
         realHoursPerPilot,
         avgSeniority,
@@ -974,12 +1148,6 @@
       const hPilotF5 = Math.max(1, Number(annF5.hoursPerPilot ?? 100));
       const qtTargetF5 = applyRounding(effortF5 / hPilotF5, scenario.roundingMode || "floor");
 
-      const activeF5 = f5Pool.filter(p =>
-        p.entryYear <= y &&
-        p.naturalExitYear > y &&
-        (!p.transferredToF39Year || p.transferredToF39Year > y)
-      );
-
       // Remanescentes antes de entrarem novos PFOs no ano y
       const remainingBeforeNewPfos = f5Pool.filter(p =>
         p.entryYear < y &&
@@ -991,6 +1159,44 @@
       const drainedToF39 = y === BASE_YEAR ? 0 : f5Pool.filter(p => p.transferredToF39Year === y).length;
 
       const suggestedPfos = y === BASE_YEAR ? 0 : Math.max(0, qtTargetF5 - remainingBeforeNewPfos);
+
+      // Quando "PFOs Planejados" estiver em modo Automático (vazio/null), os PFOs sugeridos ingressam de fato no F-5 no ano Y:
+      // no ano Y atuam como PFO (1º ano) e a partir de Y+1 passam a Operacionais até a saída natural (Y + permanência F-5).
+      const hasManualPlannedPfos = annF5.plannedPfos !== null && annF5.plannedPfos !== undefined && annF5.plannedPfos !== "";
+      if (y > BASE_YEAR && !hasManualPlannedPfos && suggestedPfos > 0) {
+        const alreadyEnteringY = f5Pool.filter(p => p.entryYear === y && !p.isComandante && !p.isOperacoes).length;
+        const toInject = Math.max(0, suggestedPfos - alreadyEnteringY);
+        for (let i = 0; i < toInject; i++) {
+          const uae = (alreadyEnteringY + i) % 2 === 0 ? "1° GAVCA" : "1°/14° GAV";
+          const turmaAfa = y - 7;
+          f5Pool.push({
+            id: `f5_auto_${y}_${i + 1}`,
+            uae,
+            turmaAfa,
+            tempoUae2026: 1,
+            fullName: `PFO Auto ${y} #${alreadyEnteringY + i + 1}`,
+            warName: `PFO ${String(turmaAfa).slice(-2)}`,
+            isComandante: false,
+            isOperacoes: false,
+            isPfo: true,
+            isNaoOrganico: false,
+            prorrogacaoAnos: 0,
+            expectedExitYear: null,
+            entryYear: y,
+            naturalExitYear: y + f5Stay,
+            transferredToF39Year: null,
+            isVirtualPfo: true,
+            isAutoPfo: true
+          });
+        }
+      }
+
+      const activeF5 = f5Pool.filter(p =>
+        p.entryYear <= y &&
+        p.naturalExitYear > y &&
+        (!p.transferredToF39Year || p.transferredToF39Year > y)
+      );
+
       const explicitNewPfosY = y === BASE_YEAR
         ? activeF5.filter(p => isPilotPfoInYear(p, y)).length
         : activeF5.filter(p => p.entryYear === y && !p.isComandante && !p.isOperacoes).length;
@@ -1016,7 +1222,7 @@
         else f5ByRole.operational += 1;
       });
 
-      const plannedPfosDisplay = (annF5.plannedPfos !== null && annF5.plannedPfos !== undefined && annF5.plannedPfos !== "")
+      const plannedPfosDisplay = hasManualPlannedPfos
         ? Math.max(0, Number(annF5.plannedPfos) || 0)
         : (y === BASE_YEAR ? f5ByRole.pfo : explicitNewPfosY);
 
@@ -1068,7 +1274,8 @@
       };
     });
 
-    // 6. Matriz Turma AFA × Ano (F-39) + Detecção de Turmas Puladas
+    // 6. Matriz Turma AFA × Ano (F-39) + Detecção de Turmas Puladas (excluindo vagas sintéticas de liderança)
+    const realF39Turmas = [...new Set(f39Pilots.filter(p => !p.isLeadershipSlot).map(p => Number(p.turmaAfa)))].sort((a, b) => a - b);
     const allF39Turmas = [...new Set(f39Pilots.map(p => Number(p.turmaAfa)))].sort((a, b) => a - b);
     const turmaMatrix = allF39Turmas.map(turma => {
       const pilotsOfTurma = f39Pilots.filter(p => Number(p.turmaAfa) === turma);
@@ -1094,10 +1301,10 @@
     });
 
     const skippedTurmas = [];
-    if (allF39Turmas.length >= 2) {
-      for (let i = 1; i < allF39Turmas.length; i++) {
-        if (allF39Turmas[i] - allF39Turmas[i - 1] > 1) {
-          for (let missing = allF39Turmas[i - 1] + 1; missing < allF39Turmas[i]; missing++) {
+    if (realF39Turmas.length >= 2) {
+      for (let i = 1; i < realF39Turmas.length; i++) {
+        if (realF39Turmas[i] - realF39Turmas[i - 1] > 1) {
+          for (let missing = realF39Turmas[i - 1] + 1; missing < realF39Turmas[i]; missing++) {
             skippedTurmas.push(missing);
           }
         }
@@ -1176,6 +1383,82 @@
       }
     }
 
+    // Explicação estruturada do PORQUÊ a 2ª Base abre neste ano (ou por que não atingiu)
+    let secondBaseWhy = null;
+    if (secondBaseOpeningYear) {
+      const openRow = f39Yearly.find(r => r.year === secondBaseOpeningYear);
+      const prevRow = f39Yearly.find(r => r.year === secondBaseOpeningYear - 1);
+      const pilMetPrev = prevRow ? prevRow.totalPilots >= requiredTotalPilots : false;
+      const anvMetPrev = prevRow ? prevRow.fleet.totalAnv >= requiredTotalAircraft : false;
+      let prevReason = "";
+      if (prevRow) {
+        const gaps = [];
+        if (criteriaMode !== "aircraft" && !pilMetPrev) {
+          gaps.push(`faltavam ${requiredTotalPilots - prevRow.totalPilots} piloto(s) (${prevRow.totalPilots}/${requiredTotalPilots})`);
+        }
+        if (criteriaMode !== "pilots" && !anvMetPrev) {
+          gaps.push(`faltavam ${requiredTotalAircraft - prevRow.fleet.totalAnv} aeronave(s) (${prevRow.fleet.totalAnv}/${requiredTotalAircraft})`);
+        }
+        prevReason = gaps.length
+          ? `Em ${prevRow.year}, o gatilho ainda não havia sido atingido porque ${gaps.join(" e ")}.`
+          : `Em ${prevRow.year}, o cenário ainda consolidava a transição para o patamar mínimo.`;
+      } else {
+        prevReason = `Os critérios mínimos já estão atendidos desde o ano base (${secondBaseOpeningYear}).`;
+      }
+      const b1P = Math.ceil(openRow.totalPilots / 2);
+      const b2P = Math.floor(openRow.totalPilots / 2);
+      const b1A = Math.ceil(openRow.fleet.totalAnv / 2);
+      const b2A = Math.floor(openRow.fleet.totalAnv / 2);
+      const leadNote = `Liderança prevista em ${secondBaseOpeningYear}: ${openRow.byRank.TC || 0} TC (meta: 1 Comandante/base) e ${openRow.byRank.MJ || 0} MJ (meta: 1 Operações + 1 MJ adicional/base).`;
+      secondBaseWhy = {
+        year: secondBaseOpeningYear,
+        headline: `Por que a 2ª Base abre em ${secondBaseOpeningYear}?`,
+        prevYearSummary: prevReason,
+        openYearSummary: `Em ${secondBaseOpeningYear}, o projeto atinge ${openRow.totalPilots} pilotos e ${openRow.fleet.totalAnv} aeronaves (${openRow.fleet.mono}M + ${openRow.fleet.bi}B), viabilizando a divisão 50/50 (${b1P} pil / ${b1A} ANV na 1ª Base e ${b2P} pil / ${b2A} ANV na 2ª Base) com ${openRow.realHoursPerPilot}h/piloto.`,
+        leadershipSummary: leadNote,
+        criteriaBreakdown: [
+          {
+            id: "pilots",
+            active: criteriaMode !== "aircraft",
+            label: pilotsScope === "per_base" ? `Pilotos (${pilotsThresholdRaw}/base × 2)` : "Pilotos Totais",
+            required: requiredTotalPilots,
+            actual: openRow.totalPilots,
+            prevActual: prevRow ? prevRow.totalPilots : null,
+            met: openRow.totalPilots >= requiredTotalPilots
+          },
+          {
+            id: "aircraft",
+            active: criteriaMode !== "pilots",
+            label: aircraftScope === "per_base" ? `Aeronaves (${aircraftThresholdRaw}/base × 2)` : "Aeronaves Totais",
+            required: requiredTotalAircraft,
+            actual: openRow.fleet.totalAnv,
+            prevActual: prevRow ? prevRow.fleet.totalAnv : null,
+            met: openRow.fleet.totalAnv >= requiredTotalAircraft
+          }
+        ]
+      };
+    } else {
+      const lastRow = f39Yearly[f39Yearly.length - 1];
+      const gaps = [];
+      if (criteriaMode !== "aircraft" && lastRow.totalPilots < requiredTotalPilots) {
+        gaps.push(`pilotos atingiram ${lastRow.totalPilots} de ${requiredTotalPilots}`);
+      }
+      if (criteriaMode !== "pilots" && lastRow.fleet.totalAnv < requiredTotalAircraft) {
+        gaps.push(`aeronaves atingiram ${lastRow.fleet.totalAnv} de ${requiredTotalAircraft}`);
+      }
+      secondBaseWhy = {
+        year: null,
+        headline: "Por que a 2ª Base ainda não abriu no horizonte (2026–2040)?",
+        prevYearSummary: gaps.length ? `Até ${lastRow.year}, ${gaps.join(" e ")}.` : "Critério não alcançado no horizonte simulado.",
+        openYearSummary: "Aumente os ingressos F-39, ajuste a curva de aeronaves ou revise o limiar de abertura em Premissas.",
+        leadershipSummary: "",
+        criteriaBreakdown: [
+          { id: "pilots", active: criteriaMode !== "aircraft", label: "Pilotos Totais", required: requiredTotalPilots, actual: lastRow.totalPilots, prevActual: null, met: lastRow.totalPilots >= requiredTotalPilots },
+          { id: "aircraft", active: criteriaMode !== "pilots", label: "Aeronaves Totais", required: requiredTotalAircraft, actual: lastRow.fleet.totalAnv, prevActual: null, met: lastRow.fleet.totalAnv >= requiredTotalAircraft }
+        ]
+      };
+    }
+
     const secondBaseTimeline = secondBaseOpeningYear
       ? f39Yearly.filter(r => r.year >= secondBaseOpeningYear).map(r => {
           const b1Pilots = Math.ceil(r.totalPilots / 2);
@@ -1190,14 +1473,15 @@
             b1ByRank[rk] = Math.min(tot, half);
             b2ByRank[rk] = tot - b1ByRank[rk];
           });
-          // Ajusta diferença de arredondamento para bater exatamente com b1Pilots / b2Pilots
+          // Ajusta diferença de arredondamento nos postos intermediários (CP/TEN) sem retirar TC/MJ das bases
           const sumB1 = Object.values(b1ByRank).reduce((a, b) => a + b, 0);
           if (sumB1 !== b1Pilots && f39ActiveRanks.length) {
             const diff = b1Pilots - sumB1;
-            const lastRk = f39ActiveRanks[f39ActiveRanks.length - 1];
-            if (b1ByRank[lastRk] + diff >= 0 && b2ByRank[lastRk] - diff >= 0) {
-              b1ByRank[lastRk] += diff;
-              b2ByRank[lastRk] -= diff;
+            const adjustRank = f39ActiveRanks.find(rk => rk !== "TC" && rk !== "MJ" && b1ByRank[rk] + diff >= 0 && b2ByRank[rk] - diff >= 0)
+              || f39ActiveRanks.find(rk => b1ByRank[rk] + diff >= 0 && b2ByRank[rk] - diff >= 0);
+            if (adjustRank) {
+              b1ByRank[adjustRank] += diff;
+              b2ByRank[adjustRank] -= diff;
             }
           }
           void rem;
@@ -1269,8 +1553,8 @@
       };
     }
 
-    // 9. Snapshot F-5 com anotação de saída/drenagem e postos 2026
-    const f5RosterResolved = f5Pool.map(p => {
+    // 9. Snapshot F-5 com anotação de saída/drenagem e postos 2026 (mantém relação nominal + PFOs manuais)
+    const f5RosterResolved = f5Pool.filter(p => !p.isAutoPfo).map(p => {
       const rk2026 = computeRankForYear(p.turmaAfa, BASE_YEAR, tmpp, {
         shiftYears: p.rankShiftYears,
         manualRankOverride: p.manualRankOverride
@@ -1345,6 +1629,7 @@
         splitScope,
         openingYear: secondBaseOpeningYear,
         triggerReason: secondBaseTriggerReason,
+        whyExplanation: secondBaseWhy,
         timeline: secondBaseTimeline,
         bipostoSensitivity
       },
@@ -1387,6 +1672,177 @@
     });
   }
 
+  /* ---------- Motor Determinístico de Análise & Sugestões (Fallback Instantâneo + Contexto IA) ---------- */
+  function buildDeterministicAiAnalysis(sim, targetId = "dashboard", horizonYears = null) {
+    const yrs = Array.isArray(horizonYears) && horizonYears.length ? horizonYears : sim.years;
+    const f39Rows = sim.f39Yearly.filter(r => yrs.includes(r.year));
+    const f5Rows = sim.f5Yearly.filter(r => yrs.includes(r.year));
+    const first = f39Rows[0] || sim.f39Yearly[0];
+    const last = f39Rows[f39Rows.length - 1] || sim.f39Yearly[sim.f39Yearly.length - 1];
+    const sc = sim.scenario;
+    const sb = sim.secondBase;
+    const totalDrained = f5Rows.reduce((s, r) => s + r.drainedToF39, 0);
+    const totalPfos = f5Rows.filter(r => r.year >= 2027).reduce((s, r) => s + r.suggestedPfos, 0);
+    const leadGaps = f39Rows.filter(r => r.leadership && !r.leadership.ok).map(r => r.year);
+    const leadNonIdeal = f39Rows.filter(r => r.leadership && r.leadership.ok && !r.leadership.ideal).map(r => r.year);
+    const aboveBand = f39Rows.filter(r => r.totalPilots > r.fleet.qtMaxSupported).map(r => r.year);
+    const belowBand = f39Rows.filter(r => r.totalPilots < r.fleet.qtMinSupported).map(r => r.year);
+
+    const make = (title, summary, bullets, recommendations) => ({
+      targetId,
+      title,
+      summary,
+      bullets: bullets.filter(Boolean),
+      recommendations: recommendations.filter(Boolean),
+      source: "engine"
+    });
+
+    if (targetId === "chart1") {
+      return make(
+        "Explicação IA — Evolução de Pilotos F-39 por Posto × Ano",
+        `O efetivo do F-39 evolui de ${first.totalPilots} pilotos em ${first.year} para ${last.totalPilots} em ${last.year} (${last.realHoursPerPilot}h/piloto, teto logístico ${last.fleet.qtMaxSupported} pil).`,
+        [
+          `Composição final em ${last.year}: ${sim.f39ActiveRanks.map(rk => `${RANK_LABELS[rk] || rk}: ${last.byRank[rk] || 0}`).join(" · ")}.`,
+          aboveBand.length ? `Atenção: excesso de efetivo acima do teto de horas em ${aboveBand.join(", ")}.` : "Efetivo dentro ou abaixo do teto logístico de horas em todo o horizonte.",
+          leadGaps.length ? `Lacuna crítica de liderança (TC/MJ) em: ${leadGaps.join(", ")}.` : `Liderança garantida (1 TC CMT + ≥1 MJ OP por base) em 100% dos anos${leadNonIdeal.length ? `; anos com MJ abaixo do ideal de 2/base: ${leadNonIdeal.join(", ")}` : ""}.`
+        ],
+        [
+          belowBand.length ? `Há folga de horas para absorver mais pilotos em ${belowBand.slice(0, 4).join(", ")}.` : "Ritmo de crescimento bem alinhado à curva de aeronaves.",
+          sb.openingYear ? `A 2ª Base abre em ${sb.openingYear}, exigindo 2 TC (1 Comandante/base) e idealmente 4 MJ (1 OP + 1 MJ adicional/base).` : "Ajuste os ingressos para atingir a abertura da 2ª Base."
+        ]
+      );
+    }
+    if (targetId === "chart2") {
+      const f5End = last.byOrigin["F-5"] || 0;
+      const a29End = last.byOrigin["A-29"] || 0;
+      const pctA29 = last.totalPilots ? Math.round((a29End / last.totalPilots) * 100) : 0;
+      return make(
+        "Explicação IA — Origem dos Pilotos (F-5 vs. A-29)",
+        `A entrada direta via A-29 (PFO no Biposto) inicia efetivamente em ${sim.actualFirstA29Year || sim.effectivePfoYear}, reduzindo progressivamente a dependência de drenagem do F-5.`,
+        [
+          `Em ${first.year}, 100% do efetivo provém do F-5 (${first.byOrigin["F-5"] || 0} pil). Em ${last.year}, a composição passa para ${f5End} F-5 e ${a29End} A-29 (${pctA29}% A-29).`,
+          `Total drenado do F-5 no período ${first.year}–${last.year}: ${totalDrained} piloto(s).`,
+          sc.bipostoDelayYears > 0 ? `O atraso de +${sc.bipostoDelayYears} ano(s) no Biposto postergou o A-29 para ${sim.effectivePfoYear}, elevando a pressão sobre o F-5.` : "Biposto sem atraso preserva a transição planejada em 2030."
+        ],
+        [
+          sim.bottlenecks.length ? `Há ${sim.bottlenecks.length} gargalo(s) de drenagem F-5 → F-39; use "Otimizar com IA" na aba F-39 para reequilibrar.` : "Nenhum gargalo de drenagem do F-5 detectado na transição."
+        ]
+      );
+    }
+    if (targetId === "chart3") {
+      const minF5 = f5Rows.reduce((m, r) => (r.activeCount < m.activeCount ? r : m), f5Rows[0]);
+      const negYears = f5Rows.filter(r => r.balance < 0).map(r => r.year);
+      return make(
+        "Explicação IA — Impacto no F-5 (Efetivo, Drenagem & PFOs)",
+        `Entre ${first.year} e ${last.year}, o F-5 cede ${totalDrained} piloto(s) ao F-39 e demanda ${totalPfos} PFO(s) sugeridos para manter o QT alvo.`,
+        [
+          `Menor efetivo ativo no F-5: ${minF5.activeCount} pilotos em ${minF5.year} (QT alvo: ${minF5.qtTarget}).`,
+          negYears.length ? `Saldo negativo (abaixo do QT alvo F-5) nos anos: ${negYears.join(", ")}.` : "Efetivo do F-5 sustenta o QT alvo ao longo do horizonte.",
+          `Permanência F-5 configurada em ${sc.f5StandardStayYears} anos (máx. ${sc.f5MaxStayYears || 8} anos com prorrogação).`
+        ],
+        [
+          totalPfos > 0 ? "Aplique a sugestão de PFOs planejados na aba Pilotos de F-5 para zerar déficits nos anos de pico de drenagem." : "Reposição de PFOs já equacionada."
+        ]
+      );
+    }
+    if (targetId === "chart4") {
+      const worst = sim.pyramidComparison.reduce((w, p) => (Math.abs(p.deviationPct) > Math.abs(w.deviationPct) ? p : w), sim.pyramidComparison[0] || { label: "—", deviationPct: 0 });
+      return make(
+        `Explicação IA — Aderência à Pirâmide Ideal (${last.year})`,
+        `Comparação entre o perfil real em ${last.year} e a meta hierárquica configurada (${sc.pyramidMode === "ratio" ? "Proporção Direta" : "%"}).`,
+        sim.pyramidComparison.map(p => `${p.label}: ${p.actualCount} pil (${p.actualPct}% real vs ${p.targetPct}% meta — desvio ${p.deviationPct > 0 ? "+" : ""}${p.deviationPct}%).`),
+        [
+          `Maior desvio em ${worst.label} (${worst.deviationPct > 0 ? "+" : ""}${worst.deviationPct}%). Ajuste permanência F-39 (${sc.f39StandardStayYears}–${sc.f39MaxStayYears || 8} anos) ou cadência de ingresso A-29 para aproximar da pirâmide ideal.`
+        ]
+      );
+    }
+    if (targetId === "chart_seniority") {
+      return make(
+        "Explicação IA — Antiguidade Média & Experiência Acumulada",
+        `A antiguidade média no F-39 vai de ${first.avgSeniority} anos de formado em ${first.year} para ${last.avgSeniority} anos em ${last.year}.`,
+        [
+          `Com o ingresso de turmas mais jovens via A-29 a partir de ${sim.actualFirstA29Year || sim.effectivePfoYear}, há rejuvenescimento natural da base (TEN/CP).`,
+          `A manutenção de 1 TC Comandante e ≥1 MJ Operações por base preserva a maturidade tática e doutrinária.`
+        ],
+        ["Ative a Curva de Experiência Acumulada em Premissas para monitorar pilotos com <90h vs >500h no F-39."]
+      );
+    }
+    if (targetId === "matrix5a" || targetId === "matrix5b" || targetId === "table6") {
+      return make(
+        `Explicação IA — ${targetId === "matrix5a" ? "Matriz Turma AFA × Ano" : targetId === "matrix5b" ? "Evolução de Postos por Bloco" : "Cronograma Consolidado F-39 + F-5"}`,
+        `Visão integrada de ${first.year} a ${last.year}: ${sim.turmaMatrix.length} turmas AFA participam do F-39, com ${sim.skippedTurmas.length ? `turma(s) pulada(s): ${sim.skippedTurmas.join(", ")}` : "sequência contínua sem pular turmas"}.`,
+        [
+          `Frota cresce de ${first.fleet.totalAnv} para ${last.fleet.totalAnv} ANV (${last.fleet.totalHours}h/ano).`,
+          `Drenagem acumulada F-5 → F-39: ${totalDrained} pil · PFOs sugeridos no F-5: ${totalPfos}.`,
+          sb.openingYear ? `2ª Base abre em ${sb.openingYear} (${sb.triggerReason}).` : "2ª Base ainda não atingiu critério no horizonte."
+        ],
+        ["Mantenha a sequência de turmas contínua para evitar lacunas futuras de Major/Ten Cel (CMT e Operações)."]
+      );
+    }
+    if (targetId === "base2") {
+      return make(
+        "Análise IA — Abertura e Sustentação da 2ª Base de F-39",
+        sb.whyExplanation ? `${sb.whyExplanation.prevYearSummary} ${sb.whyExplanation.openYearSummary}` : sb.triggerReason,
+        [
+          sb.whyExplanation?.leadershipSummary || "",
+          sb.bipostoSensitivity?.message || "Sem atraso do Biposto no cenário atual.",
+          sb.openingYear ? `Divisão 50/50 preserva equilíbrio de postos (1 TC CMT + 1 MJ OP + 1 MJ adicional por base), origem (F-5/A-29) e aeronaves.` : "Revise os critérios ou aumente o fluxo de pilotos para viabilizar a 2ª Base."
+        ],
+        [
+          "Garanta que nos 2 anos anteriores à abertura da 2ª Base haja formação de líderes (CP→MJ e MJ→TC) suficiente para dobrar a estrutura de Comando e Operações."
+        ]
+      );
+    }
+    if (targetId === "premises") {
+      return make(
+        "Sugestão IA — Parâmetros & Premissas Estratégicas",
+        `Padrão recomendado: 52 ANV (44M + 8B, Biposto em 2030), 130h/anv/ano, 90h/pil/ano, permanência 5 anos (máx. 8 anos), atrito de 5%, proporção 1 TC : 2 MJ : 8 CP : 7 TEN (18/base) e 2ª Base com 36 pil (18×2) + 22 ANV.`,
+        [
+          `Com 52 ANV × 130h = 6.760h/ano e 90h/piloto, o projeto suporta até ${applyRounding(6760 / 90, sc.roundingMode)} pilotos (folga confortável para 2 bases de 18+ pilotos mesmo com 5% de atrito).`,
+          `Permanência padrão de 5 anos com teto de 8 anos permite reter oficiais-chave (CMT/OP) sem envelhecer excessivamente o esquadrão.`,
+          `A liderança obrigatória assegura 1 TC (Comandante) + ≥1 MJ (Operações) + 1 MJ adicional por base em 100% dos anos.`
+        ],
+        ["Clique em \"Aplicar Padrão Sugerido\" para configurar automaticamente todas as premissas e recalcular o escalonamento."]
+      );
+    }
+    if (targetId === "f5") {
+      return make(
+        "Sugestão IA — Equilíbrio de Entradas e Saídas no F-5",
+        `O F-5 precisa absorver ${totalDrained} transferências para o F-39 e repor saídas naturais (permanência ${sc.f5StandardStayYears}a, máx. ${sc.f5MaxStayYears || 8}a).`,
+        [
+          `Total de PFOs recomendados entre 2027 e ${last.year}: ${totalPfos} piloto(s).`,
+          `Anos de maior pressão de reposição: ${f5Rows.filter(r => r.suggestedPfos > 0).sort((a, b) => b.suggestedPfos - a.suggestedPfos).slice(0, 4).map(r => `${r.year} (${r.suggestedPfos} PFOs)`).join(", ") || "estável"}.`,
+          `Considere prorrogar por +1 ou +2 anos (até o teto de 8 anos) instrutores experientes nos anos de maior drenagem para o F-39.`
+        ],
+        ["Clique em \"Aplicar PFOs Sugeridos pela IA\" para preencher automaticamente o planejamento anual do F-5."]
+      );
+    }
+    if (targetId === "f39") {
+      return make(
+        "Sugestão IA — Escalonamento Otimizado F-39 ↔ F-5",
+        `Fluxo contínuo sem pular turmas AFA, respeitando o saldo orgânico do F-5 até ${sim.effectivePfoYear - 1} e transição para A-29 a partir de ${sim.effectivePfoYear}.`,
+        [
+          `Atrito considerado: ${sc.attritionPct}% · Permanência F-39: ${sc.f39StandardStayYears}a (máx. ${sc.f39MaxStayYears || 8}a).`,
+          `Liderança: 1 TC Comandante + ≥1 MJ Operações (ideal 2 MJ) por base garantidos em todos os anos.`,
+          sim.bottlenecks.length ? `${sim.bottlenecks.length} gargalo(s) atuais serão eliminados ao aplicar o escalonamento sugerido.` : "Escalonamento atual sem gargalos de drenagem F-5."
+        ],
+        ["Clique em \"Aplicar Escalonamento Sugerido pela IA\" para atualizar todos os blocos anuais 2027–2040."]
+      );
+    }
+    return make(
+      "Análise Executiva IA — Panorama Geral F-39 & F-5",
+      `De ${first.year} a ${last.year}, o F-39 cresce de ${first.totalPilots} para ${last.totalPilots} pilotos (${first.fleet.totalAnv} → ${last.fleet.totalAnv} ANV), com entrada A-29 em ${sim.actualFirstA29Year || sim.effectivePfoYear} e 2ª Base em ${sb.openingYear || "não atingida"}.`,
+      [
+        `Drenagem F-5 → F-39: ${totalDrained} pil · PFOs sugeridos no F-5: ${totalPfos} pil.`,
+        sim.skippedTurmas.length ? `Alerta: turma(s) AFA pulada(s): ${sim.skippedTurmas.join(", ")}.` : "Sequência de turmas AFA contínua (nenhuma turma pulada).",
+        sim.bottlenecks.length ? `${sim.bottlenecks.length} gargalo(s) de drenagem F-5 identificados.` : "Zero gargalos de drenagem F-5 → F-39."
+      ],
+      [
+        "Use os botões \"Gerar explicação com IA\" abaixo de cada gráfico para obter leitura executiva específica de cada indicador."
+      ]
+    );
+  }
+
   /* ---------- Controle Estrito de Acesso (Modo Pro + Super Admin) ---------- */
   function canAccessQtModule(user, appMode) {
     return Boolean(user && user.isSuperAdmin === true && appMode === "professional");
@@ -1413,6 +1869,8 @@
     computeTargetPyramidShares,
     createDefaultF5Annual,
     createDefaultScenario,
+    createStandardFleet52_130h,
+    createStandardReferenceScenario,
     createPresetScenarios,
     getF5NaturalExitYear,
     isPilotPfoInYear,
@@ -1420,6 +1878,7 @@
     generateSuggestedIntakes,
     simulateScenario,
     compareScenarios,
+    buildDeterministicAiAnalysis,
     canAccessQtModule
   };
 });

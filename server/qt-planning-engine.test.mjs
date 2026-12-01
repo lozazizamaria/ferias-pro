@@ -93,8 +93,9 @@ test("4. Regra do 5º Ano + Prorrogação no F-5 & Gargalo de Drenagem", () => {
 });
 
 test("5. Efeito Cascata do Atraso do Biposto (0 -> 2 anos)", () => {
-  const baseSc = E.createDefaultScenario("Base 0", { bipostoDelayYears: 0 });
-  const delaySc = E.createDefaultScenario("Atraso 2", { bipostoDelayYears: 2 });
+  const sbCfg = { criteriaMode: "both", pilotsScope: "per_base", pilotsThreshold: 20, aircraftScope: "per_base", aircraftThreshold: 18 };
+  const baseSc = E.createDefaultScenario("Base 0", { bipostoDelayYears: 0, secondBase: sbCfg });
+  const delaySc = E.createDefaultScenario("Atraso 2", { bipostoDelayYears: 2, secondBase: sbCfg });
 
   const sim0 = E.simulateScenario(baseSc);
   const sim2 = E.simulateScenario(delaySc);
@@ -151,4 +152,76 @@ test("7. Segurança de Acesso — Exclusivo Modo Profissional + Super Admin", ()
   assert.equal(E.canAccessQtModule({ email: "delegado@example.com", isAdmin: true, isSuperAdmin: false }, "professional"), false);
   assert.equal(E.canAccessQtModule({ email: "adelphi86@gmail.com", isAdmin: true, isSuperAdmin: true }, "personal"), false);
   assert.equal(E.canAccessQtModule({ email: "adelphi86@gmail.com", isAdmin: true, isSuperAdmin: true }, "professional"), true);
+});
+
+test("8. Padrão de Referência (52 ANV, 130h/anv, 90h/pil, Biposto 2030, 5-8a, 5%, 1TC:2MJ:8CP:7TEN, 2ª Base 18×2 & 22 ANV)", () => {
+  const sc = E.createStandardReferenceScenario();
+  assert.equal(sc.basePfoYear, 2030);
+  assert.equal(sc.minHoursPerPilot, 90);
+  assert.equal(sc.attritionPct, 5);
+  assert.equal(sc.f39StandardStayYears, 5);
+  assert.equal(sc.f39MaxStayYears, 8);
+  assert.equal(sc.f5StandardStayYears, 5);
+  assert.equal(sc.f5MaxStayYears, 8);
+  assert.equal(sc.noSkipTurmas, true);
+  assert.equal(sc.enforceLeadership, true);
+  assert.equal(sc.fleetByYear[2040].mono + sc.fleetByYear[2040].bi, 52);
+  assert.equal(sc.fleetByYear[2040].hoursPerAnv, 130);
+  assert.equal(sc.secondBase.criteriaMode, "both");
+  assert.equal(sc.secondBase.pilotsScope, "per_base");
+  assert.equal(sc.secondBase.pilotsThreshold, 18);
+  assert.equal(sc.secondBase.aircraftScope, "total");
+  assert.equal(sc.secondBase.aircraftThreshold, 22);
+  assert.deepEqual(
+    { TC: sc.pyramidRatios.TC, MJ: sc.pyramidRatios.MJ, CP: sc.pyramidRatios.CP, TEN: sc.pyramidRatios.TEN },
+    { TC: 1, MJ: 2, CP: 8, TEN: 7 }
+  );
+
+  const sim = E.simulateScenario(sc);
+  assert.equal(sim.skippedTurmas.length, 0, "Padrão de referência não deve pular nenhuma Turma AFA");
+  assert.ok(sim.secondBase.openingYear, "2ª Base deve abrir no horizonte");
+  assert.equal(sim.secondBase.requiredTotalPilots, 36);
+  assert.equal(sim.secondBase.requiredTotalAircraft, 22);
+  assert.ok(sim.secondBase.whyExplanation && sim.secondBase.whyExplanation.headline.includes(String(sim.secondBase.openingYear)));
+});
+
+test("9. Continuidade de Liderança (1 TC CMT + ≥1 MJ OP / ideal 2 MJ por base em todos os anos)", () => {
+  const sc = E.createStandardReferenceScenario();
+  const sim = E.simulateScenario(sc);
+  const openYr = sim.secondBase.openingYear;
+
+  for (const r of sim.f39Yearly) {
+    assert.ok(r.leadership, `Liderança deve existir em ${r.year}`);
+    if (openYr && r.year >= openYr) {
+      assert.equal(r.leadership.bases, 2, `Em ${r.year} devem constar 2 bases`);
+      assert.ok(r.leadership.tc >= 2, `Em ${r.year} (2 bases) deve haver >= 2 TC (1 CMT por base)`);
+      assert.ok(r.leadership.mj >= 4, `Em ${r.year} (2 bases) deve haver >= 4 MJ (1 OP + 1 MJ adicional por base)`);
+    } else {
+      assert.ok(r.leadership.tc >= 1, `Em ${r.year} (1 base) deve haver >= 1 TC (Comandante)`);
+      assert.ok(r.leadership.mj >= 2, `Em ${r.year} (1 base) deve haver >= 2 MJ (OP + MJ)`);
+    }
+  }
+});
+
+test("10. Motor Determinístico de Análise IA cobre todas as abas e gráficos", () => {
+  const sim = E.simulateScenario(E.createStandardReferenceScenario());
+  const targets = ["premises", "f5", "f39", "dashboard", "base2", "chart1", "chart2", "chart3", "chart4", "chart_seniority", "matrix5a", "matrix5b", "table6"];
+  for (const id of targets) {
+    const out = E.buildDeterministicAiAnalysis(sim, id, sim.years);
+    assert.equal(out.targetId, id);
+    assert.ok(out.title && out.title.length > 5);
+    assert.ok(out.summary && out.summary.length > 10);
+    assert.ok(Array.isArray(out.bullets) && out.bullets.length >= 1);
+  }
+});
+
+test("11. Ciclo de Vida Contínuo F-5 — PFO de um ano vira Operacional no ano seguinte e permanece até a saída", () => {
+  const sim = E.simulateScenario(E.createStandardReferenceScenario());
+  for (const r of sim.f5Yearly) {
+    assert.ok(r.activeCount >= r.qtTarget, `Ano ${r.year}: efetivo ativo F-5 (${r.activeCount}) não deve cair a zero nem ficar abaixo do QT alvo (${r.qtTarget})`);
+    if (r.year >= 2029) {
+      assert.ok(r.byRole.operational > 0, `Ano ${r.year}: PFOs de anos anteriores devem atuar como Operacionais (atual: ${r.byRole.operational})`);
+      assert.ok(r.suggestedPfos < r.qtTarget, `Ano ${r.year}: PFOs sugeridos (${r.suggestedPfos}) nunca devem exigir repor 100% do QT alvo (${r.qtTarget}) todo ano`);
+    }
+  }
 });

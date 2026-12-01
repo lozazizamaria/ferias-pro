@@ -5807,6 +5807,51 @@ REGRAS INVIOLÁVEIS:
       return sendJson(res, 200, { ok: true, qtPlanningF39: db.qtPlanningF39 });
     }
 
+    if (pathname === "/api/admin/qt-planning/ai" && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      if (!isSuperAdminEmail(auth.user.email)) {
+        return sendJson(res, 403, { ok: false, error: "Acesso exclusivo ao Super Admin principal." });
+      }
+      const body = await readBody(req);
+      const targetId = String(body?.targetId || "dashboard").slice(0, 60);
+      const context = body?.context && typeof body.context === "object" ? body.context : {};
+      const creds = getEffectiveCredentials(auth.user);
+      if (!creds.geminiKey) {
+        return sendJson(res, 200, { ok: true, usedFallback: true, reason: "no_gemini_key" });
+      }
+      const sysPrompt = [
+        "Você é um oficial especialista em Planejamento Estratégico de Pessoal da Aviação de Caça da FAB (F-39 Gripen e F-5EM/FM).",
+        "Analise rigorosamente os dados numéricos enviados em JSON e responda EXCLUSIVAMENTE em JSON válido no formato:",
+        '{ "title": "string curta", "summary": "parágrafo executivo direto (2-3 frases)", "bullets": ["3 a 5 pontos objetivos com números reais do cenário"], "recommendations": ["2 a 3 ações práticas e priorizadas"] }',
+        "Regras obrigatórias:",
+        "- Nunca invente números; cite apenas valores presentes no contexto.",
+        "- Considere que pilotos entram e saem tanto no F-5 quanto no F-39, permanência padrão 5 anos (máx. 8 anos), taxa de atrito, não pular turmas AFA e liderança obrigatória (1 TC Comandante + ≥1 MJ Operações + ideal 1 MJ adicional por base).",
+        "- Seja claro, conciso, executivo e em português do Brasil."
+      ].join("\n");
+      const userPrompt = `Alvo da análise: ${targetId}\nContexto numérico do cenário:\n${JSON.stringify(context).slice(0, 14000)}`;
+      try {
+        const aiOut = await callGeminiJSON(creds.geminiKey, [{ text: userPrompt }], sysPrompt);
+        if (aiOut && typeof aiOut === "object" && aiOut.summary) {
+          return sendJson(res, 200, {
+            ok: true,
+            usedFallback: false,
+            analysis: {
+              targetId,
+              title: String(aiOut.title || "Análise Estratégica IA").slice(0, 140),
+              summary: String(aiOut.summary || "").slice(0, 1400),
+              bullets: Array.isArray(aiOut.bullets) ? aiOut.bullets.map(x => String(x)).slice(0, 6) : [],
+              recommendations: Array.isArray(aiOut.recommendations) ? aiOut.recommendations.map(x => String(x)).slice(0, 5) : [],
+              source: "gemini"
+            }
+          });
+        }
+        return sendJson(res, 200, { ok: true, usedFallback: true, reason: "empty_ai" });
+      } catch (err) {
+        return sendJson(res, 200, { ok: true, usedFallback: true, reason: err.message || "ai_error" });
+      }
+    }
+
     if (pathname === "/api/export/qt-planning-pptx" && req.method === "POST") {
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });

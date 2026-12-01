@@ -1,5 +1,5 @@
 /* ============================================================================
-   My Plan — Interface Executiva 5 Abas: Planejamento QT F-39 & F-5 (v86)
+   My Plan — Interface Executiva 5 Abas: Planejamento QT F-39 & F-5 (v87)
    Acesso exclusivo: Modo Profissional + Conta Super Admin.
    ============================================================================ */
 (function () {
@@ -25,6 +25,9 @@
     sparkles: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
     alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
     compare: '<rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/>',
+    refresh: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    check: '<polyline points="20 6 9 17 4 12"/>',
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
   };
 
@@ -38,9 +41,9 @@
     "1T": "#0EA5E9",
     "TEN": "#0284C7",
     "CP": "#2563EB",
-    "MJ": "#1D4ED8",
+    "MJ": "#7C3AED",
     "TC": "#334155",
-    "CL": "#7C3AED"
+    "CL": "#D97706"
   };
 
   const LOCAL_STORAGE_KEY = "myplan_qt_f39_superadmin_v1";
@@ -63,7 +66,10 @@
     f5ExpandTo2040: false,
     f5FilterUae: "all",
     f5Search: "",
-    saveTimer: null
+    saveTimer: null,
+    // Slot ÚNICO de saída IA — gerar qualquer novo elemento apaga imediatamente o anterior
+    activeAi: null,
+    aiLoadingTarget: null
   };
 
   function getEng() {
@@ -84,6 +90,12 @@
 
   function getHorizonYears(sim) {
     return sim.years.filter(y => y <= ui.horizonEnd);
+  }
+
+  /* ---------- Cabeçalho de Coluna com Edição em Lote (Coluna Inteira) ---------- */
+  function thBulk(label, bulkKey, extraCls = "") {
+    const clsAttr = extraCls ? ` class="${extraCls}"` : "";
+    return `<th${clsAttr}><span class="qtp-th-inner"><span>${label}</span><button type="button" class="qtp-col-bulk-btn" data-qtp-bulk="${esc(bulkKey)}" title="Editar coluna inteira de uma vez" aria-label="Editar coluna ${esc(label)} em lote">${ico("edit", 11)}</button></span></th>`;
   }
 
   /* ---------- Persistência (Servidor Super Admin + Fallback Local) ---------- */
@@ -178,6 +190,157 @@
     }
   }
 
+  /* ---------- Motor de IA (Slot Único: gerar novo apaga imediatamente anteriores) ---------- */
+  function buildCompactAiContext(sc, sim, years) {
+    const f39Rows = sim.f39Yearly.filter(r => years.includes(r.year));
+    const f5Rows = sim.f5Yearly.filter(r => years.includes(r.year));
+    return {
+      scenarioName: sc.name,
+      horizon: `${years[0]}-${years[years.length - 1]}`,
+      premises: {
+        basePfoYear: sc.basePfoYear,
+        bipostoDelayYears: sc.bipostoDelayYears,
+        effectivePfoYear: sim.effectivePfoYear,
+        minHoursPerPilot: sc.minHoursPerPilot,
+        idealMaxHoursPerPilot: sc.idealMaxHoursPerPilot,
+        attritionPct: sc.attritionPct,
+        f39Stay: `${sc.f39StandardStayYears}-${sc.f39MaxStayYears || 8}a`,
+        f5Stay: `${sc.f5StandardStayYears}-${sc.f5MaxStayYears || 8}a`,
+        enforceLeadership: Boolean(sc.enforceLeadership),
+        pyramidTargets: sim.pyramidTargets
+      },
+      secondBase: {
+        openingYear: sim.secondBase.openingYear,
+        triggerReason: sim.secondBase.triggerReason,
+        why: sim.secondBase.whyExplanation
+      },
+      f39Timeline: f39Rows.map(r => ({
+        y: r.year,
+        anv: r.fleet.totalAnv,
+        h: r.fleet.totalHours,
+        pil: r.totalPilots,
+        hPil: r.realHoursPerPilot,
+        inF5: r.intakeF5,
+        inA29: r.intakeA29,
+        exits: r.exitsCount,
+        tc: r.byRank.TC || 0,
+        mj: r.byRank.MJ || 0,
+        cp: r.byRank.CP || 0,
+        ten: (r.byRank.TEN || 0) + (r.byRank["1T"] || 0) + (r.byRank["2T"] || 0)
+      })),
+      f5Timeline: f5Rows.map(r => ({
+        y: r.year,
+        qt: r.qtTarget,
+        act: r.activeCount,
+        nat: r.naturalExits,
+        drn: r.drainedToF39,
+        pfoSug: r.suggestedPfos,
+        bal: r.balance
+      })),
+      skippedTurmas: sim.skippedTurmas,
+      bottlenecksCount: sim.bottlenecks.length
+    };
+  }
+
+  async function requestAiFor(targetId, sc, sim, years) {
+    const Eng = getEng();
+    // Regra absoluta: apagar imediatamente qualquer elemento IA gerado anteriormente
+    ui.activeAi = null;
+    ui.aiLoadingTarget = targetId;
+    render();
+
+    const fallback = Eng.buildDeterministicAiAnalysis(sim, targetId, years);
+    let result = null;
+    try {
+      const res = await fetch("/api/admin/qt-planning/ai", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          targetId,
+          context: buildCompactAiContext(sc, sim, years)
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.ok && !data.usedFallback && data.analysis && data.analysis.summary) {
+          result = {
+            targetId,
+            title: data.analysis.title || fallback.title,
+            summary: data.analysis.summary,
+            bullets: Array.isArray(data.analysis.bullets) && data.analysis.bullets.length ? data.analysis.bullets : fallback.bullets,
+            recommendations: Array.isArray(data.analysis.recommendations) && data.analysis.recommendations.length ? data.analysis.recommendations : fallback.recommendations,
+            source: "gemini"
+          };
+        }
+      }
+    } catch {}
+
+    // Só aplica se este ainda for o alvo ativo (evita corrida se o usuário clicar em outro)
+    if (ui.aiLoadingTarget !== targetId) return;
+    ui.aiLoadingTarget = null;
+    ui.activeAi = result || fallback;
+    render();
+  }
+
+  function renderAiSlot(targetId) {
+    if (ui.aiLoadingTarget === targetId) {
+      return `
+        <div class="qtp-ai-panel" data-qtp-ai-slot="${esc(targetId)}">
+          <div class="qtp-ai-panel-head">
+            <strong>${ico("sparkles", 15)} Gerando análise com IA...</strong>
+            <span class="qtp-badge info">Processando</span>
+          </div>
+          <p>Analisando efetivos F-39 e F-5, entradas/saídas, liderança (TC/MJ), atrito e abertura da 2ª Base...</p>
+        </div>
+      `;
+    }
+    if (!ui.activeAi || ui.activeAi.targetId !== targetId) return "";
+
+    const ai = ui.activeAi;
+    let applyBtnHtml = "";
+    if (targetId === "premises") {
+      applyBtnHtml = `<button type="button" class="btn primary small" data-qtp-ai-apply="premises">${ico("check", 13)} Aplicar Padrão Sugerido</button>`;
+    } else if (targetId === "f5") {
+      applyBtnHtml = `<button type="button" class="btn primary small" data-qtp-ai-apply="f5">${ico("check", 13)} Aplicar PFOs Sugeridos pela IA</button>`;
+    } else if (targetId === "f39") {
+      applyBtnHtml = `<button type="button" class="btn primary small" data-qtp-ai-apply="f39">${ico("check", 13)} Aplicar Escalonamento Sugerido pela IA</button>`;
+    }
+
+    return `
+      <div class="qtp-ai-panel" data-qtp-ai-slot="${esc(targetId)}">
+        <div class="qtp-ai-panel-head">
+          <strong>${ico("sparkles", 15)} ${esc(ai.title)}</strong>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <span class="qtp-badge ${ai.source === "gemini" ? "ok" : "info"}">${ai.source === "gemini" ? "Gemini IA" : "Motor Analítico IA"}</span>
+            ${applyBtnHtml}
+            <button type="button" class="btn ghost small" data-qtp-ai-close aria-label="Fechar explicação IA">${ico("x", 13)} Fechar</button>
+          </div>
+        </div>
+        <p>${esc(ai.summary)}</p>
+        ${ai.bullets?.length ? `<ul class="qtp-ai-list">${ai.bullets.map(b => `<li>${esc(b)}</li>`).join("")}</ul>` : ""}
+        ${ai.recommendations?.length ? `
+          <div class="qtp-ai-recs">
+            ${ai.recommendations.map(r => `<div class="qtp-ai-rec-item">${ico("sparkles", 13)}<span>${esc(r)}</span></div>`).join("")}
+          </div>
+        ` : ""}
+      </div>
+    `;
+  }
+
+  function renderChartAiBar(targetId, caption) {
+    const busy = ui.aiLoadingTarget === targetId;
+    return `
+      <div class="qtp-chart-ai-bar">
+        <span class="qtp-hint">${esc(caption)}</span>
+        <button type="button" class="qtp-ai-btn" data-qtp-ai-btn="${esc(targetId)}" ${busy ? "disabled" : ""}>
+          ${ico("sparkles", 14)} ${busy ? "Gerando..." : "Gerar explicação com IA"}
+        </button>
+      </div>
+      ${renderAiSlot(targetId)}
+    `;
+  }
+
   /* ---------- Tooltip Flutuante dos Gráficos SVG ---------- */
   function ensureTooltipEl() {
     let el = $("#qtpChartTooltip");
@@ -236,7 +399,7 @@
       const xCenter = padL + idx * slotW + slotW / 2;
       const tipHtml = `<strong>${r.year} · Total: ${r.totalPilots} pil</strong><br>`
         + `Postos: ${activeRanks.map(rk => `${Eng.RANK_LABELS[rk] || rk}: ${r.byRank[rk] || 0}`).join(" | ")}<br>`
-        + `CMT: ${r.roles.cmt} · OP: ${r.roles.op} · PFO: ${r.roles.pfo}<br>`
+        + `CMT: ${r.roles.cmt} · OP: ${r.roles.op} · Bases: ${r.leadership?.bases || 1}<br>`
         + `ANV: ${r.fleet.totalAnv} (${r.fleet.mono}M+${r.fleet.bi}B) · ${r.realHoursPerPilot}h/pil`;
 
       if (ui.rankChartMode === "grouped") {
@@ -267,11 +430,7 @@
           }
           acc += bh;
         });
-        const leadMark = (r.roles.cmt || r.roles.op) ? ` (${r.roles.cmt}C/${r.roles.op}O)` : "";
         barsSvg += `<text x="${xCenter.toFixed(1)}" y="${(padT + plotH - acc - 6).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="currentColor">${r.totalPilots}</text>`;
-        if (leadMark && rows.length <= 12) {
-          barsSvg += `<title>${r.year}${leadMark}</title>`;
-        }
       }
       barsSvg += `<text x="${xCenter.toFixed(1)}" y="${padT + plotH + 18}" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">${r.year}</text>`;
     });
@@ -291,7 +450,6 @@
       });
     }
 
-    // Marcadores verticais (Início A-29 e 2ª Base)
     let markersSvg = "";
     const a29Yr = sim.actualFirstA29Year || sim.effectivePfoYear;
     const a29Idx = rows.findIndex(r => r.year === a29Yr);
@@ -444,14 +602,12 @@
       });
       barsSvg += `<text x="${(bxMain + bwMain / 2).toFixed(1)}" y="${(padT + plotH - acc - 5).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="currentColor">${r.activeCount}</text>`;
 
-      // Barra paralela: Drenados F-39 (vermelho) + Saída Natural (cinza)
       const hNat = (r.naturalExits / niceMax) * plotH;
       const hDrn = (r.drainedToF39 / niceMax) * plotH;
       const bxExit = cx + 1;
       if (hNat > 0) barsSvg += `<rect x="${bxExit}" y="${padT + plotH - hNat}" width="${bwSub}" height="${hNat}" fill="#64748B" data-qtp-tip="${esc(tip)}"/>`;
       if (hDrn > 0) barsSvg += `<rect x="${bxExit}" y="${padT + plotH - hNat - hDrn}" width="${bwSub}" height="${hDrn}" fill="#EF4444" data-qtp-tip="${esc(tip)}"/>`;
 
-      // Barra PFOs Sugeridos
       const hSug = (r.suggestedPfos / niceMax) * plotH;
       const bxPfo = bxExit + bwSub + 2;
       if (hSug > 0) {
@@ -471,7 +627,7 @@
     const legend = `
       <div class="qtp-legend">
         ${stacks.map(s => `<span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:${s.color}"></span>${esc(s.label)}</span>`).join("")}
-        <span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:#64748B"></span>Saída Natural (5º ano)</span>
+        <span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:#64748B"></span>Saída Natural</span>
         <span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:#EF4444"></span>Drenado p/ F-39</span>
         <span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:#F59E0B"></span>PFOs Sugeridos</span>
         <span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:#10B981"></span>QT Alvo F-5</span>
@@ -511,13 +667,14 @@
             <span class="qtp-brand-ico">${ico("gauge", 19)}</span>
             <div>
               <h2>Planejamento Estratégico QT F-39 &amp; F-5</h2>
-              <p>Motor único de evolução QOAv · Acoplamento F-5 ↔ F-39 · Exclusivo Super Admin</p>
+              <p>Motor único QOAv · Acoplamento F-5 ↔ F-39 · Liderança TC/MJ · Assistente IA</p>
             </div>
           </div>
           <div class="qtp-scenario-bar">
             <select id="qtpScenarioSelect" class="qtp-scenario-select" aria-label="Selecionar cenário salvo">
               ${store.scenarios.map(s => `<option value="${esc(s.id)}"${s.id === sc.id ? " selected" : ""}>${esc(s.name)}</option>`).join("")}
             </select>
+            <button type="button" class="btn ghost small" id="qtpBtnResetStd" title="Reiniciar cenário com o padrão de referência (52 ANV, 130h/anv, 90h/pil, Biposto 2030, 5-8a, 5%, 1TC:2MJ:8CP:7TEN)">${ico("refresh", 14)} Reiniciar Padrão</button>
             <button type="button" class="btn ghost small" id="qtpBtnNewScn" title="Criar novo cenário">${ico("plus", 14)} Novo</button>
             <button type="button" class="btn ghost small" id="qtpBtnDupScn" title="Duplicar cenário">${ico("copy", 14)} Duplicar</button>
             <button type="button" class="btn ghost small" id="qtpBtnRenScn" title="Renomear cenário">${ico("edit", 14)} Renomear</button>
@@ -555,10 +712,28 @@
     const Eng = getEng();
     const m = Eng.getCareerMilestones(sc.tmpp);
     const targets = sim.pyramidTargets;
+    const pyrKeys = sc.groupTenentes ? ["TEN", "CP", "MJ", "TC", "CL"] : ["2T", "1T", "CP", "MJ", "TC", "CL"];
+    const sbOpen = sim.secondBase.openingYear;
 
     return `
+      <div class="qtp-card qtp-seg-indigo">
+        <div class="qtp-card-head">
+          <div>
+            <h3>${ico("sparkles", 16)} Ações Rápidas &amp; Padrão de Referência (52 ANV · 130h · 90h · 2ª Base 18×2 / 22 ANV)</h3>
+            <span class="qtp-hint">Reinicie para o padrão operacional (52 ANV, Biposto 2030, 130h/anv, 90h/pil, 5–8 anos, 5% atrito, 1 TC : 2 MJ : 8 CP : 7 TEN, sem pular turmas) ou peça sugestões de IA.</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="btn ghost small" id="qtpBtnResetStdCard">${ico("refresh", 14)} Reiniciar Padrão</button>
+            <button type="button" class="qtp-ai-btn" data-qtp-ai-btn="premises" ${ui.aiLoadingTarget === "premises" ? "disabled" : ""}>
+              ${ico("sparkles", 14)} ${ui.aiLoadingTarget === "premises" ? "Analisando..." : "Sugerir Premissas com IA"}
+            </button>
+          </div>
+        </div>
+        ${renderAiSlot("premises")}
+      </div>
+
       <div class="qtp-grid-2">
-        <div class="qtp-card">
+        <div class="qtp-card qtp-seg-indigo">
           <div class="qtp-card-head">
             <h3>${ico("sliders", 16)} Carreira, Postos &amp; Exibição (TMPP QOAv)</h3>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -587,16 +762,16 @@
         </div>
 
         <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:14px">
-          <div class="qtp-card">
+          <div class="qtp-card qtp-seg-violet">
             <div class="qtp-card-head">
-              <h3>${ico("layers", 16)} Meta de Distribuição Hierárquica F-39</h3>
+              <h3>${ico("layers", 16)} Meta Hierárquica F-39 (Pirâmide Ideal)</h3>
               <div class="qtp-seg">
                 <button type="button" class="${sc.pyramidMode === "percent" ? "active" : ""}" data-qtp-pyrmode="percent">Porcentagem (%)</button>
                 <button type="button" class="${sc.pyramidMode === "ratio" ? "active" : ""}" data-qtp-pyrmode="ratio">Proporção Direta</button>
               </div>
             </div>
             <div class="qtp-grid-3">
-              ${(sc.groupTenentes ? ["TEN", "CP", "MJ", "TC", "CL"] : ["2T", "1T", "CP", "MJ", "TC", "CL"]).map(rk => {
+              ${pyrKeys.map(rk => {
                 const rawVal = sc.pyramidMode === "ratio" ? (sc.pyramidRatios?.[rk] ?? 0) : (sc.pyramidPercents?.[rk] ?? 0);
                 return `
                   <label class="qtp-field">
@@ -606,11 +781,20 @@
                 `;
               }).join("")}
             </div>
+            <div class="qtp-pyr-bar" title="Distribuição visual da meta hierárquica">
+              ${pyrKeys.map(rk => {
+                const pct = targets[rk] || 0;
+                if (pct <= 0) return "";
+                return `<div class="qtp-pyr-seg" style="width:${pct}%;background:${RANK_HEX[rk] || "#2563EB"}" title="${esc(Eng.RANK_LABELS[rk] || rk)}: ${pct}%"></div>`;
+              }).join("")}
+            </div>
+            <span class="qtp-hint">Padrão de referência por esquadrão (18 pilotos): 1 TC (Comandante), 2 MJ (1 Operações + 1 MJ adicional), 8 CP e 7 TEN.</span>
           </div>
 
-          <div class="qtp-card">
+          <div class="qtp-card qtp-seg-emerald">
             <div class="qtp-card-head">
-              <h3>${ico("building", 16)} Parâmetros Flexíveis da 2ª Base de F-39</h3>
+              <h3>${ico("building", 16)} Parâmetros da 2ª Base de F-39</h3>
+              <span class="qtp-badge ${sbOpen ? "ok" : "warn"}">${sbOpen ? `Abre em ${sbOpen}` : "Não atingida no horizonte"}</span>
             </div>
             <div class="qtp-grid-2">
               <label class="qtp-field">
@@ -630,37 +814,38 @@
               </label>
               ${sc.secondBase.criteriaMode !== "aircraft" ? `
                 <label class="qtp-field">
-                  <span>Meta de Pilotos</span>
+                  <span>Meta de Pilotos (${sim.secondBase.requiredTotalPilots} no total)</span>
                   <div style="display:flex;gap:6px">
                     <input type="number" min="1" class="qtp-input" id="qtpSbPilotsVal" value="${sc.secondBase.pilotsThreshold}">
                     <select class="qtp-select" id="qtpSbPilotsScope">
-                      <option value="per_base"${sc.secondBase.pilotsScope === "per_base" ? " selected" : ""}>Mín. por Base (×2)</option>
-                      <option value="total"${sc.secondBase.pilotsScope === "total" ? " selected" : ""}>Total no Projeto</option>
+                      <option value="per_base"${sc.secondBase.pilotsScope === "per_base" ? " selected" : ""}>Por Base (×2)</option>
+                      <option value="total"${sc.secondBase.pilotsScope === "total" ? " selected" : ""}>Total Projeto</option>
                     </select>
                   </div>
                 </label>
               ` : ""}
               ${sc.secondBase.criteriaMode !== "pilots" ? `
                 <label class="qtp-field">
-                  <span>Meta de Aeronaves (ANV)</span>
+                  <span>Meta de Aeronaves (${sim.secondBase.requiredTotalAircraft} ANV)</span>
                   <div style="display:flex;gap:6px">
                     <input type="number" min="1" class="qtp-input" id="qtpSbAnvVal" value="${sc.secondBase.aircraftThreshold}">
                     <select class="qtp-select" id="qtpSbAnvScope">
-                      <option value="per_base"${sc.secondBase.aircraftScope === "per_base" ? " selected" : ""}>Mín. por Base (×2)</option>
-                      <option value="total"${sc.secondBase.aircraftScope === "total" ? " selected" : ""}>Total no Projeto</option>
+                      <option value="per_base"${sc.secondBase.aircraftScope === "per_base" ? " selected" : ""}>Por Base (×2)</option>
+                      <option value="total"${sc.secondBase.aircraftScope === "total" ? " selected" : ""}>Total Projeto</option>
                     </select>
                   </div>
                 </label>
               ` : ""}
             </div>
+            <span class="qtp-hint">${esc(sim.secondBase.triggerReason)}</span>
           </div>
         </div>
       </div>
 
-      <div class="qtp-card">
+      <div class="qtp-card qtp-seg-sky">
         <div class="qtp-card-head">
-          <h3>${ico("chart", 16)} Frota F-39, Logística &amp; Atraso do Biposto (2026–2040)</h3>
-          <span class="qtp-badge info">Início Efetivo PFO / A-29: ${sim.effectivePfoYear}</span>
+          <h3>${ico("chart", 16)} Frota F-39 (Aeronaves por Ano), Logística, Atrito &amp; Liderança (2026–2040)</h3>
+          <span class="qtp-badge info">Início Efetivo Biposto / A-29: ${sim.effectivePfoYear}</span>
         </div>
         <div class="qtp-grid-3">
           <div class="qtp-field">
@@ -670,6 +855,7 @@
               <input type="number" min="0" max="15" class="qtp-input" id="qtpDelayYears" value="${sc.bipostoDelayYears}">
               <button type="button" class="btn ghost small" id="qtpDelayPlus">+</button>
             </div>
+            <span class="qtp-hint">Desloca a chegada dos Bipostos e o início do ingresso A-29.</span>
           </div>
           <label class="qtp-field">
             <span>Impacto do Atraso do Biposto</span>
@@ -679,42 +865,68 @@
             </select>
           </label>
           <label class="qtp-field">
-            <span>Ano Base Início PFO / A-29</span>
+            <span>Ano Base Início Biposto / A-29</span>
             <input type="number" min="2026" max="2040" class="qtp-input" id="qtpBasePfoYear" value="${sc.basePfoYear}">
           </label>
+
           <label class="qtp-field">
-            <span>Esforço Mínimo / Teto por Piloto (h/ano)</span>
+            <span>Esforço por Piloto — Mínimo / Teto Ideal (h/ano)</span>
             <div style="display:flex;gap:6px">
-              <input type="number" min="30" max="300" class="qtp-input" id="qtpMinHPil" value="${sc.minHoursPerPilot}">
-              <input type="number" min="40" max="400" class="qtp-input" id="qtpMaxHPil" value="${sc.idealMaxHoursPerPilot}">
+              <input type="number" min="30" max="300" class="qtp-input" id="qtpMinHPil" value="${sc.minHoursPerPilot}" title="Horas mínimas por piloto/ano">
+              <input type="number" min="40" max="400" class="qtp-input" id="qtpMaxHPil" value="${sc.idealMaxHoursPerPilot}" title="Teto ideal de horas por piloto/ano">
             </div>
+            <span class="qtp-hint">Padrão: 90h mín. / 130h teto ideal por piloto ao ano.</span>
           </label>
+
           <label class="qtp-field">
-            <span>Arredondamento QT / Atrito (%)</span>
-            <div style="display:flex;gap:6px">
-              <select class="qtp-select" id="qtpRoundMode">
-                <option value="floor"${sc.roundingMode === "floor" ? " selected" : ""}>floor (piso)</option>
-                <option value="round"${sc.roundingMode === "round" ? " selected" : ""}>round</option>
-                <option value="ceil"${sc.roundingMode === "ceil" ? " selected" : ""}>ceil</option>
-              </select>
-              <input type="number" min="0" max="50" step="1" class="qtp-input" id="qtpAttritionPct" value="${sc.attritionPct}" title="Fator de atrito eventual (%)">
-            </div>
+            <span>Regra de Arredondamento do QT Suportado</span>
+            <select class="qtp-select" id="qtpRoundMode">
+              <option value="floor"${sc.roundingMode === "floor" ? " selected" : ""}>Conservador — arredondar para baixo (ex.: 19,8 → 19 pil)</option>
+              <option value="round"${sc.roundingMode === "round" ? " selected" : ""}>Equilibrado — arredondar para o mais próximo (ex.: 19,6 → 20 pil)</option>
+              <option value="ceil"${sc.roundingMode === "ceil" ? " selected" : ""}>Arrojado — arredondar para cima (ex.: 19,2 → 20 pil)</option>
+            </select>
+            <span class="qtp-hint">Define como o sistema arredonda a divisão (Horas Totais ÷ Horas/Piloto) ao calcular quantos pilotos cabem no esforço aéreo.</span>
           </label>
+
           <label class="qtp-field">
-            <span>Perm. F-39 (anos) / Máx. por Turma AFA</span>
-            <div style="display:flex;gap:6px">
-              <input type="number" min="1" max="15" class="qtp-input" id="qtpF39Stay" value="${sc.f39StandardStayYears}">
-              <input type="number" min="1" max="25" class="qtp-input" id="qtpMaxTurma" value="${sc.maxPerTurma}">
-            </div>
+            <span>Taxa de Atrito Anual (%)</span>
+            <input type="number" min="0" max="50" step="1" class="qtp-input" id="qtpAttritionPct" value="${sc.attritionPct}">
+            <span class="qtp-hint">Margem de baixas, cursos ou indisponibilidade prevista sobre o efetivo (padrão: 5%).</span>
           </label>
+
+          <label class="qtp-field">
+            <span>Permanência F-39 — Padrão / Máxima (anos)</span>
+            <div style="display:flex;gap:6px">
+              <input type="number" min="1" max="15" class="qtp-input" id="qtpF39Stay" value="${sc.f39StandardStayYears}" title="Permanência padrão na Unidade (anos)">
+              <input type="number" min="1" max="15" class="qtp-input" id="qtpF39MaxStay" value="${sc.f39MaxStayYears || 8}" title="Permanência máxima com prorrogação (anos)">
+            </div>
+            <span class="qtp-hint">Padrão: 5 anos na Unidade, até 8 anos no máximo para retenção de liderança.</span>
+          </label>
+
+          <label class="qtp-field">
+            <span>Máximo de Pilotos por Turma AFA</span>
+            <input type="number" min="1" max="25" class="qtp-input" id="qtpMaxTurma" value="${sc.maxPerTurma}">
+          </label>
+
+          <div class="qtp-field" style="justify-content:center">
+            <label class="qtp-toggle-row"><input type="checkbox" id="qtpChkNoSkip" ${sc.noSkipTurmas ? "checked" : ""}> Não pular Turmas AFA (alertar e bloquear saltos)</label>
+            <label class="qtp-toggle-row"><input type="checkbox" id="qtpChkEnforceLead" ${sc.enforceLeadership ? "checked" : ""}> Garantir Liderança Obrigatória (1 TC CMT + ≥1 MJ OP, ideal 2 MJ/base)</label>
+          </div>
         </div>
-        <label class="qtp-toggle-row"><input type="checkbox" id="qtpChkNoSkip" ${sc.noSkipTurmas ? "checked" : ""}> Alertar automaticamente caso alguma Turma AFA seja pulada (não pular turmas)</label>
 
         <div class="qtp-table-wrap">
           <table class="qtp-table">
             <thead>
               <tr>
-                <th>Ano</th><th>Mono</th><th>Bi (Base)</th><th>Bi (Efet.)</th><th>Total ANV</th><th>ANV Manual</th><th>h/Anv</th><th>Horas Totais</th><th>QT Suportado (Mín–Máx)</th>
+                <th>Ano</th>
+                ${thBulk("Mono", "fleet:mono")}
+                ${thBulk("Bi (Base)", "fleet:bi")}
+                <th>Bi (Efet.)</th>
+                <th>Total ANV</th>
+                ${thBulk("Qtd. ANV (Override)", "fleet:totalManual")}
+                ${thBulk("h / Anv / Ano", "fleet:hoursPerAnv")}
+                <th>Horas Totais</th>
+                <th>QT Suportado (Mín–Máx)</th>
               </tr>
             </thead>
             <tbody>
@@ -728,8 +940,8 @@
                     <td><input type="number" min="0" class="qtp-input-sm" data-qtp-fleet="${y}:bi" value="${raw.bi ?? 0}"></td>
                     <td class="num">${ef.bi}</td>
                     <td class="num"><strong>${ef.totalAnv}</strong></td>
-                    <td><input type="number" min="0" placeholder="Auto" class="qtp-input-sm" data-qtp-fleet="${y}:totalManual" value="${raw.totalManual ?? ""}"></td>
-                    <td><input type="number" min="0" class="qtp-input-sm" data-qtp-fleet="${y}:hoursPerAnv" value="${raw.hoursPerAnv ?? 150}"></td>
+                    <td><input type="number" min="0" placeholder="${ef.mono + ef.bi}" class="qtp-input-sm" data-qtp-fleet="${y}:totalManual" value="${raw.totalManual ?? ""}" title="Preencha para definir manualmente o total de aeronaves neste ano (deixe vazio para somar Mono + Bi)"></td>
+                    <td><input type="number" min="0" class="qtp-input-sm" data-qtp-fleet="${y}:hoursPerAnv" value="${raw.hoursPerAnv ?? 130}"></td>
                     <td class="num">${ef.totalHours}h</td>
                     <td class="num"><span class="qtp-badge info">${ef.qtMinSupported} – ${ef.qtMaxSupported}</span></td>
                   </tr>
@@ -752,29 +964,58 @@
       return true;
     });
 
+    const f5Now = sim.f5Yearly[0] || { activeCount: 0, qtTarget: 0 };
+    const totalDrained = sim.f5Yearly.reduce((s, r) => s + r.drainedToF39, 0);
+    const totalSugPfos = sim.f5Yearly.filter(r => r.year >= 2027 && r.year <= 2035).reduce((s, r) => s + r.suggestedPfos, 0);
+
     return `
-      <div class="qtp-card">
+      <div class="qtp-card qtp-seg-amber">
         <div class="qtp-card-head">
-          <h3>${ico("sliders", 16)} Bloco A — Parâmetros e Planejamento Anual do F-5</h3>
+          <div>
+            <h3>${ico("sliders", 16)} Bloco A — Parâmetros e Planejamento Anual do F-5</h3>
+            <span class="qtp-hint">Clique no ícone de lápis em qualquer cabeçalho para editar toda a coluna de uma vez.</span>
+          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <button type="button" class="btn ghost small" id="qtpBtnApplyAutoPfos">${ico("sparkles", 14)} Aplicar sugestão automática</button>
+            <button type="button" class="qtp-ai-btn" data-qtp-ai-btn="f5" ${ui.aiLoadingTarget === "f5" ? "disabled" : ""}>
+              ${ico("sparkles", 14)} ${ui.aiLoadingTarget === "f5" ? "Analisando..." : "Sugerir Planejamento F-5 com IA"}
+            </button>
+            <button type="button" class="btn ghost small" id="qtpBtnApplyAutoPfos">${ico("check", 14)} Aplicar PFOs Sugeridos</button>
             <button type="button" class="btn ghost small" id="qtpBtnToggleF5Horizon">${ui.f5ExpandTo2040 ? "Recolher p/ 2035" : "Expandir até 2040"}</button>
           </div>
         </div>
-        <div class="qtp-grid-2">
+        ${renderAiSlot("f5")}
+        <div class="qtp-kpi-grid">
+          <div class="qtp-kpi kpi-amber"><span class="qtp-kpi-lbl">Efetivo F-5 (2026)</span><span class="qtp-kpi-val">${f5Now.activeCount}</span><span class="qtp-kpi-sub">QT Alvo: ${f5Now.qtTarget} pil</span></div>
+          <div class="qtp-kpi kpi-sky"><span class="qtp-kpi-lbl">Drenados p/ F-39</span><span class="qtp-kpi-val">${totalDrained}</span><span class="qtp-kpi-sub">Transferências 2027–2040</span></div>
+          <div class="qtp-kpi kpi-teal"><span class="qtp-kpi-lbl">PFOs Sugeridos (27–35)</span><span class="qtp-kpi-val">${totalSugPfos}</span><span class="qtp-kpi-sub">Reposição automática</span></div>
+          <div class="qtp-kpi kpi-violet"><span class="qtp-kpi-lbl">Permanência F-5</span><span class="qtp-kpi-val">${sc.f5StandardStayYears}–${sc.f5MaxStayYears || 8}a</span><span class="qtp-kpi-sub">Padrão / Máx. c/ prorrog.</span></div>
+        </div>
+        <div class="qtp-grid-3">
           <label class="qtp-field">
-            <span>Permanência Padrão no F-5 (anos — 5º ano é o último ativo)</span>
+            <span>Permanência Padrão no F-5 (anos)</span>
             <input type="number" min="1" max="12" class="qtp-input" id="qtpF5Stay" value="${sc.f5StandardStayYears}">
           </label>
+          <label class="qtp-field">
+            <span>Permanência Máxima no F-5 (anos)</span>
+            <input type="number" min="1" max="15" class="qtp-input" id="qtpF5MaxStay" value="${sc.f5MaxStayYears || 8}">
+          </label>
           <div class="qtp-field" style="align-self:end">
-            <label class="qtp-toggle-row"><input type="checkbox" id="qtpChkIncludeNonOrg" ${sc.includeNonOrganicF5 ? "checked" : ""}> Incluir Pilotos "Não Orgânicos" no efetivo elegível para drenagem ao F-39</label>
+            <label class="qtp-toggle-row"><input type="checkbox" id="qtpChkIncludeNonOrg" ${sc.includeNonOrganicF5 ? "checked" : ""}> Incluir "Não Orgânicos" no saldo elegível p/ F-39</label>
           </div>
         </div>
         <div class="qtp-table-wrap">
           <table class="qtp-table">
             <thead>
               <tr>
-                <th>Ano</th><th>Esforço Desejado (h)</th><th>h/Piloto Desejada</th><th>QT Alvo F-5</th><th>Efetivo Ativo</th><th>Saídas Naturais</th><th>Drenados p/ F-39</th><th>PFOs Sugeridos</th><th>PFOs Planejados (Manual)</th>
+                <th>Ano</th>
+                ${thBulk("Esforço Desejado (h)", "f5ann:effortHours")}
+                ${thBulk("h/Piloto Desejada", "f5ann:hoursPerPilot")}
+                <th>QT Alvo F-5</th>
+                <th>Efetivo Ativo</th>
+                <th>Saídas Naturais</th>
+                <th>Drenados p/ F-39</th>
+                <th>PFOs Sugeridos</th>
+                ${thBulk("PFOs Planejados", "f5ann:plannedPfos")}
               </tr>
             </thead>
             <tbody>
@@ -800,9 +1041,9 @@
         </div>
       </div>
 
-      <div class="qtp-card">
+      <div class="qtp-card qtp-seg-amber">
         <div class="qtp-card-head">
-          <h3>${ico("users", 16)} Bloco B — Relação Nominal F-5 (${sim.f5RosterResolved.length} registros) &amp; PFOs Simulados</h3>
+          <h3>${ico("users", 16)} Bloco B — Relação Nominal F-5 (${rows.length} de ${sim.f5RosterResolved.length} registros) &amp; PFOs Simulados</h3>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <select class="qtp-select" id="qtpF5FilterUae" style="width:auto">
               <option value="all"${ui.f5FilterUae === "all" ? " selected" : ""}>Todas UAEs</option>
@@ -811,14 +1052,26 @@
             </select>
             <input type="search" class="qtp-input" id="qtpF5Search" style="width:190px" placeholder="Filtrar nome ou turma..." value="${esc(ui.f5Search)}">
             <button type="button" class="btn ghost small" id="qtpBtnAddF5Pilot">${ico("plus", 14)} Piloto Nominal</button>
-            <button type="button" class="btn primary small" id="qtpBtnAddSimPfos">${ico("plus", 14)} Adicionar PFOs Simulados (1 por linha)</button>
+            <button type="button" class="btn primary small" id="qtpBtnAddSimPfos">${ico("plus", 14)} Adicionar PFOs Simulados</button>
           </div>
         </div>
         <div class="qtp-table-wrap" style="max-height:520px;overflow-y:auto">
           <table class="qtp-table">
             <thead>
               <tr>
-                <th>UAE</th><th>Nome de Guerra</th><th>Nome Completo</th><th>Turma AFA</th><th>Posto 2026</th><th>Entrada</th><th>Prorrog. (+a)</th><th>CMT</th><th>OP</th><th>PFO</th><th>Não Org.</th><th>Saída / Destino</th><th></th>
+                ${thBulk("UAE", "f5row:uae")}
+                <th>Nome de Guerra</th>
+                <th>Nome Completo</th>
+                ${thBulk("Turma AFA", "f5row:turmaAfa")}
+                ${thBulk("Posto 2026", "f5row:manualRankOverride")}
+                ${thBulk("Entrada", "f5row:entryYear")}
+                ${thBulk("Prorrog. (+a)", "f5row:prorrogacaoAnos")}
+                ${thBulk("CMT", "f5row:isComandante")}
+                ${thBulk("OP", "f5row:isOperacoes")}
+                ${thBulk("PFO", "f5row:isPfo")}
+                ${thBulk("Não Org.", "f5row:isNaoOrganico")}
+                ${thBulk("Saída / Destino", "f5row:expectedExitYear")}
+                <th>Ação</th>
               </tr>
             </thead>
             <tbody>
@@ -841,10 +1094,10 @@
                   </td>
                   <td><input type="number" min="2005" max="2040" class="qtp-input-sm" data-qtp-f5row="${esc(p.id)}:entryYear" value="${p.entryYear}" ${p.isVirtualPfo ? "disabled" : ""}></td>
                   <td><input type="number" min="0" max="10" class="qtp-input-sm" data-qtp-f5row="${esc(p.id)}:prorrogacaoAnos" value="${p.prorrogacaoAnos || 0}" ${p.isVirtualPfo ? "disabled" : ""}></td>
-                  <td style="text-align:center"><input type="checkbox" data-qtp-f5chk="${esc(p.id)}:isComandante" ${p.isComandante ? "checked" : ""} ${p.isVirtualPfo ? "disabled" : ""}></td>
-                  <td style="text-align:center"><input type="checkbox" data-qtp-f5chk="${esc(p.id)}:isOperacoes" ${p.isOperacoes ? "checked" : ""} ${p.isVirtualPfo ? "disabled" : ""}></td>
-                  <td style="text-align:center"><input type="checkbox" data-qtp-f5chk="${esc(p.id)}:isPfo" ${p.isPfo ? "checked" : ""} ${p.isVirtualPfo ? "disabled" : ""}></td>
-                  <td style="text-align:center"><input type="checkbox" data-qtp-f5chk="${esc(p.id)}:isNaoOrganico" ${p.isNaoOrganico ? "checked" : ""} ${p.isVirtualPfo ? "disabled" : ""}></td>
+                  <td><input type="checkbox" data-qtp-f5chk="${esc(p.id)}:isComandante" ${p.isComandante ? "checked" : ""} ${p.isVirtualPfo ? "disabled" : ""}></td>
+                  <td><input type="checkbox" data-qtp-f5chk="${esc(p.id)}:isOperacoes" ${p.isOperacoes ? "checked" : ""} ${p.isVirtualPfo ? "disabled" : ""}></td>
+                  <td><input type="checkbox" data-qtp-f5chk="${esc(p.id)}:isPfo" ${p.isPfo ? "checked" : ""} ${p.isVirtualPfo ? "disabled" : ""}></td>
+                  <td><input type="checkbox" data-qtp-f5chk="${esc(p.id)}:isNaoOrganico" ${p.isNaoOrganico ? "checked" : ""} ${p.isVirtualPfo ? "disabled" : ""}></td>
                   <td>
                     ${(p.isComandante || p.isOperacoes)
                       ? `<input type="number" min="2027" max="2040" class="qtp-input-sm" data-qtp-f5row="${esc(p.id)}:expectedExitYear" value="${p.expectedExitYear || 2028}">`
@@ -865,27 +1118,50 @@
   /* ---------- Aba 3: Espelho F-39 & Escalonamento ---------- */
   function renderTabF39(sc, sim) {
     const intakeYears = sim.years.filter(y => y >= 2027);
+    const leadOkAll = sim.f39Yearly.every(r => r.leadership?.ok !== false);
+    const leadIdealAll = sim.f39Yearly.every(r => r.leadership?.ideal !== false);
+
     const alertsHtml = [...sim.bottlenecks, ...sim.warnings].length
       ? `<div class="qtp-alert-list">
           ${sim.bottlenecks.map(b => `<div class="qtp-alert danger">${ico("alert", 16)}<span>${esc(b.message)}</span></div>`).join("")}
           ${sim.warnings.map(w => `<div class="qtp-alert warn">${ico("alert", 16)}<span>${esc(w.message)}</span></div>`).join("")}
         </div>`
-      : `<div class="qtp-alert info">${ico("gauge", 16)}<span>Escalonamento F-39 100% compatível com o saldo orgânico do F-5 e com o início efetivo do Biposto (${sim.effectivePfoYear}).</span></div>`;
+      : `<div class="qtp-alert info">${ico("shield", 16)}<span>Escalonamento F-39 compatível com o saldo orgânico do F-5, Biposto em ${sim.effectivePfoYear} e cobertura de liderança ${leadIdealAll ? "ideal (1 TC CMT + 2 MJ/base)" : (leadOkAll ? "atendida (1 TC CMT + ≥1 MJ OP/base)" : "com alertas")}.</span></div>`;
 
     return `
       ${alertsHtml}
-      <div class="qtp-card">
+      <div class="qtp-card qtp-seg-teal">
         <div class="qtp-card-head">
-          <h3>${ico("users", 16)} Espelho Atual do 1º GDA (Ano Base 2026 — ${sim.f39BaseResolved.length} pilotos)</h3>
+          <div>
+            <h3>${ico("users", 16)} Espelho Atual do 1º GDA (Ano Base 2026 — ${sim.f39BaseResolved.length} pilotos)</h3>
+            <span class="qtp-hint">Edite pilotos individualmente ou clique no lápis no cabeçalho para ajustar toda uma coluna de uma vez.</span>
+          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn ghost small" id="qtpBtnAddF39Base">${ico("plus", 14)} Adicionar Piloto 1º GDA</button>
-            <button type="button" class="btn ghost small" id="qtpBtnBatchF39Base">${ico("plus", 14)} Adicionar em Lote</button>
+            <button type="button" class="qtp-ai-btn" data-qtp-ai-btn="f39" ${ui.aiLoadingTarget === "f39" ? "disabled" : ""}>
+              ${ico("sparkles", 14)} ${ui.aiLoadingTarget === "f39" ? "Otimizando..." : "Otimizar Escalonamento com IA"}
+            </button>
+            <button type="button" class="btn ghost small" id="qtpBtnAddF39Base">${ico("plus", 14)} Piloto 1º GDA</button>
+            <button type="button" class="btn ghost small" id="qtpBtnBatchF39Base">${ico("plus", 14)} Em Lote</button>
           </div>
         </div>
+        ${renderAiSlot("f39")}
         <div class="qtp-table-wrap" style="max-height:360px;overflow-y:auto">
           <table class="qtp-table">
             <thead>
-              <tr><th>Identificação</th><th>Turma AFA</th><th>Posto 2026</th><th>Origem</th><th>Entrada</th><th>Saída Prev.</th><th>Horas Ant.</th><th>CMT</th><th>OP</th><th>PFO</th><th>Não Org.</th><th></th></tr>
+              <tr>
+                <th>Identificação</th>
+                ${thBulk("Turma AFA", "f39row:turmaAfa")}
+                ${thBulk("Posto 2026", "f39row:manualRankOverride")}
+                ${thBulk("Origem", "f39row:origin")}
+                ${thBulk("Entrada", "f39row:entryYear")}
+                ${thBulk("Saída Prev.", "f39row:expectedExitYear")}
+                ${thBulk("Horas Ant.", "f39row:priorF39Hours")}
+                ${thBulk("CMT", "f39row:isComandante")}
+                ${thBulk("OP", "f39row:isOperacoes")}
+                ${thBulk("PFO", "f39row:isPfo")}
+                ${thBulk("Não Org.", "f39row:isNaoOrganico")}
+                <th>Ação</th>
+              </tr>
             </thead>
             <tbody>
               ${sim.f39BaseResolved.map(p => `
@@ -907,11 +1183,11 @@
                   <td><input type="number" min="2015" max="2035" class="qtp-input-sm" data-qtp-f39row="${esc(p.id)}:entryYear" value="${p.entryYear}"></td>
                   <td><input type="number" min="2026" max="2045" class="qtp-input-sm" data-qtp-f39row="${esc(p.id)}:expectedExitYear" value="${p.expectedExitYear || (p.entryYear + sc.f39StandardStayYears)}"></td>
                   <td><input type="number" min="0" step="10" class="qtp-input-sm" data-qtp-f39row="${esc(p.id)}:priorF39Hours" value="${p.priorF39Hours || 0}"></td>
-                  <td style="text-align:center"><input type="checkbox" data-qtp-f39chk="${esc(p.id)}:isComandante" ${p.isComandante ? "checked" : ""}></td>
-                  <td style="text-align:center"><input type="checkbox" data-qtp-f39chk="${esc(p.id)}:isOperacoes" ${p.isOperacoes ? "checked" : ""}></td>
-                  <td style="text-align:center"><input type="checkbox" data-qtp-f39chk="${esc(p.id)}:isPfo" ${p.isPfo ? "checked" : ""}></td>
-                  <td style="text-align:center"><input type="checkbox" data-qtp-f39chk="${esc(p.id)}:isNaoOrganico" ${p.isNaoOrganico ? "checked" : ""}></td>
-                  <td><button type="button" class="btn ghost small" data-qtp-f39del="${esc(p.id)}">${ico("trash", 13)}</button></td>
+                  <td><input type="checkbox" data-qtp-f39chk="${esc(p.id)}:isComandante" ${p.isComandante ? "checked" : ""}></td>
+                  <td><input type="checkbox" data-qtp-f39chk="${esc(p.id)}:isOperacoes" ${p.isOperacoes ? "checked" : ""}></td>
+                  <td><input type="checkbox" data-qtp-f39chk="${esc(p.id)}:isPfo" ${p.isPfo ? "checked" : ""}></td>
+                  <td><input type="checkbox" data-qtp-f39chk="${esc(p.id)}:isNaoOrganico" ${p.isNaoOrganico ? "checked" : ""}></td>
+                  <td><button type="button" class="btn ghost small" data-qtp-f39del="${esc(p.id)}" title="Remover">${ico("trash", 13)}</button></td>
                 </tr>
               `).join("")}
             </tbody>
@@ -919,7 +1195,7 @@
         </div>
       </div>
 
-      <div class="qtp-card">
+      <div class="qtp-card qtp-seg-teal">
         <div class="qtp-card-head">
           <h3>${ico("layers", 16)} Planejador Flexível de Ingressos F-39 (2027–2040)</h3>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -932,14 +1208,18 @@
             const yrInfo = sim.f39Yearly.find(r => r.year === y);
             const blocks = (sc.f39Intakes || []).filter(b => Number(b.year) === y);
             const preBip = y < sim.effectivePfoYear;
+            const isBase2Yr = sim.secondBase.openingYear && y >= sim.secondBase.openingYear;
+            const stateCls = isBase2Yr ? "is-base2-open" : (preBip ? "is-pre-bip" : "is-a29-open");
+            const ld = yrInfo.leadership;
             return `
-              <div class="qtp-intake-year">
+              <div class="qtp-intake-year ${stateCls}">
                 <div class="qtp-card-head">
                   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
                     <strong>${y}</strong>
                     <span class="qtp-badge">QT: ${yrInfo.totalPilots} pil (Banda: ${yrInfo.fleet.qtMinSupported}–${yrInfo.fleet.qtMaxSupported})</span>
                     <span class="qtp-badge ${yrInfo.bandStatus.startsWith("Dentro") ? "ok" : "warn"}">${esc(yrInfo.bandStatus)}</span>
-                    ${preBip ? `<span class="qtp-badge warn">Pré-Biposto (A-29 bloqueado)</span>` : `<span class="qtp-badge ok">A-29 Liberado</span>`}
+                    ${ld ? `<span class="qtp-badge ${ld.ideal ? "ok" : (ld.ok ? "info" : "danger")}">Liderança (${ld.bases}B): ${ld.tc} TC / ${ld.mj} MJ</span>` : ""}
+                    ${isBase2Yr ? `<span class="qtp-badge ok">${y === sim.secondBase.openingYear ? "Abertura 2ª Base" : "2 Bases Ativas"}</span>` : (preBip ? `<span class="qtp-badge warn">Pré-Biposto</span>` : `<span class="qtp-badge info">A-29 Liberado</span>`)}
                   </div>
                   <button type="button" class="btn ghost small" data-qtp-add-intake="${y}">${ico("plus", 13)} Sub-bloco</button>
                 </div>
@@ -967,7 +1247,7 @@
                           <input type="checkbox" data-qtp-in-chk="${esc(blk.id)}:allowPreBiposto" ${blk.allowPreBiposto ? "checked" : ""}> Override pré-Biposto
                         </label>
                       ` : ""}
-                      <button type="button" class="btn ghost small" data-qtp-del-in="${esc(blk.id)}" style="margin-left:auto">${ico("trash", 13)}</button>
+                      <button type="button" class="btn ghost small" data-qtp-del-in="${esc(blk.id)}" style="margin-left:auto" title="Remover sub-bloco">${ico("trash", 13)}</button>
                     </div>
                   `;
                 }).join("") : `<div style="font-size:0.78rem;color:var(--muted)">Sem ingressos manuais configurados para ${y}.</div>`}
@@ -989,24 +1269,30 @@
     const mYears = years;
 
     return `
-      <div class="qtp-card">
+      <div class="qtp-card qtp-seg-sky">
         <div class="qtp-card-head">
           <h3>${ico("chart", 16)} Horizonte Analítico &amp; Indicadores Executivos</h3>
-          <div class="qtp-seg">
-            ${[2035, 2036, 2040].map(h => `<button type="button" class="${ui.horizonEnd === h ? "active" : ""}" data-qtp-horizon="${h}">2026–${h}</button>`).join("")}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="qtp-ai-btn" data-qtp-ai-btn="dashboard" ${ui.aiLoadingTarget === "dashboard" ? "disabled" : ""}>
+              ${ico("sparkles", 14)} ${ui.aiLoadingTarget === "dashboard" ? "Analisando..." : "Análise Executiva com IA"}
+            </button>
+            <div class="qtp-seg">
+              ${[2035, 2036, 2040].map(h => `<button type="button" class="${ui.horizonEnd === h ? "active" : ""}" data-qtp-horizon="${h}">2026–${h}</button>`).join("")}
+            </div>
           </div>
         </div>
+        ${renderAiSlot("dashboard")}
         <div class="qtp-kpi-grid">
-          <div class="qtp-kpi"><span class="qtp-kpi-lbl">QT F-39 (${years[0]} → ${years[years.length - 1]})</span><span class="qtp-kpi-val">${firstYr.totalPilots} → ${lastYr.totalPilots}</span><span class="qtp-kpi-sub">${lastYr.realHoursPerPilot}h/pil em ${lastYr.year}</span></div>
-          <div class="qtp-kpi"><span class="qtp-kpi-lbl">Entrada A-29 (c/ atraso)</span><span class="qtp-kpi-val">${sim.actualFirstA29Year || sim.effectivePfoYear}</span><span class="qtp-kpi-sub">Atraso Biposto: ${sc.bipostoDelayYears} ano(s)</span></div>
-          <div class="qtp-kpi"><span class="qtp-kpi-lbl">Total Drenado F-5</span><span class="qtp-kpi-val">${drainedHorizon}</span><span class="qtp-kpi-sub">Transferidos F-5 → F-39</span></div>
-          <div class="qtp-kpi"><span class="qtp-kpi-lbl">PFOs Necessários F-5</span><span class="qtp-kpi-val">${pfosHorizon}</span><span class="qtp-kpi-sub">Reposição sugerida no período</span></div>
-          <div class="qtp-kpi"><span class="qtp-kpi-lbl">Abertura 2ª Base</span><span class="qtp-kpi-val">${sim.secondBase.openingYear || "N/A"}</span><span class="qtp-kpi-sub">${sc.secondBase.criteriaMode === "pilots" ? `Meta ${sim.secondBase.requiredTotalPilots} pil` : sc.secondBase.criteriaMode === "aircraft" ? `Meta ${sim.secondBase.requiredTotalAircraft} ANV` : "Pilotos + ANV"}</span></div>
+          <div class="qtp-kpi kpi-sky"><span class="qtp-kpi-lbl">QT F-39 (${years[0]} → ${years[years.length - 1]})</span><span class="qtp-kpi-val">${firstYr.totalPilots} → ${lastYr.totalPilots}</span><span class="qtp-kpi-sub">${lastYr.realHoursPerPilot}h/pil em ${lastYr.year} (${lastYr.fleet.totalAnv} ANV)</span></div>
+          <div class="qtp-kpi kpi-teal"><span class="qtp-kpi-lbl">Entrada A-29 (Biposto)</span><span class="qtp-kpi-val">${sim.actualFirstA29Year || sim.effectivePfoYear}</span><span class="qtp-kpi-sub">Atraso Biposto: ${sc.bipostoDelayYears} ano(s)</span></div>
+          <div class="qtp-kpi kpi-amber"><span class="qtp-kpi-lbl">Total Drenado F-5</span><span class="qtp-kpi-val">${drainedHorizon}</span><span class="qtp-kpi-sub">Transferidos F-5 → F-39</span></div>
+          <div class="qtp-kpi kpi-violet"><span class="qtp-kpi-lbl">PFOs Necessários F-5</span><span class="qtp-kpi-val">${pfosHorizon}</span><span class="qtp-kpi-sub">Reposição sugerida no período</span></div>
+          <div class="qtp-kpi kpi-emerald"><span class="qtp-kpi-lbl">Abertura 2ª Base</span><span class="qtp-kpi-val">${sim.secondBase.openingYear || "N/A"}</span><span class="qtp-kpi-sub">${sim.secondBase.requiredTotalPilots} pil · ${sim.secondBase.requiredTotalAircraft} ANV</span></div>
         </div>
         ${sim.bottlenecks.length ? `<div class="qtp-alert danger">${ico("alert", 16)}<span>${sim.bottlenecks.length} alerta(s) de gargalo F-5 → F-39 detectado(s). Verifique a aba Espelho F-39 &amp; Escalonamento.</span></div>` : ""}
       </div>
 
-      <div class="qtp-card">
+      <div class="qtp-card qtp-seg-sky">
         <div class="qtp-card-head">
           <h3>${ico("chart", 16)} Gráfico 1 — F-39: Pilotos por Posto × Ano</h3>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -1018,16 +1304,18 @@
           </div>
         </div>
         ${renderSvgRankChart(sim, years)}
+        ${renderChartAiBar("chart1", "Evolução anual da pirâmide de postos F-39 frente ao teto logístico e marcos A-29 / 2ª Base.")}
       </div>
 
-      <div class="qtp-card">
+      <div class="qtp-card qtp-seg-teal">
         <div class="qtp-card-head">
           <h3>${ico("layers", 16)} Gráfico 2 — Origem dos Pilotos (F-5 vs. A-29) &amp; Entrada do A-29</h3>
         </div>
         ${renderSvgOriginChart(sim, years)}
+        ${renderChartAiBar("chart2", "Transição de origem dos pilotos do F-5 para o ingresso direto via A-29 com o Biposto.")}
       </div>
 
-      <div class="qtp-card">
+      <div class="qtp-card qtp-seg-amber">
         <div class="qtp-card-head">
           <h3>${ico("users", 16)} Gráfico 3 — Impacto no F-5: Efetivo, Drenagem &amp; PFOs</h3>
           <div class="qtp-seg">
@@ -1037,14 +1325,15 @@
           </div>
         </div>
         ${renderSvgF5ImpactChart(sim, years)}
+        ${renderChartAiBar("chart3", "Impacto das transferências ao F-39 sobre o efetivo ativo do F-5 e necessidade anual de PFOs.")}
       </div>
 
       <div class="qtp-grid-2">
-        <div class="qtp-card">
+        <div class="qtp-card qtp-seg-violet">
           <div class="qtp-card-head"><h3>${ico("chart", 16)} Gráfico 4 — Aderência à Pirâmide Ideal (${lastYr.year})</h3></div>
           <div class="qtp-table-wrap">
             <table class="qtp-table">
-              <thead><tr><th>Posto</th><th class="num">Qtd</th><th class="num">% Real</th><th class="num">% Meta</th><th class="num">Desvio</th></tr></thead>
+              <thead><tr><th>Posto</th><th>Qtd</th><th>% Real</th><th>% Meta</th><th>Visual</th><th>Desvio</th></tr></thead>
               <tbody>
                 ${sim.pyramidComparison.map(p => `
                   <tr>
@@ -1052,19 +1341,27 @@
                     <td class="num">${p.actualCount}</td>
                     <td class="num">${p.actualPct}%</td>
                     <td class="num">${p.targetPct}%</td>
+                    <td>
+                      <div class="qtp-pyr-comp-bar" title="Real ${p.actualPct}% vs Meta ${p.targetPct}%">
+                        <div class="qtp-pyr-comp-track">
+                          <div style="width:${Math.min(100, p.actualPct)}%;height:100%;background:${RANK_HEX[p.rank] || "#2563EB"}"></div>
+                        </div>
+                      </div>
+                    </td>
                     <td class="num"><span class="qtp-badge ${Math.abs(p.deviationPct) <= 5 ? "ok" : "warn"}">${p.deviationPct > 0 ? "+" : ""}${p.deviationPct}%</span></td>
                   </tr>
                 `).join("")}
               </tbody>
             </table>
           </div>
+          ${renderChartAiBar("chart4", "Comparativo percentual entre o perfil real e a meta 1 TC : 2 MJ : 8 CP : 7 TEN.")}
         </div>
 
-        <div class="qtp-card">
+        <div class="qtp-card qtp-seg-indigo">
           <div class="qtp-card-head"><h3>${ico("chart", 16)} Antiguidade Média no F-39 (anos de formado)</h3></div>
           <div class="qtp-table-wrap">
             <table class="qtp-table">
-              <thead><tr>${years.map(y => `<th class="num">${y}</th>`).join("")}</tr></thead>
+              <thead><tr>${years.map(y => `<th>${y}</th>`).join("")}</tr></thead>
               <tbody><tr>${sim.f39Yearly.filter(r => years.includes(r.year)).map(r => `<td class="num"><strong>${r.avgSeniority}</strong></td>`).join("")}</tr></tbody>
             </table>
           </div>
@@ -1072,23 +1369,24 @@
             <h4 style="margin:6px 0 0;font-size:0.84rem">Curva de Experiência Acumulada (Faixas de Horas em ${lastYr.year})</h4>
             <div class="qtp-table-wrap">
               <table class="qtp-table">
-                <thead><tr>${Eng.EXP_BANDS.map(b => `<th class="num">${esc(b.label)}</th>`).join("")}</tr></thead>
+                <thead><tr>${Eng.EXP_BANDS.map(b => `<th>${esc(b.label)}</th>`).join("")}</tr></thead>
                 <tbody><tr>${Eng.EXP_BANDS.map(b => `<td class="num"><strong>${lastYr.expBands[b.id] || 0}</strong></td>`).join("")}</tr></tbody>
               </table>
             </div>
           ` : ""}
+          ${renderChartAiBar("chart_seniority", "Evolução da maturidade operacional média (anos desde a formação na AFA).")}
         </div>
       </div>
 
-      <div class="qtp-card">
+      <div class="qtp-card qtp-seg-teal">
         <div class="qtp-card-head">
           <h3>${ico("layers", 16)} Matriz 5A — Turma AFA × Ano (F-39)</h3>
-          ${sim.skippedTurmas.length ? `<span class="qtp-badge warn">Turmas puladas: ${sim.skippedTurmas.join(", ")}</span>` : `<span class="qtp-badge ok">Sequência contínua</span>`}
+          ${sim.skippedTurmas.length ? `<span class="qtp-badge warn">Turmas puladas: ${sim.skippedTurmas.join(", ")}</span>` : `<span class="qtp-badge ok">Sequência contínua (sem saltos)</span>`}
         </div>
         <div class="qtp-table-wrap">
           <table class="qtp-table">
             <thead>
-              <tr><th>Turma AFA</th><th>Origem</th>${mYears.map(y => `<th class="num">${y}</th>`).join("")}<th class="num">Total</th></tr>
+              <tr><th>Turma AFA</th><th>Origem</th>${mYears.map(y => `<th>${y}</th>`).join("")}<th>Total</th></tr>
             </thead>
             <tbody>
               ${sim.turmaMatrix.map(tm => `
@@ -1107,9 +1405,10 @@
             </tbody>
           </table>
         </div>
+        ${renderChartAiBar("matrix5a", "Rastreabilidade completa de cada Turma AFA no F-39 sem pular gerações.")}
       </div>
 
-      <div class="qtp-card">
+      <div class="qtp-card qtp-seg-violet">
         <div class="qtp-card-head"><h3>${ico("layers", 16)} Matriz 5B — Evolução de Postos por Bloco/Turma</h3></div>
         <div class="qtp-table-wrap">
           <table class="qtp-table">
@@ -1143,21 +1442,39 @@
             </tbody>
           </table>
         </div>
+        ${renderChartAiBar("matrix5b", "Promoções anuais por Turma AFA e continuidade de Comando (CMT) e Operações (OP).")}
       </div>
 
-      <div class="qtp-card">
+      <div class="qtp-card qtp-seg-sky">
         <div class="qtp-card-head"><h3>${ico("chart", 16)} Tabela 6 — Cronograma Consolidado Ano a Ano (F-39 + F-5)</h3></div>
         <div class="qtp-table-wrap">
           <table class="qtp-table">
             <thead>
               <tr>
-                <th>Ano</th><th>ANV (M/B)</th><th>Esforço F-39</th><th>In F-5/A-29</th><th>Turmas Entr.</th><th>Saídas F-39</th><th>QT F-39</th><th>h/Pil</th><th>Status Banda</th>
-                <th>Esforço F-5</th><th>QT Alvo F-5</th><th>Efetivo F-5</th><th>Saídas Nat.</th><th>Cedidos F-39</th><th>PFO Sug.</th><th>PFO Plan.</th><th>Saldo F-5</th>
+                <th>Ano</th>
+                <th class="qtp-th-f39">ANV (M/B)</th>
+                <th class="qtp-th-f39">Esforço F-39</th>
+                <th class="qtp-th-f39">In F-5/A-29</th>
+                <th class="qtp-th-f39">Turmas Entr.</th>
+                <th class="qtp-th-f39">Saídas F-39</th>
+                <th class="qtp-th-f39">QT F-39</th>
+                <th class="qtp-th-f39">h/Pil</th>
+                <th class="qtp-th-f39">Liderança</th>
+                <th class="qtp-th-f39">Status Banda</th>
+                <th class="qtp-th-f5">Esforço F-5</th>
+                <th class="qtp-th-f5">QT Alvo F-5</th>
+                <th class="qtp-th-f5">Efetivo F-5</th>
+                <th class="qtp-th-f5">Saídas Nat.</th>
+                <th class="qtp-th-f5">Cedidos F-39</th>
+                <th class="qtp-th-f5">PFO Sug.</th>
+                ${thBulk("PFO Plan.", "f5ann:plannedPfos", "qtp-th-f5")}
+                <th class="qtp-th-f5">Saldo F-5</th>
               </tr>
             </thead>
             <tbody>
               ${sim.consolidatedSchedule.filter(r => years.includes(r.year)).map(r => {
                 const turmasStr = r.f39.intakeTurmas.map(t => `${t.count}×T${String(t.turmaAfa).slice(-2)}`).join(", ") || "—";
+                const ld = r.f39.leadership;
                 return `
                   <tr>
                     <td><strong>${r.year}</strong></td>
@@ -1168,6 +1485,7 @@
                     <td class="num">${r.f39.exitsCount}</td>
                     <td class="num"><strong>${r.f39.totalPilots}</strong></td>
                     <td class="num">${r.f39.realHoursPerPilot}h</td>
+                    <td>${ld ? `<span class="qtp-badge ${ld.ideal ? "ok" : (ld.ok ? "info" : "danger")}">${ld.tc}TC/${ld.mj}MJ</span>` : "—"}</td>
                     <td><span class="qtp-badge ${r.f39.bandStatus.startsWith("Dentro") ? "ok" : "warn"}">${esc(r.f39.bandStatus)}</span></td>
                     <td class="num">${r.f5.effortHours}h</td>
                     <td class="num">${r.f5.qtTarget}</td>
@@ -1183,6 +1501,7 @@
             </tbody>
           </table>
         </div>
+        ${renderChartAiBar("table6", "Síntese anual completa unindo frota, ingressos, liderança F-39 e reposição de PFOs no F-5.")}
       </div>
     `;
   }
@@ -1191,19 +1510,50 @@
   function renderTabSecondBase(sc, sim) {
     const Eng = getEng();
     const sb = sim.secondBase;
+    const why = sb.whyExplanation;
+
     return `
-      <div class="qtp-hero">
-        <span class="qtp-badge info" style="width:fit-content">Estudo de Expansão Operacional</span>
-        <div class="qtp-hero-year">Abertura Operacional da 2ª Base: ${sb.openingYear || "Critério não atingido no horizonte"}</div>
+      <div class="qtp-hero qtp-seg-emerald">
+        <div class="qtp-card-head">
+          <div>
+            <span class="qtp-badge info" style="width:fit-content;margin-bottom:6px">Estudo de Expansão Operacional</span>
+            <div class="qtp-hero-year">Abertura Operacional da 2ª Base: ${sb.openingYear || "Critério não atingido no horizonte"}</div>
+          </div>
+          <button type="button" class="qtp-ai-btn" data-qtp-ai-btn="base2" ${ui.aiLoadingTarget === "base2" ? "disabled" : ""}>
+            ${ico("sparkles", 14)} ${ui.aiLoadingTarget === "base2" ? "Analisando..." : "Analisar 2ª Base com IA"}
+          </button>
+        </div>
         <p style="margin:0;color:var(--text)">${esc(sb.triggerReason)}</p>
+
+        ${why ? `
+          <div class="qtp-why-box">
+            <strong style="font-size:0.94rem;color:var(--text-strong)">${ico("building", 16)} ${esc(why.headline)}</strong>
+            <p style="margin:0;font-size:0.84rem;line-height:1.5;color:var(--text)">${esc(why.prevYearSummary)} ${esc(why.openYearSummary)}</p>
+            ${why.leadershipSummary ? `<div class="qtp-badge ok" style="width:fit-content">${ico("shield", 13)} ${esc(why.leadershipSummary)}</div>` : ""}
+            <div class="qtp-why-grid">
+              ${(why.criteriaBreakdown || []).filter(c => c.active).map(c => `
+                <div class="qtp-why-metric">
+                  <span style="font-size:0.74rem;font-weight:700;text-transform:uppercase;color:var(--muted)">${esc(c.label)}</span>
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px">
+                    <strong style="font-size:1.15rem;color:var(--text-strong)">${c.actual} / ${c.required}</strong>
+                    <span class="qtp-badge ${c.met ? "ok" : "warn"}">${c.met ? "Critério Atingido" : `Faltam ${Math.max(0, c.required - c.actual)}`}</span>
+                  </div>
+                  ${c.prevActual !== null ? `<span class="qtp-hint">No ano anterior (${why.year - 1}): ${c.prevActual} / ${c.required}</span>` : ""}
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        ` : ""}
+
         ${sb.bipostoSensitivity?.message ? `
           <div class="qtp-alert warn" style="margin-top:6px">${ico("alert", 16)}<span><strong>Sensibilidade ao Biposto:</strong> ${esc(sb.bipostoSensitivity.message)}</span></div>
         ` : ""}
+        ${renderAiSlot("base2")}
       </div>
 
-      <div class="qtp-card">
+      <div class="qtp-card qtp-seg-emerald">
         <div class="qtp-card-head">
-          <h3>${ico("building", 16)} Comparativo 1ª Base vs. 2ª Base (Divisão Igualitária 50/50)</h3>
+          <h3>${ico("building", 16)} Comparativo 1ª Base vs. 2ª Base (Divisão Igualitária 50/50 · Liderança por Base)</h3>
           <span class="qtp-badge">Escopo: ${sb.splitScope === "full" ? "Pilotos + Aeronaves + Esforço" : "Somente Pilotos"}</span>
         </div>
         ${sb.timeline.length ? `
@@ -1211,10 +1561,13 @@
             <table class="qtp-table">
               <thead>
                 <tr>
-                  <th>Ano</th><th class="num">QT Total</th>
-                  <th>1ª Base (Pilotos / Postos / Liderança)</th><th>1ª Base (Origem)</th>
-                  <th>2ª Base (Pilotos / Postos / Liderança)</th><th>2ª Base (Origem)</th>
-                  ${sb.splitScope === "full" ? `<th>1ª Base (ANV / Esforço)</th><th>2ª Base (ANV / Esforço)</th>` : ""}
+                  <th>Ano</th>
+                  <th>QT Total</th>
+                  <th class="qtp-th-b1">1ª Base (Pilotos / Postos / Liderança)</th>
+                  <th class="qtp-th-b1">1ª Base (Origem)</th>
+                  <th class="qtp-th-b2">2ª Base (Pilotos / Postos / Liderança)</th>
+                  <th class="qtp-th-b2">2ª Base (Origem)</th>
+                  ${sb.splitScope === "full" ? `<th class="qtp-th-b1">1ª Base (ANV / Esforço)</th><th class="qtp-th-b2">2ª Base (ANV / Esforço)</th>` : ""}
                 </tr>
               </thead>
               <tbody>
@@ -1240,7 +1593,7 @@
     `;
   }
 
-  /* ---------- Modais (PFOs Simulados, Comparar Cenários, Exportar Seletivo) ---------- */
+  /* ---------- Modais (Edição em Lote de Coluna, PFOs Simulados, Comparar, Exportar) ---------- */
   function openGenericDialog(title, innerHtml, onMount, footerHtml = "") {
     let dlg = $("#qtpDynamicDialog");
     if (!dlg) {
@@ -1260,6 +1613,182 @@
     $("#qtpDynClose", dlg).onclick = () => dlg.close();
     if (onMount) onMount(dlg);
     if (!dlg.open) dlg.showModal();
+  }
+
+  const BULK_COLUMN_SPECS = {
+    "fleet:mono": { label: "Aeronaves Mono (2026–2040)", type: "number", min: 0, max: 120, defaultVal: 36 },
+    "fleet:bi": { label: "Aeronaves Bi — Base (2026–2040)", type: "number", min: 0, max: 40, defaultVal: 8 },
+    "fleet:totalManual": { label: "Qtd. ANV Manual (Override)", type: "number", min: 0, max: 150, nullable: true, defaultVal: "" },
+    "fleet:hoursPerAnv": { label: "Horas por Aeronave / Ano (h/Anv)", type: "number", min: 0, max: 500, defaultVal: 130 },
+    "f5ann:effortHours": { label: "Esforço Desejado F-5 (h/ano)", type: "number", min: 0, max: 10000, defaultVal: 2800 },
+    "f5ann:hoursPerPilot": { label: "h/Piloto Desejada F-5", type: "number", min: 10, max: 300, defaultVal: 100 },
+    "f5ann:plannedPfos": { label: "PFOs Planejados F-5", type: "number", min: 0, max: 30, nullable: true, defaultVal: "" },
+    "f5row:uae": { label: "UAE (Unidade F-5)", type: "select", options: [{ v: "1° GAVCA", l: "1° GAVCA" }, { v: "1°/14° GAV", l: "1°/14° GAV" }], filterableF5: true },
+    "f5row:turmaAfa": { label: "Turma AFA (Pilotos F-5)", type: "number", min: 1995, max: 2038, defaultVal: 2018, filterableF5: true },
+    "f5row:manualRankOverride": { label: "Posto 2026 (Pilotos F-5)", type: "select", options: [{ v: "", l: "Automático (TMPP)" }, { v: "2T", l: "2T" }, { v: "1T", l: "1T" }, { v: "CP", l: "CP" }, { v: "MJ", l: "MJ" }, { v: "TC", l: "TC" }, { v: "CL", l: "CL" }], filterableF5: true },
+    "f5row:entryYear": { label: "Ano de Entrada (Pilotos F-5)", type: "number", min: 2005, max: 2040, defaultVal: 2024, filterableF5: true },
+    "f5row:prorrogacaoAnos": { label: "Prorrogação (+anos) F-5", type: "number", min: 0, max: 10, defaultVal: 0, filterableF5: true },
+    "f5row:isComandante": { label: "Flag Comandante (CMT) F-5", type: "boolean", filterableF5: true },
+    "f5row:isOperacoes": { label: "Flag Operações (OP) F-5", type: "boolean", filterableF5: true },
+    "f5row:isPfo": { label: "Flag PFO F-5", type: "boolean", filterableF5: true },
+    "f5row:isNaoOrganico": { label: "Flag Não Orgânico F-5", type: "boolean", filterableF5: true },
+    "f5row:expectedExitYear": { label: "Ano de Saída Prevista (Pilotos F-5)", type: "number", min: 2026, max: 2045, nullable: true, defaultVal: "", filterableF5: true },
+    "f39row:turmaAfa": { label: "Turma AFA (1º GDA)", type: "number", min: 1995, max: 2038, defaultVal: 2014 },
+    "f39row:manualRankOverride": { label: "Posto 2026 (1º GDA)", type: "select", options: [{ v: "", l: "Automático (TMPP)" }, { v: "2T", l: "2T" }, { v: "1T", l: "1T" }, { v: "CP", l: "CP" }, { v: "MJ", l: "MJ" }, { v: "TC", l: "TC" }, { v: "CL", l: "CL" }] },
+    "f39row:origin": { label: "Origem (1º GDA)", type: "select", options: [{ v: "F-5", l: "F-5" }, { v: "A-29", l: "A-29" }] },
+    "f39row:entryYear": { label: "Ano de Entrada (1º GDA)", type: "number", min: 2015, max: 2035, defaultVal: 2024 },
+    "f39row:expectedExitYear": { label: "Saída Prevista (1º GDA)", type: "number", min: 2026, max: 2045, defaultVal: 2030 },
+    "f39row:priorF39Hours": { label: "Horas Anteriores no F-39 (1º GDA)", type: "number", min: 0, max: 3000, defaultVal: 150 },
+    "f39row:isComandante": { label: "Flag Comandante (CMT) 1º GDA", type: "boolean" },
+    "f39row:isOperacoes": { label: "Flag Operações (OP) 1º GDA", type: "boolean" },
+    "f39row:isPfo": { label: "Flag PFO 1º GDA", type: "boolean" },
+    "f39row:isNaoOrganico": { label: "Flag Não Orgânico 1º GDA", type: "boolean" }
+  };
+
+  function openBulkColumnModal(bulkKey, sc, sim) {
+    const spec = BULK_COLUMN_SPECS[bulkKey];
+    if (!spec) return;
+
+    let controlHtml = "";
+    if (spec.type === "number") {
+      controlHtml = `
+        <div class="qtp-grid-2">
+          <label class="qtp-field">
+            <span>Ação na Coluna</span>
+            <select id="qtpBulkOp" class="qtp-select">
+              <option value="set">Definir valor fixo para todos</option>
+              <option value="add">Somar / Subtrair (+/-) ao valor atual</option>
+              ${spec.nullable ? `<option value="clear">Limpar para Automático</option>` : ""}
+            </select>
+          </label>
+          <label class="qtp-field">
+            <span>Valor</span>
+            <input type="number" id="qtpBulkVal" class="qtp-input" value="${spec.defaultVal ?? 0}" placeholder="Informe o número">
+          </label>
+        </div>
+      `;
+    } else if (spec.type === "select") {
+      controlHtml = `
+        <label class="qtp-field">
+          <span>Novo valor para toda a coluna</span>
+          <select id="qtpBulkVal" class="qtp-select">
+            ${spec.options.map(o => `<option value="${esc(o.v)}">${esc(o.l)}</option>`).join("")}
+          </select>
+        </label>
+      `;
+    } else if (spec.type === "boolean") {
+      controlHtml = `
+        <label class="qtp-field">
+          <span>Ação para toda a coluna</span>
+          <select id="qtpBulkVal" class="qtp-select">
+            <option value="true">Marcar todos (Ativar)</option>
+            <option value="false">Desmarcar todos (Desativar)</option>
+          </select>
+        </label>
+      `;
+    }
+
+    const scopeHtml = spec.filterableF5 ? `
+      <label class="qtp-field">
+        <span>Escopo da Alteração</span>
+        <select id="qtpBulkScope" class="qtp-select">
+          <option value="filtered">Somente linhas visíveis no filtro atual</option>
+          <option value="all">Todos os pilotos nominais do F-5</option>
+        </select>
+      </label>
+    ` : "";
+
+    openGenericDialog(`Editar Coluna Inteira — ${spec.label}`, `
+      <p style="margin:0;font-size:0.83rem;color:var(--muted)">Aplica a alteração em todas as linhas desta coluna de uma só vez e recalcula imediatamente toda a simulação.</p>
+      ${controlHtml}
+      ${scopeHtml}
+    `, (dlg) => {
+      $("#qtpBulkCancel", dlg).onclick = () => dlg.close();
+      $("#qtpBulkApply", dlg).onclick = () => {
+        const [group, field] = bulkKey.split(":");
+        const op = $("#qtpBulkOp", dlg)?.value || "set";
+        const rawVal = $("#qtpBulkVal", dlg)?.value;
+        const clamp = (v) => {
+          let n = Number(v);
+          if (!Number.isFinite(n)) n = 0;
+          if (spec.min !== undefined) n = Math.max(spec.min, n);
+          if (spec.max !== undefined) n = Math.min(spec.max, n);
+          return n;
+        };
+
+        let affected = 0;
+        if (group === "fleet") {
+          sim.years.forEach(y => {
+            if (!sc.fleetByYear[y]) sc.fleetByYear[y] = {};
+            if (op === "clear") sc.fleetByYear[y][field] = null;
+            else if (op === "add") {
+              const cur = Number(sc.fleetByYear[y][field] ?? (field === "totalManual" ? sim.fleetByYear[y].totalAnv : 0)) || 0;
+              sc.fleetByYear[y][field] = clamp(cur + (Number(rawVal) || 0));
+            } else {
+              sc.fleetByYear[y][field] = rawVal === "" && spec.nullable ? null : clamp(rawVal);
+            }
+            affected++;
+          });
+        } else if (group === "f5ann") {
+          const targetYears = ui.f5ExpandTo2040 ? sim.years : sim.years.filter(y => y <= 2035);
+          targetYears.forEach(y => {
+            if (!sc.f5Annual[y]) sc.f5Annual[y] = {};
+            if (op === "clear") sc.f5Annual[y][field] = null;
+            else if (op === "add") {
+              const cur = Number(sc.f5Annual[y][field] ?? 0) || 0;
+              sc.f5Annual[y][field] = clamp(cur + (Number(rawVal) || 0));
+            } else {
+              sc.f5Annual[y][field] = rawVal === "" && spec.nullable ? null : clamp(rawVal);
+            }
+            affected++;
+          });
+        } else if (group === "f5row") {
+          const scope = $("#qtpBulkScope", dlg)?.value || "filtered";
+          const searchNorm = ui.f5Search.trim().toLowerCase();
+          const targets = sc.f5Roster.filter(p => {
+            if (scope === "all") return true;
+            if (ui.f5FilterUae !== "all" && p.uae !== ui.f5FilterUae) return false;
+            if (searchNorm && !`${p.warName} ${p.fullName} ${p.turmaAfa} ${p.uae}`.toLowerCase().includes(searchNorm)) return false;
+            return true;
+          });
+          targets.forEach(p => {
+            if (spec.type === "boolean") {
+              p[field] = rawVal === "true";
+              if ((field === "isComandante" || field === "isOperacoes") && p[field]) {
+                p.isPfo = false;
+                if (!p.expectedExitYear) p.expectedExitYear = 2028;
+              }
+            } else if (spec.type === "select") {
+              p[field] = rawVal;
+            } else if (op === "clear") {
+              p[field] = null;
+            } else if (op === "add") {
+              p[field] = clamp((Number(p[field]) || 0) + (Number(rawVal) || 0));
+            } else {
+              p[field] = rawVal === "" && spec.nullable ? null : clamp(rawVal);
+            }
+            affected++;
+          });
+        } else if (group === "f39row") {
+          sc.f39BaseRoster.forEach(p => {
+            if (spec.type === "boolean") p[field] = rawVal === "true";
+            else if (spec.type === "select") p[field] = rawVal;
+            else if (op === "clear") p[field] = null;
+            else if (op === "add") p[field] = clamp((Number(p[field]) || 0) + (Number(rawVal) || 0));
+            else p[field] = rawVal === "" && spec.nullable ? null : clamp(rawVal);
+            affected++;
+          });
+        }
+
+        dlg.close();
+        markDirtyAndScheduleSave();
+        render();
+        toast(`Coluna "${spec.label}" atualizada em ${affected} linha(s).`);
+      };
+    }, `
+      <button type="button" class="btn ghost small" id="qtpBulkCancel">Cancelar</button>
+      <button type="button" class="btn primary small" id="qtpBulkApply">${ico("check", 14)} Aplicar na Coluna Inteira</button>
+    `);
   }
 
   function openAddSimPfosModal(sc) {
@@ -1317,7 +1846,7 @@
       <div class="qtp-table-wrap">
         <table class="qtp-table">
           <thead>
-            <tr><th>Cenário</th><th class="num">Atraso Bi</th><th class="num">Início A-29</th><th class="num">QT 2026</th><th class="num">QT 2030</th><th class="num">QT 2035</th><th class="num">QT 2040</th><th class="num">Dren. F-5</th><th class="num">PFOs F-5</th><th class="num">2ª Base</th><th class="num">Gargalos</th></tr>
+            <tr><th>Cenário</th><th>Atraso Bi</th><th>Início A-29</th><th>QT 2026</th><th>QT 2030</th><th>QT 2035</th><th>QT 2040</th><th>Dren. F-5</th><th>PFOs F-5</th><th>2ª Base</th><th>Gargalos</th></tr>
           </thead>
           <tbody>
             ${rows.map(r => `
@@ -1390,6 +1919,19 @@
     `);
   }
 
+  /* ---------- Reiniciar Padrão de Referência ---------- */
+  function resetScenarioToStandard(sc) {
+    const Eng = getEng();
+    const fresh = Eng.createStandardReferenceScenario(sc.name, { id: sc.id });
+    const idx = store.scenarios.findIndex(s => s.id === sc.id);
+    if (idx >= 0) store.scenarios[idx] = fresh;
+    ui.activeAi = null;
+    ui.aiLoadingTarget = null;
+    markDirtyAndScheduleSave();
+    render();
+    toast("Padrão reiniciado: 52 ANV, Biposto 2030, 130h/anv, 90h/pil, 2ª Base 18×2/22 ANV, 1TC:2MJ:8CP:7TEN, 5–8a, 5% atrito.");
+  }
+
   /* ---------- Vinculação de Eventos ---------- */
   function bindEvents(sc, sim, years) {
     const Eng = getEng();
@@ -1400,15 +1942,60 @@
       b.onclick = () => { ui.activeSubTab = b.dataset.qtpSubtab; render(); };
     });
 
+    // Botões de IA (qualquer clique limpa o slot anterior e gera o novo)
+    root.querySelectorAll("[data-qtp-ai-btn]").forEach(btn => {
+      btn.onclick = () => requestAiFor(btn.dataset.qtpAiBtn, sc, sim, years);
+    });
+    root.querySelectorAll("[data-qtp-ai-close]").forEach(btn => {
+      btn.onclick = () => { ui.activeAi = null; ui.aiLoadingTarget = null; render(); };
+    });
+    root.querySelectorAll("[data-qtp-ai-apply]").forEach(btn => {
+      btn.onclick = () => {
+        const mode = btn.dataset.qtpAiApply;
+        if (mode === "premises") {
+          resetScenarioToStandard(sc);
+        } else if (mode === "f5") {
+          sim.f5Yearly.forEach(r => {
+            if (r.year >= 2027) sc.f5Annual[r.year].plannedPfos = r.suggestedPfos;
+          });
+          markDirtyAndScheduleSave();
+          render();
+          toast("PFOs sugeridos pela IA aplicados ao planejamento F-5.");
+        } else if (mode === "f39") {
+          sc.f39Intakes = Eng.generateSuggestedIntakes(sc);
+          markDirtyAndScheduleSave();
+          render();
+          toast("Escalonamento otimizado pela IA aplicado (sem pular turmas).");
+        }
+      };
+    });
+
+    // Edição de Coluna Inteira (em qualquer aba)
+    root.querySelectorAll("[data-qtp-bulk]").forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        openBulkColumnModal(btn.dataset.qtpBulk, sc, sim);
+      };
+    });
+
     const sel = $("#qtpScenarioSelect", root);
-    if (sel) sel.onchange = () => { store.activeScenarioId = sel.value; markDirtyAndScheduleSave(); render(); };
+    if (sel) sel.onchange = () => {
+      store.activeScenarioId = sel.value;
+      ui.activeAi = null;
+      markDirtyAndScheduleSave();
+      render();
+    };
+
+    $("#qtpBtnResetStd", root)?.addEventListener("click", () => resetScenarioToStandard(sc));
+    $("#qtpBtnResetStdCard", root)?.addEventListener("click", () => resetScenarioToStandard(sc));
 
     $("#qtpBtnNewScn", root)?.addEventListener("click", async () => {
-      const name = await (window.myplanPromptDialog?.({ title: "Novo Cenário QT F-39", label: "Nome do cenário", value: "Novo Cenário F-39" }) || Promise.resolve(null));
+      const name = await (window.myplanPromptDialog?.({ title: "Novo Cenário QT F-39", label: "Nome do cenário", value: "Novo Cenário F-39 (52 ANV)" }) || Promise.resolve(null));
       if (!name || !String(name).trim()) return;
-      const created = Eng.createDefaultScenario(String(name).trim());
+      const created = Eng.createStandardReferenceScenario(String(name).trim());
       store.scenarios.push(created);
       store.activeScenarioId = created.id;
+      ui.activeAi = null;
       markDirtyAndScheduleSave();
       render();
     });
@@ -1418,6 +2005,7 @@
       copy.id = `scn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       store.scenarios.push(copy);
       store.activeScenarioId = copy.id;
+      ui.activeAi = null;
       markDirtyAndScheduleSave();
       render();
     });
@@ -1434,6 +2022,7 @@
       if (store.scenarios.length <= 1) return toast("Mantenha ao menos 1 cenário salvo.");
       store.scenarios = store.scenarios.filter(s => s.id !== sc.id);
       store.activeScenarioId = store.scenarios[0].id;
+      ui.activeAi = null;
       markDirtyAndScheduleSave();
       render();
     });
@@ -1482,13 +2071,15 @@
     $("#qtpDelayYears", root)?.addEventListener("change", e => { sc.bipostoDelayYears = Math.max(0, Math.round(Number(e.target.value) || 0)); markDirtyAndScheduleSave(); render(); });
     $("#qtpDelayMode", root)?.addEventListener("change", e => { sc.bipostoDelayMode = e.target.value; markDirtyAndScheduleSave(); render(); });
     $("#qtpBasePfoYear", root)?.addEventListener("change", e => { sc.basePfoYear = Math.max(2026, Math.round(Number(e.target.value) || 2030)); markDirtyAndScheduleSave(); render(); });
-    $("#qtpMinHPil", root)?.addEventListener("change", e => { sc.minHoursPerPilot = Math.max(20, Number(e.target.value) || 100); markDirtyAndScheduleSave(); render(); });
+    $("#qtpMinHPil", root)?.addEventListener("change", e => { sc.minHoursPerPilot = Math.max(20, Number(e.target.value) || 90); markDirtyAndScheduleSave(); render(); });
     $("#qtpMaxHPil", root)?.addEventListener("change", e => { sc.idealMaxHoursPerPilot = Math.max(sc.minHoursPerPilot, Number(e.target.value) || 130); markDirtyAndScheduleSave(); render(); });
     $("#qtpRoundMode", root)?.addEventListener("change", e => { sc.roundingMode = e.target.value; markDirtyAndScheduleSave(); render(); });
     $("#qtpAttritionPct", root)?.addEventListener("change", e => { sc.attritionPct = Math.max(0, Math.min(50, Number(e.target.value) || 0)); markDirtyAndScheduleSave(); render(); });
-    $("#qtpF39Stay", root)?.addEventListener("change", e => { sc.f39StandardStayYears = Math.max(1, Number(e.target.value) || 7); markDirtyAndScheduleSave(); render(); });
+    $("#qtpF39Stay", root)?.addEventListener("change", e => { sc.f39StandardStayYears = Math.max(1, Number(e.target.value) || 5); markDirtyAndScheduleSave(); render(); });
+    $("#qtpF39MaxStay", root)?.addEventListener("change", e => { sc.f39MaxStayYears = Math.max(sc.f39StandardStayYears, Number(e.target.value) || 8); markDirtyAndScheduleSave(); render(); });
     $("#qtpMaxTurma", root)?.addEventListener("change", e => { sc.maxPerTurma = Math.max(1, Number(e.target.value) || 10); markDirtyAndScheduleSave(); render(); });
     $("#qtpChkNoSkip", root)?.addEventListener("change", e => { sc.noSkipTurmas = e.target.checked; markDirtyAndScheduleSave(); render(); });
+    $("#qtpChkEnforceLead", root)?.addEventListener("change", e => { sc.enforceLeadership = e.target.checked; markDirtyAndScheduleSave(); render(); });
 
     root.querySelectorAll("[data-qtp-fleet]").forEach(inp => {
       inp.onchange = () => {
@@ -1502,6 +2093,7 @@
 
     // Aba F-5
     $("#qtpF5Stay", root)?.addEventListener("change", e => { sc.f5StandardStayYears = Math.max(1, Number(e.target.value) || 5); markDirtyAndScheduleSave(); render(); });
+    $("#qtpF5MaxStay", root)?.addEventListener("change", e => { sc.f5MaxStayYears = Math.max(sc.f5StandardStayYears, Number(e.target.value) || 8); markDirtyAndScheduleSave(); render(); });
     $("#qtpChkIncludeNonOrg", root)?.addEventListener("change", e => { sc.includeNonOrganicF5 = e.target.checked; markDirtyAndScheduleSave(); render(); });
     $("#qtpBtnToggleF5Horizon", root)?.addEventListener("click", () => { ui.f5ExpandTo2040 = !ui.f5ExpandTo2040; render(); });
     $("#qtpBtnApplyAutoPfos", root)?.addEventListener("click", () => {
@@ -1658,7 +2250,7 @@
       sc.f39Intakes = Eng.generateSuggestedIntakes(sc);
       markDirtyAndScheduleSave();
       render();
-      toast("Sugestão automática de escalonamento F-39 gerada.");
+      toast("Sugestão automática de escalonamento F-39 gerada (sem pular turmas).");
     });
     root.querySelectorAll("[data-qtp-add-intake]").forEach(btn => {
       btn.onclick = () => {
