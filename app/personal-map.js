@@ -479,16 +479,20 @@ function applyPersonalUnifiedFilter(list) {
   const defColId = cols[0]?.id || "";
   const swParts = Array.isArray(state?.splitwise?.participants) ? state.splitwise.participants : [];
   const payerObj = f.swPayer ? swParts.find(p => p.id === f.swPayer) : null;
+  const relPool = (f.search && window.MyPlanCardRelations?.getRelatedSearchText)
+    ? (typeof sorted === "function" ? sorted() : list)
+    : null;
 
   return list.filter(a => {
     if (!a) return false;
     const s = String(a.start || "");
     const e = String(a.end || s);
     if (f.search) {
+      const relTxt = relPool ? window.MyPlanCardRelations.getRelatedSearchText(a, relPool) : "";
       const hay = [
         a.name || "", a.notes || "", a.from || "", a.to || "",
         a.location || "", a.city || "", a.airline || "", a.bookingRef || "",
-        a.type || "", ...(Array.isArray(a.tags) ? a.tags : [])
+        a.type || "", ...(Array.isArray(a.tags) ? a.tags : []), relTxt
       ].join(" ").toLowerCase();
       if (!hay.includes(f.search)) return false;
     }

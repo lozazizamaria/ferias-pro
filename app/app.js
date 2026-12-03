@@ -155,6 +155,9 @@ function migrateState(raw) {
     a.tags = Array.isArray(a.tags)
       ? [...new Set(a.tags.map(t => String(t || "").trim()).filter(Boolean))]
       : [];
+    a.relatedCardIds = Array.isArray(a.relatedCardIds)
+      ? [...new Set(a.relatedCardIds.map(x => String(x || "").trim()).filter(id => id && id !== String(a.id || "")))]
+      : [];
     if (a.type === "Viagem") {
       if (a.charges == null) a.charges = merged.params.defaultCharges ?? 1;
       if (a.includeRouteCost === undefined) a.includeRouteCost = true;
@@ -378,6 +381,7 @@ function convertPersonalActivityToProCard(a, targetTrip) {
     coverColor: "",
     labels: [],
     tags: Array.isArray(a.tags) ? [...a.tags] : [],
+    relatedCardIds: [],
     finDirection: totalCost > 0 ? "expense" : "none",
     amount: totalCost > 0 ? totalCost : 0,
     actualAmount: 0,
@@ -425,6 +429,7 @@ function convertProCardToPersonalActivity(card) {
     extraCost,
     tickets: extraCost > 0 ? [{ label: card.type || "Custo", qty: 1, unitPrice: extraCost }] : [],
     tags: Array.isArray(card.tags) ? [...card.tags] : [],
+    relatedCardIds: [],
     notes: noteParts.join(" · "),
     attachments: clone(card.attachments || [])
   };
@@ -7772,7 +7777,8 @@ function getPersonalModalSnapshot() {
     subtasks: modalSubtasks,
     travelTickets: modalTravelTickets,
     travelSegments: modalTravelSegments,
-    minutes: modalMinutes
+    minutes: modalMinutes,
+    relatedCardIds: window._personalCardRelCtrl ? window._personalCardRelCtrl.getRelatedIds() : []
   });
 }
 
@@ -8002,6 +8008,50 @@ window.openModal = function (idOrOpts) {
     });
   }
   window._personalActionsLogCtrl?.setEntries(a?.actionsLog || []);
+  if (!window._personalCardRelCtrl && window.MyPlanCardRelations?.createController) {
+    window._personalCardRelCtrl = window.MyPlanCardRelations.createController({
+      hostId: "f-relatedCardsHost",
+      getCurrentCardId: () => editing || modalDraftId || "",
+      getCandidateCards: () => {
+        const cols = ensurePersonalBoardColumns();
+        const colMap = new Map(cols.map(c => [c.id, c.title]));
+        const tripsList = getSelectedTrips();
+        const out = [];
+        tripsList.forEach(tr => {
+          const acts = tr?.data?.activities || [];
+          const tCols = Array.isArray(tr?.data?.personalColumns) && tr.data.personalColumns.length ? tr.data.personalColumns : cols;
+          const tColMap = new Map(tCols.map(c => [c.id, c.title]));
+          acts.forEach(act => {
+            if (!act || act.archived) return;
+            out.push({
+              ...act,
+              columnTitle: tColMap.get(act.personalColId) || colMap.get(act.personalColId) || "",
+              tripName: tripsList.length > 1 ? (tr.name || tr.data?.title || "") : ""
+            });
+          });
+        });
+        return out;
+      },
+      onOpenCard: async (targetId) => {
+        if (!targetId) return;
+        if (isPersonalModalDirty()) {
+          if (editing && confirm("Salvar alterações deste cartão antes de abrir o cartão relacionado?")) {
+            window._personalPendingOpenAfterSave = targetId;
+            $("#form")?.requestSubmit();
+            return;
+          }
+          if (!editing && !confirm("Descartar este novo cartão em rascunho e abrir o cartão relacionado?")) {
+            return;
+          }
+        }
+        personalModalSaving = true;
+        $("#modal")?.close();
+        personalModalSaving = false;
+        window.openModal(targetId);
+      }
+    });
+  }
+  window._personalCardRelCtrl?.setRelatedIds(a?.relatedCardIds || []);
   renderPersonalModalTravelTickets();
   renderPersonalModalSegments();
   renderPersonalModalMinutes();
@@ -8307,6 +8357,7 @@ function readForm() {
     segments: clone(modalTravelSegments || [])
   };
   a.minutes = clone(modalMinutes || []);
+  a.relatedCardIds = window._personalCardRelCtrl ? window._personalCardRelCtrl.getRelatedIds() : (Array.isArray(a.relatedCardIds) ? clone(a.relatedCardIds) : []);
   a.splitConfig = modalCardSplitConfig?.payerId ? clone(modalCardSplitConfig) : null;
   if (editing) {
     const prevAct = findActivityContext(editing)?.activity;
@@ -8325,6 +8376,15 @@ function delActivity(id) {
   if (ctx.trip?.role === "viewer") return toast("Viagem compartilhada somente para visualização.");
   const tgtData = ctx.data || state;
   tgtData.activities = tgtData.activities.filter(x => x.id !== id);
+  if (window.MyPlanCardRelations?.removeCardFromAllRelations) {
+    const allTripsPersonal = [...new Set([ctx.trip, ...getSelectedTrips()].filter(Boolean))];
+    allTripsPersonal.forEach(tr => {
+      const acts = tr?.data?.activities;
+      if (!acts) return;
+      const res = window.MyPlanCardRelations.removeCardFromAllRelations(acts, id);
+      if (tr !== ctx.trip && res.touchedIds.length) saveTripRecord(tr, "", true);
+    });
+  }
   if (tgtData.splitwise && Array.isArray(tgtData.splitwise.expenses)) {
     tgtData.splitwise.expenses = tgtData.splitwise.expenses.filter(e => e.sourceActivityId !== id);
   }
@@ -11323,9 +11383,12 @@ $("#form").onsubmit = async e => {
     }
     if (editing && sourceTrip?.data?.activities) {
       sourceTrip.data.activities = sourceTrip.data.activities.filter(x => x.id !== editing);
+      if (window.MyPlanCardRelations?.removeCardFromAllRelations) {
+        window.MyPlanCardRelations.removeCardFromAllRelations(sourceTrip.data.activities, editing);
+      }
       saveTripRecord(sourceTrip, "", true);
     }
-    const proCard = convertPersonalActivityToProCard({ ...a, id: editing || modalDraftId || uid() }, targetProTrip);
+    const proCard = convertPersonalActivityToProCard({ ...a, id: editing || modalDraftId || uid(), relatedCardIds: [] }, targetProTrip);
     if (!Array.isArray(targetProTrip.data.activities)) targetProTrip.data.activities = [];
     targetProTrip.data.activities.push(proCard);
     const promotedPro = completePromotePersonalSubtask(targetProTrip);
@@ -11381,6 +11444,7 @@ $("#form").onsubmit = async e => {
   }
 
   let savedCardObj = null;
+  const prevRelatedIds = editing ? ((findActivityContext(editing)?.activity?.relatedCardIds) || []) : [];
   if (editing) {
     const o = tgtData.activities.find(x => x.id === editing);
     if (o) {
@@ -11392,16 +11456,32 @@ $("#form").onsubmit = async e => {
     savedCardObj = { id: modalDraftId || uid(), ...a };
     tgtData.activities.push(savedCardObj);
   }
+  if (savedCardObj && window.MyPlanCardRelations?.syncBidirectionalLinks) {
+    const allTripsPersonal = [...new Set([targetTrip, ...getSelectedTrips()].filter(Boolean))];
+    const poolActs = [];
+    allTripsPersonal.forEach(tr => {
+      (tr?.data?.activities || []).forEach(act => { if (act && !poolActs.includes(act)) poolActs.push(act); });
+    });
+    const syncRes = window.MyPlanCardRelations.syncBidirectionalLinks(poolActs, savedCardObj.id, prevRelatedIds, savedCardObj.relatedCardIds || []);
+    allTripsPersonal.forEach(tr => {
+      if (tr !== targetTrip && (tr.data?.activities || []).some(act => syncRes.touchedIds.includes(act.id))) {
+        saveTripRecord(tr, "", true);
+      }
+    });
+  }
   if (savedCardObj && window.MyPlanSplitwise?.syncActivityToSplitwise) {
     window.MyPlanSplitwise.syncActivityToSplitwise(savedCardObj, tgtData, getPersonalActivityCostCents(savedCardObj));
   }
   const promoted = completePromotePersonalSubtask(targetTrip);
+  const nextOpenId = window._personalPendingOpenAfterSave || "";
+  window._personalPendingOpenAfterSave = "";
   personalModalSaving = true;
   personalModalTempAttIds = [];
   $("#modal").close();
   saveTripRecord(targetTrip, promoted
     ? "Novo cartão criado e item removido do checklist original!"
     : (editing ? "Atividade atualizada" : "Atividade adicionada"));
+  if (nextOpenId) setTimeout(() => window.openModal(nextOpenId), 30);
 };
 
 $("#btnDelete").onclick = () => {
@@ -11418,6 +11498,7 @@ $("#btnDuplicate").onclick = () => {
   const tgtData = targetTrip?.data || state;
   const a = { id: uid(), ...readForm() };
   a.name += " (cópia)";
+  a.relatedCardIds = [];
   tgtData.activities.push(a);
   $("#modal").close();
   saveTripRecord(targetTrip, "⧉ Duplicado");
@@ -15250,9 +15331,11 @@ function renderPersonalBoard() {
   if (!host) return;
   const cols = ensurePersonalBoardColumns();
   const q = ($("#pboardSearch")?.value || "").trim().toLowerCase();
-  const acts = applyPersonalUnifiedFilter(sorted()).filter(a => {
+  const allPersonalPool = sorted();
+  const acts = applyPersonalUnifiedFilter(allPersonalPool).filter(a => {
     if (!q) return true;
-    const hay = [a.name || "", a.notes || "", a.from || "", a.to || "", a.location || "", a.type || "", ...(Array.isArray(a.tags) ? a.tags : [])].join(" ").toLowerCase();
+    const relTxt = window.MyPlanCardRelations?.getRelatedSearchText ? window.MyPlanCardRelations.getRelatedSearchText(a, allPersonalPool) : "";
+    const hay = [a.name || "", a.notes || "", a.from || "", a.to || "", a.location || "", a.type || "", relTxt, ...(Array.isArray(a.tags) ? a.tags : [])].join(" ").toLowerCase();
     return hay.includes(q);
   });
 
@@ -15284,6 +15367,7 @@ function renderPersonalBoard() {
           const pct = done ? 100 : (subs.length ? Math.round((subsDone / subs.length) * 100) : 0);
           const attCnt = (Array.isArray(a.attachments) ? a.attachments.length : 0) + (Array.isArray(a.travelDetails?.tickets) ? a.travelDetails.tickets.length : 0);
           const minCnt = Array.isArray(a.minutes) ? a.minutes.length : 0;
+          const relCards = window.MyPlanCardRelations?.resolveRelatedCards ? window.MyPlanCardRelations.resolveRelatedCards(a, allPersonalPool) : [];
           const tags = Array.isArray(a.tags) ? a.tags.slice(0, 3) : [];
           const costInfo = calc(a);
           const totalCost = (costInfo?.total || 0) + (costInfo?.extra || 0);
@@ -15310,6 +15394,7 @@ function renderPersonalBoard() {
               ${subs.length ? `<span class="pro-chk-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='m9 12 2 2 4-4'/></svg> ${subsDone}/${subs.length}</span>` : ""}
               ${attCnt ? `<span class="pro-chk-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'/></svg> ${attCnt}</span>` : ""}
               ${minCnt ? `<span class="pro-chk-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg> ${minCnt}</span>` : ""}
+              ${relCards.length ? `<button type="button" class="pro-rel-chip" data-pb-rel="${esc(a.id)}" title="Relacionados: ${esc(relCards.map(r => r.name || "Sem título").join(", "))}"><svg class='mp-ico' viewBox='0 0 24 24' width='12' height='12' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/><path d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/></svg> ${relCards.length}</button>` : ""}
               ${getTripBadgeHTML(a)}
             </div>
             ${pct > 0 ? `<div class="pro-card-prog" title="Progresso: ${pct}%"><i style="width:${pct}%"></i></div>` : ""}
@@ -15349,6 +15434,19 @@ function renderPersonalBoard() {
     btn.onclick = e => {
       e.stopPropagation();
       togglePersonalCardDone(btn.dataset.pbToggleDone);
+    };
+  });
+  host.querySelectorAll("[data-pb-rel]").forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation();
+      const cid = btn.dataset.pbRel;
+      const cardObj = allPersonalPool.find(x => x.id === cid);
+      const rel = (cardObj && window.MyPlanCardRelations?.resolveRelatedCards)
+        ? window.MyPlanCardRelations.resolveRelatedCards(cardObj, allPersonalPool)
+        : [];
+      if (rel.length) {
+        window.MyPlanCardRelations.openBoardPopover(btn, rel, (tid) => openModal(tid));
+      }
     };
   });
   host.querySelectorAll("[data-pb-move-card]").forEach(sel => {

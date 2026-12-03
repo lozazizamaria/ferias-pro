@@ -17057,3 +17057,318 @@ html[data-ui-style="editorial-swiss"] .bi-card-head {
   #view-pro-travels .trv-quick-filters { grid-row: auto; }
   #proTravelsViewSeg button, #proTravelsGroupSeg button { overflow-wrap: normal; hyphens: manual; }
 }
+
+/* ==========================================================================
+   Cartões Relacionados (v89 — Vínculo Bidirecional + Navegação Rápida)
+   ========================================================================== */
+.crel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.crel-count-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+}
+
+.crel-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.crel-search-ico {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+  display: inline-flex;
+}
+
+.crel-search-input {
+  width: 100%;
+  padding: 7px 10px 7px 30px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg3);
+  color: var(--text-strong);
+  font-size: 0.82rem;
+}
+
+.crel-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  max-height: 220px;
+  overflow-y: auto;
+  background: var(--bg2);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.crel-dropdown[hidden] {
+  display: none;
+}
+
+.crel-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.crel-option:hover {
+  background: var(--surface-hover);
+}
+
+.crel-opt-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.crel-opt-body strong {
+  font-size: 0.81rem;
+  color: var(--text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crel-opt-body small {
+  font-size: 0.72rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crel-opt-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--accent2, var(--accent));
+  flex: 0 0 auto;
+}
+
+.crel-empty {
+  padding: 10px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.crel-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.crel-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  padding: 4px 6px;
+  min-width: 0;
+}
+
+.crel-open-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.crel-open-btn:hover strong {
+  color: var(--accent2, var(--accent));
+  text-decoration: underline;
+}
+
+.crel-item-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.crel-item-text strong {
+  font-size: 0.82rem;
+  color: var(--text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crel-item-text small {
+  font-size: 0.71rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crel-open-ico {
+  color: var(--muted);
+  flex: 0 0 auto;
+  display: inline-flex;
+}
+
+.crel-unlink-btn {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.crel-unlink-btn:hover {
+  color: var(--danger);
+}
+
+.crel-hint {
+  margin: 0;
+  font-size: 0.76rem;
+}
+
+/* Badge e popover de Cartões Relacionados nos Quadros Kanban */
+.pro-rel-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent2, var(--accent)) 40%, transparent);
+  background: color-mix(in srgb, var(--accent2, var(--accent)) 13%, transparent);
+  color: var(--accent2, var(--accent));
+  font-size: 0.71rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pro-rel-chip:hover {
+  background: color-mix(in srgb, var(--accent2, var(--accent)) 22%, transparent);
+}
+
+.crel-board-pop {
+  position: fixed;
+  z-index: 9998;
+  background: var(--bg2);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.crel-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 2px 4px;
+}
+
+.crel-pop-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.crel-pop-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.crel-pop-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.crel-pop-item:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.crel-pop-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.crel-pop-main strong {
+  font-size: 0.8rem;
+  color: var(--text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crel-pop-main small {
+  font-size: 0.7rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crel-pop-ico {
+  color: var(--accent2, var(--accent));
+  flex: 0 0 auto;
+  display: inline-flex;
+}
+
+@media (max-width: 720px) {
+  .crel-search-input {
+    font-size: 16px;
+  }
+}

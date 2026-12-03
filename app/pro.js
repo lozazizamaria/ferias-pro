@@ -125,6 +125,102 @@
   let proModalDraftTags = [];
   let proModalExtraAssignees = [];
   let proModalLocationLat = null;
+  let proPendingOpenAfterSave = "";
+
+  function getProAllActivitiesForRelations(extraTrips = []) {
+    const seenTrip = new Set();
+    const out = [];
+    const trips = [...extraTrips, ...(typeof core.getSelectedTrips === "function" ? core.getSelectedTrips() : [])];
+    trips.forEach(t => {
+      if (!t || !t.id || seenTrip.has(t.id)) return;
+      seenTrip.add(t.id);
+      const cols = Array.isArray(t.data?.pro?.columns) ? t.data.pro.columns : [];
+      const colMap = new Map(cols.map(c => [c.id, c.title || ""]));
+      (t.data?.activities || []).forEach(a => {
+        if (!a || !a.id) return;
+        if (a.columnId && colMap.has(a.columnId) && !a.columnTitle) a.columnTitle = colMap.get(a.columnId);
+        out.push(a);
+      });
+    });
+    return out;
+  }
+
+  function findProActivityOwnerMap(extraTrips = []) {
+    const map = new Map();
+    const trips = [...extraTrips, ...(typeof core.getSelectedTrips === "function" ? core.getSelectedTrips() : [])];
+    trips.forEach(t => {
+      if (!t || !t.id) return;
+      (t.data?.activities || []).forEach(a => {
+        if (a && a.id && !map.has(String(a.id))) map.set(String(a.id), t);
+      });
+    });
+    return map;
+  }
+
+  function cleanupRemovedProCardRelations(removedId, alreadySavingTrip = null) {
+    if (!window.MyPlanCardRelations || !removedId) return;
+    const allActs = getProAllActivitiesForRelations(alreadySavingTrip ? [alreadySavingTrip] : []);
+    const { touchedIds } = window.MyPlanCardRelations.removeCardFromAllRelations(allActs, removedId);
+    if (!touchedIds.length) return;
+    const ownerMap = findProActivityOwnerMap(alreadySavingTrip ? [alreadySavingTrip] : []);
+    const extraTrips = new Set();
+    touchedIds.forEach(tid => {
+      const own = ownerMap.get(String(tid));
+      if (own && own !== alreadySavingTrip) extraTrips.add(own);
+    });
+    extraTrips.forEach(t => core.saveTripRecord(t, "", true));
+  }
+
+  function syncSavedProCardRelations(savedCard, prevRelatedIds, alreadySavedTrips = []) {
+    if (!window.MyPlanCardRelations || !savedCard || !savedCard.id) return;
+    const nextRelatedIds = window.MyPlanCardRelations.normalizeRelatedIds(savedCard.relatedCardIds, savedCard.id);
+    const allActs = getProAllActivitiesForRelations(alreadySavedTrips);
+    const { touchedIds } = window.MyPlanCardRelations.syncBidirectionalLinks(
+      allActs,
+      savedCard.id,
+      prevRelatedIds || [],
+      nextRelatedIds
+    );
+    if (!touchedIds.length) return;
+    const savedSet = new Set(alreadySavedTrips.filter(Boolean));
+    const ownerMap = findProActivityOwnerMap(alreadySavedTrips);
+    const extraTrips = new Set();
+    touchedIds.forEach(tid => {
+      const own = ownerMap.get(String(tid));
+      if (own && !savedSet.has(own)) extraTrips.add(own);
+    });
+    extraTrips.forEach(t => core.saveTripRecord(t, "", true));
+  }
+
+  function ensureProCardRelCtrl() {
+    if (!window.MyPlanCardRelations) return null;
+    if (!window._proCardRelCtrl) {
+      window._proCardRelCtrl = window.MyPlanCardRelations.createController({
+        hostId: "pc-relatedCardsHost",
+        getCurrentCardId: () => editingProCardId || proModalDraftId || "",
+        getCandidateCards: () => getProAllActivitiesForRelations(),
+        onOpenCard: (targetId) => {
+          if (!targetId) return;
+          const dirty = !proModalSaved && !proModalForceClose && JSON.stringify(readProCardForm()) !== proModalInitialSnapshot;
+          if (!dirty) {
+            proModalForceClose = true;
+            $("#proCardModal")?.close();
+            setTimeout(() => openProCardModal(targetId), 20);
+            return;
+          }
+          if (confirm("Deseja salvar as alterações deste cartão antes de abrir o cartão relacionado?\n\nOK = Salvar e abrir relacionado\nCancelar = Abrir sem salvar")) {
+            proPendingOpenAfterSave = String(targetId);
+            $("#proCardForm")?.requestSubmit();
+          } else {
+            proModalForceClose = true;
+            $("#proCardModal")?.close();
+            setTimeout(() => openProCardModal(targetId), 20);
+          }
+        }
+      });
+    }
+    return window._proCardRelCtrl;
+  }
   let proModalLocationLng = null;
   let proLocationAcCtrl = null;
   let proAiRecorder = null;
@@ -443,6 +539,9 @@
       a.labels = Array.isArray(a.labels) ? [...new Set(a.labels.map(String).filter(Boolean))] : [];
       a.tags = Array.isArray(a.tags) ? [...new Set(a.tags.map(t => String(t || "").trim()).filter(Boolean))] : [];
       a.attachments = Array.isArray(a.attachments) ? a.attachments : [];
+      a.relatedCardIds = window.MyPlanCardRelations
+        ? window.MyPlanCardRelations.normalizeRelatedIds(a.relatedCardIds, a.id)
+        : (Array.isArray(a.relatedCardIds) ? [...new Set(a.relatedCardIds.map(String).filter(Boolean))].filter(x => x !== String(a.id || "")) : []);
       a.minutes = Array.isArray(a.minutes)
         ? a.minutes.map(m => (window.MyPlanMinutes?.normalizeMinute ? window.MyPlanMinutes.normalizeMinute(m, a.name) : m))
         : [];
@@ -1253,7 +1352,10 @@
     if (cfg.q) {
       const subTxt = Array.isArray(a.subtasks) ? a.subtasks.map(s => s.text).join(" ") : "";
       const asgTxt = asgList.map(e => e.name).join(" ");
-      const hay = `${a.name} ${a.type} ${a.client || ""} ${asgTxt} ${a.location || ""} ${a.meetingLink || ""} ${a.notes || ""} ${(a.tags || []).join(" ")} ${subTxt}`.toLowerCase();
+      const relTxt = window.MyPlanCardRelations
+        ? window.MyPlanCardRelations.getRelatedSearchText(a, getProAllActivitiesForRelations())
+        : "";
+      const hay = `${a.name} ${a.type} ${a.client || ""} ${asgTxt} ${a.location || ""} ${a.meetingLink || ""} ${a.notes || ""} ${(a.tags || []).join(" ")} ${subTxt} ${relTxt}`.toLowerCase();
       if (!hay.includes(cfg.q)) return false;
     }
     return true;
@@ -1377,6 +1479,7 @@
     const today = core.fmtISO(new Date());
     const soon = core.fmtISO(new Date(Date.now() + 3 * core.DAY));
 
+    const allRelActs = getProAllActivitiesForRelations();
     const allCards = projectCardsForTravelDates(
       getProSortedActivities().filter(a => matchProCardFilters(a, cfg, cols)),
       cfg.tripsOnly,
@@ -1408,6 +1511,9 @@
         const finTxt = formatProFinShort(c);
         const prioCls = c.priority === "Crítica" ? "p-crit" : (c.priority === "Alta" ? "p-alta" : "");
         const attCount = Array.isArray(c.attachments) ? c.attachments.length : 0;
+        const relCards = window.MyPlanCardRelations
+          ? window.MyPlanCardRelations.resolveRelatedCards(c, allRelActs)
+          : [];
         const moveOpts = cols.map(mc => `<option value="${core.esc(mc.id)}" ${mc.id === c.columnId ? "selected" : ""}>${core.esc(mc.title)}</option>`).join("");
         const typeColStyle = info.isCustom && info.color ? ` style="--t-color:${core.esc(info.color)}"` : "";
 
@@ -1433,6 +1539,7 @@
             ${subs.length ? `<span class="pro-chk-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='m9 12 2 2 4-4'/></svg> ${subsDone}/${subs.length}</span>` : ""}
             ${c.priority === "Crítica" || c.priority === "Alta" ? `<span class="pro-prio-chip ${prioCls}">${core.esc(c.priority)}</span>` : ""}
             ${attCount ? `<span class="pro-chk-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'/></svg> ${attCount}</span>` : ""}
+            ${relCards.length ? `<button type="button" class="pro-chk-chip pro-rel-chip" data-pro-rel="${core.esc(c.id)}" title="${relCards.length} cartão(ões) relacionado(s)" aria-label="Ver ${relCards.length} cartões relacionados"><svg class='mp-ico' viewBox='0 0 24 24' width='13' height='13' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/><path d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/></svg> ${relCards.length}</button>` : ""}
             ${getCardTripBadgeHTML(c)}
           </div>
           ${c.progress > 0 ? `<div class="pro-card-prog" title="Progresso: ${c.progress}%"><i style="width:${c.progress}%"></i></div>` : ""}
@@ -1514,6 +1621,19 @@
       btn.onclick = e => {
         e.stopPropagation();
         toggleProCardDone(btn.dataset.proToggleDone);
+      };
+    });
+    board.querySelectorAll("[data-pro-rel]").forEach(btn => {
+      btn.onclick = e => {
+        e.stopPropagation();
+        const cardId = btn.dataset.proRel;
+        const allActs = getProAllActivitiesForRelations();
+        const cardObj = allActs.find(x => String(x.id) === String(cardId));
+        if (!cardObj || !window.MyPlanCardRelations) return;
+        const related = window.MyPlanCardRelations.resolveRelatedCards(cardObj, allActs);
+        window.MyPlanCardRelations.openBoardPopover(btn, related, targetId => {
+          openProCardModal(targetId);
+        });
       };
     });
     board.querySelectorAll("[data-move-card]").forEach(sel => {
@@ -10363,6 +10483,8 @@
       });
     }
     window._proActionsLogCtrl?.setEntries(a?.actionsLog || []);
+    proPendingOpenAfterSave = "";
+    ensureProCardRelCtrl()?.setRelatedIds(a?.relatedCardIds || []);
     renderProModalAttachments();
     renderProModalCoverAndLabels();
     refreshProModalTagsSelector(proModalDraftTags);
@@ -10475,6 +10597,7 @@
       finDueDate: $("#pc-finDueDate").value || endVal || startVal || "",
       subtasks: core.clone(proModalSubtasks),
       actionsLog: window._proActionsLogCtrl ? window._proActionsLogCtrl.getEntries() : [],
+      relatedCardIds: window._proCardRelCtrl ? window._proCardRelCtrl.getRelatedIds() : [],
       notes: $("#pc-notes").value,
       attachments: core.clone(proModalAttachments)
     };
@@ -10495,6 +10618,7 @@
     if (ctx.trip?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
     if (!confirm(`Excluir permanentemente o cartão "${ctx.activity?.name || "Sem título"}"?`)) return;
     ctx.data.activities = (ctx.data.activities || []).filter(x => x.id !== id);
+    cleanupRemovedProCardRelations(id, ctx.trip);
     core.saveTripRecord(ctx.trip, "Cartão removido");
   }
 
@@ -12174,6 +12298,7 @@
         if (!confirm(`Excluir permanentemente o cartão "${ctx.activity?.name || "Sem título"}"?`)) return;
         $("#proCardModal").close();
         ctx.data.activities = (ctx.data.activities || []).filter(x => x.id !== id);
+        cleanupRemovedProCardRelations(id, ctx.trip);
         core.saveTripRecord(ctx.trip, "Cartão removido");
       };
     }
@@ -12183,6 +12308,7 @@
         if (target?.role === "viewer") return core.toast("Somente visualização.");
         const a = { id: core.uid(), ...readProCardForm() };
         a.name += " (cópia)";
+        a.relatedCardIds = [];
         target.data.activities.push(a);
         $("#proCardModal").close();
         core.saveTripRecord(target, "⧉ Cartão duplicado");
@@ -12217,9 +12343,11 @@
           const converted = core.convertProCardToPersonalActivity
             ? core.convertProCardToPersonalActivity({ ...orig, ...data, id: editingProCardId || proModalDraftId || core.uid() })
             : { ...orig, ...data, id: editingProCardId || proModalDraftId || core.uid(), start: data.start || core.fmtISO(new Date()), end: data.end || data.start || core.fmtISO(new Date()) };
+          converted.relatedCardIds = [];
 
           if (editingProCardId && sourceTrip?.data?.activities) {
             sourceTrip.data.activities = sourceTrip.data.activities.filter(x => x.id !== editingProCardId);
+            cleanupRemovedProCardRelations(editingProCardId, sourceTrip);
           }
           if (!Array.isArray(targetPersonalTrip.data.activities)) targetPersonalTrip.data.activities = [];
           targetPersonalTrip.data.activities.push(converted);
@@ -12355,31 +12483,50 @@
         if (editingProCardId && sourceTrip && targetTrip && sourceTrip.id !== targetTrip.id) {
           if (sourceTrip.role === "viewer") return core.toast("Projeto de origem somente para visualização.");
           const orig = (sourceTrip.data?.activities || []).find(x => x.id === editingProCardId) || {};
+          const prevRelatedIds = [...(orig.relatedCardIds || [])];
           sourceTrip.data.activities = (sourceTrip.data?.activities || []).filter(x => x.id !== editingProCardId);
           data.order = tgtData.activities.filter(x => x.columnId === data.columnId).length;
-          tgtData.activities.push({ ...orig, ...data, id: editingProCardId });
+          const movedCard = { ...orig, ...data, id: editingProCardId };
+          tgtData.activities.push(movedCard);
+          syncSavedProCardRelations(movedCard, prevRelatedIds, [sourceTrip, targetTrip]);
+          const nextOpenId = proPendingOpenAfterSave;
+          proPendingOpenAfterSave = "";
           proModalSaved = true;
           proModalTempUploadIds = [];
           $("#proCardModal").close();
           await core.saveTripRecord(sourceTrip, "");
           await core.saveTripRecord(targetTrip, `Cartão movido para "${tgtData.title || targetTrip.name}"`);
+          if (nextOpenId) setTimeout(() => openProCardModal(nextOpenId), 30);
           return;
         }
 
+        let prevRelatedIds = [];
+        let savedCardObj = null;
         if (editingProCardId) {
           const idx = tgtData.activities.findIndex(x => x.id === editingProCardId);
-          if (idx >= 0) tgtData.activities[idx] = { ...tgtData.activities[idx], ...data };
+          if (idx >= 0) {
+            prevRelatedIds = [...(tgtData.activities[idx].relatedCardIds || [])];
+            tgtData.activities[idx] = { ...tgtData.activities[idx], ...data };
+            savedCardObj = tgtData.activities[idx];
+          }
         } else {
           data.order = tgtData.activities.filter(x => x.columnId === data.columnId).length;
-          tgtData.activities.push({ id: proModalDraftId || core.uid(), ...data });
+          savedCardObj = { id: proModalDraftId || core.uid(), ...data };
+          tgtData.activities.push(savedCardObj);
         }
+        syncSavedProCardRelations(savedCardObj, prevRelatedIds, [targetTrip]);
         const promoted = completePromoteProSubtask(targetTrip);
+        const nextOpenId = proPendingOpenAfterSave;
+        proPendingOpenAfterSave = "";
         proModalSaved = true;
         proModalTempUploadIds = [];
         $("#proCardModal").close();
         core.saveTripRecord(targetTrip, promoted
           ? "Novo cartão criado e item removido do checklist original!"
           : (editingProCardId ? "Cartão atualizado!" : "Cartão adicionado!"));
+        if (nextOpenId) {
+          setTimeout(() => openProCardModal(nextOpenId), 30);
+        }
       };
     }
 
