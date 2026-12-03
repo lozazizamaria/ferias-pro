@@ -2106,6 +2106,57 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(5px); }
 .attach-item a { color: var(--accent2); text-decoration: none; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .attach-item a:hover { text-decoration: underline; }
 
+.share-link-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.share-link-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+.share-link-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+#shareProjectLinkInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 7px 10px;
+  color: var(--text);
+  font-size: 0.8rem;
+}
+#btnCopyProjectLink {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.share-link-hint {
+  margin: 0;
+  font-size: 0.74rem;
+}
+@media (max-width: 520px) {
+  .share-link-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #shareProjectLinkInput {
+    font-size: 16px;
+  }
+}
 .share-list { display: grid; gap: 8px; max-height: 280px; overflow: auto; }
 .share-row {
   display: flex;

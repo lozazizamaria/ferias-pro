@@ -8889,14 +8889,30 @@ async function refreshTripsAndLoad(preferredTripId) {
   await openTripsByIds([targetId], targetId);
 }
 
+function getCurrentProjectShareUrl() {
+  if (!activeTrip || !activeTrip.id) return "";
+  try {
+    const url = new URL(window.location.origin + window.location.pathname);
+    url.searchParams.set("project", activeTrip.id);
+    url.searchParams.set("mode", getTripMode(activeTrip));
+    return url.toString();
+  } catch {
+    return `${window.location.origin}${window.location.pathname}?project=${encodeURIComponent(activeTrip.id)}&mode=${encodeURIComponent(getTripMode(activeTrip))}`;
+  }
+}
+
 async function openShareModal() {
   if (!activeTrip) return;
   if (!window.FeriasApi.isServer()) {
     return toast("Compartilhamento requer login no servidor da VPS.");
   }
   if (activeTrip.role !== "owner") {
-    return toast("Apenas o criador da viagem pode gerenciar compartilhamentos.");
+    return toast("Apenas o criador do projeto pode gerenciar compartilhamentos.");
   }
+  if ($("#shareModalTitleText")) $("#shareModalTitleText").textContent = "Compartilhar Projeto";
+  const linkInp = $("#shareProjectLinkInput");
+  if (linkInp) linkInp.value = getCurrentProjectShareUrl();
+  if ($("#btnCopyProjectLinkText")) $("#btnCopyProjectLinkText").textContent = "Copiar link";
   await refreshShareList();
   $("#shareModal").showModal();
 }
@@ -8905,7 +8921,7 @@ async function refreshShareList() {
   const { shares } = await window.FeriasApi.getTrip(activeTrip.id);
   const box = $("#shareList");
   if (!shares || !shares.length) {
-    box.innerHTML = `<p class="muted small">Esta viagem ainda não foi compartilhada com ninguém.</p>`;
+    box.innerHTML = `<p class="muted small">Este projeto ainda não foi compartilhado com ninguém.</p>`;
     return;
   }
   const stLabel = { pending: "Aguardando aceite", accepted: "Aceito", declined: "Recusado" };
@@ -9313,9 +9329,32 @@ async function enterApp() {
     appMode = stDefaultMode;
   }
 
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlProjectId = (urlParams.get("project") || "").trim();
+  const urlProjectMode = (urlParams.get("mode") || "").trim();
+  if (urlProjectMode === "professional" || urlProjectMode === "personal") {
+    appMode = urlProjectMode;
+  }
+
   await setAppMode(appMode, { skipLoad: true });
-  await refreshTripsAndLoad();
+  await refreshTripsAndLoad(urlProjectId || undefined);
   applyStartupPreferencesForMode(appMode);
+  if (urlProjectId) {
+    try {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("project");
+      cleanUrl.searchParams.delete("mode");
+      history.replaceState(null, "", cleanUrl.pathname + (cleanUrl.search || "") + (cleanUrl.hash || ""));
+    } catch {}
+    if (!activeTrip || activeTrip.id !== urlProjectId) {
+      const hasPending = (tripsCache.pendingShares || []).some(p => p && p.tripId === urlProjectId);
+      if (hasPending) {
+        toast("Você tem um convite pendente para este projeto. Aceite no banner acima para abri-lo.");
+      } else {
+        toast("Você não tem acesso a este projeto. Peça ao criador para convidar seu e-mail.");
+      }
+    }
+  }
   setupPwaInstall();
 
   // Verificar imediatamente solicitações de exclusão pendentes para o criador (em qualquer modo)
@@ -9976,6 +10015,39 @@ $("#btnDeleteTrip").onclick = async () => {
 
 if ($("#btnShareTrip")) $("#btnShareTrip").onclick = openShareModal;
 $("#btnCloseShare").onclick = () => $("#shareModal").close();
+if ($("#shareProjectLinkInput")) {
+  $("#shareProjectLinkInput").onclick = () => $("#shareProjectLinkInput").select();
+}
+if ($("#btnCopyProjectLink")) {
+  let copyResetTimer = null;
+  $("#btnCopyProjectLink").onclick = async () => {
+    const inp = $("#shareProjectLinkInput");
+    const url = (inp?.value || getCurrentProjectShareUrl() || "").trim();
+    if (!url) return;
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      }
+    } catch {}
+    if (!copied && inp) {
+      try {
+        inp.focus();
+        inp.select();
+        copied = document.execCommand("copy");
+      } catch {}
+    }
+    if ($("#btnCopyProjectLinkText")) {
+      $("#btnCopyProjectLinkText").textContent = "Copiado!";
+      clearTimeout(copyResetTimer);
+      copyResetTimer = setTimeout(() => {
+        if ($("#btnCopyProjectLinkText")) $("#btnCopyProjectLinkText").textContent = "Copiar link";
+      }, 2000);
+    }
+    toast("Link do projeto copiado!");
+  };
+}
 $("#shareForm").onsubmit = async e => {
   e.preventDefault();
   try {
