@@ -14818,11 +14818,13 @@ function openPersonalColModal(colId = null) {
   const existing = colId ? cols.find(c => c.id === colId) : null;
   editingPersonalColId = existing ? existing.id : null;
   if ($("#pcolModalTitle")) $("#pcolModalTitle").textContent = existing ? "Editar Lista" : "Nova Lista";
-  if ($("#pcol-name")) $("#pcol-name").value = existing ? existing.title : "";
-  if ($("#pcol-color")) $("#pcol-color").value = existing?.color || "#2563eb";
+  const nameInp = $("#personalColModal #pcol-name");
+  const colorInp = $("#personalColModal #pcol-color");
+  if (nameInp) nameInp.value = existing ? existing.title : "";
+  if (colorInp) colorInp.value = existing?.color || "#2563eb";
   if ($("#btnPcolDelete")) $("#btnPcolDelete").hidden = !existing || cols.length <= 1;
   dlg.showModal();
-  setTimeout(() => $("#pcol-name")?.focus(), 30);
+  setTimeout(() => nameInp?.focus(), 30);
 }
 
 function bindPersonalCardProFeatures() {
@@ -14899,6 +14901,8 @@ function bindPersonalCardProFeatures() {
   // Quick Add / Edit List & Quick Add Custom Personal Type
   if ($("#btnActQuickAddCol")) $("#btnActQuickAddCol").onclick = () => openPersonalColModal(null);
   if ($("#btnActQuickEditCol")) $("#btnActQuickEditCol").onclick = () => openPersonalColModal($("#f-personalCol")?.value || null);
+  if ($("#btnPboardAddCol")) $("#btnPboardAddCol").onclick = () => openPersonalColModal(null);
+  if ($("#btnParamAddPersonalCol")) $("#btnParamAddPersonalCol").onclick = () => openPersonalColModal(null);
   if ($("#btnActQuickAddType")) {
     $("#btnActQuickAddType").onclick = () => {
       if ($("#ptype-name")) $("#ptype-name").value = "";
@@ -14935,6 +14939,7 @@ function bindPersonalCardProFeatures() {
       const fb = state.personalColumns[0].id;
       (state.activities || []).forEach(a => { if (a.personalColId === editingPersonalColId) a.personalColId = fb; });
       $("#personalColModal")?.close();
+      editingPersonalColId = null;
       populatePersonalModalColumns(fb);
       save("Lista removida dos Quadros.");
     };
@@ -14942,10 +14947,11 @@ function bindPersonalCardProFeatures() {
   if ($("#personalColForm")) {
     $("#personalColForm").onsubmit = e => {
       e.preventDefault();
-      const title = ($("#pcol-name")?.value || "").trim();
+      const title = ($("#personalColModal #pcol-name")?.value || "").trim();
       if (!title) return;
-      const color = $("#pcol-color")?.value || "#2563eb";
+      const color = $("#personalColModal #pcol-color")?.value || "#2563eb";
       const cols = ensurePersonalBoardColumns();
+      const wasEdit = Boolean(editingPersonalColId);
       let activeColId = editingPersonalColId;
       if (editingPersonalColId) {
         const c = cols.find(x => x.id === editingPersonalColId);
@@ -14954,9 +14960,10 @@ function bindPersonalCardProFeatures() {
         activeColId = "pcol_" + uid();
         cols.push({ id: activeColId, title, color });
       }
+      editingPersonalColId = null;
       $("#personalColModal")?.close();
       populatePersonalModalColumns(activeColId);
-      save(editingPersonalColId ? `Lista "${title}" atualizada!` : `Lista "${title}" criada!`);
+      save(wasEdit ? `Lista "${title}" atualizada!` : `Lista "${title}" criada!`);
     };
   }
 
@@ -15143,9 +15150,9 @@ function togglePersonalCardDone(cardId) {
 }
 
 function renderPersonalBoardPrefs() {
+  const cols = ensurePersonalBoardColumns();
   const sel = $("#p-doneColumnId");
   if (sel) {
-    const cols = ensurePersonalBoardColumns();
     const curVal = String(state?.params?.personalDoneColumnId || "");
     sel.innerHTML = `<option value="">Manter na lista atual</option>`
       + cols.map(c => `<option value="${esc(c.id)}"${c.id === curVal ? " selected" : ""}>${esc(c.title)}</option>`).join("");
@@ -15163,6 +15170,59 @@ function renderPersonalBoardPrefs() {
   if (addBtn && !addBtn.dataset.boundPcol) {
     addBtn.dataset.boundPcol = "1";
     addBtn.onclick = () => openPersonalColModal(null);
+  }
+  const mgr = $("#personalColumnsManager");
+  if (mgr) {
+    mgr.innerHTML = cols.map((c, idx) => `
+      <div class="pro-col-mgr-row">
+        <input type="color" data-permcol-color="${esc(c.id)}" value="${esc(c.color || "#2563eb")}" aria-label="Cor da lista">
+        <input type="text" data-permcol-name="${esc(c.id)}" value="${esc(c.title)}" aria-label="Nome da lista">
+        <button type="button" class="icon-btn" data-permcol-up="${idx}" ${idx === 0 ? "disabled" : ""} title="Subir">▲</button>
+        <button type="button" class="icon-btn" data-permcol-down="${idx}" ${idx === cols.length - 1 ? "disabled" : ""} title="Descer">▼</button>
+        <button type="button" class="icon-btn" data-permcol-del="${esc(c.id)}" ${cols.length <= 1 ? "disabled" : ""} title="Remover"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
+      </div>`).join("");
+
+    mgr.querySelectorAll("[data-permcol-color]").forEach(el => {
+      el.onchange = () => {
+        const col = cols.find(x => x.id === el.dataset.permcolColor);
+        if (col) { col.color = el.value; save("Cor da lista atualizada!"); }
+      };
+    });
+    mgr.querySelectorAll("[data-permcol-name]").forEach(el => {
+      el.onchange = () => {
+        const col = cols.find(x => x.id === el.dataset.permcolName);
+        if (col && el.value.trim()) { col.title = el.value.trim(); save("Lista renomeada!"); }
+      };
+    });
+    mgr.querySelectorAll("[data-permcol-up]").forEach(b => {
+      b.onclick = () => {
+        const i = parseInt(b.dataset.permcolUp, 10);
+        if (i > 0) { const [m] = cols.splice(i, 1); cols.splice(i - 1, 0, m); save("Ordem das listas atualizada!"); }
+      };
+    });
+    mgr.querySelectorAll("[data-permcol-down]").forEach(b => {
+      b.onclick = () => {
+        const i = parseInt(b.dataset.permcolDown, 10);
+        if (i < cols.length - 1) { const [m] = cols.splice(i, 1); cols.splice(i + 1, 0, m); save("Ordem das listas atualizada!"); }
+      };
+    });
+    mgr.querySelectorAll("[data-permcol-del]").forEach(b => {
+      b.onclick = () => {
+        if (cols.length <= 1) return toast("Mantenha ao menos 1 lista nos Quadros.");
+        const target = cols.find(c => c.id === b.dataset.permcolDel);
+        if (!target) return;
+        const count = (state.activities || []).filter(a => a.personalColId === target.id).length;
+        const msg = count > 0
+          ? `Excluir a lista "${target.title}" e mover ${count} cartão(ões) para a primeira lista?`
+          : `Excluir a lista "${target.title}" dos Quadros Pessoais?`;
+        if (!confirm(msg)) return;
+        state.personalColumns = cols.filter(c => c.id !== target.id);
+        const fb = state.personalColumns[0].id;
+        (state.activities || []).forEach(a => { if (a.personalColId === target.id) a.personalColId = fb; });
+        if (state.params?.personalDoneColumnId === target.id) state.params.personalDoneColumnId = "";
+        save(`Lista "${target.title}" removida!`);
+      };
+    });
   }
 }
 

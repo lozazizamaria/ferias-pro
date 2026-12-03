@@ -10602,11 +10602,11 @@
     editingProColId = col ? col.id : null;
     proColModalCallback = typeof opts?.onCreated === "function" ? opts.onCreated : null;
     $("#proColModalTitle").textContent = col ? "Editar Lista do Quadro" : "Nova Lista do Quadro";
-    $("#pcol-name").value = col ? col.title : "";
-    $("#pcol-color").value = col ? (col.color || "#2563eb") : "#2563eb";
+    $("#procol-name").value = col ? col.title : "";
+    $("#procol-color").value = col ? (col.color || "#2563eb") : "#2563eb";
     $("#btnProColDelete").hidden = !col || cols.length <= 1;
     $("#proColumnModal").showModal();
-    setTimeout(() => $("#pcol-name").focus(), 40);
+    setTimeout(() => $("#procol-name").focus(), 40);
   }
 
   function deleteProColumn(colId) {
@@ -12473,9 +12473,18 @@
       $("#proColumnForm").onsubmit = e => {
         e.preventDefault();
         const st = core.getState();
-        const title = $("#pcol-name").value.trim();
-        const color = $("#pcol-color").value || "#2563eb";
+        if (!Array.isArray(st.columns)) {
+          st.columns = core.clone(window.PRO_DEFAULT_COLUMNS || [
+            { id: "backlog", title: "Backlog", color: "#64748b" },
+            { id: "todo", title: "A Fazer", color: "#0284c7" },
+            { id: "doing", title: "Em Andamento", color: "#2563eb" },
+            { id: "done", title: "Concluído", color: "#10b981" }
+          ]);
+        }
+        const title = ($("#procol-name")?.value || "").trim();
+        const color = $("#procol-color")?.value || "#2563eb";
         if (!title) return;
+        const wasEdit = Boolean(editingProColId);
         let createdObj = null;
         if (editingProColId) {
           const c = st.columns.find(x => x.id === editingProColId);
@@ -12495,8 +12504,9 @@
         }
         const cb = proColModalCallback;
         proColModalCallback = null;
+        editingProColId = null;
         $("#proColumnModal").close();
-        core.save(editingProColId ? "Lista atualizada" : "Lista criada no quadro!");
+        core.save(wasEdit ? "Lista atualizada" : "Lista criada no quadro!");
         if (cb && createdObj) cb(createdObj);
       };
     }
