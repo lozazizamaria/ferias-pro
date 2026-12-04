@@ -10275,6 +10275,25 @@ function renderShareEmailFeedback(resObj, email) {
     const errTxt = st.error === "EMAIL_NOT_CONFIGURED"
       ? t("share.emailNotConfigured", "Provedor SMTP/Resend não configurado neste servidor.")
       : (st.error || t("share.emailFailedGeneric", "Falha no envio do e-mail."));
+    const curUsr = window.FeriasApi?.getUser?.();
+    const isSuper = Boolean(curUsr?.isSuperAdmin);
+    const quickSetupHtml = isSuper ? `
+      <div class="share-quick-smtp" style="margin-top:8px;padding:10px 12px;border-radius:9px;background:var(--bg2);border:1px solid var(--border);color:var(--text)">
+        <div style="font-weight:700;font-size:0.82rem;margin-bottom:4px;color:var(--text-strong)">Ativar envio automático de e-mails (configuração única no servidor)</div>
+        <p class="muted small" style="margin:0 0 8px">Servidores VPS bloqueiam porta 25 sem autenticação para evitar spam no Gmail/Outlook. Informe abaixo 1 conta remetente (fica salva criptografada para todos os convites futuros):</p>
+        <div style="display:grid;gap:6px">
+          <select id="qsmtpProvider" style="padding:6px 8px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:0.8rem">
+            <option value="gmail">Gmail (${esc(curUsr?.email || "seu@gmail.com")} + Senha de App)</option>
+            <option value="hostinger">Hostinger E-mail (@digitalinpulse.com.br)</option>
+            <option value="resend">Resend API Key (re_...)</option>
+          </select>
+          <input type="email" id="qsmtpUser" value="${esc(curUsr?.email || "")}" placeholder="E-mail remetente (ex: contato@digitalinpulse.com.br)" style="padding:6px 8px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:0.82rem">
+          <input type="password" id="qsmtpPass" placeholder="Senha de App de 16 letras do Google (sem ou com espaços)" autocomplete="off" style="padding:6px 8px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:0.82rem">
+          <div id="qsmtpHelp" class="muted small" style="font-size:0.74rem">Crie em 10s sua Senha de App em: <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a></div>
+          <button type="button" class="btn primary small" id="btnQsmtpSaveSend">Salvar e Enviar Convite Agora</button>
+        </div>
+      </div>` : "";
+
     fb.className = "share-email-feedback is-warn";
     fb.innerHTML = `<div class="share-fb-row">
         <svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
@@ -10282,8 +10301,75 @@ function renderShareEmailFeedback(resObj, email) {
       </div>
       <div class="share-fb-actions">
         ${resObj?.id ? `<button type="button" class="btn ghost small" id="btnShareFbResend" data-sid="${esc(resObj.id)}" data-email="${esc(email)}">${esc(t("share.resendEmail", "Reenviar e-mail"))}</button>` : ""}
-        <button type="button" class="btn primary small" id="btnShareFbCopy">${esc(t("share.copyInviteLink", "Copiar link do convite"))}</button>
-      </div>`;
+        <button type="button" class="btn ghost small" id="btnShareFbCopy">${esc(t("share.copyInviteLink", "Copiar link do convite"))}</button>
+      </div>
+      ${quickSetupHtml}`;
+
+    const provSel = $("#qsmtpProvider", fb);
+    const usrInp = $("#qsmtpUser", fb);
+    const passInp = $("#qsmtpPass", fb);
+    const helpEl = $("#qsmtpHelp", fb);
+    if (provSel) {
+      provSel.onchange = () => {
+        const v = provSel.value;
+        if (v === "gmail") {
+          if (usrInp) { usrInp.hidden = false; usrInp.value = curUsr?.email || ""; usrInp.placeholder = "seu@gmail.com"; }
+          if (passInp) passInp.placeholder = "Senha de App de 16 letras do Google";
+          if (helpEl) helpEl.innerHTML = `Gere em 10s sua Senha de App em: <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a>`;
+        } else if (v === "hostinger") {
+          if (usrInp) { usrInp.hidden = false; usrInp.value = ""; usrInp.placeholder = "contato@digitalinpulse.com.br"; }
+          if (passInp) passInp.placeholder = "Senha da caixa de e-mail Hostinger";
+          if (helpEl) helpEl.textContent = "Usa automaticamente smtp.hostinger.com (porta 465 SSL).";
+        } else {
+          if (usrInp) usrInp.hidden = true;
+          if (passInp) passInp.placeholder = "Cole sua chave Resend API (re_...)";
+          if (helpEl) helpEl.innerHTML = `Crie chave gratuita (3.000 e-mails/mês) em <a href="https://resend.com/api-keys" target="_blank" rel="noopener">resend.com/api-keys</a>`;
+        }
+      };
+    }
+    const btnQSave = $("#btnQsmtpSaveSend", fb);
+    if (btnQSave) {
+      btnQSave.onclick = async () => {
+        const prov = provSel?.value || "gmail";
+        const uVal = (usrInp?.value || "").trim();
+        const pVal = (passInp?.value || "").trim();
+        if (!pVal || (prov !== "resend" && !uVal)) {
+          toast("Preencha o e-mail remetente e a senha/chave.");
+          return;
+        }
+        btnQSave.disabled = true;
+        btnQSave.textContent = "Conectando e enviando...";
+        try {
+          if (prov === "resend") {
+            await window.FeriasApi.adminSaveSystemSettings({ resendApiKey: pVal });
+          } else {
+            const host = prov === "hostinger" ? "smtp.hostinger.com" : "smtp.gmail.com";
+            await window.FeriasApi.adminSaveSystemSettings({
+              smtpHost: host,
+              smtpPort: "465",
+              smtpSecure: "1",
+              smtpUser: uVal,
+              smtpPass: pVal,
+              smtpFrom: `My Plan <${uVal}>`
+            });
+          }
+          if (resObj?.id) {
+            const r2 = await window.FeriasApi.resendShareEmail(activeTrip.id, resObj.id);
+            renderShareEmailFeedback(r2, email);
+            await refreshShareList();
+            if (r2?.emailStatus?.status === "sent") {
+              toast(`Pronto! E-mail ativado e convite enviado para ${email}!`);
+            }
+          } else {
+            toast("Envio automático de e-mails ativado com sucesso!");
+          }
+        } catch (err) {
+          toast("" + (err.message || err));
+          btnQSave.disabled = false;
+          btnQSave.textContent = "Salvar e Enviar Convite Agora";
+        }
+      };
+    }
     const btnResend = $("#btnShareFbResend", fb);
     if (btnResend) {
       btnResend.onclick = async () => {

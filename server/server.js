@@ -2207,20 +2207,38 @@ async function sendSmtpEmail({ host, port, secure, user, pass, from, replyTo = "
     }
 
     if (user && pass) {
-      if (/\bAUTH\b[^\n]*\bPLAIN\b/i.test(ehlo.text) && !/\bLOGIN\b/i.test(ehlo.text)) {
-        const authB64 = Buffer.from(`\0${user}\0${pass}`, "utf8").toString("base64");
+      const cleanPass = /gmail\.com$/i.test(String(host || "").trim())
+        ? String(pass).replace(/\s+/g, "")
+        : String(pass);
+      if (/\bAUTH\b[^\n]*\bPLAIN\b/i.test(ehlo.text)) {
+        const authB64 = Buffer.from(`\0${user}\0${cleanPass}`, "utf8").toString("base64");
         await cmd(`AUTH PLAIN ${authB64}`, [235]);
       } else {
         await cmd("AUTH LOGIN", [334]);
         await cmd(Buffer.from(user, "utf8").toString("base64"), [334]);
-        await cmd(Buffer.from(pass, "utf8").toString("base64"), [235]);
+        await cmd(Buffer.from(cleanPass, "utf8").toString("base64"), [235]);
       }
     }
 
-    await cmd(`MAIL FROM:<${extractEmailAddress(from)}>`, [250]);
+    // Alinhar remetente com a conta autenticada (evita 553 Sender address rejected na Hostinger/Gmail/Outlook)
+    let effectiveFrom = from;
+    if (user && user.includes("@")) {
+      const fromAddr = extractEmailAddress(from).toLowerCase();
+      const userAddr = extractEmailAddress(user).toLowerCase();
+      const isAutoNoReply = fromAddr.startsWith("no-reply@");
+      const fromDomain = fromAddr.split("@")[1] || "";
+      const userDomain = userAddr.split("@")[1] || "";
+      if (!fromAddr || isAutoNoReply || (fromDomain !== userDomain && /gmail\.com|hostinger\.com|outlook\.com|office365\.com|yahoo\.com|titan\.email/i.test(host))) {
+        const dispMatch = String(from || "").match(/^([^<]+)</);
+        const dispName = (dispMatch ? dispMatch[1].trim() : "My Plan") || "My Plan";
+        effectiveFrom = `${dispName} <${userAddr}>`;
+      }
+    }
+
+    await cmd(`MAIL FROM:<${extractEmailAddress(effectiveFrom)}>`, [250]);
     await cmd(`RCPT TO:<${extractEmailAddress(to)}>`, [250, 251]);
     await cmd("DATA", [354]);
-    const mime = buildMimeEmail({ from, replyTo, to, subject, text, html, signDkim });
+    const mime = buildMimeEmail({ from: effectiveFrom, replyTo, to, subject, text, html, signDkim });
     const stuffed = mime.replace(/^\./gm, "..");
     sock.write(stuffed + (stuffed.endsWith("\r\n") ? "" : "\r\n") + ".\r\n");
     await cmd(null, [250]);
@@ -2302,7 +2320,7 @@ async function sendDirectMxEmail({ from, replyTo = "", to, subject, text, html }
         text,
         html,
         connectTimeoutMs: 6000,
-        signDkim: true
+        signDkim: process.env.ENABLE_DKIM === "1" || Boolean(overrideHost)
       });
       return { transport: "direct-mx", mxHost: mx.exchange };
     } catch (err) {
@@ -5088,7 +5106,7 @@ const server = http.createServer(async (req, res) => {
           smtpUser: sys.smtpUser || "",
           hasSmtpPass: Boolean(sys.smtpPass),
           smtpPassHint: sys.smtpPass ? maskKeyHint(sys.smtpPass) : "",
-          smtpFrom: sys.smtpFrom || "",
+          smtpFrom: String(raw.smtpFrom || (process.env.SMTP_FROM && !/@myplan\.app>?\s*$/i.test(process.env.SMTP_FROM) ? process.env.SMTP_FROM : "") || "").trim(),
           hasResendApiKey: Boolean(sys.resendApiKey),
           resendHint: sys.resendApiKey ? maskKeyHint(sys.resendApiKey) : "",
           appBaseUrl: sys.appBaseUrl || "",
