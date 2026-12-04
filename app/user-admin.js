@@ -91,15 +91,23 @@
           });
           if (!email) return;
           try {
+            const activeLang = window.MyPlanI18n?.getLang?.() || "";
             const res = await fetch(`/api/trips/${encodeURIComponent(tripId)}/share`, {
               method: "POST",
               credentials: "same-origin",
-              headers: { "Content-Type": "application/json" },
+              headers: {
+                "Content-Type": "application/json",
+                ...(activeLang ? { "X-MyPlan-Lang": activeLang } : {})
+              },
               body: JSON.stringify({ email, role: "editor" })
             });
             const d = await res.json();
             if (!res.ok || !d.ok) throw new Error(d.error || "Erro ao convidar");
-            window.MyPlanUtils?.toast?.(t("uadmin.invited_ok", "Convite enviado!"));
+            if (d.emailStatus?.status === "sent") {
+              window.MyPlanUtils?.toast?.(t("share.emailSentOk", `Convite enviado por e-mail para ${email}`).replace("{email}", email));
+            } else {
+              window.MyPlanUtils?.toast?.(t("share.savedButEmailFailed", "Convite salvo. E-mail não pôde ser enviado pelo servidor."));
+            }
             loadOverview();
           } catch (err) {
             window.MyPlanUtils?.toast?.(err.message || "Erro ao convidar.");

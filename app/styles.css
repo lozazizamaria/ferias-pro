@@ -10422,15 +10422,28 @@ body.dark .puf-panel {
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
+.fin-subtab:hover:not(.active) {
+  background: var(--surface-hover);
+  color: var(--text-strong);
+}
 .fin-subtab.active {
   background: var(--accent, #2563eb);
-  color: #ffffff;
+  color: var(--primary-foreground, #ffffff);
+}
+.fin-subtab.active:hover {
+  background: var(--accent, #2563eb);
+  color: var(--primary-foreground, #ffffff);
+  filter: brightness(1.06);
 }
 .fin-subtab .pill {
   font-size: 0.7rem;
   padding: 1px 6px;
+  background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent);
+  color: var(--accent, #1d4ed8);
+}
+.fin-subtab.active .pill {
   background: rgba(255, 255, 255, 0.22);
-  color: inherit;
+  color: var(--primary-foreground, #ffffff);
 }
 
 .sw-pane {
@@ -11927,9 +11940,14 @@ body.gantt-fullscreen-active .context-bar {
     min-height: 35px;
     flex-shrink: 0;
   }
-  html[data-nav-pos="left"] .tabs .tab:hover,
-  html[data-nav-pos="right"] .tabs .tab:hover {
-    background: var(--surface);
+  html[data-nav-pos="left"] .tabs .tab:hover:not(.active),
+  html[data-nav-pos="right"] .tabs .tab:hover:not(.active) {
+    background: var(--surface-hover, var(--surface));
+    color: var(--text-strong);
+  }
+  html[data-nav-pos="left"] .tabs .tab.active:hover,
+  html[data-nav-pos="right"] .tabs .tab.active:hover {
+    filter: brightness(1.06);
   }
   .tab-ico {
     font-size: 1rem;
@@ -16584,9 +16602,33 @@ html[data-ui-style="organic-bento"] dialog {
     border: 1px solid var(--ui-border-color);
   }
   html[data-ui-style="organic-bento"] .tabs .tab.active,
-  html[data-ui-style="organic-bento"] .pro-tabs .tab.active {
+  html[data-ui-style="organic-bento"] .pro-tabs .tab.active,
+  html[data-ui-style="organic-bento"][data-theme="light"] .tabs .tab.active,
+  html[data-ui-style="organic-bento"][data-theme="light"] .pro-tabs .tab.active,
+  html[data-ui-style="organic-bento"][data-mode="professional"][data-theme="light"] .tabs .tab.active,
+  html[data-ui-style="organic-bento"][data-mode="professional"][data-theme="light"] .pro-tabs .tab.active {
     border-radius: 999px;
     background: color-mix(in srgb, var(--accent, #2563eb) 16%, transparent);
+    color: var(--accent, #1d4ed8);
+    box-shadow: none;
+  }
+  html[data-ui-style="organic-bento"] .tabs .tab.active:hover,
+  html[data-ui-style="organic-bento"] .pro-tabs .tab.active:hover,
+  html[data-ui-style="organic-bento"][data-theme="light"] .tabs .tab.active:hover,
+  html[data-ui-style="organic-bento"][data-theme="light"] .pro-tabs .tab.active:hover {
+    background: color-mix(in srgb, var(--accent, #2563eb) 22%, transparent);
+    color: var(--accent, #1d4ed8);
+    filter: none;
+  }
+  html[data-ui-style="organic-bento"][data-theme="dark"] .tabs .tab.active,
+  html[data-ui-style="organic-bento"][data-theme="dark"] .pro-tabs .tab.active {
+    color: var(--text-strong, #f8fafc);
+  }
+  html[data-ui-style="organic-bento"] .tabs .tab.active .sw-tab-badge,
+  html[data-ui-style="organic-bento"] .tabs .tab.active .pill,
+  html[data-ui-style="organic-bento"] .tabs .tab.active .gantt-pop-count {
+    background: var(--accent, #2563eb);
+    color: var(--primary-foreground, #ffffff);
   }
 }
 
@@ -17420,6 +17462,489 @@ html[data-ui-style="editorial-swiss"] .bi-card-head {
 
 @media (max-width: 720px) {
   .crel-search-input {
+    font-size: 16px;
+  }
+}
+
+/* ==========================================================================
+   v91 — Contraste WCAG AA Modo Dia/Noite (Todos os 6 Estilos), Share Feedback,
+         Editor Rico de Documentos, Email-to-Card & Tipo Padrão Tarefa
+   ========================================================================== */
+
+/* 1. Tipo "Tarefa" no Modo Pessoal */
+.g-summary.Tarefa .g-summary-badge,
+.pill.Tarefa {
+  background: rgba(37, 99, 235, 0.14);
+  color: #1d4ed8;
+}
+html[data-theme="dark"] .g-summary.Tarefa .g-summary-badge,
+html[data-theme="dark"] .pill.Tarefa {
+  background: rgba(96, 165, 250, 0.18);
+  color: #93c5fd;
+}
+
+/* 2. Garantia Estrita de Contraste (WCAG AA) em Menus, Abas, Submenus e Badges */
+html[data-theme="light"] .tab:not(.active) {
+  color: var(--muted, #475569);
+}
+html[data-theme="light"] .tab:not(.active):hover {
+  background: var(--surface-hover, rgba(15, 23, 42, 0.06));
+  color: var(--text-strong, #0f172a);
+}
+html[data-theme="light"] .tab:not(.active) .sw-tab-badge,
+html[data-theme="light"] .tab:not(.active) .pill,
+html[data-theme="light"] .tab:not(.active) .gantt-pop-count,
+html[data-theme="light"] .tab:not(.active):hover .sw-tab-badge,
+html[data-theme="light"] .tab:not(.active):hover .pill {
+  background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent);
+  color: #1d4ed8;
+}
+html[data-theme="light"] .tab.active:hover {
+  filter: brightness(1.06);
+  color: var(--tab-active-color, var(--primary-foreground, #ffffff));
+}
+html[data-theme="light"] .tab.active .sw-tab-badge,
+html[data-theme="light"] .tab.active .pill {
+  background: rgba(15, 23, 42, 0.22);
+  color: var(--tab-active-color, var(--primary-foreground, #ffffff));
+}
+html[data-theme="dark"] .tab.active .sw-tab-badge,
+html[data-theme="dark"] .tab.active .pill {
+  background: rgba(255, 255, 255, 0.2);
+  color: var(--tab-active-color, var(--primary-foreground, #ffffff));
+}
+/* Custom palette com primária clara -> usa --primary-foreground dinâmico */
+html[data-palette="custom"] .tab.active,
+html[data-palette="custom"] .tab.active:hover,
+html[data-palette="custom"] .seg button.active,
+html[data-palette="custom"] .seg button.active:hover,
+html[data-palette="custom"] .uadmin-tab.active,
+html[data-palette="custom"] .uadmin-tab.active:hover,
+html[data-palette="custom"] .fin-subtab.active,
+html[data-palette="custom"] .fin-subtab.active:hover,
+html[data-palette="custom"] .gantt-pop-count {
+  color: var(--primary-foreground, #ffffff);
+}
+html[data-palette="custom"] .tab.active .sw-tab-badge,
+html[data-palette="custom"] .tab.active .pill,
+html[data-palette="custom"] .uadmin-tab.active .pill,
+html[data-palette="custom"] .fin-subtab.active .pill {
+  color: var(--primary-foreground, #ffffff);
+  background: color-mix(in srgb, var(--primary-foreground, #ffffff) 20%, transparent);
+}
+
+/* Organic Bento em Modo Dia: fundo suave exige texto + badge de alto contraste (nunca branco) */
+html[data-ui-style="organic-bento"][data-theme="light"] .tabs .tab.active,
+html[data-ui-style="organic-bento"][data-theme="light"] .tabs .tab.active:hover,
+html[data-ui-style="organic-bento"][data-theme="light"] .pro-tabs .tab.active,
+html[data-ui-style="organic-bento"][data-theme="light"] .pro-tabs .tab.active:hover {
+  background: color-mix(in srgb, var(--accent, #2563eb) 15%, transparent);
+  color: #1d4ed8;
+}
+html[data-ui-style="organic-bento"][data-theme="light"] .tabs .tab.active:hover,
+html[data-ui-style="organic-bento"][data-theme="light"] .pro-tabs .tab.active:hover {
+  background: color-mix(in srgb, var(--accent, #2563eb) 22%, transparent);
+}
+html[data-ui-style="organic-bento"][data-theme="light"] .tabs .tab.active .sw-tab-badge,
+html[data-ui-style="organic-bento"][data-theme="light"] .tabs .tab.active .pill,
+html[data-ui-style="organic-bento"][data-theme="light"] .tabs .tab.active .gantt-pop-count {
+  background: var(--accent, #2563eb);
+  color: var(--primary-foreground, #ffffff);
+}
+
+/* Subtabs Admin, Financeiro, Segmented Controls, Notificações & Menus Dropdown */
+.uadmin-tab:hover:not(.active) {
+  background: var(--surface-hover);
+  color: var(--text-strong);
+  border-color: var(--border-strong);
+}
+.uadmin-tab .pill {
+  background: color-mix(in srgb, var(--accent, #2563eb) 13%, transparent);
+  color: var(--accent, #1d4ed8);
+}
+html[data-theme="dark"] .uadmin-tab .pill {
+  color: #93c5fd;
+}
+.uadmin-tab.active {
+  background: var(--accent, #2563eb);
+  border-color: var(--accent, #2563eb);
+  color: var(--primary-foreground, #ffffff);
+}
+.uadmin-tab.active:hover {
+  background: var(--accent, #2563eb);
+  color: var(--primary-foreground, #ffffff);
+  filter: brightness(1.06);
+}
+.uadmin-tab.active .pill {
+  background: rgba(255, 255, 255, 0.22);
+  color: var(--primary-foreground, #ffffff);
+}
+.seg button:hover:not(.active) {
+  background: var(--surface-hover);
+  color: var(--text-strong);
+}
+.seg button.active {
+  background: var(--accent, #2563eb);
+  color: var(--primary-foreground, #ffffff);
+}
+.seg button.active:hover {
+  background: var(--accent, #2563eb);
+  color: var(--primary-foreground, #ffffff);
+  filter: brightness(1.06);
+}
+html[data-theme="light"] .menu button,
+html[data-theme="light"] .menu .menu-link,
+html[data-theme="light"] .ctx-project-menu button,
+html[data-theme="light"] .ctx-crumb-menu button {
+  color: var(--text, #1e293b);
+}
+html[data-theme="light"] .menu button:hover,
+html[data-theme="light"] .menu .menu-link:hover,
+html[data-theme="light"] .ctx-project-menu button:hover,
+html[data-theme="light"] .ctx-crumb-menu button:hover {
+  background: var(--surface-hover, rgba(15, 23, 42, 0.06));
+  color: var(--text-strong, #0f172a);
+}
+html[data-theme="light"] .ctx-project-menu button.is-current,
+html[data-theme="light"] .ctx-project-menu button.is-current:hover,
+html[data-theme="light"] .ctx-crumb-menu button.is-current,
+html[data-theme="light"] .ctx-crumb-menu button.is-current:hover {
+  background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent);
+  color: #1d4ed8;
+}
+html[data-theme="light"] .notif-filter-btn:hover:not(.active) {
+  background: var(--surface-hover, rgba(15, 23, 42, 0.06));
+  color: var(--text-strong, #0f172a);
+}
+html[data-theme="light"] .notif-filter-btn.active,
+html[data-theme="light"] .notif-filter-btn.active:hover {
+  background: var(--bg2, #ffffff);
+  color: #0f172a;
+}
+html[data-theme="light"] .gantt-pop-count {
+  background: var(--accent, #2563eb);
+  color: var(--primary-foreground, #ffffff);
+}
+html[data-theme="light"] .btn.ghost:hover .gantt-pop-count,
+html[data-theme="light"] .gantt-pop-trigger.has-active .gantt-pop-count {
+  background: var(--accent, #2563eb);
+  color: var(--primary-foreground, #ffffff);
+}
+html[data-theme="light"] .sb-foot-pill {
+  background: color-mix(in srgb, var(--accent, #2563eb) 12%, transparent);
+  color: #1e293b;
+}
+
+/* 3. Feedback de Envio de E-mail no Modal de Compartilhamento */
+.share-email-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+}
+.share-email-feedback.is-ok {
+  flex-direction: row;
+  align-items: center;
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #047857;
+}
+html[data-theme="dark"] .share-email-feedback.is-ok {
+  color: #6ee7b7;
+}
+.share-email-feedback.is-warn {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #92400e;
+}
+html[data-theme="dark"] .share-email-feedback.is-warn {
+  color: #fde68a;
+}
+.share-fb-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.share-fb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* 4. Editor Rico de Documentos (v91) */
+dialog#richDocModal {
+  width: min(960px, 96vw);
+  max-width: 96vw;
+  max-height: 92vh;
+  padding: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+dialog#richDocModal:not([open]) {
+  display: none;
+}
+.rdoc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg2);
+}
+.rdoc-title-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rdoc-title-input {
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-strong);
+  font-size: 1.12rem;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+.rdoc-title-input:hover,
+.rdoc-title-input:focus {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  outline: none;
+}
+.rdoc-meta {
+  font-size: 0.74rem;
+  color: var(--muted);
+  padding-left: 8px;
+}
+.rdoc-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.rdoc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.rdoc-tb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rdoc-tb-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--border);
+  color: var(--text-strong);
+}
+.rdoc-tb-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+  margin: 0 4px;
+}
+.rdoc-body-wrap {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 20px 24px;
+  background: var(--bg);
+}
+.rdoc-editor {
+  min-height: 420px;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 28px 34px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg2);
+  color: var(--text);
+  font-size: 0.96rem;
+  line-height: 1.65;
+  outline: none;
+}
+.rdoc-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+  pointer-events: none;
+}
+.rdoc-editor.is-dragover {
+  border-color: var(--accent, #2563eb);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #2563eb) 22%, transparent);
+}
+.rdoc-editor h1 { font-size: 1.65rem; margin: 0.6em 0 0.35em; color: var(--text-strong); }
+.rdoc-editor h2 { font-size: 1.32rem; margin: 0.6em 0 0.3em; color: var(--text-strong); }
+.rdoc-editor h3 { font-size: 1.08rem; margin: 0.55em 0 0.25em; color: var(--text-strong); }
+.rdoc-editor blockquote {
+  margin: 0.8em 0;
+  padding: 8px 14px;
+  border-left: 3px solid var(--accent, #2563eb);
+  background: var(--surface);
+  border-radius: 0 8px 8px 0;
+  color: var(--muted);
+}
+.rdoc-editor hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 16px 0;
+}
+.rdoc-editor table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+}
+.rdoc-editor th,
+.rdoc-editor td {
+  border: 1px solid var(--border);
+  padding: 7px 10px;
+  text-align: left;
+  min-width: 60px;
+}
+.rdoc-editor th {
+  background: var(--surface);
+  font-weight: 700;
+}
+.rdoc-editor figure.rdoc-img-figure {
+  margin: 14px auto;
+  text-align: center;
+  max-width: 100%;
+}
+.rdoc-editor figure.rdoc-img-figure img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  display: block;
+  margin: 0 auto;
+}
+.rdoc-editor figure.rdoc-img-figure figcaption {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 5px;
+  outline: none;
+}
+.rdoc-editor .rdoc-checklist-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 4px 0;
+}
+.rdoc-editor .rdoc-checklist-item input[type="checkbox"] {
+  margin-top: 5px;
+  cursor: pointer;
+}
+.rdoc-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--bg2);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.rdoc-badge-native {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(37, 99, 235, 0.14);
+  color: #1d4ed8;
+}
+html[data-theme="dark"] .rdoc-badge-native {
+  background: rgba(96, 165, 250, 0.2);
+  color: #93c5fd;
+}
+
+/* 5. Painel Email-to-Card em Configurações (v91) */
+.e2c-card {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.e2c-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.e2c-addr-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.e2c-addr-input {
+  flex: 1 1 240px;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg2);
+  color: var(--text-strong);
+}
+.e2c-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.e2c-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-strong);
+  cursor: pointer;
+}
+@media (max-width: 720px) {
+  .rdoc-editor {
+    padding: 16px;
+    min-height: 300px;
+  }
+  .rdoc-title-input {
+    font-size: 16px;
+  }
+  .e2c-addr-input {
     font-size: 16px;
   }
 }

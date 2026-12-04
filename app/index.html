@@ -11,13 +11,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="My Plan">
-<link rel="manifest" href="/manifest.webmanifest?v=90">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=90">
-<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=90">
+<link rel="manifest" href="/manifest.webmanifest?v=91">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=91">
+<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=91">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=90">
-<link rel="stylesheet" href="qt-planning.css?v=90">
+<link rel="stylesheet" href="styles.css?v=91">
+<link rel="stylesheet" href="qt-planning.css?v=91">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
 </head>
 <body>
@@ -29,7 +29,7 @@
     <div class="auth-top">
       <div class="brand">
         <span class="logo" aria-hidden="true">
-          <img src="icons/icon.svg?v=90" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
+          <img src="icons/icon.svg?v=91" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
         </span>
         <h1 id="authBrandName">My Plan</h1>
       </div>
@@ -137,7 +137,7 @@
       <div class="brand-group">
         <div class="brand">
           <span class="logo" id="appBrandLogoWrap" aria-hidden="true">
-            <img src="icons/icon.svg?v=90" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
+            <img src="icons/icon.svg?v=91" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
           </span>
           <h1 id="appBrand"><span id="appBrandName">My Plan</span> <span class="brand-mode-tag" id="brandModeTag" data-i18n="nav.modePersonal">Pessoal</span></h1>
           <button type="button" class="btn ghost icon-only sb-collapse-btn" id="btnSidebarCollapse" title="Recolher/expandir barra lateral" aria-label="Recolher ou expandir barra lateral" aria-expanded="true">
@@ -1194,6 +1194,38 @@
                 <span class="muted small" id="personalDriveLastSyncInfo"></span>
               </div>
             </div>
+
+            <!-- EMAIL-TO-CARD (MODO PESSOAL) v91 -->
+            <div class="e2c-card" id="personalE2cPanel" data-e2c-panel="personal">
+              <div class="e2c-head">
+                <strong><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg> <span data-i18n="e2c.title">Criar Cartões por E-mail (Email-to-Card)</span></strong>
+                <label class="e2c-toggle-label">
+                  <input type="checkbox" id="personalE2cEnabled" checked>
+                  <span data-i18n="e2c.enableToggle">Ativar recebimento por e-mail</span>
+                </label>
+              </div>
+              <p class="muted small" style="margin:0" data-i18n="e2c.desc">Envie qualquer e-mail (Gmail, Outlook ou corporativo) para o endereço exclusivo deste projeto para criar automaticamente um cartão do tipo Tarefa.</p>
+              <div class="e2c-addr-row">
+                <input type="text" id="personalE2cAddress" class="e2c-addr-input" readonly aria-label="E-mail exclusivo do projeto">
+                <button type="button" class="btn primary small" id="btnPersonalE2cCopy">
+                  <svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                  <span data-i18n="e2c.copyBtn">Copiar E-mail</span>
+                </button>
+                <button type="button" class="btn ghost small" id="btnPersonalE2cEditPrefix" data-i18n="e2c.editPrefix">Editar prefixo</button>
+              </div>
+              <div class="e2c-grid">
+                <label style="display:flex;flex-direction:column;gap:4px;font-size:0.82rem;font-weight:600">
+                  <span data-i18n="e2c.defaultList">Lista de destino padrão</span>
+                  <select id="personalE2cListSelect"></select>
+                </label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <button type="button" class="btn ghost small" id="btnPersonalE2cSimulate">
+                    <svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    <span data-i18n="e2c.simulateBtn">Testar / Simular E-mail</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </details>
       </div>
@@ -2193,6 +2225,7 @@
           </div>
           <select id="proDocsOriginFilter" class="pro-docs-main-sel" aria-label="Origem do documento">
             <option value="">Origem: Todos</option>
+            <option value="native">Documentos My Plan</option>
             <option value="minutes">Somente Atas de Reunião</option>
             <option value="no_minutes">Ocultar Atas de Reunião</option>
             <option value="travel">Apenas Documentos de Viagem</option>
@@ -2213,6 +2246,10 @@
             <span class="gantt-pop-count" id="proDocsFilterCount" hidden></span>
           </button>
           <button type="button" class="btn ghost pro-docs-main-btn pro-docs-clear-btn" id="btnProDocsClearFilters" hidden data-i18n="common.clearFilters">Limpar</button>
+          <button type="button" class="btn primary pro-docs-main-btn" id="btnProNewRichDoc" data-i18n="docs.newDocBtn">
+            <svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            <span>Novo Documento</span>
+          </button>
         </div>
 
         <!-- Painel Expansível ("Mais Filtros") em Grid Uniforme 1/2/3/4 Colunas -->
@@ -3163,6 +3200,38 @@
                 <span class="muted small" id="proDriveLastSyncInfo"></span>
               </div>
             </div>
+
+            <!-- EMAIL-TO-CARD (MODO PROFISSIONAL) v91 -->
+            <div class="e2c-card" id="proE2cPanel" data-e2c-panel="professional">
+              <div class="e2c-head">
+                <strong><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg> <span data-i18n="e2c.title">Criar Cartões por E-mail (Email-to-Card)</span></strong>
+                <label class="e2c-toggle-label">
+                  <input type="checkbox" id="proE2cEnabled" checked>
+                  <span data-i18n="e2c.enableToggle">Ativar recebimento por e-mail</span>
+                </label>
+              </div>
+              <p class="muted small" style="margin:0" data-i18n="e2c.desc">Envie qualquer e-mail (Gmail, Outlook ou corporativo) para o endereço exclusivo deste projeto para criar automaticamente um cartão do tipo Tarefa.</p>
+              <div class="e2c-addr-row">
+                <input type="text" id="proE2cAddress" class="e2c-addr-input" readonly aria-label="E-mail exclusivo do projeto">
+                <button type="button" class="btn primary small" id="btnProE2cCopy">
+                  <svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                  <span data-i18n="e2c.copyBtn">Copiar E-mail</span>
+                </button>
+                <button type="button" class="btn ghost small" id="btnProE2cEditPrefix" data-i18n="e2c.editPrefix">Editar prefixo</button>
+              </div>
+              <div class="e2c-grid">
+                <label style="display:flex;flex-direction:column;gap:4px;font-size:0.82rem;font-weight:600">
+                  <span data-i18n="e2c.defaultList">Lista de destino padrão</span>
+                  <select id="proE2cListSelect"></select>
+                </label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <button type="button" class="btn ghost small" id="btnProE2cSimulate">
+                    <svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    <span data-i18n="e2c.simulateBtn">Testar / Simular E-mail</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </details>
       </div>
@@ -3616,6 +3685,7 @@
               <div class="route-head-row">
                 <span class="route-title"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg> Anexos, Contratos &amp; Links</span>
                 <div class="inline-actions">
+                  <button type="button" class="btn primary small" id="btnPersonalCardNewDoc"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg> <span data-i18n="docs.newDocBtn">Novo Documento</span></button>
                   <button type="button" class="btn ghost small" id="btnAttachFile"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> Anexar arquivo</button>
                   <button type="button" class="btn ghost small" id="btnAttachLink"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Link</button>
                 </div>
@@ -4415,7 +4485,7 @@
     <button type="button" class="icon-btn modal-close" id="btnCloseShare" aria-label="Fechar">✕</button>
   </div>
   <p class="muted small">Insira o e-mail da pessoa para compartilhar este planejamento.</p>
-  <form id="shareForm" class="key-input-row" style="margin-bottom:14px">
+  <form id="shareForm" class="key-input-row" style="margin-bottom:10px">
     <input type="email" id="shareEmail" required placeholder="email@pessoa.com">
     <select id="shareRole" style="background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:8px;color:var(--text)">
       <option value="editor">Pode editar</option>
@@ -4423,6 +4493,7 @@
     </select>
     <button type="submit" class="btn primary small">Convidar</button>
   </form>
+  <div id="shareEmailFeedback" class="share-email-feedback" role="status" aria-live="polite" hidden></div>
   <div class="share-link-box">
     <div class="share-link-head">
       <svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
@@ -4663,6 +4734,7 @@
           <div class="route-head-row">
             <span class="route-title"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg> Anexos, Contratos &amp; Links</span>
             <div class="inline-actions">
+              <button type="button" class="btn primary small" id="btnProCardNewDoc"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg> <span data-i18n="docs.newDocBtn">Novo Documento</span></button>
               <button type="button" class="btn ghost small" id="btnProAttachFile"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> Anexar arquivo</button>
               <button type="button" class="btn ghost small" id="btnProAttachLink"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Link</button>
             </div>
@@ -5815,39 +5887,121 @@
   </div>
 </dialog>
 
+<!-- MODAL EDITOR RICO DE DOCUMENTOS (TEXTO + IMAGENS + PDF A4) v91 -->
+<dialog id="richDocModal" aria-label="Editor de Documento">
+  <div class="rdoc-header">
+    <div class="rdoc-title-wrap">
+      <input type="text" id="rdocTitle" class="rdoc-title-input" placeholder="Título do documento..." autocomplete="off">
+      <div class="rdoc-meta" id="rdocMeta"></div>
+    </div>
+    <div class="rdoc-header-actions">
+      <button type="button" class="btn primary small" id="btnRdocSave">
+        <svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        <span data-i18n="common.save">Salvar</span>
+      </button>
+      <button type="button" class="btn ghost small" id="btnRdocPdf" title="Exportar para PDF (A4)">
+        <svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+        <span>PDF</span>
+      </button>
+      <button type="button" class="btn ghost small" id="btnRdocDuplicate" title="Duplicar documento">
+        <svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+      </button>
+      <button type="button" class="btn ghost small" id="btnRdocDelete" title="Excluir documento">
+        <svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btnRdocClose" aria-label="Fechar">
+        <svg class="mp-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="rdoc-toolbar" role="toolbar" aria-label="Formatação do documento">
+    <button type="button" class="rdoc-tb-btn" data-rdoc-cmd="formatBlock" data-rdoc-val="H1" title="Título 1">H1</button>
+    <button type="button" class="rdoc-tb-btn" data-rdoc-cmd="formatBlock" data-rdoc-val="H2" title="Título 2">H2</button>
+    <button type="button" class="rdoc-tb-btn" data-rdoc-cmd="formatBlock" data-rdoc-val="H3" title="Título 3">H3</button>
+    <button type="button" class="rdoc-tb-btn" data-rdoc-cmd="formatBlock" data-rdoc-val="P" title="Parágrafo">P</button>
+    <span class="rdoc-tb-sep"></span>
+    <button type="button" class="rdoc-tb-btn" data-rdoc-cmd="bold" title="Negrito"><b>B</b></button>
+    <button type="button" class="rdoc-tb-btn" data-rdoc-cmd="italic" title="Itálico"><i>I</i></button>
+    <button type="button" class="rdoc-tb-btn" data-rdoc-cmd="underline" title="Sublinhado"><u>U</u></button>
+    <span class="rdoc-tb-sep"></span>
+    <button type="button" class="rdoc-tb-btn" data-rdoc-cmd="insertUnorderedList" title="Lista com marcadores">
+      <svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+    </button>
+    <button type="button" class="rdoc-tb-btn" data-rdoc-cmd="insertOrderedList" title="Lista numerada">
+      <svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
+    </button>
+    <button type="button" class="rdoc-tb-btn" data-rdoc-cmd="checklist" title="Inserir Checklist">
+      <svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    </button>
+    <span class="rdoc-tb-sep"></span>
+    <button type="button" class="rdoc-tb-btn" data-rdoc-cmd="formatBlock" data-rdoc-val="BLOCKQUOTE" title="Citação">
+      <svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></svg>
+    </button>
+    <button type="button" class="rdoc-tb-btn" data-rdoc-cmd="insertHorizontalRule" title="Divisória">
+      <svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"/></svg>
+    </button>
+    <button type="button" class="rdoc-tb-btn" data-rdoc-cmd="table" title="Inserir tabela">
+      <svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>
+    </button>
+    <button type="button" class="rdoc-tb-btn" data-rdoc-cmd="link" title="Inserir link">
+      <svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+    </button>
+    <span class="rdoc-tb-sep"></span>
+    <button type="button" class="rdoc-tb-btn" data-rdoc-cmd="image" title="Inserir imagem do dispositivo (ou cole com Ctrl+V / arraste)">
+      <svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+      <span>Imagem</span>
+    </button>
+    <div id="rdocImgResizeBar" style="display:inline-flex;align-items:center;gap:4px;margin-left:auto" hidden>
+      <span class="muted small">Largura:</span>
+      <button type="button" class="rdoc-tb-btn" data-rdoc-imgw="50%">50%</button>
+      <button type="button" class="rdoc-tb-btn" data-rdoc-imgw="75%">75%</button>
+      <button type="button" class="rdoc-tb-btn" data-rdoc-imgw="100%">100%</button>
+    </div>
+    <input type="file" id="rdocImgInput" accept="image/*" multiple hidden>
+  </div>
+  <div class="rdoc-body-wrap">
+    <div id="rdocEditor" class="rdoc-editor" contenteditable="true" data-placeholder="Escreva aqui, cole imagens (Ctrl+V) ou arraste fotos para o documento..."></div>
+  </div>
+  <div class="rdoc-footer">
+    <span id="rdocStatus"></span>
+    <span>Dica: cole imagens (Ctrl+V) ou arraste arquivos direto no texto</span>
+  </div>
+</dialog>
+
 <input type="file" id="fileJson" accept=".json" hidden>
 <input type="file" id="fileXlsx" accept=".xlsx,.xls" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="i18n.js?v=90"></script>
-<script src="shared-utils.js?v=90"></script>
-<script src="travel-engine.js?v=90"></script>
-<script src="qt-planning-engine.js?v=90"></script>
-<script src="qt-planning-export.js?v=90"></script>
-<script src="qt-planning-f39.js?v=90"></script>
-<script src="config.example.js?v=90"></script>
-<script src="vehicles.js?v=90"></script>
-<script src="countries.js?v=90"></script>
-<script src="data.js?v=90"></script>
-<script src="maps.js?v=90"></script>
-<script src="calendar.js?v=90"></script>
-<script src="drive.js?v=90"></script>
-<script src="report.js?v=90"></script>
-<script src="api.js?v=90"></script>
-<script src="minutes.js?v=90"></script>
-<script src="pro-annual.js?v=90"></script>
-<script src="checklists.js?v=90"></script>
-<script src="pro-bi.js?v=90"></script>
-<script src="actions-log.js?v=90"></script>
-<script src="card-relations.js?v=90"></script>
-<script src="user-admin.js?v=90"></script>
-<script src="pro.js?v=90"></script>
-<script src="personal-map.js?v=90"></script>
-<script src="splitwise.js?v=90"></script>
-<script src="journey.js?v=90"></script>
-<script src="mobile-export.js?v=90"></script>
-<script src="notifications.js?v=90"></script>
-<script src="card-presentation.js?v=90"></script>
-<script src="app.js?v=90"></script>
+<script src="i18n.js?v=91"></script>
+<script src="shared-utils.js?v=91"></script>
+<script src="travel-engine.js?v=91"></script>
+<script src="qt-planning-engine.js?v=91"></script>
+<script src="qt-planning-export.js?v=91"></script>
+<script src="qt-planning-f39.js?v=91"></script>
+<script src="config.example.js?v=91"></script>
+<script src="vehicles.js?v=91"></script>
+<script src="countries.js?v=91"></script>
+<script src="data.js?v=91"></script>
+<script src="maps.js?v=91"></script>
+<script src="calendar.js?v=91"></script>
+<script src="drive.js?v=91"></script>
+<script src="report.js?v=91"></script>
+<script src="api.js?v=91"></script>
+<script src="minutes.js?v=91"></script>
+<script src="pro-annual.js?v=91"></script>
+<script src="checklists.js?v=91"></script>
+<script src="pro-bi.js?v=91"></script>
+<script src="actions-log.js?v=91"></script>
+<script src="card-relations.js?v=91"></script>
+<script src="user-admin.js?v=91"></script>
+<script src="pro.js?v=91"></script>
+<script src="personal-map.js?v=91"></script>
+<script src="splitwise.js?v=91"></script>
+<script src="journey.js?v=91"></script>
+<script src="mobile-export.js?v=91"></script>
+<script src="notifications.js?v=91"></script>
+<script src="card-presentation.js?v=91"></script>
+<script src="doc-editor.js?v=91"></script>
+<script src="app.js?v=91"></script>
 </body>
 </html>

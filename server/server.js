@@ -75,6 +75,8 @@ const SMTP_FROM = (process.env.SMTP_FROM || SMTP_USER || "no-reply@myplan.app").
 const SMTP_SECURE = (process.env.SMTP_SECURE || "").trim().toLowerCase();
 const RESEND_API_KEY = (process.env.RESEND_API_KEY || "").trim();
 const APP_BASE_URL = (process.env.APP_BASE_URL || "").trim().replace(/\/+$/, "");
+const INBOUND_EMAIL_DOMAIN = (process.env.INBOUND_EMAIL_DOMAIN || "in.myplan.app").trim().toLowerCase().replace(/^@+/, "") || "in.myplan.app";
+const INBOUND_EMAIL_WEBHOOK_SECRET = (process.env.INBOUND_EMAIL_WEBHOOK_SECRET || "").trim();
 const MAX_BODY_BYTES = 32 * 1024 * 1024; // 32 MB (suporta áudios, imagens IA e anexos)
 const SESSION_TTL_HOURS = parseInt(process.env.SESSION_TTL_HOURS || "720", 10); // 30 dias padrão
 const SESSION_TTL_MS = Math.max(1, SESSION_TTL_HOURS) * 3600 * 1000;
@@ -217,6 +219,24 @@ const APP_UPDATES = [
   { id: "rel_v76", version: "v76", date: "2026-11-26", titleKey: "notif.rel_v76_title", bodyKey: "notif.rel_v76_body" },
   { id: "rel_v75", version: "v75", date: "2026-11-25", titleKey: "notif.rel_v75_title", bodyKey: "notif.rel_v75_body" }
 ];
+
+function getAllTripMemberIds(trip, excludeUserId) {
+  if (!trip || !trip.id) return [];
+  const recipients = new Set();
+  if (trip.ownerId && db.users[trip.ownerId]) recipients.add(trip.ownerId);
+  const tripShares = (db.shares || []).filter(s => s && s.tripId === trip.id && s.status === "accepted");
+  tripShares.forEach(s => {
+    if (s.targetUserId && db.users[s.targetUserId]) {
+      recipients.add(s.targetUserId);
+    } else if (s.targetEmail) {
+      const low = String(s.targetEmail).trim().toLowerCase();
+      const found = Object.values(db.users || {}).find(u => u && String(u.email || "").toLowerCase() === low);
+      if (found) recipients.add(found.id);
+    }
+  });
+  if (excludeUserId) recipients.delete(excludeUserId);
+  return [...recipients];
+}
 
 function getSharedTripRecipientIds(trip, excludeUserId) {
   if (!trip || !trip.id) return [];
@@ -502,6 +522,33 @@ function diffAndNotifySharedTrip(trip, prevData, nextData, actorUser) {
       });
     }
   }
+
+  // 3b. Documentos Nativos Ricos (richDocs)
+  const prevDocs = Array.isArray(prevData?.richDocs) ? prevData.richDocs : [];
+  const nextDocs = Array.isArray(nextData?.richDocs) ? nextData.richDocs : [];
+  const prevDocMap = new Map(prevDocs.filter(Boolean).map(d => [d.id, d]));
+  nextDocs.filter(Boolean).forEach(nd => {
+    const pd = prevDocMap.get(nd.id);
+    if (!pd) {
+      events.push({
+        actionKey: "doc_created",
+        entityTitle: nd.title || "Documento",
+        targetTab: mode === "professional" ? "pro-docs" : "gantt",
+        entityType: "doc",
+        entityId: nd.id,
+        section: "docs"
+      });
+    } else if (pd.title !== nd.title || pd.html !== nd.html) {
+      events.push({
+        actionKey: "doc_edited",
+        entityTitle: nd.title || "Documento",
+        targetTab: mode === "professional" ? "pro-docs" : "gantt",
+        entityType: "doc",
+        entityId: nd.id,
+        section: "docs"
+      });
+    }
+  });
 
   // 4. Configurações / Parâmetros / Listas / Tipos / Aparência
   if (!events.length) {
@@ -2160,6 +2207,458 @@ async function sendTransactionalEmail({ to, subject, text, html }) {
   throw new Error("EMAIL_NOT_CONFIGURED");
 }
 
+function normalizeEmailLang(raw) {
+  const s = String(raw || "").trim().toLowerCase();
+  if (s.startsWith("en")) return "en-US";
+  if (s.startsWith("es")) return "es";
+  if (s.startsWith("fr")) return "fr";
+  if (s.startsWith("it")) return "it";
+  if (s.startsWith("de")) return "de";
+  if (s.startsWith("zh")) return "zh-CN";
+  return "pt-BR";
+}
+
+function buildProjectInviteEmail({ lang, inviterName, projectName, mode, role, inviteUrl }) {
+  const L = normalizeEmailLang(lang);
+  const isPro = mode === "professional";
+  const isViewer = role === "viewer";
+  const copy = {
+    "pt-BR": {
+      modeLbl: isPro ? "Modo Profissional" : "Modo Pessoal",
+      roleLbl: isViewer ? "Visualizador (somente leitura)" : "Editor (pode editar e colaborar)",
+      subject: `My Plan — ${inviterName} convidou você para "${projectName}"`,
+      heading: "Convite para colaborar no My Plan",
+      intro: `${inviterName} convidou você para participar do planejamento`,
+      explain: "Você poderá acompanhar o cronograma, cartões, documentos e atualizações em tempo real diretamente no aplicativo.",
+      cta: "Abrir My Plan e Aceitar Convite",
+      footer: "Se você ainda não tem conta, basta criar uma conta gratuita com este mesmo e-mail para aceitar automaticamente."
+    },
+    "en-US": {
+      modeLbl: isPro ? "Professional Mode" : "Personal Mode",
+      roleLbl: isViewer ? "Viewer (read-only)" : "Editor (can edit and collaborate)",
+      subject: `My Plan — ${inviterName} invited you to "${projectName}"`,
+      heading: "You're invited to collaborate on My Plan",
+      intro: `${inviterName} invited you to join the project`,
+      explain: "You will be able to view and collaborate on schedules, cards, documents, and real-time updates directly in the app.",
+      cta: "Open My Plan & Accept Invite",
+      footer: "If you don't have an account yet, simply sign up with this same email address to accept your invite."
+    },
+    "es": {
+      modeLbl: isPro ? "Modo Profesional" : "Modo Personal",
+      roleLbl: isViewer ? "Lector (solo lectura)" : "Editor (puede editar y colaborar)",
+      subject: `My Plan — ${inviterName} te invitó a "${projectName}"`,
+      heading: "Invitación para colaborar en My Plan",
+      intro: `${inviterName} te invitó a participar en el proyecto`,
+      explain: "Podrás consultar el cronograma, tarjetas, documentos y actualizaciones en tiempo real directamente en la aplicación.",
+      cta: "Abrir My Plan y Aceptar Invitación",
+      footer: "Si aún no tienes cuenta, crea una cuenta gratuita con este mismo correo electrónico para aceptar la invitación."
+    },
+    "fr": {
+      modeLbl: isPro ? "Mode Professionnel" : "Mode Personnel",
+      roleLbl: isViewer ? "Lecteur (lecture seule)" : "Éditeur (peut modifier et collaborer)",
+      subject: `My Plan — ${inviterName} vous a invité à "${projectName}"`,
+      heading: "Invitation à collaborer sur My Plan",
+      intro: `${inviterName} vous a invité à rejoindre le projet`,
+      explain: "Vous pourrez suivre le planning, les cartes, les documents et les mises à jour en temps réel dans l'application.",
+      cta: "Ouvrir My Plan et Accepter l'Invitation",
+      footer: "Si vous n'avez pas encore de compte, créez un compte gratuit avec cette même adresse e-mail."
+    },
+    "it": {
+      modeLbl: isPro ? "Modalità Professionale" : "Modalità Personale",
+      roleLbl: isViewer ? "Visualizzatore (sola lettura)" : "Editor (può modificare e collaborare)",
+      subject: `My Plan — ${inviterName} ti ha invitato a "${projectName}"`,
+      heading: "Invito a collaborare su My Plan",
+      intro: `${inviterName} ti ha invitato a partecipare al progetto`,
+      explain: "Potrai seguire il programma, le schede, i documenti e gli aggiornamenti in tempo reale direttamente nell'app.",
+      cta: "Apri My Plan e Accetta l'Invito",
+      footer: "Se non hai ancora un account, registrati gratuitamente con questo stesso indirizzo email."
+    },
+    "de": {
+      modeLbl: isPro ? "Professioneller Modus" : "Persönlicher Modus",
+      roleLbl: isViewer ? "Betrachter (nur lesen)" : "Bearbeiter (kann bearbeiten und mitarbeiten)",
+      subject: `My Plan — ${inviterName} hat dich zu "${projectName}" eingeladen`,
+      heading: "Einladung zur Zusammenarbeit in My Plan",
+      intro: `${inviterName} hat dich eingeladen, dem Projekt beizutreten`,
+      explain: "Du kannst Zeitpläne, Karten, Dokumente und Echtzeit-Updates direkt in der App einsehen und bearbeiten.",
+      cta: "My Plan öffnen & Einladung annehmen",
+      footer: "Wenn du noch kein Konto hast, registriere dich einfach mit dieser E-Mail-Adresse."
+    },
+    "zh-CN": {
+      modeLbl: isPro ? "专业模式" : "个人模式",
+      roleLbl: isViewer ? "查看者（仅查看）" : "编辑者（可编辑和协作）",
+      subject: `My Plan — ${inviterName} 邀请您加入「${projectName}」`,
+      heading: "My Plan 协作邀请",
+      intro: `${inviterName} 邀请您加入项目`,
+      explain: "您可以直接在应用中查看和协作管理日程、卡片、文档和实时更新。",
+      cta: "打开 My Plan 并接受邀请",
+      footer: "如果您还没有账号，请使用此邮箱免费注册即可自动接受邀请。"
+    }
+  }[L];
+
+  const text = [
+    copy.heading,
+    "",
+    `${copy.intro}: "${projectName}" (${copy.modeLbl})`,
+    `${copy.roleLbl}`,
+    "",
+    copy.explain,
+    "",
+    `${copy.cta}: ${inviteUrl}`,
+    "",
+    copy.footer
+  ].join("\n");
+
+  const html = `
+    <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:0 auto;padding:28px;background:#ffffff;color:#0f172a;border-radius:14px;border:1px solid #e2e8f0">
+      <div style="display:inline-block;padding:4px 10px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:700;margin-bottom:14px">${escapeHtml(copy.modeLbl)}</div>
+      <h2 style="margin:0 0 12px;color:#0f172a;font-size:20px;line-height:1.3">${escapeHtml(copy.heading)}</h2>
+      <p style="margin:0 0 12px;line-height:1.6;color:#334155;font-size:15px">
+        ${escapeHtml(copy.intro)} <strong style="color:#0f172a">"${escapeHtml(projectName)}"</strong>.
+      </p>
+      <div style="padding:10px 14px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;margin:0 0 16px;color:#475569;font-size:13px">
+        ${escapeHtml(copy.roleLbl)}
+      </div>
+      <p style="margin:0 0 22px;line-height:1.6;color:#475569;font-size:14px">${escapeHtml(copy.explain)}</p>
+      <p style="margin:0 0 22px">
+        <a href="${escapeHtml(inviteUrl)}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px">${escapeHtml(copy.cta)}</a>
+      </p>
+      <p style="margin:0;font-size:12px;color:#64748b;line-height:1.5">${escapeHtml(copy.footer)}</p>
+    </div>
+  `;
+  return { subject: copy.subject, text, html };
+}
+
+async function sendProjectInviteEmail({ req, trip, share, inviterUser }) {
+  const mode = getTripMode(trip);
+  const projectName = String(trip.name || trip.data?.title || (mode === "professional" ? "Projeto" : "Planejamento"));
+  const inviterName = String(inviterUser?.nickname || inviterUser?.name || inviterUser?.email || "My Plan").trim();
+  const baseUrl = getAppBaseUrl(req);
+  const inviteUrl = `${baseUrl}/?project=${encodeURIComponent(trip.id)}&mode=${encodeURIComponent(mode)}&invite=${encodeURIComponent(share.id)}`;
+  const lang = req?.headers?.["x-myplan-lang"] || inviterUser?.preferences?.lang || "pt-BR";
+  const { subject, text, html } = buildProjectInviteEmail({
+    lang,
+    inviterName,
+    projectName,
+    mode,
+    role: share.role,
+    inviteUrl
+  });
+  const ts = Date.now();
+  try {
+    const resMail = await sendTransactionalEmail({ to: share.targetEmail, subject, text, html });
+    const emailStatus = { status: "sent", transport: resMail?.transport || "smtp", error: "", timestamp: ts };
+    share.emailLog = emailStatus;
+    auditLog("share.invite_email_sent", {
+      userId: inviterUser?.id || "",
+      email: inviterUser?.email || "",
+      ip: req ? getClientIp(req) : "",
+      detail: `Convite enviado para ${share.targetEmail} (${projectName}) via ${emailStatus.transport}`
+    });
+    return { ...emailStatus, inviteUrl };
+  } catch (err) {
+    const errMsg = String(err?.message || "Falha ao enviar e-mail");
+    const emailStatus = { status: "failed", transport: "none", error: errMsg, timestamp: ts };
+    share.emailLog = emailStatus;
+    auditLog("share.invite_email_failed", {
+      userId: inviterUser?.id || "",
+      email: inviterUser?.email || "",
+      ip: req ? getClientIp(req) : "",
+      detail: `Falha ao enviar convite para ${share.targetEmail} (${projectName}): ${errMsg.slice(0, 180)}`
+    });
+    return { ...emailStatus, inviteUrl };
+  }
+}
+
+/* ---------- EMAIL-TO-CARD (ENDEREÇO ÚNICO POR PROJETO & WEBHOOK INBOUND) ---------- */
+function slugifyInboundLocalPart(name) {
+  const clean = String(name || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "")
+    .slice(0, 40);
+  return clean || "projeto";
+}
+
+function formatDateYYYYMMDD(ms) {
+  const d = new Date(Number(ms) || Date.now());
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}${m}${day}`;
+}
+
+function isInboundEmailTaken(addr, excludeTripId = "") {
+  const low = String(addr || "").trim().toLowerCase();
+  if (!low) return false;
+  return Object.values(db.trips || {}).some(t =>
+    t && t.id !== excludeTripId && String(t.inboundEmail || "").trim().toLowerCase() === low
+  );
+}
+
+function generateUniqueInboundEmail(projectName, createdAtMs = Date.now(), excludeTripId = "") {
+  const baseSlug = slugifyInboundLocalPart(projectName);
+  const cand1 = `${baseSlug}@${INBOUND_EMAIL_DOMAIN}`;
+  if (!isInboundEmailTaken(cand1, excludeTripId)) return cand1;
+
+  const ymd = formatDateYYYYMMDD(createdAtMs);
+  const cand2 = `${baseSlug}${ymd}@${INBOUND_EMAIL_DOMAIN}`;
+  if (!isInboundEmailTaken(cand2, excludeTripId)) return cand2;
+
+  for (let n = 2; n <= 999; n++) {
+    const candN = `${baseSlug}${ymd}-${n}@${INBOUND_EMAIL_DOMAIN}`;
+    if (!isInboundEmailTaken(candN, excludeTripId)) return candN;
+  }
+  const rnd = crypto.randomBytes(2).toString("hex");
+  return `${baseSlug}${ymd}-${rnd}@${INBOUND_EMAIL_DOMAIN}`;
+}
+
+function ensureTripInboundEmail(trip) {
+  if (!trip || typeof trip !== "object") return false;
+  let changed = false;
+  if (!trip.inboundEmail || typeof trip.inboundEmail !== "string" || !trip.inboundEmail.includes("@")) {
+    trip.inboundEmail = generateUniqueInboundEmail(
+      trip.name || trip.data?.title || "projeto",
+      trip.createdAt || Date.now(),
+      trip.id
+    );
+    changed = true;
+  }
+  if (typeof trip.inboundEmailEnabled !== "boolean") {
+    trip.inboundEmailEnabled = true;
+    changed = true;
+  }
+  if (typeof trip.inboundListId !== "string") {
+    trip.inboundListId = "";
+    changed = true;
+  }
+  return changed;
+}
+
+function ensureAllTripsInboundEmails() {
+  let changed = false;
+  for (const trip of Object.values(db.trips || {})) {
+    if (ensureTripInboundEmail(trip)) changed = true;
+  }
+  if (changed) saveDb();
+}
+
+function stripHtmlToText(html) {
+  return String(html || "")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<\s*br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|tr|h[1-6]|blockquote)>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function extractRecipientAddresses(raw) {
+  const out = [];
+  const pushStr = (s) => {
+    const matches = String(s || "").match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g);
+    if (matches) matches.forEach(m => out.push(m.toLowerCase()));
+  };
+  if (Array.isArray(raw)) {
+    raw.forEach(item => {
+      if (typeof item === "string") pushStr(item);
+      else if (item && typeof item === "object") pushStr(item.Email || item.email || item.address || "");
+    });
+  } else if (raw && typeof raw === "object") {
+    pushStr(raw.Email || raw.email || raw.address || "");
+  } else {
+    pushStr(raw);
+  }
+  return [...new Set(out)];
+}
+
+function normalizeInboundWebhookPayload(body) {
+  // Suporta: Cloudflare Email Routing Worker, Resend Inbound, Mailgun Routes, Postmark Inbound, SendGrid Inbound Parse e JSON genérico
+  const src = (body && body.type === "email.received" && body.data && typeof body.data === "object")
+    ? body.data
+    : (body || {});
+
+  const recipients = [
+    ...extractRecipientAddresses(src.to),
+    ...extractRecipientAddresses(src.To),
+    ...extractRecipientAddresses(src.ToFull),
+    ...extractRecipientAddresses(src.OriginalRecipient),
+    ...extractRecipientAddresses(src.recipient),
+    ...extractRecipientAddresses(src["delivered-to"]),
+    ...extractRecipientAddresses(src.deliveredTo),
+    ...extractRecipientAddresses(src.envelope?.to)
+  ];
+  const uniqueTo = [...new Set(recipients)];
+
+  const rawFrom = src.FromFull
+    ? `${src.FromFull.Name ? src.FromFull.Name + " " : ""}<${src.FromFull.Email || ""}>`.trim()
+    : (src.from || src.From || src.sender || src.Sender || "remetente@externo");
+  const from = String(Array.isArray(rawFrom) ? rawFrom[0] : rawFrom).trim().slice(0, 180) || "remetente@externo";
+
+  const subject = String(src.subject || src.Subject || "").trim().slice(0, 180);
+  const rawText = String(
+    src["stripped-text"] || src.StrippedTextReply || src.text || src.TextBody || src["body-plain"] || ""
+  ).trim();
+  const rawHtml = String(src.html || src.HtmlBody || src["body-html"] || "").trim();
+  const cleanBody = rawText || (rawHtml ? stripHtmlToText(rawHtml) : "");
+
+  const rawAtts = Array.isArray(src.attachments) ? src.attachments : (Array.isArray(src.Attachments) ? src.Attachments : []);
+  const attachments = rawAtts
+    .filter(a => a && typeof a === "object")
+    .map(a => ({
+      fileName: String(a.filename || a.fileName || a.Name || a.name || "anexo").trim(),
+      mimeType: String(a.contentType || a.mimeType || a.ContentType || a.type || "application/octet-stream").trim(),
+      base64Data: String(a.content || a.Content || a.base64Data || a.data || "").replace(/^data:[^;]+;base64,/, "")
+    }))
+    .filter(a => a.base64Data.length > 0);
+
+  return { toList: uniqueTo, from, subject, text: cleanBody, attachments };
+}
+
+function processInboundEmailPayload(rawPayload, { forcedTripId = "" } = {}) {
+  const norm = normalizeInboundWebhookPayload(rawPayload);
+  let trip = forcedTripId ? db.trips[forcedTripId] : null;
+  if (!trip && norm.toList.length) {
+    trip = Object.values(db.trips || {}).find(t =>
+      t && t.inboundEmail && norm.toList.includes(String(t.inboundEmail).trim().toLowerCase())
+    ) || null;
+  }
+  if (!trip) {
+    return { ok: false, status: 404, error: "Nenhum projeto encontrado para este endereço de e-mail." };
+  }
+  ensureTripInboundEmail(trip);
+  if (trip.inboundEmailEnabled === false && !forcedTripId) {
+    return { ok: false, status: 403, error: "Recebimento por e-mail desativado neste projeto." };
+  }
+
+  const mode = getTripMode(trip);
+  if (!trip.data || typeof trip.data !== "object") trip.data = { mode, activities: [] };
+  if (!Array.isArray(trip.data.activities)) trip.data.activities = [];
+
+  // Determinar lista de destino configurada ou 1ª lista do quadro
+  const cols = mode === "professional"
+    ? (Array.isArray(trip.data.columns) && trip.data.columns.length ? trip.data.columns : [{ id: "assuntos", title: "Assuntos" }])
+    : (Array.isArray(trip.data.personalColumns) && trip.data.personalColumns.length ? trip.data.personalColumns : [{ id: "pcol_assuntos", title: "Assuntos" }]);
+  const targetCol = (trip.inboundListId && cols.find(c => c && c.id === trip.inboundListId)) || cols[0];
+  const targetColId = targetCol ? targetCol.id : "";
+
+  const now = Date.now();
+  const todayIso = new Date(now).toISOString().slice(0, 10);
+  const dtStr = new Date(now).toLocaleString("pt-BR", {
+    day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+  });
+  const cardTitle = norm.subject || "Sem assunto";
+  const footer = `Recebido via e-mail de: ${norm.from} em ${dtStr}`;
+  const notes = norm.text ? `${norm.text}\n\n---\n${footer}` : footer;
+
+  const cardId = uid("act_");
+  const savedAttachments = [];
+  for (const att of norm.attachments.slice(0, 10)) {
+    try {
+      const buf = Buffer.from(att.base64Data, "base64");
+      if (!buf.length || buf.length > 10 * 1024 * 1024) continue;
+      const attId = uid("att_");
+      const fileName = safeFileName(att.fileName);
+      const mimeType = String(att.mimeType || "application/octet-stream").slice(0, 100);
+      fs.writeFileSync(path.join(UPLOADS_DIR, attId), buf);
+      const meta = {
+        id: attId,
+        tripId: trip.id,
+        activityId: cardId,
+        fileName,
+        mimeType,
+        size: buf.length,
+        uploadedBy: norm.from,
+        uploadedAt: now
+      };
+      db.attachments[attId] = meta;
+      savedAttachments.push({
+        id: attId,
+        fileName,
+        mimeType,
+        size: buf.length,
+        uploadedAt: new Date(now).toISOString()
+      });
+    } catch {}
+  }
+
+  const newCard = mode === "professional"
+    ? {
+        id: cardId,
+        name: cardTitle,
+        type: "Tarefa",
+        columnId: targetColId,
+        start: todayIso,
+        end: todayIso,
+        priority: "Média",
+        progress: 0,
+        completed: false,
+        notes,
+        subtasks: [],
+        labels: [],
+        tags: ["Email"],
+        attachments: savedAttachments,
+        source: "email-to-card",
+        inboundFrom: norm.from,
+        createdAt: now
+      }
+    : {
+        id: cardId,
+        name: cardTitle,
+        type: "Tarefa",
+        columnId: targetColId,
+        start: todayIso,
+        end: todayIso,
+        notes,
+        extraCost: 0,
+        subtasks: [],
+        tags: ["Email"],
+        tickets: [],
+        attachments: savedAttachments,
+        source: "email-to-card",
+        inboundFrom: norm.from,
+        createdAt: now
+      };
+
+  trip.data.activities.unshift(newCard);
+  trip.updatedAt = now;
+  trip.revision = (trip.revision || 1) + 1;
+
+  // Notificação externa no sininho para todos os membros do projeto
+  const projectTitle = String(trip.data.title || trip.name || "Projeto");
+  const members = getAllTripMemberIds(trip, null);
+  members.forEach(uidMember => {
+    pushNotificationToUser(uidMember, {
+      kind: "share",
+      actionKey: "email_card_created",
+      actorName: norm.from,
+      actorId: "",
+      entityTitle: cardTitle,
+      projectId: trip.id,
+      projectTitle,
+      targetMode: mode,
+      targetTab: mode === "professional" ? "pro-board" : "personal-board",
+      entityType: "card",
+      entityId: cardId,
+      section: "card"
+    });
+  });
+
+  auditLog("email_to_card.created", {
+    detail: `Cartão "${cardTitle}" (${cardId}) criado via e-mail de ${norm.from} no projeto "${projectTitle}" (${trip.id}), lista "${targetCol?.title || targetColId}"`
+  });
+  saveDb();
+  return { ok: true, status: 201, tripId: trip.id, card: newCard, columnId: targetColId, attachmentsCount: savedAttachments.length };
+}
+
 /* ---------- BACKUPS COMPACTADOS (.json.gz + SHA-256, SEM .master.key) ---------- */
 function listBackups() {
   ensureDirs();
@@ -3650,6 +4149,9 @@ const server = http.createServer(async (req, res) => {
           ownerEmail: user.email,
           updatedAt: t.updatedAt || 0,
           revision: t.revision || 1,
+          inboundEmail: t.inboundEmail || "",
+          inboundEmailEnabled: t.inboundEmailEnabled !== false,
+          inboundListId: t.inboundListId || "",
           sharedCount: db.shares.filter(sh => sh.tripId === t.id && sh.status !== "declined").length,
           count: Array.isArray(t.data?.activities) ? t.data.activities.length : 0
         }));
@@ -3673,6 +4175,9 @@ const server = http.createServer(async (req, res) => {
             ownerEmail: owner ? owner.email : "",
             updatedAt: t.updatedAt || 0,
             revision: t.revision || 1,
+            inboundEmail: t.inboundEmail || "",
+            inboundEmailEnabled: t.inboundEmailEnabled !== false,
+            inboundListId: t.inboundListId || "",
             count: Array.isArray(t.data?.activities) ? t.data.activities.length : 0
           };
         })
@@ -4148,12 +4653,16 @@ const server = http.createServer(async (req, res) => {
       body.data.mode = mode;
       const tripId = uid("t_");
       const now = Date.now();
+      const inboundEmail = generateUniqueInboundEmail(name, now, tripId);
       db.trips[tripId] = {
         id: tripId,
         name,
         mode,
         ownerId: auth.user.id,
         calToken: crypto.randomBytes(18).toString("hex"),
+        inboundEmail,
+        inboundEmailEnabled: true,
+        inboundListId: "",
         createdAt: now,
         updatedAt: now,
         revision: 1,
@@ -4312,6 +4821,30 @@ const server = http.createServer(async (req, res) => {
         }
         matchedTrip.updatedAt = Date.now();
         matchedTrip.revision = (matchedTrip.revision || 1) + 1;
+        // Notificar proprietário e colaboradores no sininho sobre interação via link externo
+        const swGuestTitle = matchedTrip.data.title || matchedTrip.name || "Viagem";
+        const swMembers = getAllTripMemberIds(matchedTrip, null);
+        const swActionKey = kind === "settle"
+          ? "splitwise_guest_settled"
+          : (kind === "save_expense" ? "splitwise_guest_expense" : "splitwise_guest_participant");
+        const swEntityTitle = kind === "save_expense"
+          ? String(body.expense?.desc || swGuestTitle).slice(0, 120)
+          : (kind === "save_participant" ? String(body.participant?.name || swGuestTitle).slice(0, 80) : swGuestTitle);
+        swMembers.forEach(uid => {
+          pushNotificationToUser(uid, {
+            kind: "share",
+            actionKey: swActionKey,
+            actorName: String(body.guestName || body.participant?.name || "Participante externo").slice(0, 80),
+            entityTitle: swEntityTitle,
+            projectId: matchedTrip.id,
+            projectTitle: swGuestTitle,
+            targetMode: "personal",
+            targetTab: "splitwise",
+            entityType: "splitwise",
+            entityId: "",
+            section: "splitwise"
+          });
+        });
         saveDb();
         return sendJson(res, 200, {
           ok: true,
@@ -4335,10 +4868,13 @@ const server = http.createServer(async (req, res) => {
       if (!access) return sendJson(res, 403, { ok: false, error: "Sem permissão neste planejamento." });
 
       if (req.method === "GET") {
+        let tripDirty = false;
         if (!trip.calToken) {
           trip.calToken = crypto.randomBytes(18).toString("hex");
-          saveDb();
+          tripDirty = true;
         }
+        if (ensureTripInboundEmail(trip)) tripDirty = true;
+        if (tripDirty) saveDb();
         const owner = db.users[trip.ownerId];
         const shares = db.shares
           .filter(s => s.tripId === trip.id)
@@ -4347,6 +4883,7 @@ const server = http.createServer(async (req, res) => {
             targetEmail: s.targetEmail,
             role: s.role,
             status: s.status,
+            emailLog: s.emailLog || null,
             createdAt: s.createdAt
           }));
         return sendJson(res, 200, {
@@ -4441,6 +4978,23 @@ const server = http.createServer(async (req, res) => {
         status: "pending"
       };
       db.deletionRequests.push(entry);
+      // Notificação no sininho para o dono do planejamento
+      if (entry.ownerId) {
+        pushNotificationToUser(entry.ownerId, {
+          kind: "share",
+          actionKey: "deletion_requested",
+          actorName: auth.user.nickname || auth.user.name || auth.user.email,
+          actorId: auth.user.id,
+          entityTitle: entry.tripName,
+          projectId: trip.id,
+          projectTitle: entry.tripName,
+          targetMode: entry.tripMode,
+          targetTab: "user-admin",
+          entityType: "deletion_request",
+          entityId: entry.id,
+          section: "deletions"
+        });
+      }
       auditLog("trip.deletion_requested", {
         userId: auth.user.id,
         email: auth.user.email,
@@ -4539,6 +5093,23 @@ const server = http.createServer(async (req, res) => {
       if (action === "accept" && db.trips[entry.tripId]) {
         executeTripDeletion(entry.tripId);
       }
+      // Notificação no sininho para quem solicitou a exclusão
+      if (entry.requestedById && entry.requestedById !== auth.user.id) {
+        pushNotificationToUser(entry.requestedById, {
+          kind: "share",
+          actionKey: action === "accept" ? "deletion_accepted" : "deletion_rejected",
+          actorName: auth.user.nickname || auth.user.name || auth.user.email,
+          actorId: auth.user.id,
+          entityTitle: entry.tripName,
+          projectId: action === "accept" ? "" : entry.tripId,
+          projectTitle: entry.tripName,
+          targetMode: entry.tripMode || "professional",
+          targetTab: "user-admin",
+          entityType: "deletion_request",
+          entityId: entry.id,
+          section: "deletions"
+        });
+      }
       auditLog(action === "accept" ? "trip.deletion_accepted" : "trip.deletion_rejected", {
         userId: auth.user.id,
         email: auth.user.email,
@@ -4574,8 +5145,9 @@ const server = http.createServer(async (req, res) => {
         existing.role = role;
         if (existing.status === "declined") existing.status = "pending";
         if (recipient) existing.targetUserId = recipient.id;
+        const emailResult = await sendProjectInviteEmail({ req, trip, share: existing, inviterUser: auth.user });
         saveDb();
-        return sendJson(res, 200, { ok: true, share: existing });
+        return sendJson(res, 200, { ok: true, share: existing, emailStatus: emailResult, inviteUrl: emailResult.inviteUrl });
       }
       const share = {
         id: uid("sh_"),
@@ -4586,11 +5158,29 @@ const server = http.createServer(async (req, res) => {
         role,
         status: "pending",
         createdAt: Date.now(),
-        respondedAt: null
+        respondedAt: null,
+        emailLog: null
       };
       db.shares.push(share);
+      const emailResult = await sendProjectInviteEmail({ req, trip, share, inviterUser: auth.user });
       saveDb();
-      return sendJson(res, 201, { ok: true, share });
+      return sendJson(res, 201, { ok: true, share, emailStatus: emailResult, inviteUrl: emailResult.inviteUrl });
+    }
+
+    const shareResendMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/shares\/([a-zA-Z0-9_]+)\/resend$/);
+    if (shareResendMatch && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const trip = db.trips[shareResendMatch[1]];
+      if (!trip) return sendJson(res, 404, { ok: false, error: "Planejamento não encontrado." });
+      if (trip.ownerId !== auth.user.id) {
+        return sendJson(res, 403, { ok: false, error: "Apenas o criador pode reenviar convites." });
+      }
+      const share = db.shares.find(s => s.id === shareResendMatch[2] && s.tripId === trip.id);
+      if (!share) return sendJson(res, 404, { ok: false, error: "Convite não encontrado." });
+      const emailResult = await sendProjectInviteEmail({ req, trip, share, inviterUser: auth.user });
+      saveDb();
+      return sendJson(res, 200, { ok: true, share, emailStatus: emailResult, inviteUrl: emailResult.inviteUrl });
     }
 
     const shareDeleteMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/shares\/([a-zA-Z0-9_]+)$/);
@@ -4605,7 +5195,26 @@ const server = http.createServer(async (req, res) => {
       if (trip.ownerId !== auth.user.id && sh.targetEmail !== auth.user.email) {
         return sendJson(res, 403, { ok: false, error: "Sem permissão." });
       }
+      const leftByCollaborator = trip.ownerId !== auth.user.id;
       db.shares.splice(idx, 1);
+      if (leftByCollaborator && trip.ownerId) {
+        const mode = getTripMode(trip);
+        const projectTitle = String(trip.data?.title || trip.name || "Projeto");
+        pushNotificationToUser(trip.ownerId, {
+          kind: "share",
+          actionKey: "share_left",
+          actorName: auth.user.nickname || auth.user.name || auth.user.email,
+          actorId: auth.user.id,
+          entityTitle: projectTitle,
+          projectId: trip.id,
+          projectTitle,
+          targetMode: mode,
+          targetTab: "user-admin",
+          entityType: "share",
+          entityId: sh.id,
+          section: "shares"
+        });
+      }
       saveDb();
       return sendJson(res, 200, { ok: true });
     }
@@ -4620,9 +5229,42 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 403, { ok: false, error: "Este convite não pertence à sua conta." });
       }
       const body = await readBody(req);
-      sh.status = body.action === "accept" ? "accepted" : "declined";
+      const accepted = body.action === "accept";
+      sh.status = accepted ? "accepted" : "declined";
       sh.targetUserId = auth.user.id;
       sh.respondedAt = Date.now();
+      const trip = db.trips[sh.tripId];
+      if (trip) {
+        const mode = getTripMode(trip);
+        const projectTitle = String(trip.data?.title || trip.name || "Projeto");
+        const actorName = auth.user.nickname || auth.user.name || auth.user.email;
+        const notifyRecipients = new Set();
+        if (trip.ownerId && trip.ownerId !== auth.user.id) notifyRecipients.add(trip.ownerId);
+        if (accepted) {
+          // Também notifica outros editores/admins do projeto
+          (db.shares || []).forEach(other => {
+            if (other && other.tripId === trip.id && other.status === "accepted" && other.role !== "viewer" && other.targetUserId && other.targetUserId !== auth.user.id) {
+              notifyRecipients.add(other.targetUserId);
+            }
+          });
+        }
+        notifyRecipients.forEach(uid => {
+          pushNotificationToUser(uid, {
+            kind: "share",
+            actionKey: accepted ? "share_accepted" : "share_declined",
+            actorName,
+            actorId: auth.user.id,
+            entityTitle: projectTitle,
+            projectId: trip.id,
+            projectTitle,
+            targetMode: mode,
+            targetTab: "user-admin",
+            entityType: "share",
+            entityId: sh.id,
+            section: "shares"
+          });
+        });
+      }
       saveDb();
       return sendJson(res, 200, { ok: true, share: sh });
     }
@@ -5751,7 +6393,27 @@ REGRAS INVIOLÁVEIS:
       const myEmailLow = String(auth.user.email || "").trim().toLowerCase();
       const idx = (db.shares || []).findIndex(s => s && s.id === sid && (s.targetUserId === auth.user.id || String(s.targetEmail || "").toLowerCase() === myEmailLow));
       if (idx === -1) return sendJson(res, 404, { ok: false, error: "Compartilhamento não encontrado." });
+      const sh = db.shares[idx];
       db.shares.splice(idx, 1);
+      const trip = sh ? db.trips[sh.tripId] : null;
+      if (trip && trip.ownerId && trip.ownerId !== auth.user.id) {
+        const mode = getTripMode(trip);
+        const projectTitle = String(trip.data?.title || trip.name || "Projeto");
+        pushNotificationToUser(trip.ownerId, {
+          kind: "share",
+          actionKey: "share_left",
+          actorName: auth.user.nickname || auth.user.name || auth.user.email,
+          actorId: auth.user.id,
+          entityTitle: projectTitle,
+          projectId: trip.id,
+          projectTitle,
+          targetMode: mode,
+          targetTab: "user-admin",
+          entityType: "share",
+          entityId: sh.id,
+          section: "shares"
+        });
+      }
       saveDb();
       return sendJson(res, 200, { ok: true });
     }
@@ -6231,6 +6893,92 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
     }
 
     /* ---------- CALENDAR FEED (.ics ASSINÁVEL) ---------- */
+    /* ---------- EMAIL-TO-CARD: CONFIGURAÇÃO, SIMULAÇÃO E WEBHOOK REAL ---------- */
+    if (pathname === "/api/webhooks/inbound-email" && req.method === "POST") {
+      if (INBOUND_EMAIL_WEBHOOK_SECRET) {
+        const hdrSecret = String(
+          req.headers["x-webhook-secret"] ||
+          req.headers["x-inbound-secret"] ||
+          (String(req.headers.authorization || "").startsWith("Bearer ") ? String(req.headers.authorization).slice(7) : "") ||
+          url.searchParams.get("secret") || ""
+        ).trim();
+        const aBuf = Buffer.from(hdrSecret, "utf8");
+        const bBuf = Buffer.from(INBOUND_EMAIL_WEBHOOK_SECRET, "utf8");
+        const valid = aBuf.length === bBuf.length && crypto.timingSafeEqual(aBuf, bBuf);
+        if (!valid) {
+          return sendJson(res, 401, { ok: false, error: "Webhook secret inválido." });
+        }
+      }
+      const body = await readBody(req);
+      const result = processInboundEmailPayload(body);
+      return sendJson(res, result.status || (result.ok ? 201 : 400), result);
+    }
+
+    const inboundCfgMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/inbound-email(\/simulate)?$/);
+    if (inboundCfgMatch) {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const trip = db.trips[inboundCfgMatch[1]];
+      if (!trip) return sendJson(res, 404, { ok: false, error: "Planejamento não encontrado." });
+      const access = getTripAccess(trip, auth.user);
+      if (!access) return sendJson(res, 403, { ok: false, error: "Sem permissão neste planejamento." });
+      ensureTripInboundEmail(trip);
+
+      const isSim = Boolean(inboundCfgMatch[2]);
+      if (isSim && req.method === "POST") {
+        if (access !== "owner" && access !== "editor") {
+          return sendJson(res, 403, { ok: false, error: "Somente visualização." });
+        }
+        const body = await readBody(req).catch(() => ({}));
+        const simPayload = {
+          to: trip.inboundEmail,
+          from: String(body.from || `${auth.user.name || "Teste"} <${auth.user.email}>`),
+          subject: String(body.subject || "Teste Email-to-Card — Nova Tarefa Recebida").trim(),
+          text: String(body.text || "Este cartão foi criado automaticamente via teste do recurso Email-to-Card nas Configurações do projeto.").trim()
+        };
+        const result = processInboundEmailPayload(simPayload, { forcedTripId: trip.id });
+        return sendJson(res, result.status || 201, result);
+      }
+
+      if (!isSim && req.method === "PUT") {
+        if (access !== "owner" && access !== "editor") {
+          return sendJson(res, 403, { ok: false, error: "Somente visualização." });
+        }
+        const body = await readBody(req);
+        if (typeof body.enabled === "boolean") {
+          trip.inboundEmailEnabled = body.enabled;
+        }
+        if (typeof body.listId === "string") {
+          trip.inboundListId = body.listId.trim().slice(0, 80);
+        }
+        if (typeof body.prefix === "string" && body.prefix.trim()) {
+          const cleanPrefix = body.prefix
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase()
+            .replace(/[^a-z0-9-]+/g, "")
+            .replace(/^-+|-+$/g, "")
+            .slice(0, 48);
+          if (!cleanPrefix || cleanPrefix.length < 3) {
+            return sendJson(res, 400, { ok: false, error: "O prefixo deve ter ao menos 3 caracteres alfanuméricos." });
+          }
+          const candidate = `${cleanPrefix}@${INBOUND_EMAIL_DOMAIN}`;
+          if (isInboundEmailTaken(candidate, trip.id)) {
+            return sendJson(res, 409, { ok: false, error: "Este endereço de e-mail já está em uso por outro projeto." });
+          }
+          trip.inboundEmail = candidate;
+        }
+        trip.updatedAt = Date.now();
+        saveDb();
+        return sendJson(res, 200, {
+          ok: true,
+          inboundEmail: trip.inboundEmail,
+          inboundEmailEnabled: trip.inboundEmailEnabled !== false,
+          inboundListId: trip.inboundListId || ""
+        });
+      }
+    }
+
     const calTokenRotateMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/cal-token$/);
     if (calTokenRotateMatch && req.method === "POST") {
       const auth = getAuthUser(req);
@@ -6317,6 +7065,8 @@ process.on("beforeExit", () => {
   if (dbDirty) { try { saveDbSync(); } catch {} }
   if (storage && typeof storage.close === "function") { try { storage.close(); } catch {} }
 });
+
+ensureAllTripsInboundEmails();
 
 server.listen(PORT, HOST, () => {
   const sys = getGlobalConfig();

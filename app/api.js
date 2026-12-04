@@ -369,6 +369,24 @@
     return r.data;
   }
 
+  async function updateInboundEmailConfig(tripId, payload) {
+    const r = await req(`/api/trips/${encodeURIComponent(tripId)}/inbound-email`, {
+      method: "PUT",
+      body: JSON.stringify(payload || {})
+    });
+    if (!r.ok) throw new Error(r.data?.error || "Erro ao salvar configuração de Email-to-Card.");
+    return r.data;
+  }
+
+  async function simulateInboundEmail(tripId, payload = {}) {
+    const r = await req(`/api/trips/${encodeURIComponent(tripId)}/inbound-email/simulate`, {
+      method: "POST",
+      body: JSON.stringify(payload || {})
+    });
+    if (!r.ok) throw new Error(r.data?.error || "Erro ao simular e-mail.");
+    return r.data;
+  }
+
   /* ---------- Compartilhamento ---------- */
   async function shareTrip(tripId, email, role = "editor") {
     const r = await req(`/api/trips/${encodeURIComponent(tripId)}/share`, {
@@ -376,7 +394,24 @@
       body: JSON.stringify({ email, role })
     });
     if (!r.ok) throw new Error(r.data?.error || "Não foi possível compartilhar.");
-    return r.data.share;
+    return {
+      ...(r.data.share || {}),
+      emailStatus: r.data.emailStatus || null,
+      inviteUrl: r.data.inviteUrl || ""
+    };
+  }
+
+  async function resendShareEmail(tripId, shareId) {
+    const r = await req(`/api/trips/${encodeURIComponent(tripId)}/shares/${encodeURIComponent(shareId)}/resend`, {
+      method: "POST",
+      body: "{}"
+    });
+    if (!r.ok) throw new Error(r.data?.error || "Não foi possível reenviar o e-mail.");
+    return {
+      ...(r.data.share || {}),
+      emailStatus: r.data.emailStatus || null,
+      inviteUrl: r.data.inviteUrl || ""
+    };
   }
 
   async function removeShare(tripId, shareId) {
@@ -830,6 +865,9 @@
     listDeletionRequests,
     respondDeletionRequest,
     shareTrip,
+    resendShareEmail,
+    updateInboundEmailConfig,
+    simulateInboundEmail,
     removeShare,
     respondShare,
     uploadAttachment,

@@ -227,12 +227,29 @@
       ? rawAsgList.map(a => (typeof a === "string" ? a : a?.name)).filter(Boolean)
       : (card.assignee ? [card.assignee] : []);
 
-    // 5. Reunir 100% dos anexos e links (Cartão + Ações Adotadas)
+    // 5. Reunir 100% dos anexos, documentos nativos ricos e links (Cartão + Ações Adotadas)
     const rawAtts = Array.isArray(card.attachments) ? card.attachments : [];
     const rawLinks = Array.isArray(card.links) ? card.links : [];
+    const linkedRichDocs = (Array.isArray(state?.richDocs) ? state.richDocs : []).filter(d => d && d.cardId === card.id);
     const cardOrigin = t("pres.origin_card", "Cartão");
     const actOrigin = t("actions.title", "Ações Adotadas");
+    const docOrigin = t("docs.nativeBadge", "Documento My Plan");
     const attachments = [
+      ...linkedRichDocs.map(rd => {
+        const plain = String(rd.html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        const imgMatch = String(rd.html || "").match(/<img[^>]+src=["']([^"']+)["']/i);
+        const firstImg = imgMatch ? imgMatch[1] : "";
+        return {
+          id: rd.id || "",
+          name: rd.title || "Documento",
+          mime: "text/html",
+          url: "",
+          createdAt: rd.updatedAt || rd.createdAt || "",
+          origin: docOrigin,
+          summary: plain.slice(0, 600),
+          imageDataUrl: /^data:image\/(png|jpe?g);base64,/i.test(firstImg) ? firstImg : null
+        };
+      }),
       ...rawAtts.map(a => ({
         id: a.id || "",
         name: a.name || a.fileName || "Anexo",

@@ -6894,7 +6894,121 @@ function getPersonalDriveConfig() {
   return { folderId, folderUrl, folderName, connectedEmail, lastSyncAt };
 }
 
+function renderEmailToCardPanel(modeKey) {
+  const isPro = modeKey === "professional";
+  const prefix = isPro ? "proE2c" : "personalE2c";
+  const btnPfx = isPro ? "btnProE2c" : "btnPersonalE2c";
+  const panel = $(`#${prefix}Panel`);
+  if (!panel) return;
+  const trip = activeTrip;
+  const addrInp = $(`#${prefix}Address`);
+  const enChk = $(`#${prefix}Enabled`);
+  const listSel = $(`#${prefix}ListSelect`);
+  const btnCopy = $(`#${btnPfx}Copy`);
+  const btnEdit = $(`#${btnPfx}EditPrefix`);
+  const btnSim = $(`#${btnPfx}Simulate`);
+
+  if (!trip) {
+    if (addrInp) addrInp.value = "";
+    return;
+  }
+  const isReadOnly = trip.role === "viewer" || !window.FeriasApi?.isServer?.();
+  if (addrInp) {
+    addrInp.value = trip.inboundEmail || "Conecte ao servidor para gerar o e-mail exclusivo";
+    addrInp.onclick = () => addrInp.select();
+  }
+  if (enChk) {
+    enChk.checked = trip.inboundEmailEnabled !== false;
+    enChk.disabled = isReadOnly;
+    enChk.onchange = async () => {
+      try {
+        const res = await window.FeriasApi.updateInboundEmailConfig(trip.id, { enabled: enChk.checked });
+        trip.inboundEmailEnabled = res.inboundEmailEnabled;
+        toast(res.inboundEmailEnabled ? "Email-to-Card ativado!" : "Email-to-Card desativado.");
+      } catch (err) {
+        enChk.checked = !enChk.checked;
+        toast("" + err.message);
+      }
+    };
+  }
+  if (listSel) {
+    const cols = isPro
+      ? (Array.isArray(trip.data?.columns) && trip.data.columns.length ? trip.data.columns : (window.PRO_DEFAULT_COLUMNS || []))
+      : (Array.isArray(trip.data?.personalColumns) && trip.data.personalColumns.length ? trip.data.personalColumns : [
+          { id: "pcol_assuntos", title: "Assuntos" },
+          { id: "pcol_plan", title: "Planejando" },
+          { id: "pcol_conf", title: "Reservado / Confirmado" },
+          { id: "pcol_done", title: "Concluído" }
+        ]);
+    const currentId = trip.inboundListId || (cols[0]?.id || "");
+    listSel.innerHTML = cols.map(c => `<option value="${esc(c.id)}">${esc(c.title || c.id)}</option>`).join("");
+    listSel.value = cols.some(c => c.id === currentId) ? currentId : (cols[0]?.id || "");
+    listSel.disabled = isReadOnly;
+    listSel.onchange = async () => {
+      try {
+        const res = await window.FeriasApi.updateInboundEmailConfig(trip.id, { listId: listSel.value });
+        trip.inboundListId = res.inboundListId;
+        toast("Lista de destino atualizada!");
+      } catch (err) {
+        toast("" + err.message);
+      }
+    };
+  }
+  if (btnCopy) {
+    btnCopy.onclick = async () => {
+      const val = (addrInp?.value || trip.inboundEmail || "").trim();
+      if (!val || !val.includes("@")) return;
+      try {
+        if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(val);
+      } catch {}
+      const span = btnCopy.querySelector("span");
+      const prev = span ? span.textContent : "";
+      if (span) span.textContent = window.MyPlanI18n?.t?.("common.copied", "Copiado!") || "Copiado!";
+      toast(window.MyPlanI18n?.t?.("e2c.copiedToast", "E-mail do projeto copiado!") || "E-mail do projeto copiado!");
+      setTimeout(() => { if (span && prev) span.textContent = prev; }, 1800);
+    };
+  }
+  if (btnEdit) {
+    btnEdit.disabled = isReadOnly;
+    btnEdit.onclick = async () => {
+      const curLocal = String(trip.inboundEmail || "").split("@")[0] || "";
+      const nextPfx = prompt("Novo prefixo do e-mail (somente letras, números e hífen):", curLocal);
+      if (!nextPfx || !nextPfx.trim() || nextPfx.trim() === curLocal) return;
+      try {
+        const res = await window.FeriasApi.updateInboundEmailConfig(trip.id, { prefix: nextPfx.trim() });
+        trip.inboundEmail = res.inboundEmail;
+        if (addrInp) addrInp.value = res.inboundEmail;
+        toast("Endereço Email-to-Card atualizado!");
+      } catch (err) {
+        toast("" + err.message);
+      }
+    };
+  }
+  if (btnSim) {
+    btnSim.disabled = isReadOnly;
+    btnSim.onclick = async () => {
+      btnSim.disabled = true;
+      try {
+        const res = await window.FeriasApi.simulateInboundEmail(trip.id);
+        await refreshTripsAndLoad(trip.id);
+        window.MyPlanNotifications?.refresh?.();
+        toast(`Cartão "${res.card?.name || "Teste"}" criado via Email-to-Card!`);
+      } catch (err) {
+        toast("" + err.message);
+      } finally {
+        btnSim.disabled = isReadOnly;
+      }
+    };
+  }
+}
+
+window.renderEmailToCardPanels = function () {
+  renderEmailToCardPanel("personal");
+  renderEmailToCardPanel("professional");
+};
+
 function renderPersonalDriveParams() {
+  renderEmailToCardPanel("personal");
   const panel = $("#personalDriveParamsPanel");
   if (!panel) return;
   const cfg = getPersonalDriveConfig();
@@ -7331,14 +7445,26 @@ function renderModalAttachments() {
   const list = $("#modalAttachList");
   const aiBtn = $("#btnActAiReadAttachments");
   const accBadge = $("#pmobAccAttachBadge");
-  if (accBadge) accBadge.textContent = String(modalAttachments.length);
+  const linkedRichDocs = window.MyPlanDocEditor?.getCardRichDocs?.(editingTripRef || activeTrip, editing || "") || [];
+  if (accBadge) accBadge.textContent = String(modalAttachments.length + linkedRichDocs.length);
   if (aiBtn) aiBtn.disabled = (modalAttachments.length + (Array.isArray(modalTravelTickets) ? modalTravelTickets.length : 0)) === 0;
   if (!list) return;
-  if (!modalAttachments.length) {
+  if (!modalAttachments.length && !linkedRichDocs.length) {
     list.innerHTML = `<div class="muted small">Nenhum documento anexado.</div>`;
     return;
   }
-  list.innerHTML = modalAttachments.map((att, idx) => {
+  const richDocsHtml = linkedRichDocs.map(rd => `
+    <div class="attach-item is-richdoc">
+      <button type="button" class="link-btn" data-mrdoc-open="${esc(rd.id)}" style="text-align:left;font-weight:600">
+        <svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg>
+        ${esc(rd.title || "Documento")} <span class="rdoc-badge-native">Doc</span>
+      </button>
+      <div class="inline-actions" style="gap:4px">
+        <button type="button" class="icon-btn" data-mrdoc-pdf="${esc(rd.id)}" title="Exportar PDF"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 18v-6'/><path d='m9 15 3 3 3-3'/><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/></svg></button>
+        <button type="button" class="icon-btn" data-mrdoc-del="${esc(rd.id)}" title="Excluir documento"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
+      </div>
+    </div>`).join("");
+  list.innerHTML = richDocsHtml + modalAttachments.map((att, idx) => {
     const href = att.url ? att.url : window.FeriasApi.attachmentHref(att);
     const sizeTxt = att.size ? ` (${Math.max(1, Math.round(att.size / 1024))} KB)` : " (Link)";
     return `<div class="attach-item">
@@ -7350,6 +7476,18 @@ function renderModalAttachments() {
     </div>`;
   }).join("");
 
+  list.querySelectorAll("[data-mrdoc-open]").forEach(btn => {
+    btn.onclick = () => window.MyPlanDocEditor?.openDoc?.(btn.dataset.mrdocOpen, editingTripRef?.id || activeTrip?.id || "");
+  });
+  list.querySelectorAll("[data-mrdoc-pdf]").forEach(btn => {
+    btn.onclick = () => {
+      const rd = linkedRichDocs.find(x => x.id === btn.dataset.mrdocPdf);
+      if (rd) window.MyPlanDocEditor?.exportDocToPdf?.(rd);
+    };
+  });
+  list.querySelectorAll("[data-mrdoc-del]").forEach(btn => {
+    btn.onclick = () => window.MyPlanDocEditor?.deleteDoc?.(btn.dataset.mrdocDel, editingTripRef?.id || activeTrip?.id || "");
+  });
   list.querySelectorAll("[data-attren]").forEach(btn => {
     btn.onclick = () => {
       const idx = parseInt(btn.dataset.attren, 10);
@@ -7917,7 +8055,7 @@ window.openModal = function (idOrOpts) {
   const ctx = id ? findActivityContext(id) : null;
   const baseDate = preset.start || (sorted()[0]?.start) || fmtISO(new Date());
   const a = ctx?.activity || {
-    type: preset.type || "Viagem",
+    type: preset.type || "Tarefa",
     start: baseDate,
     end: preset.end || baseDate,
     charges: state.params.defaultCharges ?? 1,
@@ -8925,14 +9063,37 @@ async function refreshShareList() {
     return;
   }
   const stLabel = { pending: "Aguardando aceite", accepted: "Aceito", declined: "Recusado" };
-  box.innerHTML = shares.map(s => `
+  box.innerHTML = shares.map(s => {
+    const mailWarn = s.emailLog && s.emailLog.status === "failed"
+      ? ` · <span style="color:var(--warn,#d97706);font-weight:600">E-mail pendente</span>`
+      : (s.emailLog && s.emailLog.status === "sent" ? ` · <span style="color:var(--ok,#10b981);font-weight:600">E-mail enviado</span>` : "");
+    return `
     <div class="share-row">
       <div>
         <strong>${esc(s.targetEmail)}</strong>
-        <div class="muted small">${s.role === "viewer" ? "Só visualizar" : "Pode editar"} · <b>${stLabel[s.status] || s.status}</b></div>
+        <div class="muted small">${s.role === "viewer" ? "Só visualizar" : "Pode editar"} · <b>${stLabel[s.status] || s.status}</b>${mailWarn}</div>
       </div>
-      <button type="button" class="icon-btn" data-srem="${s.id}" title="Remover acesso"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
-    </div>`).join("");
+      <div style="display:flex;align-items:center;gap:4px">
+        ${s.status !== "accepted" ? `<button type="button" class="icon-btn" data-sresend="${s.id}" data-semail="${esc(s.targetEmail)}" title="Reenviar e-mail de convite"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect width='20' height='16' x='2' y='4' rx='2'/><path d='m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7'/></svg></button>` : ""}
+        <button type="button" class="icon-btn" data-srem="${s.id}" title="Remover acesso"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
+      </div>
+    </div>`;
+  }).join("");
+  box.querySelectorAll("[data-sresend]").forEach(b => {
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const r2 = await window.FeriasApi.resendShareEmail(activeTrip.id, b.dataset.sresend);
+        renderShareEmailFeedback(r2, b.dataset.semail);
+        await refreshShareList();
+        if (r2?.emailStatus?.status === "sent") toast(`E-mail reenviado para ${b.dataset.semail}`);
+      } catch (err) {
+        toast("" + err.message);
+      } finally {
+        b.disabled = false;
+      }
+    };
+  });
   box.querySelectorAll("[data-srem]").forEach(b => {
     b.onclick = async () => {
       await window.FeriasApi.removeShare(activeTrip.id, b.dataset.srem);
@@ -9360,6 +9521,24 @@ async function enterApp() {
   // Verificar imediatamente solicitações de exclusão pendentes para o criador (em qualquer modo)
   checkPendingDeletionRequests().catch(() => {});
 
+  // Inicializar Editor Rico de Documentos (v91)
+  window.MyPlanDocEditor?.init?.({
+    getActiveTrip: () => activeTrip,
+    getTripById: (id) => tripsCache.find(t => t.id === id) || (activeTrip?.id === id ? activeTrip : null),
+    saveTrip: (tr, msg) => saveTripRecord(tr, msg),
+    onDocsChanged: () => {
+      try { renderModalAttachments(); } catch {}
+      try { window.MyPlanPro?.renderProModalAttachments?.(); } catch {}
+      try { window.MyPlanPro?.renderProDocs?.(); } catch {}
+    }
+  });
+  if ($("#btnPersonalCardNewDoc")) {
+    $("#btnPersonalCardNewDoc").onclick = () => window.MyPlanDocEditor?.openNew?.({
+      cardId: editing || "",
+      tripId: editingTripRef?.id || activeTrip?.id || ""
+    });
+  }
+
   // Inicializar Central de Notificações ("Sininho de Aviso") v79
   window.MyPlanNotifications?.init({
     navigateFromNotification: async (n) => {
@@ -9377,8 +9556,17 @@ async function enterApp() {
         }
       }
       const tab = n.targetTab || (targetMode === "professional" ? "pro-board" : "gantt");
+      if (tab === "user-admin") {
+        window.MyPlanUserAdmin?.open?.();
+        return;
+      }
       if (targetMode === "professional") switchProView(tab);
       else switchAppView(tab);
+
+      if (n.entityType === "doc" && n.entityId && window.MyPlanDocEditor?.openDoc) {
+        setTimeout(() => window.MyPlanDocEditor.openDoc(n.entityId), 120);
+        return;
+      }
 
       if (n.entityType === "card" && n.entityId) {
         const exists = (state.activities || []).some(a => a && a.id === n.entityId);
@@ -10048,17 +10236,85 @@ if ($("#btnCopyProjectLink")) {
     toast("Link do projeto copiado!");
   };
 }
+function renderShareEmailFeedback(resObj, email) {
+  const fb = $("#shareEmailFeedback");
+  if (!fb) return;
+  const st = resObj?.emailStatus;
+  if (!st) {
+    fb.hidden = true;
+    fb.innerHTML = "";
+    return;
+  }
+  const t = (k, def, vars) => {
+    let s = window.MyPlanI18n?.t ? window.MyPlanI18n.t(k, def) : def;
+    if (s === k && def) s = def;
+    if (vars) Object.entries(vars).forEach(([kk, vv]) => { s = s.replaceAll(`{${kk}}`, String(vv ?? "")); });
+    return s;
+  };
+  fb.hidden = false;
+  if (st.status === "sent") {
+    fb.className = "share-email-feedback is-ok";
+    fb.innerHTML = `<svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <span>${esc(t("share.emailSentOk", "Convite enviado por e-mail para {email}", { email }))}</span>`;
+  } else {
+    const errTxt = st.error === "EMAIL_NOT_CONFIGURED"
+      ? t("share.emailNotConfigured", "Provedor SMTP/Resend não configurado neste servidor.")
+      : (st.error || t("share.emailFailedGeneric", "Falha no envio do e-mail."));
+    fb.className = "share-email-feedback is-warn";
+    fb.innerHTML = `<div class="share-fb-row">
+        <svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span>${esc(t("share.emailFailedMsg", "Convite salvo, mas o e-mail para {email} não pôde ser enviado ({error}).", { email, error: errTxt }))}</span>
+      </div>
+      <div class="share-fb-actions">
+        ${resObj?.id ? `<button type="button" class="btn ghost small" id="btnShareFbResend" data-sid="${esc(resObj.id)}" data-email="${esc(email)}">${esc(t("share.resendEmail", "Reenviar e-mail"))}</button>` : ""}
+        <button type="button" class="btn primary small" id="btnShareFbCopy">${esc(t("share.copyInviteLink", "Copiar link do convite"))}</button>
+      </div>`;
+    const btnResend = $("#btnShareFbResend", fb);
+    if (btnResend) {
+      btnResend.onclick = async () => {
+        btnResend.disabled = true;
+        try {
+          const r2 = await window.FeriasApi.resendShareEmail(activeTrip.id, btnResend.dataset.sid);
+          renderShareEmailFeedback(r2, btnResend.dataset.email);
+          await refreshShareList();
+        } catch (err) {
+          toast("" + err.message);
+        } finally {
+          btnResend.disabled = false;
+        }
+      };
+    }
+    const btnCopy = $("#btnShareFbCopy", fb);
+    if (btnCopy) {
+      btnCopy.onclick = async () => {
+        const url = resObj?.inviteUrl || $("#shareProjectLinkInput")?.value || getCurrentProjectShareUrl();
+        try {
+          if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
+        } catch {}
+        toast(t("share.linkCopied", "Link do convite copiado!"));
+      };
+    }
+  }
+}
+
 $("#shareForm").onsubmit = async e => {
   e.preventDefault();
+  const emailVal = $("#shareEmail").value.trim();
+  const roleVal = $("#shareRole").value;
   try {
-    await window.FeriasApi.shareTrip(activeTrip.id, $("#shareEmail").value.trim(), $("#shareRole").value);
+    const resObj = await window.FeriasApi.shareTrip(activeTrip.id, emailVal, roleVal);
     $("#shareEmail").value = "";
+    renderShareEmailFeedback(resObj, emailVal);
     await refreshShareList();
     if (window.FeriasApi.isServer()) {
       tripsCache = await window.FeriasApi.listTrips();
       updateCrossingsMenuVisibility();
     }
-    toast("Convite enviado!");
+    if (resObj?.emailStatus?.status === "sent") {
+      toast((window.MyPlanI18n?.t?.("share.emailSentOk", "Convite enviado por e-mail para {email}") || "Convite enviado por e-mail para {email}").replace("{email}", emailVal));
+    } else {
+      toast(window.MyPlanI18n?.t?.("share.savedButEmailFailed", "Convite salvo. Copie o link ou reenvie o e-mail.") || "Convite salvo. Copie o link ou reenvie o e-mail.");
+    }
   } catch (err) {
     toast("" + err.message);
   }

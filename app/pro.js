@@ -6987,6 +6987,60 @@
       });
     });
 
+    // Documentos Nativos Ricos (v91 — Texto + Imagens editáveis)
+    const selectedTrips = core.getSelectedTrips ? core.getSelectedTrips() : [core.getActiveTrip?.()].filter(Boolean);
+    const cardById = new Map(cards.map(c => [c.id, c]));
+    selectedTrips.forEach(tr => {
+      const rDocs = Array.isArray(tr?.data?.richDocs) ? tr.data.richDocs : [];
+      rDocs.forEach(rd => {
+        if (!rd || !rd.id) return;
+        const linkedCard = rd.cardId ? cardById.get(rd.cardId) : null;
+        const plainSnip = String(rd.html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 260);
+        const updIso = rd.updatedAt ? new Date(rd.updatedAt).toISOString().slice(0, 10) : "";
+        out.push({
+          docKey: `richdoc::${tr.id}::${rd.id}`,
+          id: rd.id,
+          richDocId: rd.id,
+          richDocObj: rd,
+          tripId: tr.id,
+          origin: "native",
+          originLabel: "Documento My Plan",
+          originShort: "Doc",
+          legType: "",
+          label: rd.updatedByName ? `Por ${rd.updatedByName}` : "Documento editável",
+          fileName: String(rd.title || "Documento sem título").trim(),
+          url: "",
+          rawUrl: "",
+          isLink: false,
+          mimeType: "text/html",
+          fileCategory: "document",
+          size: String(rd.html || "").length,
+          uploadedAt: rd.updatedAt ? new Date(rd.updatedAt).toISOString() : "",
+          uploadIso: updIso,
+          eventIso: linkedCard?.start || updIso,
+          eventEndIso: linkedCard?.end || updIso,
+          card: linkedCard || null,
+          cardId: linkedCard?.id || rd.cardId || "",
+          cardName: linkedCard ? String(linkedCard.name || "Sem título") : String(tr.name || tr.data?.title || "Projeto"),
+          cardType: linkedCard ? String(linkedCard.type || "Tarefa") : "Documento",
+          columnId: linkedCard ? String(linkedCard.columnId || "") : "",
+          columnTitle: linkedCard ? (colMap.get(linkedCard.columnId) || "Sem lista") : "Projeto",
+          priority: linkedCard ? String(linkedCard.priority || "Média") : "Média",
+          client: linkedCard ? String(linkedCard.client || "").trim() : "",
+          assignees: linkedCard ? getCardAssigneesList(linkedCard).map(e => e.name) : (rd.authorName ? [rd.authorName] : []),
+          hasTravel: false,
+          location: linkedCard ? String(linkedCard.location || "").trim() : "",
+          city: linkedCard?.location ? shortLocationCityName(linkedCard.location) : "",
+          labels: linkedCard ? (Array.isArray(linkedCard.labels) ? linkedCard.labels : []).map(id => labelsMap.get(id)).filter(Boolean) : [],
+          labelIds: linkedCard && Array.isArray(linkedCard.labels) ? linkedCard.labels : [],
+          tags: linkedCard && Array.isArray(linkedCard.tags) ? linkedCard.tags : [],
+          travelModes: new Set(),
+          hasCost: false,
+          searchHay: [rd.title || "", plainSnip, rd.authorName || "", linkedCard?.name || ""].join(" ").toLowerCase()
+        });
+      });
+    });
+
     return out;
   }
 
@@ -7514,7 +7568,9 @@
         el.onclick = () => {
           const doc = docByKey.get(el.dataset.docPreview);
           if (!doc) return;
-          if (doc.origin === "minutes" && doc.minuteId && window.MyPlanMinutes?.openMinuteEditor) {
+          if (doc.origin === "native" && doc.richDocId && window.MyPlanDocEditor?.openDoc) {
+            window.MyPlanDocEditor.openDoc(doc.richDocId, doc.tripId);
+          } else if (doc.origin === "minutes" && doc.minuteId && window.MyPlanMinutes?.openMinuteEditor) {
             window.MyPlanMinutes.openMinuteEditor(doc.cardId, doc.minuteId);
           } else {
             openProDocPreviewModal(doc);
@@ -7530,12 +7586,21 @@
         };
       });
       activeHost.querySelectorAll("[data-doc-open-card]").forEach(el => {
-        el.onclick = () => openProCardModal(el.dataset.docOpenCard);
+        el.onclick = () => {
+          if (el.dataset.docOpenCard) openProCardModal(el.dataset.docOpenCard);
+        };
       });
       activeHost.querySelectorAll("[data-doc-rename]").forEach(el => {
         el.onclick = () => {
           const doc = docByKey.get(el.dataset.docRename);
           if (!doc) return;
+          if (doc.origin === "native" && doc.richDocId && window.MyPlanDocEditor?.renameDoc) {
+            const nextName = prompt("Novo título do documento:", doc.fileName);
+            if (nextName && nextName.trim()) {
+              window.MyPlanDocEditor.renameDoc(doc.richDocId, nextName.trim(), doc.tripId);
+            }
+            return;
+          }
           openRenameAttachmentModal({
             fileName: doc.fileName,
             isLink: Boolean(doc.isLink),
@@ -7553,7 +7618,12 @@
       activeHost.querySelectorAll("[data-doc-del]").forEach(el => {
         el.onclick = () => {
           const doc = docByKey.get(el.dataset.docDel);
-          if (doc) openProDocDeleteModal(doc);
+          if (!doc) return;
+          if (doc.origin === "native" && doc.richDocId && window.MyPlanDocEditor?.deleteDoc) {
+            window.MyPlanDocEditor.deleteDoc(doc.richDocId, doc.tripId);
+            return;
+          }
+          openProDocDeleteModal(doc);
         };
       });
     }
@@ -8481,6 +8551,7 @@
 
   /* ---------- 6. PARÂMETROS PROFISSIONAIS & ESTRUTURA TRELLO ---------- */
   function renderProParams() {
+    window.renderEmailToCardPanels?.();
     const st = core.getState();
     const multiNote = $("#proParamsMultiNote");
     if (multiNote) {
@@ -9112,11 +9183,23 @@
     const totalAtts = proModalAttachments.length + proModalTickets.length;
     if (aiReadBtn) aiReadBtn.disabled = totalAtts === 0;
     if (!box) return;
-    if (!proModalAttachments.length) {
+    const linkedRichDocs = window.MyPlanDocEditor?.getCardRichDocs?.(editingProTripRef || core.getActiveTrip?.(), editingProCardId || proModalDraftId) || [];
+    if (!proModalAttachments.length && !linkedRichDocs.length) {
       box.innerHTML = `<div class="muted small">Nenhum arquivo ou link anexado.</div>`;
       return;
     }
-    box.innerHTML = proModalAttachments.map((att, idx) => {
+    const richDocsHtml = linkedRichDocs.map(rd => `
+      <div class="attach-chip is-richdoc">
+        <button type="button" class="link-btn" data-prdoc-open="${core.esc(rd.id)}" style="text-align:left;font-weight:600">
+          <svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg>
+          ${core.esc(rd.title || "Documento")} <span class="rdoc-badge-native">Doc</span>
+        </button>
+        <div class="inline-actions" style="gap:4px">
+          <button type="button" class="icon-btn" data-prdoc-pdf="${core.esc(rd.id)}" title="Exportar PDF"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 18v-6'/><path d='m9 15 3 3 3-3'/><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/></svg></button>
+          <button type="button" class="icon-btn" data-prdoc-del="${core.esc(rd.id)}" title="Excluir documento">✕</button>
+        </div>
+      </div>`).join("");
+    box.innerHTML = richDocsHtml + proModalAttachments.map((att, idx) => {
       const href = att.isLink ? att.url : window.FeriasApi.attachmentHref(att);
       const isMeet = Boolean(att.isMeet || (att.isLink && /meet\.google\.com/i.test(String(att.url || ""))));
       if (isMeet) {
@@ -9145,6 +9228,18 @@
         <button type="button" class="icon-btn" data-patt-del="${idx}" title="Remover" aria-label="Remover">✕</button>
       </div>`;
     }).join("");
+    box.querySelectorAll("[data-prdoc-open]").forEach(b => {
+      b.onclick = () => window.MyPlanDocEditor?.openDoc?.(b.dataset.prdocOpen, editingProTripRef?.id || core.getActiveTrip?.()?.id || "");
+    });
+    box.querySelectorAll("[data-prdoc-pdf]").forEach(b => {
+      b.onclick = () => {
+        const rd = linkedRichDocs.find(x => x.id === b.dataset.prdocPdf);
+        if (rd) window.MyPlanDocEditor?.exportDocToPdf?.(rd);
+      };
+    });
+    box.querySelectorAll("[data-prdoc-del]").forEach(b => {
+      b.onclick = () => window.MyPlanDocEditor?.deleteDoc?.(b.dataset.prdocDel, editingProTripRef?.id || core.getActiveTrip?.()?.id || "");
+    });
     box.querySelectorAll("[data-patt-copy]").forEach(b => {
       b.onclick = async () => {
         const att = proModalAttachments[parseInt(b.dataset.pattCopy, 10)];
@@ -11131,6 +11226,15 @@
 
     // Central de Documentos controls
     if ($("#proDocsSearch")) $("#proDocsSearch").oninput = () => renderProDocs();
+    if ($("#btnProNewRichDoc")) {
+      $("#btnProNewRichDoc").onclick = () => window.MyPlanDocEditor?.openNew?.({ tripId: core.getActiveTrip?.()?.id || "" });
+    }
+    if ($("#btnProCardNewDoc")) {
+      $("#btnProCardNewDoc").onclick = () => window.MyPlanDocEditor?.openNew?.({
+        cardId: editingProCardId || proModalDraftId || "",
+        tripId: editingProTripRef?.id || core.getActiveTrip?.()?.id || ""
+      });
+    }
     if ($("#btnProDocsFilterPop") && $("#proDocsFilterPopPanel")) {
       $("#btnProDocsFilterPop").onclick = () => {
         const panel = $("#proDocsFilterPopPanel");
@@ -13209,6 +13313,7 @@
     renderProTravels,
     renderProControl,
     renderProDocs,
+    renderProModalAttachments,
     renderProBoard,
     buildProSummaryHTML,
     openProCardModal,

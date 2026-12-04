@@ -1067,9 +1067,10 @@ test("v79 — Condensação de Viagens Simultâneas, Central de Notificações (
   });
   assert.equal(rAccept.resp.status, 200);
 
-  // Zerar notificações iniciais do collab antes de testar o evento
+  // Zerar notificações iniciais do collab e do owner (inclui share_accepted v91) antes de testar o evento
   await apiJson(baseUrl, "/api/notifications", { cookie: collabCookie });
   await apiJson(baseUrl, "/api/notifications/mark-read", { method: "POST", cookie: collabCookie, body: {} });
+  await apiJson(baseUrl, "/api/notifications/mark-read", { method: "POST", cookie: ownerCookie, body: {} });
 
   // 2d. Owner cria um cartão -> Collab recebe notificação (Owner NÃO recebe da própria ação)
   const rPut1 = await apiJson(baseUrl, `/api/trips/${tripId}`, {

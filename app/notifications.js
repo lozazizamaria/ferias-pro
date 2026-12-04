@@ -60,7 +60,19 @@
       case "minute_edited": return "fileText";
       case "splitwise_expense_added":
       case "splitwise_settled":
-      case "splitwise_updated": return "wallet";
+      case "splitwise_updated":
+      case "splitwise_guest_expense":
+      case "splitwise_guest_settled":
+      case "splitwise_guest_participant": return "wallet";
+      case "share_accepted": return "checkCircle";
+      case "share_declined":
+      case "share_left": return "users";
+      case "email_card_created": return "mail";
+      case "doc_created":
+      case "doc_edited": return "fileText";
+      case "deletion_requested":
+      case "deletion_accepted":
+      case "deletion_rejected": return "trash";
       case "settings_updated": return "settings";
       default: return "edit";
     }
@@ -83,9 +95,21 @@
       card_attachment_updated: t("notif.act_attachment_updated", "{actor} atualizou anexos no cartão {entity}"),
       minute_created: t("notif.act_minute_created", "{actor} criou a ata {entity}"),
       minute_edited: t("notif.act_minute_edited", "{actor} editou a ata {entity}"),
+      doc_created: t("notif.act_doc_created", "{actor} criou o documento {entity}"),
+      doc_edited: t("notif.act_doc_edited", "{actor} editou o documento {entity}"),
       splitwise_expense_added: t("notif.act_splitwise_added", "{actor} adicionou uma despesa em {project}"),
       splitwise_settled: t("notif.act_splitwise_settled", "{actor} registrou um acerto de contas em {project}"),
       splitwise_updated: t("notif.act_splitwise_updated", "{actor} atualizou a divisão de despesas em {project}"),
+      splitwise_guest_expense: t("notif.act_splitwise_guest_expense", "{actor} (link externo) registrou a despesa {entity} em {project}"),
+      splitwise_guest_settled: t("notif.act_splitwise_guest_settled", "{actor} (link externo) confirmou um pagamento em {project}"),
+      splitwise_guest_participant: t("notif.act_splitwise_guest_participant", "{actor} (link externo) atualizou participantes em {project}"),
+      share_accepted: t("notif.act_share_accepted", "{actor} aceitou o convite e entrou no projeto {project}"),
+      share_declined: t("notif.act_share_declined", "{actor} recusou o convite para o projeto {project}"),
+      share_left: t("notif.act_share_left", "{actor} saiu do projeto compartilhado {project}"),
+      email_card_created: t("notif.act_email_card_created", "Novo cartão recebido por e-mail: {entity} (de {actor})"),
+      deletion_requested: t("notif.act_deletion_requested", "{actor} solicitou a exclusão do projeto {project} (prazo de 10 dias)"),
+      deletion_accepted: t("notif.act_deletion_accepted", "{actor} aprovou a exclusão do projeto {project}"),
+      deletion_rejected: t("notif.act_deletion_rejected", "{actor} recusou a exclusão e manteve o projeto {project}"),
       settings_updated: t("notif.act_settings_updated", "{actor} alterou configurações do planejamento {project}")
     };
     const tpl = map[n.actionKey] || t("notif.act_generic", "{actor} atualizou o planejamento {project}");
