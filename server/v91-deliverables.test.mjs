@@ -12,6 +12,69 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const WEBHOOK_SECRET = "test-v92-inbound-secret-32chars!";
 let proc = null;
 let smtpPort = 0;
+let mockMxServer = null;
+let mockMxPort = 0;
+const capturedOutboundEmails = [];
+
+function startMockRecipientMxServer() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer(sock => {
+      let inData = false;
+      let buf = "";
+      let dataBuf = "";
+      let mailFrom = "";
+      let rcptTo = [];
+      sock.write("220 mx.recipient.test ESMTP MockMX\r\n");
+      sock.on("data", chunk => {
+        const str = chunk.toString("utf8");
+        if (inData) {
+          dataBuf += str;
+          const endIdx = dataBuf.indexOf("\r\n.\r\n");
+          if (endIdx !== -1) {
+            capturedOutboundEmails.push({
+              mailFrom,
+              rcptTo: [...rcptTo],
+              rawMime: dataBuf.slice(0, endIdx)
+            });
+            inData = false;
+            dataBuf = "";
+            sock.write("250 2.0.0 OK accepted\r\n");
+          }
+          return;
+        }
+        buf += str;
+        const lines = buf.split("\r\n");
+        buf = lines.pop() || "";
+        for (const line of lines) {
+          const up = line.toUpperCase();
+          if (up.startsWith("EHLO") || up.startsWith("HELO")) {
+            sock.write("250-mx.recipient.test\r\n250 8BITMIME\r\n");
+          } else if (up.startsWith("MAIL FROM:")) {
+            mailFrom = line.slice(10).trim();
+            sock.write("250 OK\r\n");
+          } else if (up.startsWith("RCPT TO:")) {
+            rcptTo.push(line.slice(8).trim());
+            sock.write("250 OK\r\n");
+          } else if (up === "DATA") {
+            inData = true;
+            dataBuf = "";
+            sock.write("354 Start mail input\r\n");
+          } else if (up === "QUIT") {
+            sock.write("221 Bye\r\n");
+            sock.end();
+          } else {
+            sock.write("250 OK\r\n");
+          }
+        }
+      });
+    });
+    srv.on("error", reject);
+    srv.listen(0, "127.0.0.1", () => {
+      mockMxPort = srv.address().port;
+      resolve(srv);
+    });
+  });
+}
 
 async function waitForServer(timeoutMs = 10000) {
   const start = Date.now();
@@ -79,6 +142,7 @@ function sendRawSmtpSession(port, steps) {
 }
 
 test.before(async () => {
+  mockMxServer = await startMockRecipientMxServer();
   proc = spawn(process.execPath, ["server/server.js"], {
     cwd: process.cwd(),
     env: {
@@ -90,6 +154,8 @@ test.before(async () => {
       INBOUND_EMAIL_DOMAIN: "",
       INBOUND_SMTP_PORT: "0",
       INBOUND_EMAIL_WEBHOOK_SECRET: WEBHOOK_SECRET,
+      DIRECT_MX_OVERRIDE_HOST: "127.0.0.1",
+      DIRECT_MX_OVERRIDE_PORT: String(mockMxPort),
       SMTP_HOST: "",
       RESEND_API_KEY: ""
     },
@@ -101,6 +167,9 @@ test.before(async () => {
 test.after(() => {
   if (proc) {
     try { proc.kill(); } catch {}
+  }
+  if (mockMxServer) {
+    try { mockMxServer.close(); } catch {}
   }
   try { fs.rmSync(TMP_DIR, { recursive: true, force: true }); } catch {}
 });
@@ -157,13 +226,18 @@ test("v92: GET /api/trips/:id retorna inboundEmail automático (@myplan.digitali
 
   const tripId = p1.data.trip.id;
 
-  // 3. Salvar Documento Rico (richDocs) e validar persistência + notificação doc_created
+  // 3. Salvar Documento Rico (richDocs) e validar envio AUTOMÁTICO de e-mail via Direct-MX (sem SMTP_HOST nem RESEND_API_KEY!)
   const shareRes = await api(`/api/trips/${tripId}/share`, {
     method: "POST",
     cookie: ownerCookie,
     body: { email: "convidado@v92.test", role: "editor" }
   });
   assert.equal(shareRes.status, 201);
+  assert.equal(shareRes.data.emailStatus.status, "sent", "Convite deve disparar e-mail automaticamente via Direct-MX mesmo sem SMTP_HOST/Resend");
+  assert.equal(shareRes.data.emailStatus.transport, "direct-mx");
+  assert.equal(capturedOutboundEmails.length, 1);
+  assert.ok(capturedOutboundEmails[0].rawMime.includes("DKIM-Signature:"), "E-mail enviado via Direct-MX deve conter assinatura DKIM-Signature RSA-2048");
+  assert.ok(capturedOutboundEmails[0].rawMime.includes("Reply-To: dono@v92.test"), "E-mail deve incluir Reply-To do criador");
   const shareId = shareRes.data.share.id;
   await api(`/api/shares/${shareId}/respond`, { method: "POST", cookie: guestCookie, body: { action: "accept" } });
 

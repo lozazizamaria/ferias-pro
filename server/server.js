@@ -978,7 +978,12 @@ function getGlobalConfig() {
   const smtpSecure = SMTP_HOST ? SMTP_SECURE : String(sys.smtpSecure || "").trim().toLowerCase();
   const smtpUser = SMTP_HOST ? SMTP_USER : String(sys.smtpUser || "").trim();
   const smtpPass = SMTP_HOST ? SMTP_PASS : decryptSecret(sys.smtpPassEnc);
-  const smtpFrom = (process.env.SMTP_FROM || "").trim() || String(sys.smtpFrom || "").trim() || smtpUser || "no-reply@myplan.app";
+  const rawEnvFrom = (process.env.SMTP_FROM || "").trim();
+  const cleanEnvFrom = /@myplan\.app>?\s*$/i.test(rawEnvFrom) ? "" : rawEnvFrom;
+  const rawVaultFrom = String(sys.smtpFrom || "").trim();
+  const cleanVaultFrom = /@myplan\.app>?\s*$/i.test(rawVaultFrom) ? "" : rawVaultFrom;
+  const defaultDomainFrom = `My Plan <no-reply@${INBOUND_EMAIL_DOMAIN}>`;
+  const smtpFrom = cleanVaultFrom || cleanEnvFrom || (smtpUser ? `My Plan <${smtpUser}>` : defaultDomainFrom);
   const resendApiKey = RESEND_API_KEY || decryptSecret(sys.resendApiKeyEnc);
   const appBaseUrl = (APP_BASE_URL || String(sys.appBaseUrl || "").trim()).replace(/\/+$/, "");
 
@@ -1971,7 +1976,8 @@ function getSendmailPath() {
 
 function isEmailTransportConfigured() {
   const sys = getGlobalConfig();
-  return Boolean(sys.resendApiKey || sys.smtpHost || getSendmailPath());
+  if (sys.resendApiKey || sys.smtpHost || getSendmailPath()) return true;
+  return process.env.DISABLE_DIRECT_MX !== "1";
 }
 
 function extractEmailAddress(str) {
@@ -1984,19 +1990,102 @@ function encodeRfc2047(str) {
   return `=?UTF-8?B?${Buffer.from(String(str || ""), "utf8").toString("base64")}?=`;
 }
 
-function buildMimeEmail({ from, to, subject, text, html }) {
-  const boundary = `=_fp_${crypto.randomBytes(10).toString("hex")}`;
+let cachedDkimInfo = null;
+function ensureDkimKeypair() {
+  if (cachedDkimInfo) return cachedDkimInfo;
+  try {
+    ensureDirs();
+    const dkimPath = path.join(DATA_DIR, ".dkim.json");
+    if (fs.existsSync(dkimPath)) {
+      const parsed = JSON.parse(fs.readFileSync(dkimPath, "utf8"));
+      if (parsed?.privateKeyPem && parsed?.publicKeyB64) {
+        cachedDkimInfo = parsed;
+        return cachedDkimInfo;
+      }
+    }
+    const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+      publicKeyEncoding: { type: "spki", format: "pem" },
+      privateKeyEncoding: { type: "pkcs8", format: "pem" }
+    });
+    const pubB64 = publicKey
+      .replace(/-----BEGIN PUBLIC KEY-----/g, "")
+      .replace(/-----END PUBLIC KEY-----/g, "")
+      .replace(/\s+/g, "");
+    cachedDkimInfo = {
+      selector: "myplan",
+      privateKeyPem: privateKey,
+      publicKeyB64: pubB64
+    };
+    fs.writeFileSync(dkimPath, JSON.stringify(cachedDkimInfo, null, 2), { encoding: "utf8", mode: 0o600 });
+    return cachedDkimInfo;
+  } catch {
+    return null;
+  }
+}
+
+function signMimeWithDkim(rawMime, domain) {
+  const dkim = ensureDkimKeypair();
+  const signDomain = String(domain || INBOUND_EMAIL_DOMAIN || "").trim().toLowerCase();
+  if (!dkim || !signDomain) return rawMime;
+  try {
+    const sep = rawMime.indexOf("\r\n\r\n");
+    if (sep === -1) return rawMime;
+    const hdrPart = rawMime.slice(0, sep);
+    let bodyPart = rawMime.slice(sep + 4);
+    // Canonicalização relaxed do body (RFC 6376 §3.4.4)
+    let canonBody = bodyPart
+      .replace(/[ \t]+\r\n/g, "\r\n")
+      .replace(/[ \t]+/g, " ")
+      .replace(/(\r\n)+$/, "\r\n");
+    if (!canonBody) canonBody = "\r\n";
+    const bh = crypto.createHash("sha256").update(canonBody, "utf8").digest("base64");
+
+    const hdrLines = hdrPart.split("\r\n");
+    const targetHdrs = ["from", "to", "subject", "date", "message-id", "mime-version", "content-type"];
+    const pickedNames = [];
+    const canonHdrs = [];
+    for (const hName of targetHdrs) {
+      const found = hdrLines.find(l => l.toLowerCase().startsWith(hName + ":"));
+      if (!found) continue;
+      const idx = found.indexOf(":");
+      const k = found.slice(0, idx).trim().toLowerCase();
+      const v = found.slice(idx + 1).replace(/\r?\n[ \t]+/g, " ").replace(/[ \t]+/g, " ").trim();
+      pickedNames.push(k);
+      canonHdrs.push(`${k}:${v}`);
+    }
+    const ts = Math.floor(Date.now() / 1000);
+    const dkimParams = `v=1; a=rsa-sha256; c=relaxed/relaxed; d=${signDomain}; s=${dkim.selector}; t=${ts}; h=${pickedNames.join(":")}; bh=${bh}; b=`;
+    const toSign = [...canonHdrs, `dkim-signature:${dkimParams}`].join("\r\n");
+    const signer = crypto.createSign("RSA-SHA256");
+    signer.update(toSign, "utf8");
+    const sigB64 = signer.sign(dkim.privateKeyPem, "base64");
+    return `DKIM-Signature: ${dkimParams}${sigB64}\r\n${rawMime}`;
+  } catch {
+    return rawMime;
+  }
+}
+
+function buildMimeEmail({ from, replyTo = "", to, subject, text, html, signDkim = false }) {
+  const boundary = `=_mp_${crypto.randomBytes(10).toString("hex")}`;
   const cleanFrom = String(from || "").replace(/[\r\n]+/g, " ").trim();
+  const fromAddr = extractEmailAddress(cleanFrom);
+  const fromDomain = (fromAddr.split("@")[1] || INBOUND_EMAIL_DOMAIN || "myplan.digitalinpulse.com.br").trim();
   const cleanTo = extractEmailAddress(to);
+  const cleanReplyTo = extractEmailAddress(replyTo);
   const b64Wrap = s => Buffer.from(String(s || ""), "utf8").toString("base64").replace(/.{1,76}/g, "$&\r\n").trimEnd();
-  return [
+  const headers = [
     `From: ${cleanFrom}`,
+    ...(cleanReplyTo && cleanReplyTo !== fromAddr ? [`Reply-To: ${cleanReplyTo}`] : []),
     `To: ${cleanTo}`,
     `Subject: ${encodeRfc2047(subject)}`,
     `Date: ${new Date().toUTCString()}`,
-    `Message-ID: <${uid("msg.")}@myplan.app>`,
+    `Message-ID: <${uid("msg.")}@${fromDomain}>`,
     "MIME-Version: 1.0",
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    `Content-Type: multipart/alternative; boundary="${boundary}"`
+  ];
+  const raw = [
+    ...headers,
     "",
     `--${boundary}`,
     "Content-Type: text/plain; charset=UTF-8",
@@ -2013,11 +2102,13 @@ function buildMimeEmail({ from, to, subject, text, html }) {
     `--${boundary}--`,
     ""
   ].join("\r\n");
+  return signDkim ? signMimeWithDkim(raw, fromDomain) : raw;
 }
 
-async function sendSmtpEmail({ host, port, secure, user, pass, from, to, subject, text, html }) {
+async function sendSmtpEmail({ host, port, secure, user, pass, from, replyTo = "", to, subject, text, html, connectTimeoutMs = 15000, signDkim = false }) {
   const useImplicitTls = secure === "1" || secure === "true" || (secure !== "0" && secure !== "false" && port === 465);
   const allowStartTls = secure !== "0" && secure !== "false";
+  const ehloDomain = INBOUND_EMAIL_DOMAIN || "myplan.digitalinpulse.com.br";
 
   const makeReader = sock => {
     let buf = "";
@@ -2079,8 +2170,8 @@ async function sendSmtpEmail({ host, port, secure, user, pass, from, to, subject
   let sock = await new Promise((resolve, reject) => {
     const opts = useImplicitTls ? { host, port, servername: host } : { host, port };
     const s = useImplicitTls ? tls.connect(opts, () => resolve(s)) : net.connect(opts, () => resolve(s));
-    s.setTimeout(15000, () => {
-      s.destroy(new Error("Tempo esgotado conectando ao servidor SMTP."));
+    s.setTimeout(connectTimeoutMs, () => {
+      s.destroy(new Error(`Tempo esgotado conectando ao servidor de e-mail (${host}:${port}).`));
     });
     s.once("error", reject);
   });
@@ -2097,18 +2188,22 @@ async function sendSmtpEmail({ host, port, secure, user, pass, from, to, subject
 
   try {
     await cmd(null, [220]);
-    let ehlo = await cmd("EHLO ferias-pro.local", [250]);
+    let ehlo = await cmd(`EHLO ${ehloDomain}`, [250]);
 
     if (!useImplicitTls && allowStartTls && /STARTTLS/i.test(ehlo.text)) {
-      await cmd("STARTTLS", [220]);
-      reader.detach();
-      sock = await new Promise((resolve, reject) => {
-        const ts = tls.connect({ socket: sock, servername: host }, () => resolve(ts));
-        ts.setTimeout(15000, () => ts.destroy(new Error("Tempo esgotado no STARTTLS.")));
-        ts.once("error", reject);
-      });
-      reader = makeReader(sock);
-      ehlo = await cmd("EHLO ferias-pro.local", [250]);
+      try {
+        await cmd("STARTTLS", [220]);
+        reader.detach();
+        sock = await new Promise((resolve, reject) => {
+          const ts = tls.connect({ socket: sock, servername: host, rejectUnauthorized: false }, () => resolve(ts));
+          ts.setTimeout(connectTimeoutMs, () => ts.destroy(new Error("Tempo esgotado no STARTTLS.")));
+          ts.once("error", reject);
+        });
+        reader = makeReader(sock);
+        ehlo = await cmd(`EHLO ${ehloDomain}`, [250]);
+      } catch (tlsErr) {
+        if (user && pass) throw tlsErr;
+      }
     }
 
     if (user && pass) {
@@ -2125,7 +2220,7 @@ async function sendSmtpEmail({ host, port, secure, user, pass, from, to, subject
     await cmd(`MAIL FROM:<${extractEmailAddress(from)}>`, [250]);
     await cmd(`RCPT TO:<${extractEmailAddress(to)}>`, [250, 251]);
     await cmd("DATA", [354]);
-    const mime = buildMimeEmail({ from, to, subject, text, html });
+    const mime = buildMimeEmail({ from, replyTo, to, subject, text, html, signDkim });
     const stuffed = mime.replace(/^\./gm, "..");
     sock.write(stuffed + (stuffed.endsWith("\r\n") ? "" : "\r\n") + ".\r\n");
     await cmd(null, [250]);
@@ -2153,17 +2248,98 @@ function writeMailAuditFile({ to, subject, transport, status, error = "" }) {
   } catch {}
 }
 
-async function sendTransactionalEmail({ to, subject, text, html }) {
+async function sendDirectMxEmail({ from, replyTo = "", to, subject, text, html }) {
+  const rcptAddr = extractEmailAddress(to);
+  const atIdx = rcptAddr.lastIndexOf("@");
+  const rcptDomain = atIdx > 0 ? rcptAddr.slice(atIdx + 1).trim().toLowerCase() : "";
+  if (!rcptDomain) throw new Error("Domínio de destinatário inválido.");
+
+  const overrideHost = (process.env.DIRECT_MX_OVERRIDE_HOST || "").trim();
+  const overridePort = parseInt(process.env.DIRECT_MX_OVERRIDE_PORT || "25", 10) || 25;
+
+  let mxTargets = [];
+  if (overrideHost) {
+    mxTargets = [{ exchange: overrideHost, priority: 0, port: overridePort }];
+  } else {
+    try {
+      const records = await dns.resolveMx(rcptDomain);
+      if (Array.isArray(records) && records.length) {
+        const hasNullMx = records.some(r => r && (r.exchange === "." || r.exchange === ""));
+        if (hasNullMx) {
+          throw new Error(`O domínio ${rcptDomain} não aceita recebimento de e-mails (Null MX).`);
+        }
+        mxTargets = records
+          .filter(r => r && r.exchange && r.exchange !== ".")
+          .sort((a, b) => (a.priority || 0) - (b.priority || 0))
+          .slice(0, 2)
+          .map(r => ({ exchange: r.exchange, priority: r.priority || 0, port: 25 }));
+      }
+    } catch (dnsErr) {
+      if (dnsErr && /Null MX/.test(String(dnsErr.message || ""))) throw dnsErr;
+      if (dnsErr && (dnsErr.code === "ENOTFOUND" || dnsErr.code === "NXDOMAIN")) {
+        throw new Error(`Domínio de e-mail inexistente (${rcptDomain}).`);
+      }
+    }
+    if (!mxTargets.length) {
+      mxTargets = [{ exchange: rcptDomain, priority: 0, port: 25 }];
+    }
+  }
+
+  const directFrom = `My Plan <no-reply@${INBOUND_EMAIL_DOMAIN}>`;
+  let lastErr = null;
+  for (const mx of mxTargets) {
+    try {
+      await sendSmtpEmail({
+        host: mx.exchange,
+        port: mx.port,
+        secure: "starttls",
+        user: "",
+        pass: "",
+        from: from && !/@myplan\.app>?\s*$/i.test(from) ? from : directFrom,
+        replyTo,
+        to: rcptAddr,
+        subject,
+        text,
+        html,
+        connectTimeoutMs: 6000,
+        signDkim: true
+      });
+      return { transport: "direct-mx", mxHost: mx.exchange };
+    } catch (err) {
+      lastErr = err;
+      // Se o servidor remoto rejeitou explicitamente com 5xx (ex: 550 usuário inexistente ou política SPF), não adianta tentar MX secundário do mesmo provedor
+      if (/Erro SMTP \(5\d\d\)/.test(String(err?.message || ""))) break;
+    }
+  }
+  const msg = String(lastErr?.message || "Falha na entrega direta MX");
+  if (/Tempo esgotado|ECONNREFUSED|EACCES|ENETUNREACH/i.test(msg)) {
+    throw new Error("A hospedagem bloqueou a porta 25 de saída para entrega direta. Configure uma conta SMTP (porta 465/587) ou Resend API no painel Super Admin.");
+  }
+  if (/5\.7\.26|SPF|DKIM|unauthenticated/i.test(msg)) {
+    throw new Error(`O servidor ${rcptDomain} exige registro DNS SPF em ${INBOUND_EMAIL_DOMAIN} (TXT: "v=spf1 a mx ~all") ou conta SMTP autenticada no Super Admin.`);
+  }
+  throw lastErr || new Error(msg);
+}
+
+async function sendTransactionalEmail({ to, subject, text, html, replyTo = "" }) {
   const sys = getGlobalConfig();
   if (sys.resendApiKey) {
     try {
+      const payload = {
+        from: sys.smtpFrom,
+        to: [extractEmailAddress(to)],
+        subject,
+        text,
+        html,
+        ...(replyTo ? { reply_to: extractEmailAddress(replyTo) } : {})
+      };
       const resp = await fetchWithTimeout("https://api.resend.com/emails", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${sys.resendApiKey}`,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ from: sys.smtpFrom, to: [extractEmailAddress(to)], subject, text, html })
+        body: JSON.stringify(payload)
       }, 15000);
       if (!resp.ok) {
         const errBody = await resp.text().catch(() => "");
@@ -2186,6 +2362,7 @@ async function sendTransactionalEmail({ to, subject, text, html }) {
         user: sys.smtpUser,
         pass: sys.smtpPass,
         from: sys.smtpFrom,
+        replyTo,
         to,
         subject,
         text,
@@ -2202,7 +2379,7 @@ async function sendTransactionalEmail({ to, subject, text, html }) {
   const sendmail = getSendmailPath();
   if (sendmail) {
     try {
-      const mime = buildMimeEmail({ from: sys.smtpFrom, to, subject, text, html });
+      const mime = buildMimeEmail({ from: sys.smtpFrom, replyTo, to, subject, text, html, signDkim: true });
       await new Promise((resolve, reject) => {
         const child = execFile(sendmail, ["-t", "-i"], err => (err ? reject(err) : resolve()));
         child.stdin.end(mime);
@@ -2211,6 +2388,16 @@ async function sendTransactionalEmail({ to, subject, text, html }) {
       return { transport: "sendmail" };
     } catch (err) {
       writeMailAuditFile({ to, subject, transport: "sendmail", status: "failed", error: err.message });
+    }
+  }
+
+  if (process.env.DISABLE_DIRECT_MX !== "1") {
+    try {
+      const mxRes = await sendDirectMxEmail({ from: sys.smtpFrom, replyTo, to, subject, text, html });
+      writeMailAuditFile({ to, subject, transport: `direct-mx (${mxRes.mxHost})`, status: "sent" });
+      return { transport: "direct-mx" };
+    } catch (err) {
+      writeMailAuditFile({ to, subject, transport: "direct-mx", status: "failed", error: err.message });
       throw err;
     }
   }
@@ -2357,7 +2544,13 @@ async function sendProjectInviteEmail({ req, trip, share, inviterUser }) {
   });
   const ts = Date.now();
   try {
-    const resMail = await sendTransactionalEmail({ to: share.targetEmail, subject, text, html });
+    const resMail = await sendTransactionalEmail({
+      to: share.targetEmail,
+      replyTo: inviterUser?.email || "",
+      subject,
+      text,
+      html
+    });
     const emailStatus = { status: "sent", transport: resMail?.transport || "smtp", error: "", timestamp: ts };
     share.emailLog = emailStatus;
     auditLog("share.invite_email_sent", {

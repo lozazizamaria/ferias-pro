@@ -10880,7 +10880,12 @@ async function loadAndRenderAdminVault() {
           </div>
 
           <div class="admin-vault-card">
-            <div class="admin-vault-head"><strong>SMTP &amp; Resend (E-mail / Senha)</strong>${srcBadgeHtml(src.smtp === "env" || src.resend === "env" ? "env" : (src.smtp === "vault" || src.resend === "vault" ? "vault" : "none"))}</div>
+            <div class="admin-vault-head"><strong>SMTP &amp; Resend (E-mail Automático)</strong>${srcBadgeHtml(src.smtp === "env" || src.resend === "env" ? "env" : (src.smtp === "vault" || src.resend === "vault" ? "vault" : "default"))}</div>
+            <div class="muted small" style="margin-bottom:8px">Envio automático Direto MX + DKIM ativo por padrão. Opcionalmente, preencha com 1 clique caso a VPS bloqueie porta 25:</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+              <button type="button" class="btn ghost small" id="btnVltPresetHostinger">Hostinger (@digitalinpulse)</button>
+              <button type="button" class="btn ghost small" id="btnVltPresetGmail">Gmail (Senha de App)</button>
+            </div>
             <div class="admin-vault-fields">
               <label>SMTP_HOST
                 <input type="text" id="vlt-smtpHost" value="${esc(s.smtpHost || "")}" placeholder="smtp.gmail.com">
@@ -10976,6 +10981,25 @@ async function loadAndRenderAdminVault() {
         await loadAndRenderAdminVault();
       } catch (err) { toast("" + (err.message || err)); }
     };
+
+    if ($("#btnVltPresetHostinger")) {
+      $("#btnVltPresetHostinger").onclick = () => {
+        $("#vlt-smtpHost").value = "smtp.hostinger.com";
+        $("#vlt-smtpPort").value = "465";
+        $("#vlt-smtpSecure").value = "1";
+        if (!$("#vlt-smtpUser").value) $("#vlt-smtpUser").placeholder = "contato@digitalinpulse.com.br";
+        $("#vlt-smtpUser").focus();
+      };
+    }
+    if ($("#btnVltPresetGmail")) {
+      $("#btnVltPresetGmail").onclick = () => {
+        $("#vlt-smtpHost").value = "smtp.gmail.com";
+        $("#vlt-smtpPort").value = "465";
+        $("#vlt-smtpSecure").value = "1";
+        if (!$("#vlt-smtpUser").value) $("#vlt-smtpUser").value = window.FeriasApi.getUser()?.email || "";
+        $("#vlt-smtpPass").focus();
+      };
+    }
 
     if ($("#btnAdminTestSmtp")) {
       $("#btnAdminTestSmtp").onclick = async () => {
