@@ -857,11 +857,43 @@
     }).join("");
   }
 
+  function getProIdentityContext() {
+    const resolver = window.MyPlanIdentityResolver;
+    if (!resolver?.createContext) return null;
+    const activeTr = core?.getActiveTrip?.();
+    const selTrips = core?.getSelectedTrips?.() || [];
+    const participants = [];
+    const associations = [];
+    const globalAssociations = [];
+    const collect = (tr) => {
+      if (!tr) return;
+      if (Array.isArray(tr.participants)) participants.push(...tr.participants);
+      if (Array.isArray(tr.data?.userAssociations)) associations.push(...tr.data.userAssociations);
+      if (Array.isArray(tr.globalAssociations)) globalAssociations.push(...tr.globalAssociations);
+    };
+    collect(activeTr);
+    selTrips.forEach(tr => { if (tr && tr.id !== activeTr?.id) collect(tr); });
+    return resolver.createContext({ associations, globalAssociations, participants });
+  }
+
+  function resolveCanonicalAssigneeName(rawName, ctx) {
+    const clean = String(rawName || "").trim();
+    if (!clean) return "";
+    const resolver = window.MyPlanIdentityResolver;
+    const c = ctx || getProIdentityContext();
+    if (resolver?.resolveCanonicalUser && c) {
+      const r = resolver.resolveCanonicalUser(clean, c);
+      if (r && r.canonicalName) return r.canonicalName;
+    }
+    return clean;
+  }
+
   function getAllProAssignees(extraCards = []) {
+    const idCtx = getProIdentityContext();
     const seen = new Set();
     const out = [];
     const add = raw => {
-      const clean = String(raw || "").trim();
+      const clean = resolveCanonicalAssigneeName(raw, idCtx);
       if (!clean) return;
       const k = clean.toLowerCase();
       if (!seen.has(k)) {
@@ -938,13 +970,25 @@
 
   function populateProAssigneeSelect(selectedVal = null) {
     const list = getAllProAssignees();
+    const idCtx = getProIdentityContext();
+    const resolver = window.MyPlanIdentityResolver;
+    const optHtmlFor = (a) => {
+      let titleAttr = "";
+      if (resolver?.resolveCanonicalUser && idCtx) {
+        const info = resolver.resolveCanonicalUser(a, idCtx);
+        if (info?.aliasEmails?.length > 1) {
+          titleAttr = ` title="${core.esc(info.aliasEmails.join(" · "))}"`;
+        }
+      }
+      return `<option value="${core.esc(a)}"${titleAttr}>${core.esc(a)}</option>`;
+    };
     const sel = $("#pc-assignee");
     if (sel) {
       const cur = selectedVal !== null ? selectedVal : sel.value;
       const items = [...list];
       if (cur && !items.some(x => x.toLowerCase() === cur.toLowerCase())) items.push(cur);
       sel.innerHTML = `<option value="">— ${core.esc(tPro("common.noAssignee", null, "Sem responsável"))} —</option>`
-        + items.map(a => `<option value="${core.esc(a)}">${core.esc(a)}</option>`).join("");
+        + items.map(optHtmlFor).join("");
       sel.value = cur || "";
     }
     [
@@ -962,7 +1006,7 @@
       const prev = el.value;
       el.innerHTML = `<option value="">${core.esc(tPro("common.all", null, "Todos"))}</option>`
         + `<option value="__none__">— ${core.esc(tPro("common.noAssignee", null, "Sem responsável"))} —</option>`
-        + list.map(a => `<option value="${core.esc(a)}">${core.esc(a)}</option>`).join("");
+        + list.map(optHtmlFor).join("");
       if ([...el.options].some(o => o.value === prev)) el.value = prev;
     });
     ["#proMapQuickAssignee", "#proTravelsQuickAssignee", "#proControlQuickAssignee"].forEach(qSel => {
@@ -973,7 +1017,7 @@
         ? tPro("map.allAssignees", null, "Todos os responsáveis")
         : tPro("map.allPeople", null, "Todas as pessoas");
       el.innerHTML = `<option value="">${core.esc(allLbl)}</option>`
-        + list.map(a => `<option value="${core.esc(a)}">${core.esc(a)}</option>`).join("");
+        + list.map(optHtmlFor).join("");
       if ([...el.options].some(o => o.value === prev)) el.value = prev;
     });
   }
@@ -4437,7 +4481,8 @@
       cityLabel: raw => shortLocationCityName(raw),
       periodFrom: extra.periodFrom !== undefined ? extra.periodFrom : proDateFrom,
       periodTo: extra.periodTo !== undefined ? extra.periodTo : proDateTo,
-      financeResolver: buildTravelFinanceResolver(cfg)
+      financeResolver: buildTravelFinanceResolver(cfg),
+      identityContext: extra.identityContext || getProIdentityContext()
     });
   }
 

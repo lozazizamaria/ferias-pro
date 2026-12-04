@@ -62,7 +62,18 @@
               <strong>${esc(s.displayName)}</strong>
               <span class="muted small">${esc(s.email)} · ${esc(s.role === "viewer" ? t("uadmin.role_viewer", "Leitor") : t("uadmin.role_editor", "Editor"))}${s.status === "pending" ? ` · ${esc(t("uadmin.pending", "Pendente"))}` : ""}</span>
             </div>
-            <button type="button" class="btn danger-ghost small" data-ua-revoke-share="${esc(s.shareId)}">${ico("trash", 13)} ${esc(t("uadmin.revoke", "Revogar"))}</button>
+            <div class="uadmin-card-actions">
+              <button type="button" class="btn ghost small" data-ua-assoc-trip="${esc(tr.id)}" data-ua-assoc-key="${esc(s.userId || s.email)}" data-ua-assoc-type="account" title="${esc(t("assoc.associateBtn", "Associar"))}">${ico("link", 13)} ${esc(t("assoc.associateBtn", "Associar"))}</button>
+              <button type="button" class="btn danger-ghost small" data-ua-revoke-share="${esc(s.shareId)}">${ico("trash", 13)} ${esc(t("uadmin.revoke", "Revogar"))}</button>
+            </div>
+          </div>`).join("");
+        const manualsHtml = (tr.manualResponsibles || []).map(nm => `
+          <div class="uadmin-person-row">
+            <div class="uadmin-person-info">
+              <strong>${esc(nm)}</strong>
+              <span class="muted small">${esc(t("assoc.badgeManual", "Manual"))}</span>
+            </div>
+            <button type="button" class="btn ghost small" data-ua-assoc-trip="${esc(tr.id)}" data-ua-assoc-key="${esc(nm)}" data-ua-assoc-type="local_responsible">${ico("link", 13)} ${esc(t("assoc.associateBtn", "Associar"))}</button>
           </div>`).join("");
         return `<article class="uadmin-card">
           <div class="uadmin-card-head">
@@ -75,9 +86,24 @@
               ${tr.hasSplitwiseLink ? `<button type="button" class="btn danger-ghost small" data-ua-revoke-sw="${esc(tr.id)}">${ico("link", 13)} ${esc(t("uadmin.revoke_link", "Revogar link"))}</button>` : ""}
             </div>
           </div>
-          <div class="uadmin-card-list">${sharesHtml || `<span class="muted small">${esc(t("uadmin.link_only", "Apenas link público ativo."))}</span>`}</div>
+          <div class="uadmin-card-list">${(sharesHtml + manualsHtml) || `<span class="muted small">${esc(t("uadmin.link_only", "Apenas link público ativo."))}</span>`}</div>
         </article>`;
       }).join("");
+
+      bodyEl.querySelectorAll("[data-ua-assoc-trip]").forEach(btn => {
+        btn.onclick = () => {
+          window.MyPlanUserAssociationsUI?.openQuickAssociateModal({
+            tripId: btn.dataset.uaAssocTrip,
+            preselectSourceKey: btn.dataset.uaAssocKey || "",
+            preselectSourceType: btn.dataset.uaAssocType || "account",
+            ownedTrips: overview?.mySharedTrips || [],
+            onAssociated: () => {
+              loadOverview();
+              hostCallbacks.onTripsChanged?.();
+            }
+          });
+        };
+      });
 
       bodyEl.querySelectorAll("[data-ua-add-collab]").forEach(btn => {
         btn.onclick = async () => {
@@ -233,14 +259,20 @@
       : `<p class="muted small" style="margin:6px 0">${esc(t("uadmin.no_deletions", "Nenhuma solicitação de exclusão pendente."))}</p>`;
 
     const pplHtml = ppl.length
-      ? ppl.map(p => `
+      ? ppl.map(p => {
+          const ownedMatching = (overview.mySharedTrips || []).filter(tr => (p.tripIds || []).includes(tr.id));
+          return `
           <div class="uadmin-person-row">
             <div class="uadmin-person-info">
               <strong>${esc(p.displayName)}</strong>
               <span class="muted small">${esc(p.email)}</span>
             </div>
-            <span class="pill">${p.tripsCount} ${p.tripsCount === 1 ? esc(t("uadmin.plan_one", "planejamento")) : esc(t("uadmin.plan_many", "planejamentos"))}</span>
-          </div>`).join("")
+            <div class="uadmin-card-actions">
+              <span class="pill">${p.tripsCount} ${p.tripsCount === 1 ? esc(t("uadmin.plan_one", "planejamento")) : esc(t("uadmin.plan_many", "planejamentos"))}</span>
+              ${ownedMatching.length ? `<button type="button" class="btn ghost small" data-ua-ppl-assoc-key="${esc(p.userId || p.email)}" data-ua-ppl-assoc-trip="${esc(ownedMatching[0].id)}">${ico("link", 13)} ${esc(t("assoc.associateBtn", "Associar"))}</button>` : ""}
+            </div>
+          </div>`;
+        }).join("")
       : `<p class="muted small" style="margin:6px 0">${esc(t("uadmin.no_people", "Nenhuma pessoa conectada em compartilhamentos."))}</p>`;
 
     bodyEl.innerHTML = `
@@ -253,6 +285,21 @@
         <div class="uadmin-card-list">${pplHtml}</div>
       </section>
     `;
+
+    bodyEl.querySelectorAll("[data-ua-ppl-assoc-key]").forEach(btn => {
+      btn.onclick = () => {
+        window.MyPlanUserAssociationsUI?.openQuickAssociateModal({
+          tripId: btn.dataset.uaPplAssocTrip || "",
+          preselectSourceKey: btn.dataset.uaPplAssocKey || "",
+          preselectSourceType: "account",
+          ownedTrips: overview?.mySharedTrips || [],
+          onAssociated: () => {
+            loadOverview();
+            hostCallbacks.onTripsChanged?.();
+          }
+        });
+      };
+    });
 
     bodyEl.querySelectorAll("[data-ua-del-act]").forEach(btn => {
       btn.onclick = async () => {

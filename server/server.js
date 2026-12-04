@@ -10,6 +10,7 @@ const crypto = require("node:crypto");
 const { execFile } = require("node:child_process");
 const { buildDocxBuffer, buildPptxBuffer } = require("./ooxml");
 const { createStorage } = require("./storage");
+const IdentityResolver = require("../app/user-identity-resolver.js");
 let APP_VERSION = "58.0.0";
 try { APP_VERSION = String(require("../package.json").version || APP_VERSION); } catch {}
 
@@ -194,7 +195,9 @@ function emptyDb() {
     systemSettings: {},
     auditLogs: [],
     meta: {},
-    qtPlanningF39: null
+    qtPlanningF39: null,
+    userAssociations: [],
+    emailVerifications: {}
   };
 }
 
@@ -1533,6 +1536,97 @@ function getUserDisplayName(u) {
   return String(u.nickname || "").trim() || String(u.name || u.email || "").trim();
 }
 
+function getUserVerifiedEmails(u) {
+  if (!u) return [];
+  const out = new Set();
+  const pri = String(u.email || "").trim().toLowerCase();
+  if (pri) out.add(pri);
+  if (Array.isArray(u.secondaryEmails)) {
+    u.secondaryEmails.forEach(item => {
+      if (item && item.verified && item.email) {
+        const em = String(item.email).trim().toLowerCase();
+        if (em) out.add(em);
+      }
+    });
+  }
+  return [...out];
+}
+
+function findUserByAnyEmail(email) {
+  const low = String(email || "").trim().toLowerCase();
+  if (!low) return null;
+  const users = Object.values(db.users || {});
+  const direct = users.find(u => u && String(u.email || "").trim().toLowerCase() === low);
+  if (direct) return direct;
+  return users.find(u => u && Array.isArray(u.secondaryEmails) && u.secondaryEmails.some(se => se && se.verified && String(se.email || "").trim().toLowerCase() === low)) || null;
+}
+
+function getAllGlobalAssociationsForTrip(trip) {
+  const globalList = Array.isArray(db.userAssociations) ? db.userAssociations : [];
+  const secLinks = [];
+  Object.values(db.users || {}).forEach(u => {
+    if (!u || !Array.isArray(u.secondaryEmails)) return;
+    u.secondaryEmails.forEach(se => {
+      if (!se || !se.verified || !se.email) return;
+      const secEmail = String(se.email).trim().toLowerCase();
+      const otherU = Object.values(db.users || {}).find(x => x && x.id !== u.id && String(x.email || "").trim().toLowerCase() === secEmail);
+      secLinks.push({
+        id: `sec_${u.id}_${secEmail}`,
+        scope: "global",
+        projectId: "",
+        primaryUserId: u.id,
+        primaryEmail: u.email,
+        primaryName: getUserDisplayName(u),
+        linkedUserIdOrLocalId: otherU ? otherU.id : secEmail,
+        linkedEmail: secEmail,
+        linkedName: otherU ? getUserDisplayName(otherU) : secEmail,
+        linkedType: "account",
+        createdBy: u.id,
+        createdAt: se.verifiedAt || se.addedAt || Date.now(),
+        isSecondaryEmailLink: true
+      });
+    });
+  });
+  return [...globalList, ...secLinks];
+}
+
+function getLinkedUserIdentitySet(user, trip = null) {
+  const userIds = new Set();
+  const emails = new Set();
+  if (!user) return { userIds, emails };
+  userIds.add(user.id);
+  getUserVerifiedEmails(user).forEach(e => emails.add(e));
+
+  const assocs = [
+    ...getAllGlobalAssociationsForTrip(trip),
+    ...(Array.isArray(trip?.data?.userAssociations) ? trip.data.userAssociations : [])
+  ];
+
+  // Expandir transitivamente todos os IDs e e-mails que pertencem à mesma identidade
+  let expanded = true;
+  let guard = 0;
+  while (expanded && guard < 12) {
+    expanded = false;
+    guard++;
+    assocs.forEach(a => {
+      if (!a || a.linkedType !== "account") return;
+      const pId = String(a.primaryUserId || "");
+      const pEm = String(a.primaryEmail || "").trim().toLowerCase();
+      const lId = String(a.linkedUserIdOrLocalId || "");
+      const lEm = String(a.linkedEmail || "").trim().toLowerCase();
+      const matchesPrimary = (pId && userIds.has(pId)) || (pEm && emails.has(pEm));
+      const matchesLinked = (lId && userIds.has(lId)) || (lEm && emails.has(lEm));
+      if (matchesPrimary || matchesLinked) {
+        if (pId && !userIds.has(pId)) { userIds.add(pId); expanded = true; }
+        if (pEm && !emails.has(pEm)) { emails.add(pEm); expanded = true; }
+        if (lId && db.users[lId] && !userIds.has(lId)) { userIds.add(lId); expanded = true; }
+        if (lEm && !emails.has(lEm)) { emails.add(lEm); expanded = true; }
+      }
+    });
+  }
+  return { userIds, emails };
+}
+
 function getTripParticipants(trip) {
   if (!trip) return [];
   const seen = new Set();
@@ -1545,6 +1639,9 @@ function getTripParticipants(trip) {
     const fullName = String(u?.name || fallbackEmail || "Usuário").trim();
     const nickname = String(u?.nickname || "").trim();
     const displayName = nickname || fullName;
+    const secondaryEmails = Array.isArray(u?.secondaryEmails)
+      ? u.secondaryEmails.filter(se => se && se.verified && se.email).map(se => String(se.email).trim().toLowerCase())
+      : [];
     out.push({
       userId: u?.id || "",
       email: u?.email || fallbackEmail || "",
@@ -1552,7 +1649,8 @@ function getTripParticipants(trip) {
       nickname,
       displayName,
       role,
-      status
+      status,
+      secondaryEmails
     });
   };
   const owner = db.users[trip.ownerId];
@@ -1561,12 +1659,202 @@ function getTripParticipants(trip) {
     if (!s || s.tripId !== trip.id || s.status === "declined" || s.status === "revoked") return;
     let targetU = s.targetUserId ? db.users[s.targetUserId] : null;
     if (!targetU && s.targetEmail) {
-      const low = String(s.targetEmail).trim().toLowerCase();
-      targetU = Object.values(db.users || {}).find(u => u && String(u.email || "").toLowerCase() === low) || null;
+      targetU = findUserByAnyEmail(s.targetEmail);
     }
     pushUser(targetU, s.role || "editor", s.status || "pending", s.targetEmail || "");
   });
   return out;
+}
+
+function canManageTripAssociations(trip, user) {
+  if (!trip || !user) return false;
+  if (isSuperAdminEmail(user.email)) return true;
+  if (trip.ownerId === user.id) return true;
+  const linked = getLinkedUserIdentitySet(user, trip);
+  return linked.userIds.has(trip.ownerId);
+}
+
+function buildTripAssociationPayload(trip, user) {
+  const participants = getTripParticipants(trip);
+  const projectAssociations = Array.isArray(trip?.data?.userAssociations) ? trip.data.userAssociations : [];
+  const globalAssociations = getAllGlobalAssociationsForTrip(trip);
+  const manualResponsibles = IdentityResolver.extractManualResponsibles(trip?.data || {}, participants, projectAssociations);
+
+  const candidates = [];
+  manualResponsibles.forEach(nm => {
+    candidates.push({
+      id: `local:${nm}`,
+      key: nm,
+      name: nm,
+      email: "",
+      userId: "",
+      type: "local_responsible",
+      role: "manual",
+      aliasEmails: []
+    });
+  });
+  participants.forEach(p => {
+    candidates.push({
+      id: p.userId || p.email,
+      key: p.userId || p.email || p.displayName,
+      name: p.displayName || p.name || p.email,
+      email: p.email || "",
+      userId: p.userId || "",
+      type: "account",
+      role: p.role || "editor",
+      status: p.status || "accepted",
+      aliasEmails: p.secondaryEmails || []
+    });
+  });
+
+  const pendingSuggestions = Array.isArray(trip?.data?.pendingMergeSuggestions)
+    ? trip.data.pendingMergeSuggestions.filter(s => s && !s.dismissed)
+    : [];
+
+  return {
+    canManage: canManageTripAssociations(trip, user),
+    associations: projectAssociations,
+    globalAssociations,
+    candidates,
+    manualResponsibles,
+    pendingSuggestions
+  };
+}
+
+function resolveCandidateFromPayload(trip, key, type) {
+  const participants = getTripParticipants(trip);
+  const cleanKey = String(key || "").trim();
+  const normKey = IdentityResolver.normalizeText(cleanKey);
+  if (type === "account") {
+    const foundP = participants.find(p =>
+      (p.userId && IdentityResolver.normalizeText(p.userId) === normKey) ||
+      (p.email && IdentityResolver.normalizeText(p.email) === normKey) ||
+      IdentityResolver.normalizeText(p.displayName) === normKey ||
+      IdentityResolver.normalizeText(p.name) === normKey
+    );
+    if (foundP) {
+      return {
+        type: "account",
+        userId: foundP.userId || "",
+        email: String(foundP.email || "").trim().toLowerCase(),
+        name: foundP.displayName || foundP.name || foundP.email,
+        key: foundP.userId || foundP.email || foundP.displayName
+      };
+    }
+    const foundU = db.users[cleanKey] || findUserByAnyEmail(cleanKey);
+    if (foundU) {
+      return {
+        type: "account",
+        userId: foundU.id,
+        email: String(foundU.email || "").trim().toLowerCase(),
+        name: getUserDisplayName(foundU),
+        key: foundU.id
+      };
+    }
+    return null;
+  }
+  if (!cleanKey) return null;
+  return {
+    type: "local_responsible",
+    userId: "",
+    email: "",
+    name: cleanKey,
+    key: cleanKey
+  };
+}
+
+function executeTripAssociation(trip, actorUser, { sourceKey, sourceType, targetKey, targetType, transferExisting = true, trigger = "manual" }) {
+  if (!trip || !trip.data) return { ok: false, status: 404, error: "Planejamento não encontrado." };
+  const src = resolveCandidateFromPayload(trip, sourceKey, sourceType || "local_responsible");
+  const tgt = resolveCandidateFromPayload(trip, targetKey, targetType || "account");
+  if (!src || !tgt) {
+    return { ok: false, status: 400, error: "Origem ou destino inválido para associação." };
+  }
+
+  if (!Array.isArray(trip.data.userAssociations)) trip.data.userAssociations = [];
+  const allExisting = [...getAllGlobalAssociationsForTrip(trip), ...trip.data.userAssociations];
+  const check = IdentityResolver.validateAssociation(src, tgt, allExisting);
+  if (!check.ok) {
+    return { ok: false, status: 400, error: check.error, errorCode: check.errorCode };
+  }
+
+  const shouldTransfer = src.type === "local_responsible" || transferExisting !== false;
+  let impact = IdentityResolver.computeTransferImpact(trip.data, src);
+  if (shouldTransfer) {
+    const res = IdentityResolver.applyAssociationTransferToTripData(trip.data, src, tgt, {
+      removeSourceFromList: src.type === "local_responsible" || transferExisting !== false
+    });
+    impact = res.stats;
+  }
+
+  const assoc = {
+    id: uid("uassoc_"),
+    scope: "project",
+    projectId: trip.id,
+    primaryUserId: tgt.userId || tgt.key,
+    primaryEmail: tgt.email || "",
+    primaryName: tgt.name,
+    linkedUserIdOrLocalId: src.userId || src.key,
+    linkedEmail: src.email || "",
+    linkedName: src.name,
+    linkedType: src.type,
+    transferExisting: Boolean(shouldTransfer),
+    trigger,
+    createdBy: actorUser?.id || trip.ownerId || "",
+    createdAt: Date.now(),
+    transferSnapshot: impact
+  };
+
+  // Evitar duplicar exatamente a mesma associação
+  trip.data.userAssociations = trip.data.userAssociations.filter(a => !(
+    IdentityResolver.normalizeText(a.linkedUserIdOrLocalId) === IdentityResolver.normalizeText(assoc.linkedUserIdOrLocalId) &&
+    IdentityResolver.normalizeText(a.primaryUserId) === IdentityResolver.normalizeText(assoc.primaryUserId)
+  ));
+  trip.data.userAssociations.push(assoc);
+
+  // Limpar sugestões proativas correspondentes
+  if (Array.isArray(trip.data.pendingMergeSuggestions)) {
+    const srcNorm = IdentityResolver.normalizeText(src.name);
+    trip.data.pendingMergeSuggestions = trip.data.pendingMergeSuggestions.filter(s =>
+      s && IdentityResolver.normalizeText(s.manualName) !== srcNorm
+    );
+  }
+
+  trip.revision = (trip.revision || 1) + 1;
+  trip.updatedAt = Date.now();
+
+  // Notificação no sininho para o colaborador real quando um responsável manual for associado a ele
+  const totalTransferred = (impact.cards || 0) + (impact.checklists || 0) + (impact.travels || 0) + (impact.expenses || 0) + (impact.actionsLog || 0);
+  if (src.type === "local_responsible" && tgt.userId && tgt.userId !== actorUser?.id && db.users[tgt.userId]) {
+    const mode = getTripMode(trip);
+    const projectTitle = String(trip.data?.title || trip.name || "Projeto");
+    pushNotificationToUser(tgt.userId, {
+      kind: "share",
+      actionKey: "user_associated",
+      actorName: actorUser ? getUserDisplayName(actorUser) : "Administrador",
+      actorId: actorUser?.id || "",
+      entityTitle: String(impact.cards || totalTransferred || 0),
+      extraCount: impact.cards || totalTransferred || 0,
+      sourceManualName: src.name,
+      targetAssigneeFilter: tgt.name,
+      projectId: trip.id,
+      projectTitle,
+      targetMode: mode,
+      targetTab: mode === "professional" ? "pro-board" : "board",
+      entityType: "association",
+      entityId: assoc.id,
+      section: "associations"
+    });
+  }
+
+  auditLog("trip.user_associated", {
+    actorId: actorUser?.id || "",
+    actorEmail: actorUser?.email || "",
+    targetId: trip.id,
+    detail: `${src.name} (${src.type}) -> ${tgt.name} (${tgt.email || tgt.type}) · ${impact.cards} cartões, ${impact.travels} viagens`
+  });
+
+  return { ok: true, association: assoc, impact };
 }
 
 function publicUser(u) {
@@ -1577,6 +1865,14 @@ function publicUser(u) {
     nickname: u.nickname || "",
     displayName: getUserDisplayName(u),
     email: u.email,
+    secondaryEmails: Array.isArray(u.secondaryEmails)
+      ? u.secondaryEmails.map(se => ({
+          email: String(se?.email || "").trim().toLowerCase(),
+          verified: Boolean(se?.verified),
+          addedAt: se?.addedAt || null,
+          verifiedAt: se?.verifiedAt || null
+        })).filter(se => se.email)
+      : [],
     avatar: u.avatar || "",
     isAdmin: isAdminUser(u),
     isSuperAdmin: isSuperAdminEmail(u.email),
@@ -1618,8 +1914,10 @@ function publicUser(u) {
 
 function linkSharesForUser(user) {
   let changed = false;
+  const userEmails = new Set(getUserVerifiedEmails(user));
   db.shares.forEach(sh => {
-    if (sh.targetEmail === user.email && sh.targetUserId !== user.id) {
+    const shEmail = String(sh.targetEmail || "").trim().toLowerCase();
+    if (userEmails.has(shEmail) && sh.targetUserId !== user.id) {
       sh.targetUserId = user.id;
       changed = true;
     }
@@ -1642,7 +1940,13 @@ function getLegacyMigrationData() {
 function getTripAccess(trip, user) {
   if (!trip || !user) return null;
   if (trip.ownerId === user.id) return "owner";
-  const sh = db.shares.find(s => s.tripId === trip.id && s.status === "accepted" && (s.targetUserId === user.id || s.targetEmail === user.email));
+  const linked = getLinkedUserIdentitySet(user, trip);
+  if (linked.userIds.has(trip.ownerId)) return "owner";
+  const sh = db.shares.find(s =>
+    s.tripId === trip.id &&
+    s.status === "accepted" &&
+    (linked.userIds.has(s.targetUserId) || linked.emails.has(String(s.targetEmail || "").trim().toLowerCase()))
+  );
   return sh ? (sh.role || "editor") : null;
 }
 
@@ -4791,13 +5095,21 @@ const server = http.createServer(async (req, res) => {
           count: Array.isArray(t.data?.activities) ? t.data.activities.length : 0
         }));
 
-      const acceptedShares = db.shares.filter(
-        s => s.status === "accepted" && (s.targetUserId === user.id || s.targetEmail === user.email)
-      );
+      const linkedGlobal = getLinkedUserIdentitySet(user, null);
+      const acceptedShares = db.shares.filter(s => {
+        if (s.status !== "accepted") return false;
+        const t = db.trips[s.tripId];
+        if (!t) return false;
+        const linkedForTrip = getLinkedUserIdentitySet(user, t);
+        const targetEmailLow = String(s.targetEmail || "").trim().toLowerCase();
+        return linkedForTrip.userIds.has(s.targetUserId) || linkedForTrip.emails.has(targetEmailLow);
+      });
+      const seenSharedTripIds = new Set(ownTrips.map(t => t.id));
       const sharedTrips = acceptedShares
         .map(s => {
           const t = db.trips[s.tripId];
-          if (!t) return null;
+          if (!t || seenSharedTripIds.has(t.id)) return null;
+          seenSharedTripIds.add(t.id);
           const owner = db.users[t.ownerId];
           return {
             id: t.id,
@@ -4819,7 +5131,7 @@ const server = http.createServer(async (req, res) => {
         .filter(Boolean);
 
       const pendingShares = db.shares
-        .filter(s => s.status === "pending" && (s.targetUserId === user.id || s.targetEmail === user.email))
+        .filter(s => s.status === "pending" && (linkedGlobal.userIds.has(s.targetUserId) || linkedGlobal.emails.has(String(s.targetEmail || "").trim().toLowerCase())))
         .map(s => {
           const t = db.trips[s.tripId];
           const owner = db.users[s.ownerId];
@@ -5518,6 +5830,7 @@ const server = http.createServer(async (req, res) => {
             targetEmail: s.targetEmail,
             role: s.role,
             status: s.status,
+            pendingMergeResponsible: s.pendingMergeResponsible || "",
             emailLog: s.emailLog || null,
             createdAt: s.createdAt
           }));
@@ -5538,6 +5851,8 @@ const server = http.createServer(async (req, res) => {
             revision: trip.revision || 1,
             gmapsKey: trip.gmapsKey || "",
             participants: getTripParticipants(trip),
+            globalAssociations: getAllGlobalAssociationsForTrip(trip),
+            canManageAssociations: canManageTripAssociations(trip, auth.user),
             data: trip.data
           },
           shares
@@ -5771,18 +6086,20 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const targetEmail = String(body.email || "").trim().toLowerCase();
       const role = body.role === "viewer" ? "viewer" : "editor";
+      const pendingMergeResponsible = String(body.pendingMergeResponsible || "").trim().slice(0, 80);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
         return sendJson(res, 400, { ok: false, error: "E-mail inválido." });
       }
-      if (targetEmail === auth.user.email) {
+      if (getUserVerifiedEmails(auth.user).includes(targetEmail)) {
         return sendJson(res, 400, { ok: false, error: "Você já é o dono desta viagem." });
       }
       const existing = db.shares.find(s => s.tripId === trip.id && s.targetEmail === targetEmail);
-      const recipient = Object.values(db.users).find(u => u.email === targetEmail);
+      const recipient = findUserByAnyEmail(targetEmail);
       if (existing) {
         existing.role = role;
         if (existing.status === "declined") existing.status = "pending";
         if (recipient) existing.targetUserId = recipient.id;
+        if (pendingMergeResponsible) existing.pendingMergeResponsible = pendingMergeResponsible;
         const emailResult = await sendProjectInviteEmail({ req, trip, share: existing, inviterUser: auth.user });
         saveDb();
         return sendJson(res, 200, { ok: true, share: existing, emailStatus: emailResult, inviteUrl: emailResult.inviteUrl });
@@ -5795,6 +6112,7 @@ const server = http.createServer(async (req, res) => {
         targetUserId: recipient ? recipient.id : null,
         role,
         status: "pending",
+        pendingMergeResponsible: pendingMergeResponsible || "",
         createdAt: Date.now(),
         respondedAt: null,
         emailLog: null
@@ -5863,7 +6181,8 @@ const server = http.createServer(async (req, res) => {
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const sh = db.shares.find(s => s.id === shareRespondMatch[1]);
       if (!sh) return sendJson(res, 404, { ok: false, error: "Convite não encontrado." });
-      if (sh.targetEmail !== auth.user.email && sh.targetUserId !== auth.user.id) {
+      const responderEmails = getUserVerifiedEmails(auth.user);
+      if (!responderEmails.includes(String(sh.targetEmail || "").trim().toLowerCase()) && sh.targetUserId !== auth.user.id) {
         return sendJson(res, 403, { ok: false, error: "Este convite não pertence à sua conta." });
       }
       const body = await readBody(req);
@@ -5872,6 +6191,8 @@ const server = http.createServer(async (req, res) => {
       sh.targetUserId = auth.user.id;
       sh.respondedAt = Date.now();
       const trip = db.trips[sh.tripId];
+      let autoMergedAssociation = null;
+      let mergeSuggestion = null;
       if (trip) {
         const mode = getTripMode(trip);
         const projectTitle = String(trip.data?.title || trip.name || "Projeto");
@@ -5879,6 +6200,77 @@ const server = http.createServer(async (req, res) => {
         const notifyRecipients = new Set();
         if (trip.ownerId && trip.ownerId !== auth.user.id) notifyRecipients.add(trip.ownerId);
         if (accepted) {
+          // 1. Associação preventiva pré-marcada no convite (Ponto 2.2)
+          if (sh.pendingMergeResponsible) {
+            const ownerUser = db.users[trip.ownerId] || auth.user;
+            const mergeRes = executeTripAssociation(trip, ownerUser, {
+              sourceKey: sh.pendingMergeResponsible,
+              sourceType: "local_responsible",
+              targetKey: auth.user.id,
+              targetType: "account",
+              transferExisting: true,
+              trigger: "invite_preventive"
+            });
+            if (mergeRes.ok) {
+              autoMergedAssociation = mergeRes.association;
+              sh.mergedAt = Date.now();
+            }
+          } else if (trip.data) {
+            // 2. Sugestão proativa ao aceitar convite (Ponto 2.3)
+            const participants = getTripParticipants(trip);
+            const projAssocs = Array.isArray(trip.data.userAssociations) ? trip.data.userAssociations : [];
+            const manuals = IdentityResolver.extractManualResponsibles(trip.data, participants, projAssocs);
+            const matches = IdentityResolver.findSimilarManualResponsibles(manuals, {
+              name: auth.user.name,
+              nickname: auth.user.nickname,
+              email: auth.user.email
+            });
+            if (matches.length) {
+              const best = matches[0];
+              const impact = IdentityResolver.computeTransferImpact(trip.data, best.name);
+              if (!Array.isArray(trip.data.pendingMergeSuggestions)) trip.data.pendingMergeSuggestions = [];
+              const alreadyExists = trip.data.pendingMergeSuggestions.some(s =>
+                s && !s.dismissed &&
+                IdentityResolver.normalizeText(s.manualName) === IdentityResolver.normalizeText(best.name) &&
+                s.targetUserId === auth.user.id
+              );
+              if (!alreadyExists) {
+                mergeSuggestion = {
+                  id: uid("msug_"),
+                  manualName: best.name,
+                  targetUserId: auth.user.id,
+                  targetName: actorName,
+                  targetEmail: auth.user.email,
+                  cardsCount: impact.cards || 0,
+                  score: best.score,
+                  createdAt: Date.now(),
+                  dismissed: false
+                };
+                trip.data.pendingMergeSuggestions.push(mergeSuggestion);
+                if (trip.ownerId && trip.ownerId !== auth.user.id) {
+                  pushNotificationToUser(trip.ownerId, {
+                    kind: "share",
+                    actionKey: "merge_suggestion",
+                    actorName,
+                    actorId: auth.user.id,
+                    entityTitle: best.name,
+                    extraCount: impact.cards || 0,
+                    suggestionId: mergeSuggestion.id,
+                    manualName: best.name,
+                    targetUserId: auth.user.id,
+                    projectId: trip.id,
+                    projectTitle,
+                    targetMode: mode,
+                    targetTab: mode === "professional" ? "pro-params" : "params",
+                    entityType: "merge_suggestion",
+                    entityId: mergeSuggestion.id,
+                    section: "associations"
+                  });
+                }
+              }
+            }
+          }
+
           // Também notifica outros editores/admins do projeto
           (db.shares || []).forEach(other => {
             if (other && other.tripId === trip.id && other.status === "accepted" && other.role !== "viewer" && other.targetUserId && other.targetUserId !== auth.user.id) {
@@ -5904,7 +6296,258 @@ const server = http.createServer(async (req, res) => {
         });
       }
       saveDb();
-      return sendJson(res, 200, { ok: true, share: sh });
+      return sendJson(res, 200, { ok: true, share: sh, autoMergedAssociation, mergeSuggestion });
+    }
+
+    /* ---------- ASSOCIAÇÃO E UNIFICAÇÃO DE USUÁRIOS / RESPONSÁVEIS (v95) ---------- */
+    const tripAssocMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/associations$/);
+    if (tripAssocMatch && req.method === "GET") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const trip = db.trips[tripAssocMatch[1]];
+      if (!trip) return sendJson(res, 404, { ok: false, error: "Planejamento não encontrado." });
+      const access = getTripAccess(trip, auth.user);
+      if (!access && !isSuperAdminEmail(auth.user.email)) {
+        return sendJson(res, 403, { ok: false, error: "Sem acesso a este planejamento." });
+      }
+      return sendJson(res, 200, { ok: true, ...buildTripAssociationPayload(trip, auth.user) });
+    }
+
+    const tripAssocPreviewMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/associations\/preview$/);
+    if (tripAssocPreviewMatch && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const trip = db.trips[tripAssocPreviewMatch[1]];
+      if (!trip) return sendJson(res, 404, { ok: false, error: "Planejamento não encontrado." });
+      if (!canManageTripAssociations(trip, auth.user)) {
+        return sendJson(res, 403, { ok: false, error: "Apenas o criador do projeto ou Super Admin pode associar usuários." });
+      }
+      const body = await readBody(req);
+      const src = resolveCandidateFromPayload(trip, body.sourceKey, body.sourceType || "local_responsible");
+      const tgt = resolveCandidateFromPayload(trip, body.targetKey, body.targetType || "account");
+      if (!src || !tgt) {
+        return sendJson(res, 400, { ok: false, error: "Selecione origem e destino válidos." });
+      }
+      const allExisting = [...getAllGlobalAssociationsForTrip(trip), ...(Array.isArray(trip.data?.userAssociations) ? trip.data.userAssociations : [])];
+      const check = IdentityResolver.validateAssociation(src, tgt, allExisting);
+      if (!check.ok) {
+        return sendJson(res, 400, { ok: false, error: check.error, errorCode: check.errorCode });
+      }
+      const impact = IdentityResolver.computeTransferImpact(trip.data, src);
+      return sendJson(res, 200, { ok: true, source: src, target: tgt, impact });
+    }
+
+    if (tripAssocMatch && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const trip = db.trips[tripAssocMatch[1]];
+      if (!trip) return sendJson(res, 404, { ok: false, error: "Planejamento não encontrado." });
+      if (!canManageTripAssociations(trip, auth.user)) {
+        return sendJson(res, 403, { ok: false, error: "Apenas o criador do projeto ou Super Admin pode associar usuários." });
+      }
+      const body = await readBody(req);
+      const result = executeTripAssociation(trip, auth.user, {
+        sourceKey: body.sourceKey,
+        sourceType: body.sourceType || "local_responsible",
+        targetKey: body.targetKey,
+        targetType: body.targetType || "account",
+        transferExisting: body.transferExisting !== false,
+        trigger: String(body.trigger || "manual")
+      });
+      if (!result.ok) {
+        return sendJson(res, result.status || 400, { ok: false, error: result.error, errorCode: result.errorCode });
+      }
+      saveDb();
+      return sendJson(res, 200, {
+        ok: true,
+        association: result.association,
+        impact: result.impact,
+        ...buildTripAssociationPayload(trip, auth.user),
+        tripData: trip.data,
+        revision: trip.revision,
+        updatedAt: trip.updatedAt
+      });
+    }
+
+    const tripAssocDelMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/associations\/([a-zA-Z0-9_]+)$/);
+    if (tripAssocDelMatch && req.method === "DELETE") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const trip = db.trips[tripAssocDelMatch[1]];
+      if (!trip) return sendJson(res, 404, { ok: false, error: "Planejamento não encontrado." });
+      if (!canManageTripAssociations(trip, auth.user)) {
+        return sendJson(res, 403, { ok: false, error: "Sem permissão para desvincular associações." });
+      }
+      const assocId = tripAssocDelMatch[2];
+      const list = Array.isArray(trip.data?.userAssociations) ? trip.data.userAssociations : [];
+      const idx = list.findIndex(a => a && a.id === assocId);
+      if (idx === -1) return sendJson(res, 404, { ok: false, error: "Associação não encontrada." });
+      const [removed] = list.splice(idx, 1);
+      trip.revision = (trip.revision || 1) + 1;
+      trip.updatedAt = Date.now();
+      auditLog("trip.user_unassociated", {
+        actorId: auth.user.id,
+        actorEmail: auth.user.email,
+        targetId: trip.id,
+        detail: `Desvinculado: ${removed.linkedName || removed.linkedEmail} <-> ${removed.primaryName || removed.primaryEmail}`
+      });
+      saveDb();
+      return sendJson(res, 200, { ok: true, removed, ...buildTripAssociationPayload(trip, auth.user) });
+    }
+
+    const suggDismissMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/merge-suggestions\/([a-zA-Z0-9_]+)\/dismiss$/);
+    if (suggDismissMatch && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const trip = db.trips[suggDismissMatch[1]];
+      if (!trip) return sendJson(res, 404, { ok: false, error: "Planejamento não encontrado." });
+      if (!canManageTripAssociations(trip, auth.user)) {
+        return sendJson(res, 403, { ok: false, error: "Sem permissão." });
+      }
+      const suggId = suggDismissMatch[2];
+      if (Array.isArray(trip.data?.pendingMergeSuggestions)) {
+        const s = trip.data.pendingMergeSuggestions.find(x => x && x.id === suggId);
+        if (s) s.dismissed = true;
+      }
+      saveDb();
+      return sendJson(res, 200, { ok: true });
+    }
+
+    /* ---------- E-MAILS SECUNDÁRIOS DO PERFIL (IDENTIDADE UNIFICADA GLOBAL v95) ---------- */
+    if (pathname === "/api/profile/secondary-emails" && req.method === "GET") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const u = auth.user;
+      const list = Array.isArray(u.secondaryEmails)
+        ? u.secondaryEmails.map(se => ({
+            email: String(se?.email || "").trim().toLowerCase(),
+            verified: Boolean(se?.verified),
+            addedAt: se?.addedAt || null,
+            verifiedAt: se?.verifiedAt || null
+          })).filter(se => se.email)
+        : [];
+      return sendJson(res, 200, { ok: true, primaryEmail: u.email, secondaryEmails: list });
+    }
+
+    if (pathname === "/api/profile/secondary-emails" && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const body = await readBody(req);
+      const secEmail = String(body.email || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(secEmail)) {
+        return sendJson(res, 400, { ok: false, error: "E-mail secundário inválido." });
+      }
+      const u = auth.user;
+      if (secEmail === String(u.email || "").trim().toLowerCase()) {
+        return sendJson(res, 400, { ok: false, error: "Este já é o seu e-mail principal." });
+      }
+      if (!Array.isArray(u.secondaryEmails)) u.secondaryEmails = [];
+      const existingEntry = u.secondaryEmails.find(se => se && String(se.email || "").toLowerCase() === secEmail);
+      if (existingEntry && existingEntry.verified) {
+        return sendJson(res, 400, { ok: false, error: "Este e-mail já está confirmado na sua conta." });
+      }
+      const rawToken = crypto.randomBytes(24).toString("hex");
+      const tokenHash = hashResetToken(rawToken);
+      if (!db.emailVerifications || typeof db.emailVerifications !== "object") db.emailVerifications = {};
+      db.emailVerifications[tokenHash] = {
+        userId: u.id,
+        email: secEmail,
+        createdAt: Date.now(),
+        expiresAt: Date.now() + 24 * 60 * 60 * 1000
+      };
+      if (!existingEntry) {
+        u.secondaryEmails.push({ email: secEmail, verified: false, addedAt: Date.now(), verifiedAt: null });
+      }
+      // Enviar e-mail de confirmação (se transporte de e-mail configurado)
+      let emailStatus = { status: "skipped" };
+      const confirmUrl = `${getAppBaseUrl(req)}/api/profile/secondary-emails/confirm?token=${encodeURIComponent(rawToken)}`;
+      try {
+        if (isEmailTransportConfigured()) {
+          await sendTransactionalEmail({
+            to: secEmail,
+            subject: `My Plan — Confirme seu e-mail secundário (${secEmail})`,
+            text: `Olá ${getUserDisplayName(u)},\n\nClique no link abaixo para confirmar ${secEmail} como e-mail secundário associado à sua conta My Plan (${u.email}):\n\n${confirmUrl}\n\nSe você não solicitou isso, ignore este e-mail.`,
+            html: `<p>Olá <strong>${escapeHtml(getUserDisplayName(u))}</strong>,</p><p>Clique no botão abaixo para confirmar <strong>${escapeHtml(secEmail)}</strong> como e-mail secundário associado à sua conta My Plan (<code>${escapeHtml(u.email)}</code>):</p><p><a href="${escapeHtml(confirmUrl)}" style="display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;text-decoration:none;border-radius:8px;font-weight:600">Confirmar E-mail Secundário</a></p><p style="font-size:12px;color:#64748b">Ou use o código: <code>${escapeHtml(rawToken)}</code></p>`
+          });
+          emailStatus = { status: "sent" };
+        } else {
+          emailStatus = { status: "not_configured" };
+        }
+      } catch (err) {
+        emailStatus = { status: "failed", error: String(err?.message || err) };
+      }
+      auditLog("profile.secondary_email_added", { actorId: u.id, actorEmail: u.email, detail: `Pendente confirmação: ${secEmail}` });
+      saveDb();
+      return sendJson(res, 201, {
+        ok: true,
+        email: secEmail,
+        verified: false,
+        emailStatus,
+        verificationToken: emailStatus.status !== "sent" ? rawToken : undefined,
+        secondaryEmails: publicUser(u).secondaryEmails
+      });
+    }
+
+    if (pathname === "/api/profile/secondary-emails/confirm" && (req.method === "POST" || req.method === "GET")) {
+      let rawToken = "";
+      if (req.method === "GET") {
+        rawToken = String(urlObj.searchParams.get("token") || "").trim();
+      } else {
+        const body = await readBody(req);
+        rawToken = String(body.token || "").trim();
+      }
+      if (!rawToken) {
+        return sendJson(res, 400, { ok: false, error: "Token de confirmação obrigatório." });
+      }
+      const tokenHash = hashResetToken(rawToken);
+      const entry = db.emailVerifications && db.emailVerifications[tokenHash];
+      if (!entry || (entry.expiresAt && entry.expiresAt < Date.now())) {
+        if (entry) delete db.emailVerifications[tokenHash];
+        saveDb();
+        return sendJson(res, 400, { ok: false, error: "Link ou código de confirmação inválido ou expirado." });
+      }
+      const u = db.users[entry.userId];
+      if (!u) return sendJson(res, 404, { ok: false, error: "Usuário não encontrado." });
+      if (!Array.isArray(u.secondaryEmails)) u.secondaryEmails = [];
+      let rec = u.secondaryEmails.find(se => se && String(se.email || "").toLowerCase() === entry.email);
+      if (!rec) {
+        rec = { email: entry.email, verified: true, addedAt: entry.createdAt || Date.now(), verifiedAt: Date.now() };
+        u.secondaryEmails.push(rec);
+      } else {
+        rec.verified = true;
+        rec.verifiedAt = Date.now();
+      }
+      delete db.emailVerifications[tokenHash];
+      linkSharesForUser(u);
+      auditLog("profile.secondary_email_verified", { actorId: u.id, actorEmail: u.email, detail: `Confirmado: ${entry.email}` });
+      saveDb();
+      if (req.method === "GET") {
+        res.writeHead(200, applySecurityHeaders(res, { "Content-Type": "text/html; charset=utf-8" }));
+        return res.end(`<!doctype html><html><head><meta charset="utf-8"><title>My Plan</title></head><body style="font-family:system-ui,sans-serif;padding:40px;text-align:center"><h2>E-mail secundário confirmado!</h2><p><strong>${escapeHtml(entry.email)}</strong> agora está vinculado à sua conta My Plan.</p><p><a href="/">Voltar para o My Plan</a></p></body></html>`);
+      }
+      return sendJson(res, 200, { ok: true, email: entry.email, verified: true, user: publicUser(u) });
+    }
+
+    if (pathname === "/api/profile/secondary-emails" && req.method === "DELETE") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const body = await readBody(req);
+      const secEmail = String(body.email || urlObj.searchParams.get("email") || "").trim().toLowerCase();
+      if (!secEmail) return sendJson(res, 400, { ok: false, error: "Informe o e-mail para remover." });
+      const u = auth.user;
+      if (Array.isArray(u.secondaryEmails)) {
+        u.secondaryEmails = u.secondaryEmails.filter(se => se && String(se.email || "").toLowerCase() !== secEmail);
+      }
+      if (db.emailVerifications) {
+        Object.keys(db.emailVerifications).forEach(k => {
+          if (db.emailVerifications[k]?.userId === u.id && db.emailVerifications[k]?.email === secEmail) {
+            delete db.emailVerifications[k];
+          }
+        });
+      }
+      auditLog("profile.secondary_email_removed", { actorId: u.id, actorEmail: u.email, detail: `Removido: ${secEmail}` });
+      saveDb();
+      return sendJson(res, 200, { ok: true, user: publicUser(u), secondaryEmails: publicUser(u).secondaryEmails });
     }
 
     /* ---------- DOCUMENTOS / ANEXOS ---------- */
@@ -6945,6 +7588,7 @@ REGRAS INVIOLÁVEIS:
               touchPerson(p, t.id);
               return {
                 shareId: s.id,
+                userId: p.userId || "",
                 email: p.email,
                 displayName: p.displayName,
                 nickname: p.nickname,
@@ -6953,11 +7597,15 @@ REGRAS INVIOLÁVEIS:
               };
             });
           const hasSplitwiseLink = Boolean(t.data?.splitwise?.publicInviteToken);
+          const tParts = getTripParticipants(t);
+          const tAssocs = Array.isArray(t.data?.userAssociations) ? t.data.userAssociations : [];
+          const manualResponsibles = IdentityResolver.extractManualResponsibles(t.data || {}, tParts, tAssocs);
           return {
             id: t.id,
             name: t.name,
             mode: getTripMode(t),
             shares: tShares,
+            manualResponsibles,
             hasSplitwiseLink
           };
         })
@@ -7007,10 +7655,12 @@ REGRAS INVIOLÁVEIS:
 
       const connectedPeople = [...peopleMap.values()]
         .map(p => ({
+          userId: p.userId || "",
           email: p.email,
           displayName: p.displayName,
           nickname: p.nickname,
-          tripsCount: p.trips.size
+          tripsCount: p.trips.size,
+          tripIds: [...p.trips]
         }))
         .sort((a, b) => b.tripsCount - a.tripsCount || a.displayName.localeCompare(b.displayName));
 

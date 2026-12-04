@@ -190,9 +190,38 @@
     return getCardAssignees(card).some(e => isTravelAssignment(e) && Boolean(getPersonTravelRange(card, e).start));
   }
 
+  function resolveCanonicalPerson(rawName, opts = {}) {
+    const clean = String(rawName || "").trim();
+    if (!clean) return { key: "", name: "" };
+    if (typeof opts.resolvePerson === "function") {
+      try {
+        const res = opts.resolvePerson(clean);
+        if (typeof res === "string" && res.trim()) {
+          const nm = res.trim();
+          return { key: nm.toLowerCase(), name: nm };
+        }
+        if (res && typeof res === "object") {
+          const nm = String(res.canonicalName || res.name || clean).trim();
+          const ky = String(res.canonicalKey || res.key || nm).trim().toLowerCase();
+          return { key: ky || nm.toLowerCase(), name: nm || clean };
+        }
+      } catch {}
+    }
+    if (opts.identityContext && typeof globalThis !== "undefined" && globalThis.MyPlanIdentityResolver?.resolveCanonicalUser) {
+      const r = globalThis.MyPlanIdentityResolver.resolveCanonicalUser(clean, opts.identityContext);
+      if (r && r.canonicalName) {
+        return { key: String(r.canonicalKey || r.canonicalName).toLowerCase(), name: r.canonicalName };
+      }
+    }
+    return { key: clean.toLowerCase(), name: clean };
+  }
+
   /* ---------- Segmentos (cartão × responsável viajante) ---------- */
   function extractTravelSegments(cards, opts = {}) {
-    const filt = String(opts.assigneeFilter || "").trim().toLowerCase();
+    const rawFilt = String(opts.assigneeFilter || "").trim();
+    const filt = (rawFilt && rawFilt !== "__none__")
+      ? resolveCanonicalPerson(rawFilt, opts).key
+      : rawFilt.toLowerCase();
     const cityLabelFn = typeof opts.cityLabel === "function" ? opts.cityLabel : shortCityLabel;
     const periodFrom = toIso(opts.periodFrom);
     const periodTo = toIso(opts.periodTo);
@@ -208,7 +237,9 @@
       const asg = getCardAssignees(card);
       asg.forEach((entry, legIdx) => {
         if (!isTravelAssignment(entry)) return;
-        const personKey = entry.name.toLowerCase();
+        const canon = resolveCanonicalPerson(entry.name, opts);
+        const personKey = canon.key || entry.name.toLowerCase();
+        const personName = canon.name || entry.name;
         if (filt && filt !== "__none__" && personKey !== filt) return;
         const rng = getPersonTravelRange(card, entry);
         const rawLoc = String(card.location || "").trim();
@@ -220,8 +251,9 @@
           card,
           cardName: String(card.name || "").trim(),
           cardType: String(card.type || "").trim(),
-          personName: entry.name,
+          personName,
           personKey,
+          rawPersonName: entry.name,
           entry,
           rawLocation: rawLoc,
           city: label,
@@ -462,7 +494,10 @@
   function consolidate(cards, opts = {}) {
     const { segments, undated, outOfPeriod } = extractTravelSegments(cards, opts);
     const resolver = typeof opts.financeResolver === "function" ? opts.financeResolver : null;
-    const filt = String(opts.assigneeFilter || "").trim().toLowerCase();
+    const rawFilt = String(opts.assigneeFilter || "").trim();
+    const filt = (rawFilt && rawFilt !== "__none__")
+      ? resolveCanonicalPerson(rawFilt, opts).key
+      : rawFilt.toLowerCase();
 
     const personMap = new Map();
     segments.forEach(s => {
@@ -523,9 +558,10 @@
     (opts.team || []).forEach(nm => {
       const clean = String(nm || "").trim();
       if (!clean) return;
-      const k = clean.toLowerCase();
+      const canon = resolveCanonicalPerson(clean, opts);
+      const k = canon.key || clean.toLowerCase();
       if (filt && filt !== "__none__" && k !== filt) return;
-      if (!teamMap.has(k)) teamMap.set(k, clean);
+      if (!teamMap.has(k)) teamMap.set(k, canon.name || clean);
     });
     people.forEach(p => { if (!teamMap.has(p.key)) teamMap.set(p.key, p.name); });
     const travelerKeys = new Set(people.map(p => p.key));

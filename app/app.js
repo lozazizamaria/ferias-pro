@@ -6777,6 +6777,7 @@ function renderParams() {
   renderAppearancePanel($("#personalAppearanceHost"), "personal");
   renderPersonalVisibleMenusManager();
   renderStartupSettingsPanel($("#personalStartupHost"), "personal");
+  window.MyPlanUserAssociationsUI?.renderSettingsCard($("#perUserAssocHost"), activeTrip);
   renderPersonalBoardPrefs();
   const pmNote = $("#paramsMultiNote");
   if (pmNote) {
@@ -8966,6 +8967,7 @@ async function openTripsByIds(tripIds, preferredPrimaryId) {
   }
   renderTripDropdown();
   render();
+  window.MyPlanUserAssociationsUI?.renderMergeSuggestionBanner($("#proactiveMergeBannerHost"), activeTrip);
 }
 
 async function openTripById(tripId) {
@@ -9065,6 +9067,7 @@ async function openShareModal() {
   const linkInp = $("#shareProjectLinkInput");
   if (linkInp) linkInp.value = getCurrentProjectShareUrl();
   if ($("#btnCopyProjectLinkText")) $("#btnCopyProjectLinkText").textContent = "Copiar link";
+  window.MyPlanUserAssociationsUI?.renderInviteMergeSelector(activeTrip, $("#shareEmail"), $("#shareInviteMergeHost"));
   await refreshShareList();
   $("#shareModal").showModal();
 }
@@ -9081,11 +9084,14 @@ async function refreshShareList() {
     const mailWarn = s.emailLog && s.emailLog.status === "failed"
       ? ` · <span style="color:var(--warn,#d97706);font-weight:600">E-mail pendente</span>`
       : (s.emailLog && s.emailLog.status === "sent" ? ` · <span style="color:var(--ok,#10b981);font-weight:600">E-mail enviado</span>` : "");
+    const mergeBadge = s.pendingMergeResponsible && s.status !== "accepted"
+      ? ` · <span class="assoc-badge is-manual" style="font-size:0.72rem">${esc(s.pendingMergeResponsible)}</span>`
+      : "";
     return `
     <div class="share-row">
       <div>
         <strong>${esc(s.targetEmail)}</strong>
-        <div class="muted small">${s.role === "viewer" ? "Só visualizar" : "Pode editar"} · <b>${stLabel[s.status] || s.status}</b>${mailWarn}</div>
+        <div class="muted small">${s.role === "viewer" ? "Só visualizar" : "Pode editar"} · <b>${stLabel[s.status] || s.status}</b>${mailWarn}${mergeBadge}</div>
       </div>
       <div style="display:flex;align-items:center;gap:4px">
         ${s.status !== "accepted" ? `<button type="button" class="icon-btn" data-sresend="${s.id}" data-semail="${esc(s.targetEmail)}" title="Reenviar e-mail de convite"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect width='20' height='16' x='2' y='4' rx='2'/><path d='m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7'/></svg></button>` : ""}
@@ -9554,6 +9560,19 @@ async function enterApp() {
     });
   }
 
+  // Configurar UI de Associação e Unificação de Usuários (v95)
+  window.MyPlanUserAssociationsUI?.configure({
+    getActiveTrip: () => activeTrip,
+    onTripMutated: async (tid) => {
+      if (tid && activeTrip?.id === tid) {
+        await openTripById(tid);
+      } else {
+        await refreshTripsAndLoad(activeTrip?.id);
+      }
+    },
+    toast
+  });
+
   // Inicializar Central de Notificações ("Sininho de Aviso") v79
   window.MyPlanNotifications?.init({
     navigateFromNotification: async (n) => {
@@ -9577,6 +9596,29 @@ async function enterApp() {
       }
       if (targetMode === "professional") switchProView(tab);
       else switchAppView(tab);
+
+      if (n.actionKey === "user_associated" && n.targetAssigneeFilter) {
+        setTimeout(() => {
+          const sel = document.querySelector(targetMode === "professional" ? "#proBoardAssigneeFilter" : "#ganttAssigneeFilter");
+          if (sel) {
+            sel.value = n.targetAssigneeFilter;
+            sel.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        }, 160);
+        return;
+      }
+
+      if (n.actionKey === "merge_suggestion") {
+        setTimeout(() => {
+          const card = document.querySelector(targetMode === "professional" ? "#proUserAssocCard" : "#perUserAssocCard");
+          if (card) {
+            card.scrollIntoView({ behavior: "smooth", block: "center" });
+            card.classList.add("notif-highlight-pulse");
+            setTimeout(() => card.classList.remove("notif-highlight-pulse"), 2200);
+          }
+        }, 160);
+        return;
+      }
 
       if (n.entityType === "doc" && n.entityId && window.MyPlanDocEditor?.openDoc) {
         setTimeout(() => window.MyPlanDocEditor.openDoc(n.entityId), 120);
@@ -10402,9 +10444,11 @@ $("#shareForm").onsubmit = async e => {
   e.preventDefault();
   const emailVal = $("#shareEmail").value.trim();
   const roleVal = $("#shareRole").value;
+  const pendingMergeVal = $("#sharePendingMergeSelect")?.value || "";
   try {
-    const resObj = await window.FeriasApi.shareTrip(activeTrip.id, emailVal, roleVal);
+    const resObj = await window.FeriasApi.shareTrip(activeTrip.id, emailVal, roleVal, pendingMergeVal);
     $("#shareEmail").value = "";
+    if ($("#sharePendingMergeSelect")) $("#sharePendingMergeSelect").value = "";
     renderShareEmailFeedback(resObj, emailVal);
     await refreshShareList();
     if (window.FeriasApi.isServer()) {
@@ -10481,6 +10525,7 @@ function switchProView(viewId) {
     renderRegionSettingsPanel($("#proRegionHost"), "professional");
     renderAppearancePanel($("#proAppearanceHost"), "professional");
     renderStartupSettingsPanel($("#proStartupHost"), "professional");
+    window.MyPlanUserAssociationsUI?.renderSettingsCard($("#proUserAssocHost"), activeTrip);
   }
   else if (viewId === "pro-map" && !renderedDirty && window.MyPlanPro?.renderProMap) window.MyPlanPro.renderProMap();
   else if (viewId === "pro-qt-f39" && isSuperAdminProMode()) window.MyPlanQtF39?.mountAndRender?.();
@@ -14510,6 +14555,7 @@ function openProfileModal() {
   if ($("#prof-pwFeedback")) $("#prof-pwFeedback").hidden = true;
   refreshProfilePasswordSection(u);
   refreshProfileSessionsSection();
+  window.MyPlanUserAssociationsUI?.renderProfileSecondaryEmails($("#profSecondaryEmailsHost"));
   $("#prof-geminiKey").value = "";
   $("#profileModal").showModal();
 }

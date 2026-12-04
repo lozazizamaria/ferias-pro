@@ -24,6 +24,8 @@ function normalizeLoadedDb(raw, emptyDb) {
   if (!Array.isArray(merged.auditLogs)) merged.auditLogs = [];
   if (!merged.meta || typeof merged.meta !== "object") merged.meta = {};
   if (!merged.qtPlanningF39 || typeof merged.qtPlanningF39 !== "object") merged.qtPlanningF39 = null;
+  if (!Array.isArray(merged.userAssociations)) merged.userAssociations = [];
+  if (!merged.emailVerifications || typeof merged.emailVerifications !== "object") merged.emailVerifications = {};
   return merged;
 }
 
@@ -205,6 +207,8 @@ function createSqliteStorage({ sqliteFile, dbFile, emptyDb, DatabaseSync }) {
       stmtUpsertKv.run("systemSettings", JSON.stringify(db.systemSettings || {}));
       stmtUpsertKv.run("meta", JSON.stringify(db.meta || {}));
       stmtUpsertKv.run("qtPlanningF39", JSON.stringify(db.qtPlanningF39 || null));
+      stmtUpsertKv.run("userAssociations", JSON.stringify(Array.isArray(db.userAssociations) ? db.userAssociations : []));
+      stmtUpsertKv.run("emailVerifications", JSON.stringify(db.emailVerifications || {}));
       stmtUpsertKv.run("__initialized", "1");
 
       conn.exec("COMMIT");
@@ -265,6 +269,8 @@ function createSqliteStorage({ sqliteFile, dbFile, emptyDb, DatabaseSync }) {
       else if (row.key === "systemSettings") { try { out.systemSettings = JSON.parse(row.value_json); } catch {} }
       else if (row.key === "meta") { try { out.meta = JSON.parse(row.value_json); } catch {} }
       else if (row.key === "qtPlanningF39") { try { out.qtPlanningF39 = JSON.parse(row.value_json); } catch {} }
+      else if (row.key === "userAssociations") { try { out.userAssociations = JSON.parse(row.value_json); } catch {} }
+      else if (row.key === "emailVerifications") { try { out.emailVerifications = JSON.parse(row.value_json); } catch {} }
     }
     return normalizeLoadedDb(out, emptyDb);
   }

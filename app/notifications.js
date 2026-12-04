@@ -73,6 +73,8 @@
       case "deletion_requested":
       case "deletion_accepted":
       case "deletion_rejected": return "trash";
+      case "user_associated": return "link";
+      case "merge_suggestion": return "users";
       case "settings_updated": return "settings";
       default: return "edit";
     }
@@ -110,13 +112,16 @@
       deletion_requested: t("notif.act_deletion_requested", "{actor} solicitou a exclusão do projeto {project} (prazo de 10 dias)"),
       deletion_accepted: t("notif.act_deletion_accepted", "{actor} aprovou a exclusão do projeto {project}"),
       deletion_rejected: t("notif.act_deletion_rejected", "{actor} recusou a exclusão e manteve o projeto {project}"),
+      user_associated: t("notif.act_user_associated", "{actor} associou {count} cartões/registros existentes à sua conta no projeto {project}"),
+      merge_suggestion: t("notif.act_merge_suggestion", "{actor} entrou no projeto {project}. Encontramos o responsável {entity} ({count} cartões). Clique para associar."),
       settings_updated: t("notif.act_settings_updated", "{actor} alterou configurações do planejamento {project}")
     };
     const tpl = map[n.actionKey] || t("notif.act_generic", "{actor} atualizou o planejamento {project}");
     return tpl
       .replaceAll("{actor}", actor)
       .replaceAll("{entity}", entity)
-      .replaceAll("{project}", project);
+      .replaceAll("{project}", project)
+      .replaceAll("{count}", `<strong>${esc(String(n.extraCount ?? n.entityTitle ?? 0))}</strong>`);
   }
 
   function updateBadge() {

@@ -433,10 +433,10 @@
   }
 
   /* ---------- Compartilhamento ---------- */
-  async function shareTrip(tripId, email, role = "editor") {
+  async function shareTrip(tripId, email, role = "editor", pendingMergeResponsible = "") {
     const r = await req(`/api/trips/${encodeURIComponent(tripId)}/share`, {
       method: "POST",
-      body: JSON.stringify({ email, role })
+      body: JSON.stringify({ email, role, pendingMergeResponsible: pendingMergeResponsible || "" })
     });
     if (!r.ok) throw new Error(r.data?.error || "Não foi possível compartilhar.");
     return {
@@ -444,6 +444,93 @@
       emailStatus: r.data.emailStatus || null,
       inviteUrl: r.data.inviteUrl || ""
     };
+  }
+
+  /* ---------- Associação e Unificação de Usuários & E-mails Secundários (v95) ---------- */
+  async function getTripAssociations(tripId) {
+    const r = await req(`/api/trips/${encodeURIComponent(tripId)}/associations`);
+    if (!r.ok) throw new Error(r.data?.error || "Não foi possível carregar associações.");
+    return r.data;
+  }
+
+  async function previewTripAssociation(tripId, payload) {
+    const r = await req(`/api/trips/${encodeURIComponent(tripId)}/associations/preview`, {
+      method: "POST",
+      body: JSON.stringify(payload || {})
+    });
+    if (!r.ok) throw new Error(r.data?.error || "Não foi possível calcular prévia.");
+    return r.data;
+  }
+
+  async function createTripAssociation(tripId, payload) {
+    const r = await req(`/api/trips/${encodeURIComponent(tripId)}/associations`, {
+      method: "POST",
+      body: JSON.stringify(payload || {})
+    });
+    if (!r.ok) throw new Error(r.data?.error || "Não foi possível associar usuários.");
+    return r.data;
+  }
+
+  async function deleteTripAssociation(tripId, assocId) {
+    const r = await req(`/api/trips/${encodeURIComponent(tripId)}/associations/${encodeURIComponent(assocId)}`, {
+      method: "DELETE"
+    });
+    if (!r.ok) throw new Error(r.data?.error || "Não foi possível desvincular.");
+    return r.data;
+  }
+
+  async function dismissMergeSuggestion(tripId, suggId) {
+    const r = await req(`/api/trips/${encodeURIComponent(tripId)}/merge-suggestions/${encodeURIComponent(suggId)}/dismiss`, {
+      method: "POST",
+      body: "{}"
+    });
+    if (!r.ok) throw new Error(r.data?.error || "Erro ao ignorar sugestão.");
+    return r.data;
+  }
+
+  async function getSecondaryEmails() {
+    const r = await req("/api/profile/secondary-emails");
+    if (!r.ok) throw new Error(r.data?.error || "Não foi possível carregar e-mails secundários.");
+    return r.data;
+  }
+
+  async function addSecondaryEmail(email) {
+    const r = await req("/api/profile/secondary-emails", {
+      method: "POST",
+      body: JSON.stringify({ email })
+    });
+    if (!r.ok) throw new Error(r.data?.error || "Não foi possível adicionar e-mail secundário.");
+    if (currentUser && Array.isArray(r.data?.secondaryEmails)) {
+      currentUser.secondaryEmails = r.data.secondaryEmails;
+      notify();
+    }
+    return r.data;
+  }
+
+  async function confirmSecondaryEmail(token) {
+    const r = await req("/api/profile/secondary-emails/confirm", {
+      method: "POST",
+      body: JSON.stringify({ token })
+    });
+    if (!r.ok) throw new Error(r.data?.error || "Código de confirmação inválido ou expirado.");
+    if (r.data?.user) {
+      currentUser = r.data.user;
+      notify();
+    }
+    return r.data;
+  }
+
+  async function removeSecondaryEmail(email) {
+    const r = await req("/api/profile/secondary-emails", {
+      method: "DELETE",
+      body: JSON.stringify({ email })
+    });
+    if (!r.ok) throw new Error(r.data?.error || "Não foi possível remover e-mail secundário.");
+    if (r.data?.user) {
+      currentUser = r.data.user;
+      notify();
+    }
+    return r.data;
   }
 
   async function resendShareEmail(tripId, shareId) {
@@ -910,6 +997,15 @@
     listDeletionRequests,
     respondDeletionRequest,
     shareTrip,
+    getTripAssociations,
+    previewTripAssociation,
+    createTripAssociation,
+    deleteTripAssociation,
+    dismissMergeSuggestion,
+    getSecondaryEmails,
+    addSecondaryEmail,
+    confirmSecondaryEmail,
+    removeSecondaryEmail,
     resendShareEmail,
     updateInboundEmailConfig,
     simulateInboundEmail,
