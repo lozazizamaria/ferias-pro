@@ -370,6 +370,19 @@
   }
 
   async function updateInboundEmailConfig(tripId, payload) {
+    if (!serverAvailable) {
+      const store = getLocalStore();
+      const tr = store[tripId];
+      if (!tr) throw new Error("Projeto não encontrado.");
+      if (typeof payload?.enabled === "boolean") tr.inboundEmailEnabled = payload.enabled;
+      if (typeof payload?.listId === "string") tr.inboundListId = payload.listId;
+      if (typeof payload?.prefix === "string" && payload.prefix.trim()) {
+        const clean = payload.prefix.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9-]+/g, "").replace(/^-+|-+$/g, "").slice(0, 48);
+        if (clean.length >= 3) tr.inboundEmail = `${clean}@myplan.digitalinpulse.com.br`;
+      }
+      saveLocalStore(store);
+      return { ok: true, inboundEmail: tr.inboundEmail, inboundEmailEnabled: tr.inboundEmailEnabled !== false, inboundListId: tr.inboundListId || "" };
+    }
     const r = await req(`/api/trips/${encodeURIComponent(tripId)}/inbound-email`, {
       method: "PUT",
       body: JSON.stringify(payload || {})
@@ -379,6 +392,38 @@
   }
 
   async function simulateInboundEmail(tripId, payload = {}) {
+    if (!serverAvailable) {
+      const store = getLocalStore();
+      const tr = store[tripId];
+      if (!tr) throw new Error("Projeto não encontrado.");
+      const mode = tr.mode === "professional" || tr.data?.mode === "professional" ? "professional" : "personal";
+      if (!tr.data) tr.data = { mode, activities: [] };
+      if (!Array.isArray(tr.data.activities)) tr.data.activities = [];
+      const cols = mode === "professional" ? (tr.data.columns || [{ id: "assuntos" }]) : (tr.data.personalColumns || [{ id: "pcol_assuntos" }]);
+      const colId = (tr.inboundListId && cols.find(c => c.id === tr.inboundListId)?.id) || cols[0]?.id || "";
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const card = {
+        id: "act_" + Date.now().toString(36),
+        name: payload.subject || "Teste Email-to-Card — Nova Tarefa Recebida",
+        type: "Tarefa",
+        columnId: colId,
+        start: todayIso,
+        end: todayIso,
+        priority: "Média",
+        progress: 0,
+        completed: false,
+        notes: payload.text || "Este cartão foi criado automaticamente via teste do recurso Email-to-Card.",
+        subtasks: [],
+        labels: [],
+        tags: ["Email"],
+        attachments: []
+      };
+      tr.data.activities.unshift(card);
+      tr.updatedAt = Date.now();
+      tr.revision = (tr.revision || 1) + 1;
+      saveLocalStore(store);
+      return { ok: true, card, columnId: colId };
+    }
     const r = await req(`/api/trips/${encodeURIComponent(tripId)}/inbound-email/simulate`, {
       method: "POST",
       body: JSON.stringify(payload || {})

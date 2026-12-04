@@ -405,6 +405,7 @@
       params,
       activities: Array.isArray(s.activities) ? core.clone(s.activities) : [],
       checklist: Array.isArray(s.checklist) ? core.clone(s.checklist) : [],
+      richDocs: Array.isArray(s.richDocs) ? core.clone(s.richDocs) : [],
       finance: s.finance && typeof s.finance === "object"
         ? { dailyRecords: s.finance.dailyRecords && typeof s.finance.dailyRecords === "object" ? core.clone(s.finance.dailyRecords) : {} }
         : { dailyRecords: {} }
@@ -7437,9 +7438,15 @@
           <h3>${allDocs.length ? "Nenhum documento encontrado com os filtros atuais" : "Nenhum documento anexado ainda"}</h3>
           <p class="muted small">${allDocs.length
             ? "Ajuste a busca ou limpe os filtros para visualizar todos os anexos e bilhetes do projeto."
-            : "Anexe arquivos em qualquer cartão (Anexos Gerais ou Bilhetes em Detalhes da Viagem) e eles aparecerão automaticamente centralizados aqui."}</p>
-          ${allDocs.length ? `<button type="button" class="btn primary small" id="btnProDocsEmptyReset">✕ Limpar filtros</button>` : ""}
+            : "Crie documentos ricos diretamente aqui no My Plan ou anexe arquivos nos cartões para centralizá-los neste painel."}</p>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px">
+            <button type="button" class="btn primary small" id="btnProDocsEmptyNew"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg> <span>Novo Documento</span></button>
+            ${allDocs.length ? `<button type="button" class="btn ghost small" id="btnProDocsEmptyReset">✕ Limpar filtros</button>` : ""}
+          </div>
         </div>`;
+        if ($("#btnProDocsEmptyNew", emptyEl)) {
+          $("#btnProDocsEmptyNew", emptyEl).onclick = () => window.MyPlanDocEditor?.openNew?.({ tripId: core.getActiveTrip?.()?.id || "" });
+        }
         if ($("#btnProDocsEmptyReset", emptyEl)) $("#btnProDocsEmptyReset", emptyEl).onclick = resetProDocsFilters;
       }
       if (listCard) listCard.hidden = true;

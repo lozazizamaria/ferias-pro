@@ -144,7 +144,9 @@ function migrateState(raw) {
     params: Object.assign({}, def.params, s.params || {}),
     scenarios: Array.isArray(s.scenarios) && s.scenarios.length ? s.scenarios : def.scenarios,
     activities: Array.isArray(s.activities) ? s.activities : [],
-    checklist: Array.isArray(s.checklist) ? s.checklist : []
+    checklist: Array.isArray(s.checklist) ? s.checklist : [],
+    richDocs: Array.isArray(s.richDocs) ? clone(s.richDocs) : [],
+    splitwise: s.splitwise && typeof s.splitwise === "object" ? clone(s.splitwise) : undefined
   };
   merged.activities.forEach(a => {
     if (!a.id) a.id = uid();
@@ -6912,9 +6914,21 @@ function renderEmailToCardPanel(modeKey) {
     if (addrInp) addrInp.value = "";
     return;
   }
-  const isReadOnly = trip.role === "viewer" || !window.FeriasApi?.isServer?.();
+  const isReadOnly = trip.role === "viewer";
+  if (!trip.inboundEmail) {
+    const rawName = String(trip.name || trip.data?.title || "projeto")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "")
+      .slice(0, 40) || "projeto";
+    const hostDomain = (window.location.hostname && window.location.hostname !== "localhost" && !/^\d+\.\d+\.\d+\.\d+$/.test(window.location.hostname))
+      ? window.location.hostname.toLowerCase()
+      : "myplan.digitalinpulse.com.br";
+    trip.inboundEmail = `${rawName}@${hostDomain}`;
+  }
   if (addrInp) {
-    addrInp.value = trip.inboundEmail || "Conecte ao servidor para gerar o e-mail exclusivo";
+    addrInp.value = trip.inboundEmail;
     addrInp.onclick = () => addrInp.select();
   }
   if (enChk) {
@@ -7445,7 +7459,7 @@ function renderModalAttachments() {
   const list = $("#modalAttachList");
   const aiBtn = $("#btnActAiReadAttachments");
   const accBadge = $("#pmobAccAttachBadge");
-  const linkedRichDocs = window.MyPlanDocEditor?.getCardRichDocs?.(editingTripRef || activeTrip, editing || "") || [];
+  const linkedRichDocs = window.MyPlanDocEditor?.getCardRichDocs?.(editingTripRef || activeTrip, editing || modalDraftId || "") || [];
   if (accBadge) accBadge.textContent = String(modalAttachments.length + linkedRichDocs.length);
   if (aiBtn) aiBtn.disabled = (modalAttachments.length + (Array.isArray(modalTravelTickets) ? modalTravelTickets.length : 0)) === 0;
   if (!list) return;
@@ -9521,10 +9535,11 @@ async function enterApp() {
   // Verificar imediatamente solicitações de exclusão pendentes para o criador (em qualquer modo)
   checkPendingDeletionRequests().catch(() => {});
 
-  // Inicializar Editor Rico de Documentos (v91)
+  // Inicializar Editor Rico de Documentos (v92)
   window.MyPlanDocEditor?.init?.({
     getActiveTrip: () => activeTrip,
-    getTripById: (id) => tripsCache.find(t => t.id === id) || (activeTrip?.id === id ? activeTrip : null),
+    getState: () => state,
+    getTripById: (id) => (typeof loadedTripsMap !== "undefined" && loadedTripsMap.get(id)) || (activeTrip?.id === id ? activeTrip : null),
     saveTrip: (tr, msg) => saveTripRecord(tr, msg),
     onDocsChanged: () => {
       try { renderModalAttachments(); } catch {}
@@ -9534,7 +9549,7 @@ async function enterApp() {
   });
   if ($("#btnPersonalCardNewDoc")) {
     $("#btnPersonalCardNewDoc").onclick = () => window.MyPlanDocEditor?.openNew?.({
-      cardId: editing || "",
+      cardId: editing || modalDraftId || "",
       tripId: editingTripRef?.id || activeTrip?.id || ""
     });
   }

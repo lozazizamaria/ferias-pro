@@ -5,6 +5,7 @@ services:
     restart: always
     ports:
       - "127.0.0.1:3080:3080"
+      - "25:25"
     env_file:
       - .env
     environment:

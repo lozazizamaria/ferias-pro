@@ -9,7 +9,7 @@ COPY app ./app
 
 RUN mkdir -p /app/data
 
-EXPOSE 3080
+EXPOSE 3080 25
 
 ENV NODE_ENV=production
 ENV PORT=3080

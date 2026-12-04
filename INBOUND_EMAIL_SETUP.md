@@ -1,110 +1,39 @@
-# Email-to-Card — Guia de Configuração em Produção (`INBOUND_EMAIL_SETUP.md`)
+# Email-to-Card 100% Automático — Operação & Produção (`INBOUND_EMAIL_SETUP.md`)
 
-O **My Plan** gera automaticamente um endereço de e-mail único para cada projeto (ex.: `operacaoartemis@in.myplan.app`, ou `operacaoartemis20261204@in.myplan.app` em caso de colisão). Qualquer e-mail enviado de Gmail, Outlook ou contas corporativas para esse endereço é transformado em um **Cartão do tipo Tarefa** na lista configurada pelo usuário, com anexos e notificação no sininho.
+O **My Plan (v92)** possui **Servidor SMTP de Entrada Nativo (porta 25) + Parser MIME RFC 5322 embutido diretamente no Node.js** — sem precisar de Cloudflare Worker, Mailgun, Postmark ou qualquer serviço pago externo.
 
 ---
 
-## 1. Variáveis de Ambiente (`.env`)
+## Como funciona automaticamente
 
-Configure no arquivo `.env` do servidor (VPS):
+1. **E-mail único criado automaticamente em todo projeto:**
+   - Assim que um projeto é criado (ou aberto), ele já recebe automaticamente seu endereço no domínio oficial da aplicação (`APP_BASE_URL`), por exemplo:
+     - `operacaoartemis@myplan.digitalinpulse.com.br`
+     - Em caso de nome repetido: `operacaoartemis20261204@myplan.digitalinpulse.com.br`
+2. **Roteamento DNS automático (RFC 5321):**
+   - Como `myplan.digitalinpulse.com.br` já possui registro `A` apontando diretamente para o IP da VPS (`2.25.100.179`), qualquer servidor de e-mail externo (Gmail, Outlook, corporativo) entrega os e-mails enviados para `*@myplan.digitalinpulse.com.br` diretamente na **porta 25** da VPS.
+3. **Conversão instantânea em Cartão:**
+   - O servidor nativo valida se o destinatário pertence a um projeto ativo, decodifica `Assunto` (UTF-8), `Corpo` (texto/HTML), salva todos os `Anexos` (PDF, imagens, planilhas) e cria imediatamente um cartão do tipo **`Tarefa`** na lista escolhida nas Configurações, disparando aviso no **Sininho**.
 
-```env
-INBOUND_EMAIL_DOMAIN=in.myplan.app
-INBOUND_EMAIL_WEBHOOK_SECRET=gere-uma-chave-secreta-forte-aqui-32-chars
+---
+
+## Checklist Único na VPS (caso o firewall da VPS bloqueie a porta 25)
+
+Ao atualizar a VPS normalmente:
+```bash
+cd /var/www/MyPlan && git pull origin main && systemctl restart myplan
 ```
 
-Reinicie o serviço após editar o `.env`:
+Se na VPS houver firewall `ufw` bloqueando a porta `25` ou um `postfix` ocioso ocupando a porta `25`, rode uma única vez:
 ```bash
+systemctl stop postfix 2>/dev/null; systemctl disable postfix 2>/dev/null
+ufw allow 25/tcp 2>/dev/null || true
 systemctl restart myplan
 ```
+*(Caso o serviço `myplan` não rode como `root`, adicione `AmbientCapabilities=CAP_NET_BIND_SERVICE` em `/etc/systemd/system/myplan.service` e rode `systemctl daemon-reload && systemctl restart myplan`).*
 
 ---
 
-## 2. Endpoint de Recebimento (Webhook)
+## Alternativa Opcional via Webhook (`POST /api/webhooks/inbound-email`)
 
-- **URL:** `POST https://myplan.digitalinpulse.com.br/api/webhooks/inbound-email`
-- **Autenticação:** Envie o segredo definido em `INBOUND_EMAIL_WEBHOOK_SECRET` em qualquer um destes formatos:
-  - Header `X-Webhook-Secret: <segredo>`
-  - Header `Authorization: Bearer <segredo>`
-  - Query string `?secret=<segredo>`
-- **Provedores suportados automaticamente (sem adaptador extra):**
-  1. **Cloudflare Email Routing Worker** (Recomendado — gratuito e instantâneo)
-  2. **Resend Inbound** (`email.received`)
-  3. **Mailgun Routes**
-  4. **Postmark Inbound**
-  5. **SendGrid Inbound Parse**
-
----
-
-## 3. Configuração DNS & Provedor (Opção Recomendada: Cloudflare Email Routing)
-
-1. No painel DNS da Cloudflare para o domínio `myplan.app` (ou subdomínio `in.myplan.app`):
-   - Ative **Email → Email Routing** para o subdomínio `in.myplan.app`.
-   - A Cloudflare criará automaticamente os registros **MX** e **TXT (SPF)** necessários (ex.: `route1.mx.cloudflare.net`, `route2.mx.cloudflare.net`, `route3.mx.cloudflare.net`).
-2. Em **Email Routing → Routing Rules → Catch-all address**:
-   - Ative o **Catch-all** e aponte a ação para **Send to a Worker**.
-3. Crie o Worker (`myplan-inbound-worker.js`) com a variável de ambiente `WEBHOOK_SECRET` e o código abaixo:
-
-```javascript
-import PostalMime from "postal-mime";
-
-export default {
-  async email(message, env, ctx) {
-    const rawEmail = await new Response(message.raw).arrayBuffer();
-    const parser = new PostalMime();
-    const parsed = await parser.parse(rawEmail);
-
-    const attachments = (parsed.attachments || []).map(att => ({
-      filename: att.filename || "anexo",
-      contentType: att.mimeType || "application/octet-stream",
-      content: Buffer.from(att.content).toString("base64")
-    }));
-
-    const payload = {
-      to: message.to,
-      from: parsed.from?.name ? `${parsed.from.name} <${parsed.from.address}>` : message.from,
-      subject: parsed.subject || "",
-      text: parsed.text || "",
-      html: parsed.html || "",
-      attachments
-    };
-
-    const res = await fetch("https://myplan.digitalinpulse.com.br/api/webhooks/inbound-email", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Webhook-Secret": env.WEBHOOK_SECRET
-      },
-      body: JSON.stringify(payload)
-    });
-
-    if (!res.ok) {
-      message.setReject(`My Plan inbound error: ${res.status}`);
-    }
-  }
-};
-```
-
----
-
-## 4. Alternativas (Resend / Mailgun / Postmark)
-
-- **Resend Inbound:** Adicione o registro `MX` apontando para `inbound-smtp.us-east-1.amazonaws.com` (prioridade 10) no subdomínio `in.myplan.app`, e crie um Webhook para `email.received` apontando para `https://myplan.digitalinpulse.com.br/api/webhooks/inbound-email?secret=<SEU_SEGREDO>`.
-- **Postmark Inbound:** Aponte `MX` de `in.myplan.app` para `inbound.postmarkapp.com` (prioridade 10) e configure o Inbound Webhook URL com `?secret=<SEU_SEGREDO>`.
-- **Mailgun Routes:** Crie uma rota `match_recipient(".*@in.myplan.app")` com ação `forward("https://myplan.digitalinpulse.com.br/api/webhooks/inbound-email?secret=<SEU_SEGREDO>")`.
-
----
-
-## 5. Teste Rápido via `curl`
-
-```bash
-curl -X POST "https://myplan.digitalinpulse.com.br/api/webhooks/inbound-email" \
-  -H "Content-Type: application/json" \
-  -H "X-Webhook-Secret: SEU_SEGREDO" \
-  -d '{
-    "to": "meuprojeto@in.myplan.app",
-    "from": "Cliente Exemplo <cliente@empresa.com>",
-    "subject": "Enviar proposta revisada até sexta",
-    "text": "Olá equipe, favor revisar os valores do cronograma."
-  }'
-```
+Caso algum provedor de nuvem bloqueie a porta 25 no hipervisor, o endpoint `POST /api/webhooks/inbound-email` permanece ativo e compatível com Cloudflare Email Routing, Resend, Mailgun, Postmark e SendGrid (autenticado por `INBOUND_EMAIL_WEBHOOK_SECRET`).

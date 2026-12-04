@@ -75,8 +75,20 @@ const SMTP_FROM = (process.env.SMTP_FROM || SMTP_USER || "no-reply@myplan.app").
 const SMTP_SECURE = (process.env.SMTP_SECURE || "").trim().toLowerCase();
 const RESEND_API_KEY = (process.env.RESEND_API_KEY || "").trim();
 const APP_BASE_URL = (process.env.APP_BASE_URL || "").trim().replace(/\/+$/, "");
-const INBOUND_EMAIL_DOMAIN = (process.env.INBOUND_EMAIL_DOMAIN || "in.myplan.app").trim().toLowerCase().replace(/^@+/, "") || "in.myplan.app";
+const DEFAULT_INBOUND_DOMAIN = (() => {
+  try {
+    if (APP_BASE_URL) {
+      const h = new URL(APP_BASE_URL).hostname.toLowerCase();
+      if (h && h !== "localhost" && !/^\d+\.\d+\.\d+\.\d+$/.test(h)) return h;
+    }
+  } catch {}
+  return "myplan.digitalinpulse.com.br";
+})();
+const INBOUND_EMAIL_DOMAIN = (process.env.INBOUND_EMAIL_DOMAIN || DEFAULT_INBOUND_DOMAIN).trim().toLowerCase().replace(/^@+/, "") || DEFAULT_INBOUND_DOMAIN;
 const INBOUND_EMAIL_WEBHOOK_SECRET = (process.env.INBOUND_EMAIL_WEBHOOK_SECRET || "").trim();
+const INBOUND_SMTP_PORT = process.env.INBOUND_SMTP_PORT !== undefined && process.env.INBOUND_SMTP_PORT !== ""
+  ? parseInt(process.env.INBOUND_SMTP_PORT, 10)
+  : (process.platform === "linux" ? 25 : -1);
 const MAX_BODY_BYTES = 32 * 1024 * 1024; // 32 MB (suporta áudios, imagens IA e anexos)
 const SESSION_TTL_HOURS = parseInt(process.env.SESSION_TTL_HOURS || "720", 10); // 30 dias padrão
 const SESSION_TTL_MS = Math.max(1, SESSION_TTL_HOURS) * 3600 * 1000;
@@ -2416,12 +2428,19 @@ function generateUniqueInboundEmail(projectName, createdAtMs = Date.now(), exclu
 function ensureTripInboundEmail(trip) {
   if (!trip || typeof trip !== "object") return false;
   let changed = false;
-  if (!trip.inboundEmail || typeof trip.inboundEmail !== "string" || !trip.inboundEmail.includes("@")) {
-    trip.inboundEmail = generateUniqueInboundEmail(
-      trip.name || trip.data?.title || "projeto",
-      trip.createdAt || Date.now(),
-      trip.id
-    );
+  const curEmail = String(trip.inboundEmail || "").trim().toLowerCase();
+  const hasPlaceholderDomain = INBOUND_EMAIL_DOMAIN !== "in.myplan.app" && curEmail.endsWith("@in.myplan.app");
+  if (!curEmail || !curEmail.includes("@") || hasPlaceholderDomain) {
+    const customPrefix = hasPlaceholderDomain ? curEmail.split("@")[0] : "";
+    if (customPrefix && !isInboundEmailTaken(`${customPrefix}@${INBOUND_EMAIL_DOMAIN}`, trip.id)) {
+      trip.inboundEmail = `${customPrefix}@${INBOUND_EMAIL_DOMAIN}`;
+    } else {
+      trip.inboundEmail = generateUniqueInboundEmail(
+        trip.name || trip.data?.title || "projeto",
+        trip.createdAt || Date.now(),
+        trip.id
+      );
+    }
     changed = true;
   }
   if (typeof trip.inboundEmailEnabled !== "boolean") {
@@ -2523,13 +2542,36 @@ function normalizeInboundWebhookPayload(body) {
   return { toList: uniqueTo, from, subject, text: cleanBody, attachments };
 }
 
+function findTripForInboundRecipients(toList) {
+  if (!Array.isArray(toList) || !toList.length) return null;
+  const lowSet = new Set(toList.map(x => String(x || "").trim().toLowerCase()).filter(Boolean));
+  const trips = Object.values(db.trips || {}).filter(Boolean);
+  // 1. Match exato pelo inboundEmail completo (ou pelo local-part no domínio oficial)
+  for (const t of trips) {
+    ensureTripInboundEmail(t);
+    const full = String(t.inboundEmail || "").trim().toLowerCase();
+    if (full && lowSet.has(full)) return t;
+  }
+  // 2. Match por subaddressing (+prefixo@qualquerdominio) ou local-part idêntico
+  for (const rcpt of lowSet) {
+    const local = rcpt.split("@")[0] || "";
+    const plusIdx = local.indexOf("+");
+    if (plusIdx > 0) {
+      const tag = local.slice(plusIdx + 1).trim();
+      if (tag) {
+        const byTag = trips.find(t => String(t.inboundEmail || "").split("@")[0].toLowerCase() === tag);
+        if (byTag) return byTag;
+      }
+    }
+  }
+  return null;
+}
+
 function processInboundEmailPayload(rawPayload, { forcedTripId = "" } = {}) {
   const norm = normalizeInboundWebhookPayload(rawPayload);
   let trip = forcedTripId ? db.trips[forcedTripId] : null;
   if (!trip && norm.toList.length) {
-    trip = Object.values(db.trips || {}).find(t =>
-      t && t.inboundEmail && norm.toList.includes(String(t.inboundEmail).trim().toLowerCase())
-    ) || null;
+    trip = findTripForInboundRecipients(norm.toList);
   }
   if (!trip) {
     return { ok: false, status: 404, error: "Nenhum projeto encontrado para este endereço de e-mail." };
@@ -2657,6 +2699,386 @@ function processInboundEmailPayload(rawPayload, { forcedTripId = "" } = {}) {
   });
   saveDb();
   return { ok: true, status: 201, tripId: trip.id, card: newCard, columnId: targetColId, attachmentsCount: savedAttachments.length };
+}
+
+/* ---------- PARSER MIME NATIVO RFC 5322 + SERVIDOR SMTP INBOUND PORTA 25 + POLLER IMAP ---------- */
+function decodeBufferCharset(buf, charset = "utf-8") {
+  const cs = String(charset || "utf-8").trim().toLowerCase();
+  if (cs === "iso-8859-1" || cs === "latin1" || cs === "windows-1252") {
+    return buf.toString("latin1");
+  }
+  return buf.toString("utf8");
+}
+
+function decodeQuotedPrintableBuffer(str) {
+  const cleaned = String(str || "").replace(/=\r?\n/g, "");
+  const bytes = [];
+  for (let i = 0; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+    if (ch === "=" && i + 2 < cleaned.length && /^[0-9A-Fa-f]{2}$/.test(cleaned.slice(i + 1, i + 3))) {
+      bytes.push(parseInt(cleaned.slice(i + 1, i + 3), 16));
+      i += 2;
+    } else {
+      bytes.push(cleaned.charCodeAt(i) & 0xff);
+    }
+  }
+  return Buffer.from(bytes);
+}
+
+function decodeRfc2047(rawHeader) {
+  const unfolded = String(rawHeader || "").replace(/\r?\n[ \t]+/g, " ").trim();
+  if (!unfolded.includes("=?")) return unfolded;
+  // Remove espaços entre encoded-words adjacentes
+  const joined = unfolded.replace(/(\?=)\s+(=\?)/g, "$1$2");
+  return joined.replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=/g, (_, charset, enc, data) => {
+    try {
+      if (String(enc).toUpperCase() === "B") {
+        return decodeBufferCharset(Buffer.from(data.replace(/\s+/g, ""), "base64"), charset);
+      }
+      const qData = data.replace(/_/g, " ");
+      return decodeBufferCharset(decodeQuotedPrintableBuffer(qData), charset);
+    } catch {
+      return data;
+    }
+  });
+}
+
+function parseMimeHeaders(headerBlock) {
+  const headers = {};
+  const unfolded = String(headerBlock || "").replace(/\r?\n[ \t]+/g, " ");
+  for (const line of unfolded.split(/\r?\n/)) {
+    const colon = line.indexOf(":");
+    if (colon <= 0) continue;
+    const key = line.slice(0, colon).trim().toLowerCase();
+    const val = line.slice(colon + 1).trim();
+    if (headers[key]) headers[key] += ", " + val;
+    else headers[key] = val;
+  }
+  return headers;
+}
+
+function extractHeaderParam(headerVal, paramName) {
+  const raw = String(headerVal || "");
+  // RFC 2231 / padrão: param="valor" ou param=valor
+  const re = new RegExp(`${paramName}\\*?\\s*=\\s*(?:"([^"]+)"|([^;\\s]+))`, "i");
+  const m = raw.match(re);
+  if (!m) return "";
+  let val = m[1] !== undefined ? m[1] : (m[2] || "");
+  if (/^utf-8''/i.test(val)) {
+    try { val = decodeURIComponent(val.slice(7)); } catch {}
+  }
+  return decodeRfc2047(val);
+}
+
+function parseRawMimeEmail(rawEmailStrOrBuf, envelopeTo = [], envelopeFrom = "") {
+  const rawStr = Buffer.isBuffer(rawEmailStrOrBuf) ? rawEmailStrOrBuf.toString("binary") : String(rawEmailStrOrBuf || "");
+  const textParts = [];
+  const htmlParts = [];
+  const attachments = [];
+
+  function walkPart(partStr, isRoot = false) {
+    let sepIdx = partStr.indexOf("\r\n\r\n");
+    let sepLen = 4;
+    if (sepIdx === -1) {
+      sepIdx = partStr.indexOf("\n\n");
+      sepLen = 2;
+    }
+    if (sepIdx === -1) return null;
+    const hdrs = parseMimeHeaders(partStr.slice(0, sepIdx));
+    const bodyBin = partStr.slice(sepIdx + sepLen);
+    const ctFull = hdrs["content-type"] || "text/plain; charset=utf-8";
+    const ctMime = ctFull.split(";")[0].trim().toLowerCase() || "text/plain";
+    const charset = extractHeaderParam(ctFull, "charset") || "utf-8";
+    const cte = (hdrs["content-transfer-encoding"] || "").trim().toLowerCase();
+    const disp = hdrs["content-disposition"] || "";
+    const dispType = disp.split(";")[0].trim().toLowerCase();
+    const fileName = extractHeaderParam(disp, "filename") || extractHeaderParam(ctFull, "name");
+
+    if (ctMime.startsWith("multipart/")) {
+      const boundary = extractHeaderParam(ctFull, "boundary");
+      if (boundary) {
+        const delim = "--" + boundary;
+        const segments = bodyBin.split(delim);
+        for (let i = 1; i < segments.length; i++) {
+          let seg = segments[i];
+          if (seg.startsWith("--")) break;
+          seg = seg.replace(/^\r?\n/, "").replace(/\r?\n$/, "");
+          if (seg) walkPart(seg, false);
+        }
+      }
+      return hdrs;
+    }
+
+    let decodedBuf;
+    if (cte === "base64") {
+      decodedBuf = Buffer.from(bodyBin.replace(/[^A-Za-z0-9+/=]/g, ""), "base64");
+    } else if (cte === "quoted-printable") {
+      decodedBuf = decodeQuotedPrintableBuffer(bodyBin);
+    } else {
+      decodedBuf = Buffer.from(bodyBin, "binary");
+    }
+
+    const isAttachment = dispType === "attachment" || (Boolean(fileName) && !ctMime.startsWith("text/"));
+    if (isAttachment) {
+      if (decodedBuf.length > 0 && decodedBuf.length <= 10 * 1024 * 1024) {
+        attachments.push({
+          filename: fileName || "anexo",
+          contentType: ctMime,
+          content: decodedBuf.toString("base64")
+        });
+      }
+    } else if (ctMime === "text/plain") {
+      textParts.push(decodeBufferCharset(decodedBuf, charset));
+    } else if (ctMime === "text/html") {
+      htmlParts.push(decodeBufferCharset(decodedBuf, charset));
+    } else if (decodedBuf.length > 0 && decodedBuf.length <= 10 * 1024 * 1024) {
+      attachments.push({
+        filename: fileName || `arquivo.${ctMime.split("/")[1] || "bin"}`,
+        contentType: ctMime,
+        content: decodedBuf.toString("base64")
+      });
+    }
+    return isRoot ? hdrs : null;
+  }
+
+  const rootHeaders = walkPart(rawStr, true) || {};
+  const subject = decodeRfc2047(rootHeaders["subject"] || "").trim();
+  const fromHdr = decodeRfc2047(rootHeaders["from"] || envelopeFrom || "").trim();
+  const toCandidates = [
+    ...(Array.isArray(envelopeTo) ? envelopeTo : [envelopeTo]),
+    rootHeaders["to"] || "",
+    rootHeaders["delivered-to"] || "",
+    rootHeaders["x-original-to"] || "",
+    rootHeaders["cc"] || ""
+  ];
+  const textBody = textParts.join("\n").trim();
+  const htmlBody = htmlParts.join("\n").trim();
+
+  return {
+    to: toCandidates.filter(Boolean).join(", "),
+    from: fromHdr || envelopeFrom || "remetente@externo",
+    subject,
+    text: textBody,
+    html: htmlBody,
+    attachments
+  };
+}
+
+let inboundSmtpServer = null;
+let inboundSmtpListeningPort = 0;
+
+function loadInboundTlsCredentials() {
+  const candidates = [
+    process.env.INBOUND_TLS_CERT && process.env.INBOUND_TLS_KEY
+      ? { certPath: process.env.INBOUND_TLS_CERT, keyPath: process.env.INBOUND_TLS_KEY }
+      : null,
+    {
+      certPath: `/etc/letsencrypt/live/${INBOUND_EMAIL_DOMAIN}/fullchain.pem`,
+      keyPath: `/etc/letsencrypt/live/${INBOUND_EMAIL_DOMAIN}/privkey.pem`
+    }
+  ].filter(Boolean);
+  for (const c of candidates) {
+    try {
+      if (fs.existsSync(c.certPath) && fs.existsSync(c.keyPath)) {
+        return {
+          cert: fs.readFileSync(c.certPath),
+          key: fs.readFileSync(c.keyPath)
+        };
+      }
+    } catch {}
+  }
+  return null;
+}
+
+function startInboundSmtpServer(portToBind) {
+  if (!Number.isInteger(portToBind) || portToBind < 0) return null;
+  const MAX_SMTP_BYTES = 15 * 1024 * 1024;
+  const tlsCreds = loadInboundTlsCredentials();
+
+  const srv = net.createServer(rawSocket => {
+    let sock = rawSocket;
+    let isTls = false;
+    let inData = false;
+    let buffer = "";
+    let dataBuffer = "";
+    let mailFrom = "";
+    let rcptTo = [];
+    let closed = false;
+    const remoteIp = String(rawSocket.remoteAddress || "unknown");
+
+    const sendLine = (line) => {
+      if (!closed && sock.writable) {
+        try { sock.write(line + "\r\n"); } catch {}
+      }
+    };
+
+    const rl = checkRateLimit(`smtp_in:${remoteIp}`, 120, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      sendLine("421 4.7.0 Too many connections, try again later");
+      try { sock.end(); } catch {}
+      return;
+    }
+
+    const handleCommand = (line) => {
+      const upper = line.toUpperCase();
+      if (upper.startsWith("EHLO") || upper.startsWith("HELO")) {
+        sendLine(`250-${INBOUND_EMAIL_DOMAIN} Hello`);
+        sendLine(`250-SIZE ${MAX_SMTP_BYTES}`);
+        if (tlsCreds && !isTls) sendLine("250-STARTTLS");
+        sendLine("250 8BITMIME");
+        return;
+      }
+      if (upper === "STARTTLS" && tlsCreds && !isTls) {
+        sendLine("220 2.0.0 Ready to start TLS");
+        sock.removeAllListeners("data");
+        const tlsSock = new tls.TLSSocket(rawSocket, {
+          isServer: true,
+          cert: tlsCreds.cert,
+          key: tlsCreds.key
+        });
+        isTls = true;
+        sock = tlsSock;
+        buffer = "";
+        bindSocketEvents(tlsSock);
+        return;
+      }
+      if (upper.startsWith("MAIL FROM:")) {
+        const m = line.slice(10).match(/<([^>]*)>/);
+        mailFrom = (m ? m[1] : line.slice(10).trim().split(/\s+/)[0]) || "";
+        rcptTo = [];
+        sendLine("250 2.1.0 OK");
+        return;
+      }
+      if (upper.startsWith("RCPT TO:")) {
+        const m = line.slice(8).match(/<([^>]*)>/);
+        const addr = String(m ? m[1] : line.slice(8).trim().split(/\s+/)[0] || "").trim().toLowerCase();
+        const matched = findTripForInboundRecipients([addr]);
+        if (!matched || matched.inboundEmailEnabled === false) {
+          sendLine("550 5.1.1 Project email address not found or disabled");
+          return;
+        }
+        rcptTo.push(addr);
+        sendLine("250 2.1.5 OK");
+        return;
+      }
+      if (upper === "DATA") {
+        if (!rcptTo.length) {
+          sendLine("503 5.5.1 Need RCPT TO before DATA");
+          return;
+        }
+        inData = true;
+        dataBuffer = "";
+        sendLine("354 End data with <CR><LF>.<CR><LF>");
+        return;
+      }
+      if (upper === "RSET") {
+        mailFrom = "";
+        rcptTo = [];
+        inData = false;
+        dataBuffer = "";
+        sendLine("250 2.0.0 OK");
+        return;
+      }
+      if (upper === "NOOP") {
+        sendLine("250 2.0.0 OK");
+        return;
+      }
+      if (upper === "QUIT") {
+        sendLine("221 2.0.0 Bye");
+        closed = true;
+        try { sock.end(); } catch {}
+        return;
+      }
+      sendLine("502 5.5.2 Command not implemented");
+    };
+
+    const processChunk = (chunkStr) => {
+      if (inData) {
+        dataBuffer += chunkStr;
+        if (dataBuffer.length > MAX_SMTP_BYTES) {
+          inData = false;
+          dataBuffer = "";
+          sendLine("552 5.3.4 Message size exceeds fixed limit");
+          return;
+        }
+        let endIdx = dataBuffer.indexOf("\r\n.\r\n");
+        let termLen = 5;
+        if (endIdx === -1 && dataBuffer.startsWith(".\r\n")) {
+          endIdx = 0;
+          termLen = 3;
+        }
+        if (endIdx !== -1) {
+          const rawMsg = (termLen === 3 ? "" : dataBuffer.slice(0, endIdx)).replace(/^\.\./gm, ".");
+          const leftover = dataBuffer.slice(endIdx + termLen);
+          inData = false;
+          dataBuffer = "";
+          try {
+            const parsed = parseRawMimeEmail(rawMsg, rcptTo, mailFrom);
+            const res = processInboundEmailPayload(parsed);
+            if (res.ok) {
+              sendLine(`250 2.0.0 OK queued as card ${res.card?.id || ""}`);
+            } else {
+              sendLine(`554 5.7.1 ${res.error || "Rejected"}`);
+            }
+          } catch (err) {
+            sendLine("451 4.3.0 Temporary processing error");
+          }
+          mailFrom = "";
+          rcptTo = [];
+          if (leftover) {
+            buffer += leftover;
+            drainCommandLines();
+          }
+        }
+      } else {
+        buffer += chunkStr;
+        drainCommandLines();
+      }
+    };
+
+    const drainCommandLines = () => {
+      while (!inData && !closed) {
+        const nl = buffer.indexOf("\n");
+        if (nl === -1) {
+          if (buffer.length > 4096) {
+            sendLine("500 5.5.2 Line too long");
+            closed = true;
+            try { sock.end(); } catch {}
+          }
+          break;
+        }
+        const line = buffer.slice(0, nl).replace(/\r$/, "");
+        buffer = buffer.slice(nl + 1);
+        handleCommand(line);
+      }
+    };
+
+    const bindSocketEvents = (s) => {
+      s.setTimeout(45000, () => {
+        sendLine("421 4.4.2 Connection timeout");
+        closed = true;
+        try { s.destroy(); } catch {}
+      });
+      s.on("data", chunk => processChunk(chunk.toString("binary")));
+      s.on("error", () => { closed = true; });
+      s.on("close", () => { closed = true; });
+    };
+
+    bindSocketEvents(sock);
+    sendLine(`220 ${INBOUND_EMAIL_DOMAIN} ESMTP MyPlan Email-to-Card Ready`);
+  });
+
+  srv.on("error", (err) => {
+    console.warn(`[Email-to-Card SMTP] Não foi possível abrir porta ${portToBind} (${err.code || err.message}). Webhook /api/webhooks/inbound-email continua ativo.`);
+  });
+
+  const bindHost = HOST === "127.0.0.1" && portToBind === 0 ? "127.0.0.1" : "0.0.0.0";
+  srv.listen(portToBind, bindHost, () => {
+    const addr = srv.address();
+    inboundSmtpListeningPort = typeof addr === "object" && addr ? addr.port : portToBind;
+    console.log(`[Email-to-Card SMTP] Recebimento direto ativo em ${bindHost}:${inboundSmtpListeningPort} (*@${INBOUND_EMAIL_DOMAIN})`);
+  });
+  return srv;
 }
 
 /* ---------- BACKUPS COMPACTADOS (.json.gz + SHA-256, SEM .master.key) ---------- */
@@ -3573,6 +3995,8 @@ const server = http.createServer(async (req, res) => {
         hasMaps: Boolean(sys.gmapsKey),
         hasWallet: Boolean(sys.walletIssuerId && sys.walletSaJson),
         hasEmailSender: isEmailTransportConfigured(),
+        inboundEmailDomain: INBOUND_EMAIL_DOMAIN,
+        inboundSmtpPort: inboundSmtpListeningPort,
         backupsCount: listBackups().length
       });
     }
@@ -4896,6 +5320,9 @@ const server = http.createServer(async (req, res) => {
             ownerName: owner ? getUserDisplayName(owner) : "",
             role: access,
             calToken: trip.calToken,
+            inboundEmail: trip.inboundEmail || "",
+            inboundEmailEnabled: trip.inboundEmailEnabled !== false,
+            inboundListId: trip.inboundListId || "",
             updatedAt: trip.updatedAt || 0,
             revision: trip.revision || 1,
             gmapsKey: trip.gmapsKey || "",
@@ -7054,6 +7481,7 @@ if (typeof schedulerTimer.unref === "function") schedulerTimer.unref();
 
 const gracefulShutdown = () => {
   if (schedulerTimer) { clearInterval(schedulerTimer); schedulerTimer = null; }
+  if (inboundSmtpServer) { try { inboundSmtpServer.close(); } catch {} inboundSmtpServer = null; }
   if (dbDirty) { try { saveDbSync(); } catch {} }
   if (storage && typeof storage.close === "function") { try { storage.close(); } catch {} }
   server.close(() => process.exit(0));
@@ -7067,6 +7495,7 @@ process.on("beforeExit", () => {
 });
 
 ensureAllTripsInboundEmails();
+inboundSmtpServer = startInboundSmtpServer(INBOUND_SMTP_PORT);
 
 server.listen(PORT, HOST, () => {
   const sys = getGlobalConfig();

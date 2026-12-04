@@ -53,20 +53,30 @@
   function getActiveTripRef() {
     if (!host) return null;
     if (currentTripId && typeof host.getTripById === "function") {
-      const found = host.getTripById(currentTripId);
-      if (found) return found;
+      try {
+        const found = host.getTripById(currentTripId);
+        if (found) return found;
+      } catch {}
     }
     return host.getActiveTrip?.() || null;
   }
 
   function ensureDocsArray(trip) {
-    if (!trip || !trip.data) return [];
+    if (!trip) return [];
+    const active = host?.getActiveTrip?.();
+    const liveState = (active && trip.id === active.id && typeof host?.getState === "function")
+      ? host.getState()
+      : null;
+    if (liveState && trip.data !== liveState) {
+      trip.data = liveState;
+    }
+    if (!trip.data) return [];
     if (!Array.isArray(trip.data.richDocs)) trip.data.richDocs = [];
     return trip.data.richDocs;
   }
 
   function getCurrentAuthorName() {
-    const u = window.FeriasApi?.getCurrentUser?.();
+    const u = window.FeriasApi?.getUser?.() || window.FeriasApi?.getCurrentUser?.();
     return String(u?.nickname || u?.name || u?.email || "Usuário").trim();
   }
 

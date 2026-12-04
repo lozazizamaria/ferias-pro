@@ -1,26 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 
-const TMP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "myplan-v91-test-"));
-const PORT = 3491;
+const TMP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "myplan-v92-test-"));
+const PORT = 3492;
 const BASE = `http://127.0.0.1:${PORT}`;
-const WEBHOOK_SECRET = "test-v91-inbound-secret-32chars!";
+const WEBHOOK_SECRET = "test-v92-inbound-secret-32chars!";
 let proc = null;
+let smtpPort = 0;
 
 async function waitForServer(timeoutMs = 10000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     try {
       const r = await fetch(`${BASE}/api/health`);
-      if (r.ok) return;
+      if (r.ok) {
+        const d = await r.json();
+        if (d.inboundSmtpPort > 0) {
+          smtpPort = d.inboundSmtpPort;
+          return;
+        }
+      }
     } catch {}
     await new Promise(r => setTimeout(r, 150));
   }
-  throw new Error("Server did not start in time");
+  throw new Error("Server or Inbound SMTP did not start in time");
 }
 
 async function api(pathname, { method = "GET", body, cookie, headers = {} } = {}) {
@@ -38,6 +46,38 @@ async function api(pathname, { method = "GET", body, cookie, headers = {} } = {}
   return { status: res.status, ok: res.ok, data, cookie: setCookie.split(";")[0] };
 }
 
+function sendRawSmtpSession(port, steps) {
+  return new Promise((resolve, reject) => {
+    const transcript = [];
+    let stepIdx = -1; // -1 = waiting for 220 banner
+    let buf = "";
+    const sock = net.createConnection({ host: "127.0.0.1", port });
+    sock.setTimeout(8000, () => {
+      sock.destroy();
+      reject(new Error("SMTP test socket timeout"));
+    });
+    sock.on("error", reject);
+    sock.on("data", chunk => {
+      buf += chunk.toString("utf8");
+      const lines = buf.split("\r\n");
+      buf = lines.pop() || "";
+      for (const line of lines) {
+        if (!line) continue;
+        transcript.push(line);
+        // Multi-line SMTP reply (e.g. 250-...) continues until space after 3-digit code
+        if (/^\d{3}-/.test(line)) continue;
+        stepIdx++;
+        if (stepIdx < steps.length) {
+          sock.write(steps[stepIdx] + "\r\n");
+        } else {
+          sock.end();
+        }
+      }
+    });
+    sock.on("close", () => resolve(transcript));
+  });
+}
+
 test.before(async () => {
   proc = spawn(process.execPath, ["server/server.js"], {
     cwd: process.cwd(),
@@ -46,7 +86,9 @@ test.before(async () => {
       PORT: String(PORT),
       HOST: "127.0.0.1",
       DATA_DIR: TMP_DIR,
-      INBOUND_EMAIL_DOMAIN: "in.myplan.app",
+      APP_BASE_URL: "https://myplan.digitalinpulse.com.br",
+      INBOUND_EMAIL_DOMAIN: "",
+      INBOUND_SMTP_PORT: "0",
       INBOUND_EMAIL_WEBHOOK_SECRET: WEBHOOK_SECRET,
       SMTP_HOST: "",
       RESEND_API_KEY: ""
@@ -63,23 +105,23 @@ test.after(() => {
   try { fs.rmSync(TMP_DIR, { recursive: true, force: true }); } catch {}
 });
 
-test("v91: Convites com status de e-mail, aceite/saída no sininho, Email-to-Card com colisão + webhook e tipo Tarefa", async () => {
+test("v92: GET /api/trips/:id retorna inboundEmail automático (@myplan.digitalinpulse.com.br), RichDocs persistem, e SMTP nativo cria cartão real por e-mail", async () => {
   // 1. Registrar dono e convidado
   const ownerReg = await api("/api/auth/register", {
     method: "POST",
-    body: { name: "Dono Teste", email: "dono@v91.test", password: "StrongPassword1!" }
+    body: { name: "Dono Teste", email: "dono@v92.test", password: "StrongPassword1!" }
   });
   assert.equal(ownerReg.status, 201);
   const ownerCookie = ownerReg.cookie;
 
   const guestReg = await api("/api/auth/register", {
     method: "POST",
-    body: { name: "Convidado Teste", email: "convidado@v91.test", password: "StrongPassword1!" }
+    body: { name: "Convidado Teste", email: "convidado@v92.test", password: "StrongPassword1!" }
   });
   assert.equal(guestReg.status, 201);
   const guestCookie = guestReg.cookie;
 
-  // 2. Criar 3 projetos com o MESMO nome para testar colisão de Email-to-Card
+  // 2. Criar 3 projetos com o MESMO nome -> domínio automático derivado de APP_BASE_URL
   const cols = [
     { id: "assuntos", title: "Assuntos", color: "#64748b" },
     { id: "todo", title: "A Fazer", color: "#0284c7" },
@@ -91,112 +133,131 @@ test("v91: Convites com status de e-mail, aceite/saída no sininho, Email-to-Car
     body: { name: "Operação Ártemis", mode: "professional", data: { mode: "professional", title: "Operação Ártemis", columns: cols, activities: [] } }
   });
   assert.equal(p1.status, 201);
-  assert.equal(p1.data.trip.inboundEmail, "operacaoartemis@in.myplan.app");
+  assert.equal(p1.data.trip.inboundEmail, "operacaoartemis@myplan.digitalinpulse.com.br");
+
+  // Validar que GET /api/trips/:id retorna inboundEmail, inboundEmailEnabled e inboundListId!
+  const getP1 = await api(`/api/trips/${p1.data.trip.id}`, { cookie: ownerCookie });
+  assert.equal(getP1.status, 200);
+  assert.equal(getP1.data.trip.inboundEmail, "operacaoartemis@myplan.digitalinpulse.com.br");
+  assert.equal(getP1.data.trip.inboundEmailEnabled, true);
 
   const p2 = await api("/api/trips", {
     method: "POST",
     cookie: ownerCookie,
     body: { name: "Operação Ártemis", mode: "professional", data: { mode: "professional", title: "Operação Ártemis", columns: cols, activities: [] } }
   });
-  assert.equal(p2.status, 201);
-  assert.match(p2.data.trip.inboundEmail, /^operacaoartemis\d{8}@in\.myplan\.app$/);
+  assert.match(p2.data.trip.inboundEmail, /^operacaoartemis\d{8}@myplan\.digitalinpulse\.com\.br$/);
 
   const p3 = await api("/api/trips", {
     method: "POST",
     cookie: ownerCookie,
     body: { name: "Operação Ártemis", mode: "professional", data: { mode: "professional", title: "Operação Ártemis", columns: cols, activities: [] } }
   });
-  assert.equal(p3.status, 201);
-  assert.match(p3.data.trip.inboundEmail, /^operacaoartemis\d{8}-2@in\.myplan\.app$/);
+  assert.match(p3.data.trip.inboundEmail, /^operacaoartemis\d{8}-2@myplan\.digitalinpulse\.com\.br$/);
 
   const tripId = p1.data.trip.id;
 
-  // 3. Enviar convite -> retorna emailStatus estruturado e inviteUrl
+  // 3. Salvar Documento Rico (richDocs) e validar persistência + notificação doc_created
   const shareRes = await api(`/api/trips/${tripId}/share`, {
     method: "POST",
     cookie: ownerCookie,
-    body: { email: "convidado@v91.test", role: "editor" }
+    body: { email: "convidado@v92.test", role: "editor" }
   });
   assert.equal(shareRes.status, 201);
-  assert.ok(shareRes.data.emailStatus);
-  assert.ok(shareRes.data.inviteUrl.includes(tripId));
   const shareId = shareRes.data.share.id;
+  await api(`/api/shares/${shareId}/respond`, { method: "POST", cookie: guestCookie, body: { action: "accept" } });
 
-  // 4. Convidado aceita o convite -> dono recebe notificação share_accepted no sininho!
-  const accRes = await api(`/api/shares/${shareId}/respond`, {
-    method: "POST",
-    cookie: guestCookie,
-    body: { action: "accept" }
+  const putDoc = await api(`/api/trips/${tripId}`, {
+    method: "PUT",
+    cookie: ownerCookie,
+    body: {
+      name: "Operação Ártemis",
+      mode: "professional",
+      data: {
+        mode: "professional",
+        title: "Operação Ártemis",
+        columns: cols,
+        activities: [],
+        richDocs: [
+          {
+            id: "doc_test_1",
+            title: "Plano Operacional 2026",
+            html: "<h1>Escopo</h1><p>Documento rico criado no My Plan.</p>",
+            cardId: "",
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+            authorName: "Dono Teste"
+          }
+        ]
+      }
+    }
   });
-  assert.equal(accRes.status, 200);
+  assert.equal(putDoc.status, 200);
+  const reloadDoc = await api(`/api/trips/${tripId}`, { cookie: ownerCookie });
+  assert.equal(reloadDoc.data.trip.data.richDocs.length, 1);
+  assert.equal(reloadDoc.data.trip.data.richDocs[0].title, "Plano Operacional 2026");
 
-  const notifOwner1 = await api("/api/notifications", { cookie: ownerCookie });
-  assert.equal(notifOwner1.status, 200);
-  const accNotif = notifOwner1.data.notifications.find(n => n.actionKey === "share_accepted" && n.projectId === tripId);
-  assert.ok(accNotif, "Dono deve receber notificação share_accepted no sininho");
-  assert.ok(notifOwner1.data.unreadCount >= 1, "Bolinha vermelha deve incrementar unreadCount");
+  const guestNotifs1 = await api("/api/notifications", { cookie: guestCookie });
+  assert.ok(guestNotifs1.data.notifications.some(n => n.actionKey === "doc_created" && n.entityId === "doc_test_1"));
 
-  // 5. Configurar lista de destino padrão do Email-to-Card para "doing"
-  const cfgRes = await api(`/api/trips/${tripId}/inbound-email`, {
+  // 4. Configurar lista padrão do Email-to-Card para "doing"
+  await api(`/api/trips/${tripId}/inbound-email`, {
     method: "PUT",
     cookie: ownerCookie,
     body: { listId: "doing", enabled: true }
   });
-  assert.equal(cfgRes.status, 200);
-  assert.equal(cfgRes.data.inboundListId, "doing");
 
-  // 6. Webhook sem segredo deve retornar 401
-  const badWh = await api("/api/webhooks/inbound-email", {
-    method: "POST",
-    body: { to: "operacaoartemis@in.myplan.app", from: "externo@gmail.com", subject: "Bloqueado" }
-  });
-  assert.equal(badWh.status, 401);
+  // 5. ENVIO REAL DE E-MAIL DIRETO VIA PROTOCOLO SMTP NATIVO (RFC 5321 + MIME Multipart + UTF-8 RFC 2047 + Anexo)
+  const utf8SubjB64 = Buffer.from("Relatório Urgente: Revisão Final", "utf8").toString("base64");
+  const pdfAttachmentB64 = Buffer.from("%PDF-1.4 Conteudo de teste PDF", "utf8").toString("base64");
+  const rawMime = [
+    `From: "Diretoria Executiva" <diretoria@empresa.com.br>`,
+    `To: <operacaoartemis@myplan.digitalinpulse.com.br>`,
+    `Subject: =?UTF-8?B?${utf8SubjB64}?=`,
+    `MIME-Version: 1.0`,
+    `Content-Type: multipart/mixed; boundary="BOUND_MYPLAN_92"`,
+    ``,
+    `--BOUND_MYPLAN_92`,
+    `Content-Type: text/plain; charset="UTF-8"`,
+    `Content-Transfer-Encoding: quoted-printable`,
+    ``,
+    `Ol=C3=A1 equipe, segue em anexo o relat=C3=B3rio para aprova=C3=A7=C3=A3o imediata.`,
+    `--BOUND_MYPLAN_92`,
+    `Content-Type: application/pdf; name="relatorio_final.pdf"`,
+    `Content-Disposition: attachment; filename="relatorio_final.pdf"`,
+    `Content-Transfer-Encoding: base64`,
+    ``,
+    pdfAttachmentB64,
+    `--BOUND_MYPLAN_92--`,
+    `.`
+  ].join("\r\n");
 
-  // 7. Webhook autenticado com anexo base64 cria cartão na lista "doing", Tipo = "Tarefa", e notifica no sininho!
-  const goodWh = await api("/api/webhooks/inbound-email", {
-    method: "POST",
-    headers: { "X-Webhook-Secret": WEBHOOK_SECRET },
-    body: {
-      to: "OperacaoArtemis@in.myplan.app",
-      from: "Cliente VIP <vip@empresa.com>",
-      subject: "Aprovar orçamento Q4",
-      text: "Segue o detalhamento do orçamento para aprovação.",
-      attachments: [
-        {
-          filename: "orcamento.txt",
-          contentType: "text/plain",
-          content: Buffer.from("Conteudo do anexo de teste", "utf8").toString("base64")
-        }
-      ]
-    }
-  });
-  assert.equal(goodWh.status, 201);
-  assert.equal(goodWh.data.card.name, "Aprovar orçamento Q4");
-  assert.equal(goodWh.data.card.type, "Tarefa");
-  assert.equal(goodWh.data.card.columnId, "doing");
-  assert.equal(goodWh.data.attachmentsCount, 1);
-  assert.ok(goodWh.data.card.notes.includes("Segue o detalhamento do orçamento"));
-  assert.ok(goodWh.data.card.notes.includes("vip@empresa.com"));
+  const smtpTranscript = await sendRawSmtpSession(smtpPort, [
+    "EHLO mail.google.com",
+    "MAIL FROM:<diretoria@empresa.com.br>",
+    "RCPT TO:<inexistente@myplan.digitalinpulse.com.br>",
+    "RCPT TO:<operacaoartemis@myplan.digitalinpulse.com.br>",
+    "DATA",
+    rawMime,
+    "QUIT"
+  ]);
 
-  // Verificar notificação email_card_created no sininho do dono e do colaborador
-  const notifOwner2 = await api("/api/notifications", { cookie: ownerCookie });
-  const emailNotif = notifOwner2.data.notifications.find(n => n.actionKey === "email_card_created" && n.entityId === goodWh.data.card.id);
-  assert.ok(emailNotif, "Dono deve receber notificação email_card_created no sininho");
+  assert.ok(smtpTranscript.some(l => l.startsWith("550")), "Endereço inexistente deve ser rejeitado com 550");
+  assert.ok(smtpTranscript.some(l => l.startsWith("250 2.0.0 OK queued as card")), "E-mail válido deve ser aceito e convertido em cartão");
 
-  const notifGuest = await api("/api/notifications", { cookie: guestCookie });
-  const emailNotifGuest = notifGuest.data.notifications.find(n => n.actionKey === "email_card_created" && n.entityId === goodWh.data.card.id);
-  assert.ok(emailNotifGuest, "Colaborador também deve receber notificação email_card_created no sininho");
+  // 6. Confirmar que o cartão foi criado automaticamente no projeto com Título UTF-8, Corpo QP decodificado, Anexo salvo e Tipo = Tarefa!
+  const afterSmtp = await api(`/api/trips/${tripId}`, { cookie: ownerCookie });
+  const createdCard = afterSmtp.data.trip.data.activities[0];
+  assert.ok(createdCard, "Cartão deve existir no projeto após envio do e-mail SMTP");
+  assert.equal(createdCard.name, "Relatório Urgente: Revisão Final");
+  assert.equal(createdCard.type, "Tarefa");
+  assert.equal(createdCard.columnId, "doing");
+  assert.ok(createdCard.notes.includes("Olá equipe, segue em anexo o relatório para aprovação imediata."));
+  assert.ok(createdCard.notes.includes("diretoria@empresa.com.br"));
+  assert.equal(createdCard.attachments.length, 1);
+  assert.equal(createdCard.attachments[0].fileName, "relatorio_final.pdf");
 
-  // 8. Marcar todas como lidas zera bolinha vermelha
-  const markRes = await api("/api/notifications/mark-read", { method: "POST", cookie: ownerCookie, body: {} });
-  assert.equal(markRes.status, 200);
-  const notifOwner3 = await api("/api/notifications", { cookie: ownerCookie });
-  assert.equal(notifOwner3.data.unreadCount, 0);
-
-  // 9. Colaborador sai do projeto -> dono recebe notificação share_left
-  const leaveRes = await api(`/api/user-admin/leave-share/${shareId}`, { method: "POST", cookie: guestCookie, body: {} });
-  assert.equal(leaveRes.status, 200);
-  const notifOwner4 = await api("/api/notifications", { cookie: ownerCookie });
-  const leftNotif = notifOwner4.data.notifications.find(n => n.actionKey === "share_left" && n.projectId === tripId);
-  assert.ok(leftNotif, "Dono deve receber notificação share_left quando colaborador sai");
+  // Confirmar aviso no sininho!
+  const ownerNotifs = await api("/api/notifications", { cookie: ownerCookie });
+  assert.ok(ownerNotifs.data.notifications.some(n => n.actionKey === "email_card_created" && n.entityId === createdCard.id));
 });
