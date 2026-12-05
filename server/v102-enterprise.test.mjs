@@ -15,6 +15,7 @@ const Cap = require("../app/pm-capacity.js");
 const MyDay = require("../app/pm-myday.js");
 const Utils = require("../app/shared-utils.js");
 const Identity = require("../app/user-identity-resolver.js");
+const Auto = require("../app/pm-automations.js");
 
 const card = (id, start, end, extra = {}) => ({ id, name: id.toUpperCase(), start, end, ...extra });
 
@@ -254,4 +255,112 @@ test("lixeira: soft delete preserva o cartão, remove/repõe dependências e exp
   // chaves enterprise sobrevivem às migrações
   const migrated = Utils.carryEnterpriseKeys({ trash: [{ id: "z" }], raid: [{ id: "r" }], foo: 1 }, {});
   assert.deepEqual(Object.keys(migrated).sort(), ["raid", "trash"]);
+});
+
+/* ---------------- Fase B: Automações ---------------- */
+
+const autoData = (rules, activities) => ({
+  columns: [{ id: "todo", title: "A fazer" }, { id: "doing", title: "Fazendo" }, { id: "done", title: "Concluído" }],
+  params: { doneColumnId: "done" },
+  activities,
+  automations: rules
+});
+let seq = 0;
+const uid = () => "n" + (++seq);
+
+test("automações: 6 gatilhos disparam as ações corretas", () => {
+  const rules = [
+    { id: "r1", name: "novo", trigger: { type: "card_created" }, actions: [{ type: "add_tag", value: "Triagem" }] },
+    { id: "r2", name: "movido", trigger: { type: "card_moved", columnId: "doing" }, actions: [{ type: "set_priority", value: "Alta" }] },
+    { id: "r3", name: "concluído", trigger: { type: "card_completed" }, actions: [{ type: "add_tag", value: "Feito" }] },
+    { id: "r4", name: "prazo", trigger: { type: "due_soon", days: 2 }, actions: [{ type: "add_tag", value: "Urgente" }] },
+    { id: "r5", name: "resp", trigger: { type: "assignee_changed", assignee: "Bia" }, actions: [{ type: "add_subtask", value: "Briefing" }] },
+    { id: "r6", name: "check", trigger: { type: "checklist_completed" }, actions: [{ type: "mark_complete" }] }
+  ];
+  const data = autoData(rules, [
+    { id: "a", name: "A", columnId: "todo", start: "2027-01-01", end: "2027-01-02", assigneesList: [], subtasks: [{ id: "s", text: "x", done: false }] },
+    { id: "b", name: "B", columnId: "todo", start: "2027-01-10", end: "2027-01-10" }
+  ]);
+  const prev = Auto.snapshotCards(data);
+  data.activities.push({ id: "c", name: "C", columnId: "todo" });
+  data.activities[0].columnId = "doing";
+  data.activities[0].assigneesList.push({ name: "Bia" });
+  data.activities[0].subtasks[0].done = true;
+  const res = Auto.runAutomations(data, prev, { uid, now: new Date(2027, 0, 1) });
+  const fired = new Set(res.fired.map(f => f.ruleId));
+  ["r1", "r2", "r3", "r5", "r6"].forEach(r => assert.ok(fired.has(r), r + " disparou"));
+  const a = data.activities[0];
+  assert.equal(a.priority, "Alta");
+  assert.equal(a.completed, true);
+  assert.equal(a.columnId, "done", "mark_complete move para a lista de concluídos");
+  assert.equal(a.progress, 100);
+  assert.ok(a.subtasks.some(s => s.text === "Briefing"));
+  assert.deepEqual(data.activities[2].tags, ["Triagem"]);
+  assert.ok(data.automationLog.length >= 5);
+  // gatilho temporal: dedupe persistente por cartão+prazo
+  const t1 = Auto.runAutomations(data, null, { includeDueSoon: true, today: "2027-01-08", uid });
+  assert.ok(t1.fired.some(f => f.ruleId === "r4" && f.cardId === "b"));
+  const t2 = Auto.runAutomations(data, null, { includeDueSoon: true, today: "2027-01-09", uid });
+  assert.equal(t2.fired.filter(f => f.ruleId === "r4").length, 0, "prazo próximo não repete para o mesmo prazo");
+});
+
+test("automações: anti-loop interrompe regras que se realimentam", () => {
+  const rules = [
+    { id: "ping", name: "ping", trigger: { type: "card_moved", columnId: "doing" }, actions: [{ type: "move_to_column", value: "todo" }] },
+    { id: "pong", name: "pong", trigger: { type: "card_moved", columnId: "todo" }, actions: [{ type: "move_to_column", value: "doing" }] },
+    { id: "spawn1", name: "s1", trigger: { type: "card_created" }, actions: [{ type: "create_followup", value: "F", extra: "1" }] },
+    { id: "spawn2", name: "s2", trigger: { type: "card_created" }, actions: [{ type: "create_followup", value: "G", extra: "1" }] }
+  ];
+  const data = autoData(rules, [{ id: "a", name: "A", columnId: "todo", start: "2027-01-01", end: "2027-01-01" }]);
+  const prev = Auto.snapshotCards(data);
+  data.activities[0].columnId = "doing";
+  const res = Auto.runAutomations(data, prev, { uid });
+  const pairs = res.fired.map(f => f.ruleId + ":" + f.cardId);
+  assert.equal(new Set(pairs).size, pairs.length, "cada regra dispara no máximo 1× por cartão");
+  assert.ok(res.depth <= Auto.MAX_DEPTH);
+  // cartões criados em cadeia ficam limitados pela profundidade máxima
+  const prev2 = Auto.snapshotCards(data);
+  data.activities.push({ id: "z", name: "Z", columnId: "todo", start: "2027-02-01", end: "2027-02-01" });
+  const before = data.activities.length;
+  const res2 = Auto.runAutomations(data, prev2, { uid });
+  assert.ok(data.activities.length - before <= 2 * Auto.MAX_DEPTH, "criação em cadeia é limitada");
+  assert.equal(res2.truncated, true, "a proteção anti-loop sinaliza a interrupção");
+  // regras desativadas não executam
+  data.automations.forEach(r => { r.enabled = false; });
+  const prev3 = Auto.snapshotCards(data);
+  data.activities[0].columnId = "doing";
+  assert.equal(Auto.runAutomations(data, prev3, { uid }).fired.length, 0);
+});
+
+/* ---------------- Fase B: IA do Projeto (funções puras do servidor) ---------------- */
+
+const Ent = require("./enterprise.js");
+
+test("IA: contexto sem dados financeiros e citações validadas contra IDs reais", () => {
+  const data = {
+    title: "Missão X",
+    params: { doneColumnId: "done" },
+    columns: [{ id: "todo", title: "A fazer" }, { id: "done", title: "Feito" }],
+    activities: [
+      { id: "c_1", name: "Reservar hotel", columnId: "todo", start: "2027-01-02", end: "2027-01-03", amount: 9999, finDirection: "expense", notes: "Usar cartão corporativo", actionsLog: [{ x: "segredo-log" }], travelDetails: { costAmount: 4321 } },
+      { id: "c_2", name: "Relatório", columnId: "done", start: "2027-01-01" },
+      { id: "c_3", name: "Arquivado", archived: true }
+    ],
+    raid: [{ id: "rk_1", kind: "risk", title: "Atraso do fornecedor", probability: 4, impact: 5 }]
+  };
+  const ctx = Ent.buildProjectContext(data, { today: "2027-01-05" });
+  assert.ok(ctx.text.includes("[c_1] Reservar hotel"));
+  assert.ok(ctx.text.includes("status: atrasado"));
+  assert.ok(ctx.text.includes("[c_2]") && ctx.text.includes("status: concluído"));
+  assert.ok(!ctx.text.includes("9999") && !ctx.text.includes("4321") && !ctx.text.includes("segredo-log"), "sem valores nem logs");
+  assert.ok(!ctx.ids.has("c_3"), "arquivados ficam de fora");
+  assert.ok(ctx.text.includes("score: 20"));
+  assert.deepEqual(Ent.validateCitations(["c_1", "[c_2]", "inventado", "c_1", { id: "rk_1" }], ctx.ids), ["c_1", "c_2", "rk_1"]);
+  assert.equal(Ent.scrubCitationMarkers("Hotel atrasado [c_1] e [c_999].", ctx.ids), "Hotel atrasado [c_1] e .");
+  const card = Ent.sanitizeAiCard({ name: "Call", start: "2027-02-10", end: "2027-02-01", priority: "alta", type: "reunião", assignees: ["Ana", ""], subtasks: [{ text: "Pauta" }] }, { types: ["Tarefa", "Reunião"] });
+  assert.equal(card.end, "2027-02-10", "fim nunca antes do início");
+  assert.equal(card.priority, "Alta");
+  assert.equal(card.type, "Reunião");
+  assert.deepEqual(card.assignees, ["Ana"]);
+  assert.deepEqual(card.subtasks, ["Pauta"]);
 });

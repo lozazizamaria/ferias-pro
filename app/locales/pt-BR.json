@@ -1447,7 +1447,8 @@
       "noProject": "Abra um projeto profissional para usar este recurso.",
       "refresh": "Atualizar",
       "remove": "Remover",
-      "save": "Salvar"
+      "save": "Salvar",
+      "edit": "Editar"
     },
     "deps": {
       "button": "Dependências",
@@ -1572,6 +1573,130 @@
     "trash": {
       "confirmMove": "Mover \"{name}\" para a Lixeira? Pode ser restaurado por 30 dias.",
       "moved": "Cartão movido para a Lixeira (restaurável por 30 dias)"
+    },
+    "auto": {
+      "title": "Automações",
+      "lead": "Regras \"quando… então…\" executadas a cada alteração do projeto. Cada regra dispara no máximo uma vez por cartão em cada alteração, evitando loops.",
+      "new": "Nova regra",
+      "empty": "Nenhuma automação ainda. Comece por um modelo pronto abaixo.",
+      "presets": "Modelos prontos",
+      "log": "Histórico recente",
+      "logEmpty": "Nenhuma execução registrada.",
+      "toggle": "Ativar/desativar",
+      "when": "Quando",
+      "then": "Então",
+      "runs": "{n} execuções",
+      "daysN": "{n} dias",
+      "confirmDel": "Excluir esta automação?",
+      "deleted": "Automação excluída",
+      "saved": "Automação salva",
+      "name": "Nome da regra",
+      "any": "Qualquer",
+      "toColumn": "Para a lista",
+      "daysBefore": "Dias antes do prazo",
+      "ifAssignee": "Somente se adicionar",
+      "onlyPrio": "Somente prioridade",
+      "onlyTag": "Somente com a tag",
+      "action": "Ação",
+      "value": "Valor",
+      "days": "Dias (±)",
+      "followName": "Nome do novo cartão",
+      "afterDays": "Após (dias)",
+      "notifyPh": "Mensagem (opcional)",
+      "addAction": "Adicionar ação",
+      "needName": "Dê um nome à regra.",
+      "needAction": "Adicione ao menos uma ação.",
+      "notice": "Automação",
+      "firedToast": "{n} automação(ões) executada(s)",
+      "loopGuard": "Cadeia de automações interrompida para evitar loop.",
+      "trig": {
+        "card_created": "Cartão criado",
+        "card_moved": "Cartão movido de lista",
+        "card_completed": "Cartão concluído",
+        "due_soon": "Prazo se aproximando",
+        "assignee_changed": "Responsável alterado",
+        "checklist_completed": "Checklist concluído"
+      },
+      "act": {
+        "move_to_column": "Mover para a lista",
+        "set_priority": "Definir prioridade",
+        "add_tag": "Adicionar tag",
+        "assign": "Atribuir responsável",
+        "set_progress": "Definir progresso",
+        "mark_complete": "Marcar como concluído",
+        "add_subtask": "Adicionar item ao checklist",
+        "shift_dates": "Deslocar datas",
+        "create_followup": "Criar cartão de follow-up",
+        "notify": "Notificar"
+      },
+      "preset": {
+        "checklistDone": {
+          "name": "Checklist completo conclui o cartão",
+          "desc": "Quando todos os itens forem marcados, o cartão vai para Concluído."
+        },
+        "dueSoonHigh": {
+          "name": "Prazo em 2 dias eleva a prioridade",
+          "desc": "Cartões pendentes a 2 dias do prazo ficam com prioridade Alta e geram aviso."
+        },
+        "doneProgress": {
+          "name": "Concluído define progresso 100%",
+          "desc": "Mantém indicadores de progresso coerentes com a conclusão."
+        },
+        "doneFollowup": {
+          "name": "Follow-up 7 dias após concluir",
+          "desc": "Cartões com a tag Follow-up geram um novo cartão dependente 7 dias depois."
+        },
+        "newCardTriage": {
+          "name": "Triagem de novos cartões",
+          "desc": "Todo cartão novo recebe a tag Triagem e um item de checklist inicial.",
+          "subtask": "Definir responsável e prazo",
+          "tag": "Triagem"
+        },
+        "assigneeNotify": {
+          "name": "Avisar troca de responsável",
+          "desc": "Exibe um aviso sempre que alguém for atribuído a um cartão."
+        }
+      }
+    },
+    "ai": {
+      "title": "IA do Projeto",
+      "lead": "A IA usa apenas os dados deste projeto (sem valores financeiros) e cita os cartões de onde tirou cada informação.",
+      "noKey": "Configure sua chave Gemini na Central de Integrações para usar a IA.",
+      "offline": "A IA precisa de conexão com o servidor.",
+      "rateLimited": "Muitas solicitações. Aguarde alguns instantes.",
+      "failed": "A IA não conseguiu responder agora. Tente novamente.",
+      "sources": "Fontes",
+      "draftTitle": "Cartão sugerido — revise antes de criar",
+      "list": "Lista",
+      "priority": "Prioridade",
+      "assignees": "Responsáveis",
+      "create": "Criar cartão",
+      "created": "Cartão criado pela IA",
+      "highlights": "Destaques",
+      "risks": "Riscos e atenção",
+      "nextSteps": "Próximos passos",
+      "mailTitle": "E-mail ou voz → Cartão",
+      "mailLead": "Cole um e-mail, mensagem ou dite a tarefa. A IA extrai nome, datas, responsáveis e checklist.",
+      "mailPh": "Cole aqui o texto do e-mail…",
+      "dictate": "Ditar",
+      "stop": "Parar e gerar",
+      "listening": "Ouvindo… fale a tarefa e toque em Parar.",
+      "transcribing": "Transcrevendo…",
+      "silent": "Nenhuma fala captada.",
+      "noMic": "Este navegador não permite gravar áudio.",
+      "micDenied": "Permita o acesso ao microfone para ditar.",
+      "extract": "Gerar cartão",
+      "tooShort": "Cole um texto um pouco maior.",
+      "working": "Analisando…",
+      "briefTitle": "Briefing executivo",
+      "briefLead": "Resumo da situação, riscos e próximos passos para enviar à liderança.",
+      "generate": "Gerar briefing",
+      "regenerate": "Gerar novamente",
+      "copy": "Copiar",
+      "copied": "Briefing copiado",
+      "askTitle": "Pergunte ao Projeto",
+      "askPh": "Ex.: o que está atrasado e quem é o responsável?",
+      "ask": "Perguntar"
     }
   }
 }

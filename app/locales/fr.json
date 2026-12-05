@@ -1447,7 +1447,8 @@
       "noProject": "Ouvrez un projet professionnel pour utiliser cette fonction.",
       "refresh": "Actualiser",
       "remove": "Retirer",
-      "save": "Enregistrer"
+      "save": "Enregistrer",
+      "edit": "Modifier"
     },
     "deps": {
       "button": "Dépendances",
@@ -1572,6 +1573,130 @@
     "trash": {
       "confirmMove": "Placer « {name} » dans la Corbeille ? Restauration possible pendant 30 jours.",
       "moved": "Carte placée dans la Corbeille (restaurable 30 jours)"
+    },
+    "auto": {
+      "title": "Automatisations",
+      "lead": "Règles « quand… alors… » exécutées à chaque modification du projet. Chaque règle se déclenche au plus une fois par carte et par modification, évitant les boucles.",
+      "new": "Nouvelle règle",
+      "empty": "Aucune automatisation pour l’instant. Commencez par un modèle ci-dessous.",
+      "presets": "Modèles prêts",
+      "log": "Historique récent",
+      "logEmpty": "Aucune exécution enregistrée.",
+      "toggle": "Activer/désactiver",
+      "when": "Quand",
+      "then": "Alors",
+      "runs": "{n} exécutions",
+      "daysN": "{n} jours",
+      "confirmDel": "Supprimer cette automatisation ?",
+      "deleted": "Automatisation supprimée",
+      "saved": "Automatisation enregistrée",
+      "name": "Nom de la règle",
+      "any": "N’importe lequel",
+      "toColumn": "Vers la liste",
+      "daysBefore": "Jours avant l’échéance",
+      "ifAssignee": "Seulement si ajout de",
+      "onlyPrio": "Priorité uniquement",
+      "onlyTag": "Seulement avec l’étiquette",
+      "action": "Action",
+      "value": "Valeur",
+      "days": "Jours (±)",
+      "followName": "Nom de la nouvelle carte",
+      "afterDays": "Après (jours)",
+      "notifyPh": "Message (facultatif)",
+      "addAction": "Ajouter une action",
+      "needName": "Donnez un nom à la règle.",
+      "needAction": "Ajoutez au moins une action.",
+      "notice": "Automatisation",
+      "firedToast": "{n} automatisation(s) exécutée(s)",
+      "loopGuard": "Chaîne d’automatisations interrompue pour éviter une boucle.",
+      "trig": {
+        "card_created": "Carte créée",
+        "card_moved": "Carte déplacée de liste",
+        "card_completed": "Carte terminée",
+        "due_soon": "Échéance proche",
+        "assignee_changed": "Responsable modifié",
+        "checklist_completed": "Checklist terminée"
+      },
+      "act": {
+        "move_to_column": "Déplacer vers la liste",
+        "set_priority": "Définir la priorité",
+        "add_tag": "Ajouter une étiquette",
+        "assign": "Assigner un responsable",
+        "set_progress": "Définir la progression",
+        "mark_complete": "Marquer comme terminée",
+        "add_subtask": "Ajouter un élément à la checklist",
+        "shift_dates": "Décaler les dates",
+        "create_followup": "Créer une carte de suivi",
+        "notify": "Notifier"
+      },
+      "preset": {
+        "checklistDone": {
+          "name": "Checklist terminée = carte terminée",
+          "desc": "Quand tous les éléments sont cochés, la carte passe à Terminé."
+        },
+        "dueSoonHigh": {
+          "name": "Échéance à 2 jours = priorité haute",
+          "desc": "Les cartes ouvertes à 2 jours de l’échéance passent en priorité Haute avec alerte."
+        },
+        "doneProgress": {
+          "name": "Terminé fixe la progression à 100 %",
+          "desc": "Garde les indicateurs de progression cohérents."
+        },
+        "doneFollowup": {
+          "name": "Suivi 7 jours après la fin",
+          "desc": "Les cartes étiquetées Follow-up créent une carte dépendante 7 jours plus tard."
+        },
+        "newCardTriage": {
+          "name": "Tri des nouvelles cartes",
+          "desc": "Chaque nouvelle carte reçoit l’étiquette Tri et un élément de checklist initial.",
+          "subtask": "Définir responsable et échéance",
+          "tag": "Tri"
+        },
+        "assigneeNotify": {
+          "name": "Alerter en cas de changement de responsable",
+          "desc": "Affiche une alerte dès qu’une personne est assignée à une carte."
+        }
+      }
+    },
+    "ai": {
+      "title": "IA du projet",
+      "lead": "L’IA n’utilise que les données de ce projet (sans montants financiers) et cite les cartes à l’origine de chaque information.",
+      "noKey": "Configurez votre clé Gemini dans le Centre d’intégrations pour utiliser l’IA.",
+      "offline": "L’IA nécessite une connexion au serveur.",
+      "rateLimited": "Trop de requêtes. Patientez un instant.",
+      "failed": "L’IA n’a pas pu répondre. Réessayez.",
+      "sources": "Sources",
+      "draftTitle": "Carte suggérée — vérifiez avant de créer",
+      "list": "Liste",
+      "priority": "Priorité",
+      "assignees": "Responsables",
+      "create": "Créer la carte",
+      "created": "Carte créée par l’IA",
+      "highlights": "Points forts",
+      "risks": "Risques et vigilance",
+      "nextSteps": "Prochaines étapes",
+      "mailTitle": "E-mail ou voix → Carte",
+      "mailLead": "Collez un e-mail ou un message, ou dictez la tâche. L’IA extrait nom, dates, responsables et checklist.",
+      "mailPh": "Collez ici le texte de l’e-mail…",
+      "dictate": "Dicter",
+      "stop": "Arrêter et générer",
+      "listening": "Écoute… décrivez la tâche puis touchez Arrêter.",
+      "transcribing": "Transcription…",
+      "silent": "Aucune parole captée.",
+      "noMic": "Ce navigateur ne peut pas enregistrer l’audio.",
+      "micDenied": "Autorisez l’accès au micro pour dicter.",
+      "extract": "Générer la carte",
+      "tooShort": "Collez un texte un peu plus long.",
+      "working": "Analyse…",
+      "briefTitle": "Briefing exécutif",
+      "briefLead": "Synthèse de la situation, risques et prochaines étapes pour la direction.",
+      "generate": "Générer le briefing",
+      "regenerate": "Régénérer",
+      "copy": "Copier",
+      "copied": "Briefing copié",
+      "askTitle": "Interrogez le projet",
+      "askPh": "Ex. : qu’est-ce qui est en retard et qui en est responsable ?",
+      "ask": "Demander"
     }
   }
 }

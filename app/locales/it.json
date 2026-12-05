@@ -1447,7 +1447,8 @@
       "noProject": "Apri un progetto professionale per usare questa funzione.",
       "refresh": "Aggiorna",
       "remove": "Rimuovi",
-      "save": "Salva"
+      "save": "Salva",
+      "edit": "Modifica"
     },
     "deps": {
       "button": "Dipendenze",
@@ -1572,6 +1573,130 @@
     "trash": {
       "confirmMove": "Spostare \"{name}\" nel Cestino? Ripristinabile per 30 giorni.",
       "moved": "Scheda spostata nel Cestino (ripristinabile per 30 giorni)"
+    },
+    "auto": {
+      "title": "Automazioni",
+      "lead": "Regole \"quando… allora…\" eseguite a ogni modifica del progetto. Ogni regola scatta al massimo una volta per scheda per modifica, evitando loop.",
+      "new": "Nuova regola",
+      "empty": "Nessuna automazione. Inizia da un modello pronto qui sotto.",
+      "presets": "Modelli pronti",
+      "log": "Cronologia recente",
+      "logEmpty": "Nessuna esecuzione registrata.",
+      "toggle": "Attiva/disattiva",
+      "when": "Quando",
+      "then": "Allora",
+      "runs": "{n} esecuzioni",
+      "daysN": "{n} giorni",
+      "confirmDel": "Eliminare questa automazione?",
+      "deleted": "Automazione eliminata",
+      "saved": "Automazione salvata",
+      "name": "Nome della regola",
+      "any": "Qualsiasi",
+      "toColumn": "Verso la lista",
+      "daysBefore": "Giorni prima della scadenza",
+      "ifAssignee": "Solo se si aggiunge",
+      "onlyPrio": "Solo priorità",
+      "onlyTag": "Solo con il tag",
+      "action": "Azione",
+      "value": "Valore",
+      "days": "Giorni (±)",
+      "followName": "Nome della nuova scheda",
+      "afterDays": "Dopo (giorni)",
+      "notifyPh": "Messaggio (facoltativo)",
+      "addAction": "Aggiungi azione",
+      "needName": "Dai un nome alla regola.",
+      "needAction": "Aggiungi almeno un’azione.",
+      "notice": "Automazione",
+      "firedToast": "{n} automazione/i eseguita/e",
+      "loopGuard": "Catena di automazioni interrotta per evitare un loop.",
+      "trig": {
+        "card_created": "Scheda creata",
+        "card_moved": "Scheda spostata di lista",
+        "card_completed": "Scheda completata",
+        "due_soon": "Scadenza imminente",
+        "assignee_changed": "Responsabile modificato",
+        "checklist_completed": "Checklist completata"
+      },
+      "act": {
+        "move_to_column": "Sposta nella lista",
+        "set_priority": "Imposta priorità",
+        "add_tag": "Aggiungi tag",
+        "assign": "Assegna responsabile",
+        "set_progress": "Imposta avanzamento",
+        "mark_complete": "Segna come completata",
+        "add_subtask": "Aggiungi voce alla checklist",
+        "shift_dates": "Sposta le date",
+        "create_followup": "Crea scheda di follow-up",
+        "notify": "Notifica"
+      },
+      "preset": {
+        "checklistDone": {
+          "name": "Checklist completata chiude la scheda",
+          "desc": "Quando tutte le voci sono spuntate, la scheda passa a Completato."
+        },
+        "dueSoonHigh": {
+          "name": "Scadenza a 2 giorni alza la priorità",
+          "desc": "Le schede aperte a 2 giorni dalla scadenza passano a priorità Alta con avviso."
+        },
+        "doneProgress": {
+          "name": "Completato imposta avanzamento al 100%",
+          "desc": "Mantiene coerenti gli indicatori di avanzamento."
+        },
+        "doneFollowup": {
+          "name": "Follow-up 7 giorni dopo il completamento",
+          "desc": "Le schede con tag Follow-up generano una scheda dipendente 7 giorni dopo."
+        },
+        "newCardTriage": {
+          "name": "Smistamento nuove schede",
+          "desc": "Ogni nuova scheda riceve il tag Smistamento e una voce iniziale.",
+          "subtask": "Definire responsabile e scadenza",
+          "tag": "Smistamento"
+        },
+        "assigneeNotify": {
+          "name": "Avvisa cambio di responsabile",
+          "desc": "Mostra un avviso quando qualcuno viene assegnato a una scheda."
+        }
+      }
+    },
+    "ai": {
+      "title": "IA del progetto",
+      "lead": "L’IA usa solo i dati di questo progetto (senza valori finanziari) e cita le schede da cui ricava ogni informazione.",
+      "noKey": "Configura la tua chiave Gemini nel Centro Integrazioni per usare l’IA.",
+      "offline": "L’IA richiede la connessione al server.",
+      "rateLimited": "Troppe richieste. Attendi qualche istante.",
+      "failed": "L’IA non è riuscita a rispondere. Riprova.",
+      "sources": "Fonti",
+      "draftTitle": "Scheda suggerita — controlla prima di creare",
+      "list": "Lista",
+      "priority": "Priorità",
+      "assignees": "Responsabili",
+      "create": "Crea scheda",
+      "created": "Scheda creata dall’IA",
+      "highlights": "In evidenza",
+      "risks": "Rischi e attenzioni",
+      "nextSteps": "Prossimi passi",
+      "mailTitle": "E-mail o voce → Scheda",
+      "mailLead": "Incolla un’e-mail o un messaggio, o detta l’attività. L’IA estrae nome, date, responsabili e checklist.",
+      "mailPh": "Incolla qui il testo dell’e-mail…",
+      "dictate": "Detta",
+      "stop": "Ferma e genera",
+      "listening": "In ascolto… descrivi l’attività e tocca Ferma.",
+      "transcribing": "Trascrizione…",
+      "silent": "Nessuna voce rilevata.",
+      "noMic": "Questo browser non può registrare audio.",
+      "micDenied": "Consenti l’accesso al microfono per dettare.",
+      "extract": "Genera scheda",
+      "tooShort": "Incolla un testo un po’ più lungo.",
+      "working": "Analisi…",
+      "briefTitle": "Briefing esecutivo",
+      "briefLead": "Sintesi della situazione, rischi e prossimi passi per la direzione.",
+      "generate": "Genera briefing",
+      "regenerate": "Rigenera",
+      "copy": "Copia",
+      "copied": "Briefing copiato",
+      "askTitle": "Chiedi al progetto",
+      "askPh": "Es.: cosa è in ritardo e chi è il responsabile?",
+      "ask": "Chiedi"
     }
   }
 }

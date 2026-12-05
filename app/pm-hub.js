@@ -124,7 +124,7 @@
   function open(tabId) {
     if (tabId && TABS.some(x => x.id === tabId)) active = tabId;
     if (C().switchProView) C().switchProView("pro-hub");
-    else render();
+    render();
   }
 
   root.MyPlanHub = { render, open, hub, TABS, getActive: () => active };

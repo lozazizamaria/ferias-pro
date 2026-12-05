@@ -1447,7 +1447,8 @@
       "noProject": "Öffnen Sie ein berufliches Projekt, um diese Funktion zu nutzen.",
       "refresh": "Aktualisieren",
       "remove": "Entfernen",
-      "save": "Speichern"
+      "save": "Speichern",
+      "edit": "Bearbeiten"
     },
     "deps": {
       "button": "Abhängigkeiten",
@@ -1572,6 +1573,130 @@
     "trash": {
       "confirmMove": "„{name}“ in den Papierkorb verschieben? 30 Tage lang wiederherstellbar.",
       "moved": "Karte in den Papierkorb verschoben (30 Tage wiederherstellbar)"
+    },
+    "auto": {
+      "title": "Automatisierungen",
+      "lead": "„Wenn… dann…“-Regeln laufen bei jeder Projektänderung. Jede Regel feuert höchstens einmal pro Karte und Änderung und verhindert so Schleifen.",
+      "new": "Neue Regel",
+      "empty": "Noch keine Automatisierungen. Starten Sie mit einer Vorlage unten.",
+      "presets": "Fertige Vorlagen",
+      "log": "Letzter Verlauf",
+      "logEmpty": "Keine Ausführungen protokolliert.",
+      "toggle": "Aktivieren/deaktivieren",
+      "when": "Wenn",
+      "then": "Dann",
+      "runs": "{n} Ausführungen",
+      "daysN": "{n} Tage",
+      "confirmDel": "Diese Automatisierung löschen?",
+      "deleted": "Automatisierung gelöscht",
+      "saved": "Automatisierung gespeichert",
+      "name": "Regelname",
+      "any": "Beliebig",
+      "toColumn": "In die Liste",
+      "daysBefore": "Tage vor Fälligkeit",
+      "ifAssignee": "Nur wenn hinzugefügt",
+      "onlyPrio": "Nur Priorität",
+      "onlyTag": "Nur mit Tag",
+      "action": "Aktion",
+      "value": "Wert",
+      "days": "Tage (±)",
+      "followName": "Name der neuen Karte",
+      "afterDays": "Nach (Tagen)",
+      "notifyPh": "Nachricht (optional)",
+      "addAction": "Aktion hinzufügen",
+      "needName": "Geben Sie der Regel einen Namen.",
+      "needAction": "Fügen Sie mindestens eine Aktion hinzu.",
+      "notice": "Automatisierung",
+      "firedToast": "{n} Automatisierung(en) ausgeführt",
+      "loopGuard": "Automatisierungskette gestoppt, um eine Schleife zu verhindern.",
+      "trig": {
+        "card_created": "Karte erstellt",
+        "card_moved": "Karte in Liste verschoben",
+        "card_completed": "Karte abgeschlossen",
+        "due_soon": "Fälligkeit naht",
+        "assignee_changed": "Verantwortliche geändert",
+        "checklist_completed": "Checkliste abgeschlossen"
+      },
+      "act": {
+        "move_to_column": "In Liste verschieben",
+        "set_priority": "Priorität setzen",
+        "add_tag": "Tag hinzufügen",
+        "assign": "Verantwortliche zuweisen",
+        "set_progress": "Fortschritt setzen",
+        "mark_complete": "Als erledigt markieren",
+        "add_subtask": "Checklistenpunkt hinzufügen",
+        "shift_dates": "Termine verschieben",
+        "create_followup": "Follow-up-Karte erstellen",
+        "notify": "Benachrichtigen"
+      },
+      "preset": {
+        "checklistDone": {
+          "name": "Erledigte Checkliste schließt die Karte",
+          "desc": "Sind alle Punkte abgehakt, wandert die Karte zu Erledigt."
+        },
+        "dueSoonHigh": {
+          "name": "Fällig in 2 Tagen erhöht Priorität",
+          "desc": "Offene Karten 2 Tage vor Fälligkeit erhalten Priorität Hoch und einen Hinweis."
+        },
+        "doneProgress": {
+          "name": "Erledigt setzt Fortschritt auf 100 %",
+          "desc": "Hält Fortschrittsanzeigen konsistent."
+        },
+        "doneFollowup": {
+          "name": "Follow-up 7 Tage nach Abschluss",
+          "desc": "Karten mit dem Tag Follow-up erzeugen 7 Tage später eine abhängige Karte."
+        },
+        "newCardTriage": {
+          "name": "Triage neuer Karten",
+          "desc": "Jede neue Karte erhält den Tag Triage und einen ersten Checklistenpunkt.",
+          "subtask": "Verantwortliche und Frist festlegen",
+          "tag": "Triage"
+        },
+        "assigneeNotify": {
+          "name": "Bei Wechsel der Verantwortlichen benachrichtigen",
+          "desc": "Zeigt einen Hinweis, sobald jemand einer Karte zugewiesen wird."
+        }
+      }
+    },
+    "ai": {
+      "title": "Projekt-KI",
+      "lead": "Die KI nutzt nur die Daten dieses Projekts (ohne Finanzwerte) und zitiert die Karten hinter jeder Aussage.",
+      "noKey": "Richten Sie Ihren Gemini-Schlüssel in der Integrationszentrale ein, um die KI zu nutzen.",
+      "offline": "Die KI benötigt eine Serververbindung.",
+      "rateLimited": "Zu viele Anfragen. Bitte kurz warten.",
+      "failed": "Die KI konnte gerade nicht antworten. Bitte erneut versuchen.",
+      "sources": "Quellen",
+      "draftTitle": "Vorgeschlagene Karte – vor dem Erstellen prüfen",
+      "list": "Liste",
+      "priority": "Priorität",
+      "assignees": "Verantwortliche",
+      "create": "Karte erstellen",
+      "created": "Karte von der KI erstellt",
+      "highlights": "Highlights",
+      "risks": "Risiken und Hinweise",
+      "nextSteps": "Nächste Schritte",
+      "mailTitle": "E-Mail oder Sprache → Karte",
+      "mailLead": "Fügen Sie eine E-Mail oder Nachricht ein oder diktieren Sie die Aufgabe. Die KI extrahiert Name, Termine, Verantwortliche und Checkliste.",
+      "mailPh": "E-Mail-Text hier einfügen…",
+      "dictate": "Diktieren",
+      "stop": "Stoppen und erstellen",
+      "listening": "Höre zu… beschreiben Sie die Aufgabe und tippen Sie auf Stoppen.",
+      "transcribing": "Transkribiere…",
+      "silent": "Keine Sprache erkannt.",
+      "noMic": "Dieser Browser kann kein Audio aufnehmen.",
+      "micDenied": "Erlauben Sie den Mikrofonzugriff zum Diktieren.",
+      "extract": "Karte erzeugen",
+      "tooShort": "Fügen Sie einen etwas längeren Text ein.",
+      "working": "Analysiere…",
+      "briefTitle": "Executive Briefing",
+      "briefLead": "Lagebericht, Risiken und nächste Schritte für die Leitung.",
+      "generate": "Briefing erstellen",
+      "regenerate": "Neu erstellen",
+      "copy": "Kopieren",
+      "copied": "Briefing kopiert",
+      "askTitle": "Fragen Sie das Projekt",
+      "askPh": "Z. B.: Was ist verspätet und wer ist verantwortlich?",
+      "ask": "Fragen"
     }
   }
 }

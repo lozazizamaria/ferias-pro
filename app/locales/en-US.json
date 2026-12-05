@@ -1447,7 +1447,8 @@
       "noProject": "Open a professional project to use this feature.",
       "refresh": "Refresh",
       "remove": "Remove",
-      "save": "Save"
+      "save": "Save",
+      "edit": "Edit"
     },
     "deps": {
       "button": "Dependencies",
@@ -1572,6 +1573,130 @@
     "trash": {
       "confirmMove": "Move \"{name}\" to the Trash? It can be restored for 30 days.",
       "moved": "Card moved to the Trash (restorable for 30 days)"
+    },
+    "auto": {
+      "title": "Automations",
+      "lead": "\"When… then…\" rules run on every project change. Each rule fires at most once per card per change, preventing loops.",
+      "new": "New rule",
+      "empty": "No automations yet. Start from a ready-made preset below.",
+      "presets": "Ready-made presets",
+      "log": "Recent history",
+      "logEmpty": "No runs recorded.",
+      "toggle": "Enable/disable",
+      "when": "When",
+      "then": "Then",
+      "runs": "{n} runs",
+      "daysN": "{n} days",
+      "confirmDel": "Delete this automation?",
+      "deleted": "Automation deleted",
+      "saved": "Automation saved",
+      "name": "Rule name",
+      "any": "Any",
+      "toColumn": "To list",
+      "daysBefore": "Days before due date",
+      "ifAssignee": "Only if adding",
+      "onlyPrio": "Only priority",
+      "onlyTag": "Only with tag",
+      "action": "Action",
+      "value": "Value",
+      "days": "Days (±)",
+      "followName": "New card name",
+      "afterDays": "After (days)",
+      "notifyPh": "Message (optional)",
+      "addAction": "Add action",
+      "needName": "Give the rule a name.",
+      "needAction": "Add at least one action.",
+      "notice": "Automation",
+      "firedToast": "{n} automation(s) ran",
+      "loopGuard": "Automation chain stopped to prevent a loop.",
+      "trig": {
+        "card_created": "Card created",
+        "card_moved": "Card moved to list",
+        "card_completed": "Card completed",
+        "due_soon": "Due date approaching",
+        "assignee_changed": "Assignee changed",
+        "checklist_completed": "Checklist completed"
+      },
+      "act": {
+        "move_to_column": "Move to list",
+        "set_priority": "Set priority",
+        "add_tag": "Add tag",
+        "assign": "Assign person",
+        "set_progress": "Set progress",
+        "mark_complete": "Mark as complete",
+        "add_subtask": "Add checklist item",
+        "shift_dates": "Shift dates",
+        "create_followup": "Create follow-up card",
+        "notify": "Notify"
+      },
+      "preset": {
+        "checklistDone": {
+          "name": "Completed checklist completes the card",
+          "desc": "When every item is ticked, the card moves to Done."
+        },
+        "dueSoonHigh": {
+          "name": "Due in 2 days raises priority",
+          "desc": "Open cards 2 days from due date get High priority and an alert."
+        },
+        "doneProgress": {
+          "name": "Completed sets progress to 100%",
+          "desc": "Keeps progress indicators consistent with completion."
+        },
+        "doneFollowup": {
+          "name": "Follow-up 7 days after completion",
+          "desc": "Cards tagged Follow-up spawn a dependent card 7 days later."
+        },
+        "newCardTriage": {
+          "name": "New card triage",
+          "desc": "Every new card gets a Triage tag and a starter checklist item.",
+          "subtask": "Set assignee and due date",
+          "tag": "Triage"
+        },
+        "assigneeNotify": {
+          "name": "Alert on assignee change",
+          "desc": "Shows an alert whenever someone is assigned to a card."
+        }
+      }
+    },
+    "ai": {
+      "title": "Project AI",
+      "lead": "The AI only uses this project's data (no financial values) and cites the cards behind each statement.",
+      "noKey": "Set up your Gemini key in the Integrations Center to use AI.",
+      "offline": "AI needs a connection to the server.",
+      "rateLimited": "Too many requests. Please wait a moment.",
+      "failed": "The AI couldn't respond right now. Please try again.",
+      "sources": "Sources",
+      "draftTitle": "Suggested card — review before creating",
+      "list": "List",
+      "priority": "Priority",
+      "assignees": "Assignees",
+      "create": "Create card",
+      "created": "Card created by AI",
+      "highlights": "Highlights",
+      "risks": "Risks and watch-outs",
+      "nextSteps": "Next steps",
+      "mailTitle": "Email or voice → Card",
+      "mailLead": "Paste an email or message, or dictate the task. The AI extracts name, dates, assignees and checklist.",
+      "mailPh": "Paste the email text here…",
+      "dictate": "Dictate",
+      "stop": "Stop and generate",
+      "listening": "Listening… describe the task and tap Stop.",
+      "transcribing": "Transcribing…",
+      "silent": "No speech captured.",
+      "noMic": "This browser cannot record audio.",
+      "micDenied": "Allow microphone access to dictate.",
+      "extract": "Generate card",
+      "tooShort": "Paste a slightly longer text.",
+      "working": "Analyzing…",
+      "briefTitle": "Executive briefing",
+      "briefLead": "Status summary, risks and next steps to send to leadership.",
+      "generate": "Generate briefing",
+      "regenerate": "Regenerate",
+      "copy": "Copy",
+      "copied": "Briefing copied",
+      "askTitle": "Ask the Project",
+      "askPh": "E.g. what is late and who owns it?",
+      "ask": "Ask"
     }
   }
 }

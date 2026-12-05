@@ -1447,7 +1447,8 @@
       "noProject": "请打开一个专业项目以使用此功能。",
       "refresh": "刷新",
       "remove": "移除",
-      "save": "保存"
+      "save": "保存",
+      "edit": "编辑"
     },
     "deps": {
       "button": "依赖",
@@ -1572,6 +1573,130 @@
     "trash": {
       "confirmMove": "将“{name}”移到回收站？30 天内可恢复。",
       "moved": "卡片已移到回收站（30 天内可恢复）"
+    },
+    "auto": {
+      "title": "自动化",
+      "lead": "每次项目变更时执行“当…则…”规则。每条规则在每次变更中对每张卡片最多触发一次，避免循环。",
+      "new": "新建规则",
+      "empty": "暂无自动化。可从下方的预设开始。",
+      "presets": "预设模板",
+      "log": "最近记录",
+      "logEmpty": "暂无执行记录。",
+      "toggle": "启用/停用",
+      "when": "当",
+      "then": "则",
+      "runs": "已执行 {n} 次",
+      "daysN": "{n} 天",
+      "confirmDel": "删除此自动化？",
+      "deleted": "已删除自动化",
+      "saved": "已保存自动化",
+      "name": "规则名称",
+      "any": "任意",
+      "toColumn": "移至列表",
+      "daysBefore": "截止前天数",
+      "ifAssignee": "仅当添加",
+      "onlyPrio": "仅限优先级",
+      "onlyTag": "仅限标签",
+      "action": "操作",
+      "value": "值",
+      "days": "天数（±）",
+      "followName": "新卡片名称",
+      "afterDays": "之后（天）",
+      "notifyPh": "消息（可选）",
+      "addAction": "添加操作",
+      "needName": "请为规则命名。",
+      "needAction": "请至少添加一个操作。",
+      "notice": "自动化",
+      "firedToast": "已执行 {n} 个自动化",
+      "loopGuard": "为避免循环，已中止自动化链。",
+      "trig": {
+        "card_created": "卡片已创建",
+        "card_moved": "卡片移动列表",
+        "card_completed": "卡片已完成",
+        "due_soon": "截止日期临近",
+        "assignee_changed": "负责人已变更",
+        "checklist_completed": "清单已完成"
+      },
+      "act": {
+        "move_to_column": "移至列表",
+        "set_priority": "设置优先级",
+        "add_tag": "添加标签",
+        "assign": "指派负责人",
+        "set_progress": "设置进度",
+        "mark_complete": "标记为完成",
+        "add_subtask": "添加清单项",
+        "shift_dates": "平移日期",
+        "create_followup": "创建跟进卡片",
+        "notify": "通知"
+      },
+      "preset": {
+        "checklistDone": {
+          "name": "清单完成即卡片完成",
+          "desc": "所有清单项勾选后，卡片移至“已完成”。"
+        },
+        "dueSoonHigh": {
+          "name": "2 天内到期提升优先级",
+          "desc": "距截止 2 天的未完成卡片设为高优先级并提醒。"
+        },
+        "doneProgress": {
+          "name": "完成时进度设为 100%",
+          "desc": "保持进度指标与完成状态一致。"
+        },
+        "doneFollowup": {
+          "name": "完成 7 天后跟进",
+          "desc": "带 Follow-up 标签的卡片在 7 天后生成一个依赖卡片。"
+        },
+        "newCardTriage": {
+          "name": "新卡片分拣",
+          "desc": "每张新卡片添加“分拣”标签和一个初始清单项。",
+          "subtask": "确定负责人和截止日期",
+          "tag": "分拣"
+        },
+        "assigneeNotify": {
+          "name": "负责人变更提醒",
+          "desc": "有人被指派到卡片时显示提醒。"
+        }
+      }
+    },
+    "ai": {
+      "title": "项目 AI",
+      "lead": "AI 仅使用本项目数据（不含财务金额），并引用每条信息来源的卡片。",
+      "noKey": "请在集成中心配置 Gemini 密钥以使用 AI。",
+      "offline": "AI 需要连接服务器。",
+      "rateLimited": "请求过多，请稍候。",
+      "failed": "AI 暂时无法响应，请重试。",
+      "sources": "来源",
+      "draftTitle": "建议的卡片——创建前请核对",
+      "list": "列表",
+      "priority": "优先级",
+      "assignees": "负责人",
+      "create": "创建卡片",
+      "created": "AI 已创建卡片",
+      "highlights": "要点",
+      "risks": "风险与关注",
+      "nextSteps": "后续步骤",
+      "mailTitle": "邮件或语音 → 卡片",
+      "mailLead": "粘贴邮件或消息，或口述任务。AI 会提取名称、日期、负责人和清单。",
+      "mailPh": "在此粘贴邮件内容…",
+      "dictate": "口述",
+      "stop": "停止并生成",
+      "listening": "正在聆听…说出任务后点按“停止”。",
+      "transcribing": "正在转写…",
+      "silent": "未捕捉到语音。",
+      "noMic": "此浏览器无法录音。",
+      "micDenied": "请允许麦克风访问以进行口述。",
+      "extract": "生成卡片",
+      "tooShort": "请粘贴更长一些的文本。",
+      "working": "正在分析…",
+      "briefTitle": "高管简报",
+      "briefLead": "面向管理层的现状、风险和后续步骤摘要。",
+      "generate": "生成简报",
+      "regenerate": "重新生成",
+      "copy": "复制",
+      "copied": "已复制简报",
+      "askTitle": "向项目提问",
+      "askPh": "例如：哪些任务延期了，负责人是谁？",
+      "ask": "提问"
     }
   }
 }

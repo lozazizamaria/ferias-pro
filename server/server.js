@@ -11,6 +11,7 @@ const { execFile } = require("node:child_process");
 const { buildDocxBuffer, buildPptxBuffer } = require("./ooxml");
 const { createStorage } = require("./storage");
 const IdentityResolver = require("../app/user-identity-resolver.js");
+const Enterprise = require("./enterprise");
 let APP_VERSION = "58.0.0";
 try { APP_VERSION = String(require("../package.json").version || APP_VERSION); } catch {}
 
@@ -4738,6 +4739,18 @@ function storeWalletPkpass(buf, activityName) {
   return { token, filename: `${cleanFile}.pkpass` };
 }
 
+let enterpriseRoutes = null;
+function getEnterpriseRoutes() {
+  if (!enterpriseRoutes) {
+    enterpriseRoutes = Enterprise.install({
+      getDb: () => db, saveDb, getAuthUser, getTripAccess, sendJson, readBody, getEffectiveCredentials,
+      callGeminiJSON, resolveRequestLang, withAiLanguageDirective, checkRateLimit, getClientIp,
+      applySecurityHeaders, serveStaticFile, crypto, STATIC_DIR
+    });
+  }
+  return enterpriseRoutes;
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   const pathname = url.pathname;
@@ -8636,6 +8649,9 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
       });
       return res.end(ics);
     }
+
+    /* ---------- v103: rotas enterprise (IA do Projeto, auditoria, portal) ---------- */
+    if (await getEnterpriseRoutes().handle(req, res, pathname, url)) return;
 
     if (SERVE_STATIC && req.method === "GET") {
       return serveStaticFile(req, res, pathname);
