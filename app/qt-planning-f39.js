@@ -58,7 +58,10 @@
   };
 
   let ui = {
-    activeSubTab: "premises", // premises | f5 | f39 | dashboard | base2
+    activeSubTab: "simple", // simple | premises | f5 | f39 | dashboard | base2
+    simpleYear: 2035,
+    simpleSnapshots: {},
+    simpleRaf: 0,
     horizonEnd: 2040,         // 2035 | 2036 | 2040
     rankChartMode: "stacked", // stacked | grouped
     showTargetLine: true,
@@ -653,6 +656,7 @@
     const years = getHorizonYears(sim);
 
     const subTabs = [
+      { id: "simple", label: tq("tab", null, "Visão Simplificada"), icon: "gauge" },
       { id: "premises", label: "Premissas", icon: "sliders" },
       { id: "f5", label: "Pilotos de F-5", icon: "users" },
       { id: "f39", label: "Espelho F-39 & Escalonamento", icon: "layers" },
@@ -696,7 +700,8 @@
     `;
 
     let bodyHtml = "";
-    if (ui.activeSubTab === "premises") bodyHtml = renderTabPremises(sc, sim);
+    if (ui.activeSubTab === "simple") bodyHtml = renderTabSimple(sc, sim, years);
+    else if (ui.activeSubTab === "premises") bodyHtml = renderTabPremises(sc, sim);
     else if (ui.activeSubTab === "f5") bodyHtml = renderTabF5(sc, sim);
     else if (ui.activeSubTab === "f39") bodyHtml = renderTabF39(sc, sim);
     else if (ui.activeSubTab === "dashboard") bodyHtml = renderTabDashboard(sc, sim, years);
@@ -705,6 +710,299 @@
     root.innerHTML = `<div class="qtp-shell">${topBarHtml}${bodyHtml}</div>`;
     bindEvents(sc, sim, years);
     bindChartTooltips(root);
+  }
+
+  /* ---------- Aba 0: Visão Simplificada (Simulador Rápido) ---------- */
+  function tq(key, vars, fallback) {
+    const I = window.MyPlanI18n;
+    if (I?.t) return I.t(`qts.${key}`, vars || undefined, fallback);
+    return String(fallback ?? key).replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] !== undefined ? vars[k] : `{${k}}`));
+  }
+  const fmtInt = (n) => Math.round(Number(n) || 0).toLocaleString(document.documentElement.lang || "pt-BR");
+
+  function cloneScenario(sc) {
+    return JSON.parse(JSON.stringify(sc));
+  }
+
+  function ensureSimpleSnapshot(sc) {
+    if (!ui.simpleSnapshots[sc.id]) ui.simpleSnapshots[sc.id] = cloneScenario(sc);
+    return ui.simpleSnapshots[sc.id];
+  }
+
+  function getSimpleHoursPerAnv(sc, year) {
+    const row = (sc.fleetByYear || {})[year];
+    return Math.round(Number(row?.hoursPerAnv ?? 150));
+  }
+
+  function clampSimpleYear(years) {
+    if (!years.includes(ui.simpleYear)) ui.simpleYear = years.includes(2035) ? 2035 : years[years.length - 1];
+    return ui.simpleYear;
+  }
+
+  function renderSimpleEquation(sim, years) {
+    const year = clampSimpleYear(years);
+    const row = sim.f39Yearly.find(r => r.year === year) || sim.f39Yearly[0];
+    const f = row.fleet;
+    const hPil = f.totalHours && f.qtMaxSupported ? Math.round(f.totalHours / Math.max(1, f.qtMaxSupported)) : 0;
+    const real = row.totalPilots;
+    const delta = real - f.qtMaxSupported;
+    let tone = "ok";
+    let toneLabel = tq("deltaOk", null, "Dentro da capacidade");
+    if (real > f.qtMaxSupported) { tone = "bad"; toneLabel = tq("deltaOver", null, "Acima da capacidade — horas insuficientes"); }
+    else if (real < f.qtMinSupported) { tone = "warn"; toneLabel = tq("deltaUnder", null, "Abaixo do ideal — sobram horas"); }
+    const sign = delta > 0 ? "+" : "";
+    return `
+      <div class="qts-eq-head">
+        <strong>${esc(tq("eqTitle", null, "Equação de capacidade"))}</strong>
+        <label class="qts-year-pick"><span>${esc(tq("refYear", null, "Ano"))}</span>
+          <select id="qtsYear" class="qtp-select">${years.map(y => `<option value="${y}"${y === year ? " selected" : ""}>${y}</option>`).join("")}</select>
+        </label>
+      </div>
+      <div class="qts-eq" role="group" aria-label="${esc(tq("eqTitle", null, "Equação de capacidade"))}">
+        <div class="qts-eq-term"><b>${fmtInt(f.totalAnv)}</b><span>${esc(tq("anv", null, "ANV"))}</span></div>
+        <span class="qts-eq-op" aria-hidden="true">×</span>
+        <div class="qts-eq-term"><b>${fmtInt(f.hoursPerAnv)}</b><span>${esc(tq("hPerAnv", null, "h/anv"))}</span></div>
+        <span class="qts-eq-op" aria-hidden="true">=</span>
+        <div class="qts-eq-term"><b>${fmtInt(f.totalHours)}</b><span>${esc(tq("hAvail", null, "h disponíveis"))}</span></div>
+        <span class="qts-eq-op" aria-hidden="true">÷</span>
+        <div class="qts-eq-term"><b>${fmtInt(hPil || 0)}</b><span>${esc(tq("hPerPilot", null, "h/piloto"))}</span></div>
+        <span class="qts-eq-op" aria-hidden="true">=</span>
+        <div class="qts-eq-term qts-eq-result"><b>${fmtInt(f.qtMaxSupported)}</b><span>${esc(tq("supported", null, "pilotos suportados"))}</span></div>
+      </div>
+      <div class="qts-eq-foot">
+        <div class="qts-eq-term"><b>${fmtInt(real)}</b><span>${esc(tq("qtReal", null, "QT real"))}</span></div>
+        <div class="qts-delta ${tone}"><b>${sign}${fmtInt(delta)}</b><span>${esc(tq("delta", null, "Delta"))} · ${esc(toneLabel)}</span></div>
+      </div>
+    `;
+  }
+
+  /* Gráfico B: efetivo do F-39 por origem (F-5 âmbar × A-29 azul-petróleo) com turmas AFA ingressando */
+  function renderSimpleOriginChart(sim, years) {
+    const rows = sim.f39Yearly.filter(r => years.includes(r.year));
+    const W = 940, H = 300, padL = 44, padR = 20, padT = 36, padB = 52;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const niceMax = Math.ceil(Math.max(10, ...rows.map(r => r.totalPilots)) / 10) * 10;
+    const slotW = plotW / Math.max(1, rows.length);
+    const C_F5 = "#D97706";
+    const C_A29 = "#0D9488";
+    const firstA29 = sim.actualFirstA29Year || sim.effectivePfoYear;
+    let svg = "";
+    for (let i = 0; i <= 5; i++) {
+      const v = Math.round((niceMax * i) / 5);
+      const y = padT + plotH - (plotH * i) / 5;
+      svg += `<line x1="${padL}" y1="${y}" x2="${padL + plotW}" y2="${y}" stroke="currentColor" stroke-opacity="0.1"/>`;
+      svg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="currentColor" opacity="0.7">${v}</text>`;
+    }
+    rows.forEach((r, idx) => {
+      const cx = padL + idx * slotW + slotW / 2;
+      const bw = Math.min(34, slotW * 0.58);
+      const bx = cx - bw / 2;
+      const vF5 = r.byOrigin["F-5"] || 0;
+      const vA29 = r.byOrigin["A-29"] || 0;
+      const hF5 = (vF5 / niceMax) * plotH;
+      const hA29 = (vA29 / niceMax) * plotH;
+      const a29Turmas = [...new Set(r.intakeTurmas.filter(t => t.origin === "A-29").map(t => t.turmaAfa))].sort((a, b) => a - b);
+      const tip = `<strong>${r.year} · ${r.totalPilots}</strong><br>F-5: ${vF5} · A-29: ${vA29}`
+        + (a29Turmas.length ? `<br>${esc(tq("afaIn", null, "Turmas AFA ingressando"))}: ${a29Turmas.join(", ")}` : "");
+      if (r.year === firstA29) {
+        svg += `<rect x="${(cx - slotW / 2 + 2).toFixed(1)}" y="${padT}" width="${(slotW - 4).toFixed(1)}" height="${plotH}" rx="6" fill="${C_A29}" fill-opacity="0.1"/>`;
+      }
+      if (vF5 > 0) svg += `<rect x="${bx.toFixed(1)}" y="${(padT + plotH - hF5).toFixed(1)}" width="${bw.toFixed(1)}" height="${hF5.toFixed(1)}" fill="${C_F5}" data-qtp-tip="${esc(tip)}"/>`;
+      if (vA29 > 0) svg += `<rect x="${bx.toFixed(1)}" y="${(padT + plotH - hF5 - hA29).toFixed(1)}" width="${bw.toFixed(1)}" height="${hA29.toFixed(1)}" fill="${C_A29}" data-qtp-tip="${esc(tip)}"/>`;
+      svg += `<text x="${cx.toFixed(1)}" y="${(padT + plotH - hF5 - hA29 - 6).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="currentColor">${r.totalPilots}</text>`;
+      svg += `<text x="${cx.toFixed(1)}" y="${padT + plotH + 17}" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">${r.year}</text>`;
+      if (a29Turmas.length) {
+        const lbl = a29Turmas.length > 1 ? `T${String(a29Turmas[0]).slice(-2)}–${String(a29Turmas[a29Turmas.length - 1]).slice(-2)}` : `T${String(a29Turmas[0]).slice(-2)}`;
+        svg += `<text x="${cx.toFixed(1)}" y="${padT + plotH + 33}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${C_A29}">${lbl}</text>`;
+      }
+    });
+    const idx = rows.findIndex(r => r.year === firstA29);
+    if (idx >= 0) {
+      const mx = padL + idx * slotW + slotW / 2;
+      svg += `<text x="${mx.toFixed(1)}" y="${padT - 12}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${C_A29}">${esc(tq("firstA29", { year: firstA29 }, "1º ano A-29: {year}"))}</text>`;
+    }
+    return `
+      <div class="qtp-legend">
+        <span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:${C_F5}"></span>${esc(tq("originF5", null, "Origem F-5"))}</span>
+        <span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:${C_A29}"></span>${esc(tq("originA29", null, "Origem A-29"))}</span>
+        <span class="qtp-legend-item">${esc(tq("afaLegend", null, "Tnn = turma AFA ingressando"))}</span>
+      </div>
+      <div class="qtp-chart-wrap"><svg class="qtp-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tq("chartB", null, "F-5 × A-29 por ano"))}">${svg}</svg></div>
+    `;
+  }
+
+  function renderSimpleImpact(sc, sim) {
+    const delay = Math.max(0, Math.round(Number(sc.bipostoDelayYears) || 0));
+    const rows = sim.f5Yearly.filter(r => r.year > 2026 && r.year <= 2035);
+    const drained = rows.reduce((s, r) => s + (r.drainedToF39 || 0), 0);
+    const pfos = rows.reduce((s, r) => s + (r.suggestedPfos || 0), 0);
+    return `${ico("alert", 15)}<span>${esc(tq("impact", { delay, drained, pfos }, "Com {delay} anos de atraso no Biposto: {drained} pilotos drenados do F-5 até 2035 • Reposição necessária: {pfos} PFOs no F-5"))}</span>`;
+  }
+
+  function renderSimpleCharts(sc, sim, years) {
+    return `
+      <section class="qtp-card qts-chart-card">
+        <div class="qts-card-head">
+          <h3>${esc(tq("chartA", null, "Pilotos por posto × ano"))}</h3>
+          <div class="qtp-seg" role="group" aria-label="${esc(tq("chartMode", null, "Modo do gráfico"))}">
+            <button type="button" class="${ui.rankChartMode !== "grouped" ? "active" : ""}" data-qts-mode="stacked" aria-pressed="${ui.rankChartMode !== "grouped"}">${esc(tq("stacked", null, "Empilhado"))}</button>
+            <button type="button" class="${ui.rankChartMode === "grouped" ? "active" : ""}" data-qts-mode="grouped" aria-pressed="${ui.rankChartMode === "grouped"}">${esc(tq("grouped", null, "Agrupado"))}</button>
+          </div>
+        </div>
+        ${renderSvgRankChart(sim, years)}
+      </section>
+      <section class="qtp-card qts-chart-card">
+        <div class="qts-card-head"><h3>${esc(tq("chartB", null, "F-5 × A-29 por ano"))}</h3></div>
+        ${renderSimpleOriginChart(sim, years)}
+        <div class="qts-impact" id="qtsImpact">${renderSimpleImpact(sc, sim)}</div>
+      </section>
+    `;
+  }
+
+  function renderSimpleFleetStrip(sc, sim, years) {
+    return years.map(y => {
+      const row = sim.f39Yearly.find(r => r.year === y);
+      return `<label class="qts-fleet-cell"><span>${y}</span><input type="number" inputmode="numeric" min="0" max="200" class="qtp-input" data-qts-fleet="${y}" value="${row ? row.fleet.totalAnv : 0}" aria-label="${esc(tq("fleetYear", { year: y }, "ANV em {year}"))}"></label>`;
+    }).join("");
+  }
+
+  function renderTabSimple(sc, sim, years) {
+    ensureSimpleSnapshot(sc);
+    const year = clampSimpleYear(years);
+    const hAnv = getSimpleHoursPerAnv(sc, year);
+    const hPil = Math.round(Number(sc.minHoursPerPilot) || 100);
+    const delay = Math.max(0, Math.round(Number(sc.bipostoDelayYears) || 0));
+    const stay = Math.max(1, Math.round(Number(sc.f39StandardStayYears) || 7));
+    const a29Start = (Number(sc.basePfoYear) || 2030) + delay;
+    const slider = (id, label, min, max, step, value, out) => `
+      <label class="qts-slider" for="${id}">
+        <span class="qts-slider-top"><span>${esc(label)}</span><output id="${id}Out">${out}</output></span>
+        <input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}">
+      </label>`;
+    return `
+      <div class="qts-layout">
+        <aside class="qtp-card qts-panel" aria-label="${esc(tq("panel", null, "Parâmetros do simulador"))}">
+          <h3>${ico("sliders", 15)} ${esc(tq("panel", null, "Parâmetros do simulador"))}</h3>
+          ${slider("qtsHAnv", tq("sHAnv", null, "Horas por aeronave/ano"), 80, 200, 5, Math.min(200, Math.max(80, hAnv)), `${hAnv} h`)}
+          ${slider("qtsHPil", tq("sHPil", null, "Horas por piloto/ano"), 70, 160, 5, Math.min(160, Math.max(70, hPil)), `${hPil} h`)}
+          ${slider("qtsDelay", tq("sDelay", null, "Atraso do Biposto (anos)"), 0, 5, 1, Math.min(5, delay), `${delay}`)}
+          <span class="qtp-badge info qts-a29-badge" id="qtsA29Badge">${esc(tq("a29Start", { year: a29Start }, "Início A-29: {year}"))}</span>
+          ${slider("qtsStay", tq("sStay", null, "Permanência na UAe (anos)"), 5, 10, 1, Math.min(10, Math.max(5, stay)), `${stay}`)}
+          <div class="qts-field">
+            <span>${esc(tq("horizon", null, "Horizonte"))}</span>
+            <div class="qtp-seg" role="group" aria-label="${esc(tq("horizon", null, "Horizonte"))}">
+              ${[2035, 2040].map(h => `<button type="button" class="${ui.horizonEnd === h ? "active" : ""}" data-qts-horizon="${h}" aria-pressed="${ui.horizonEnd === h}">2026–${h}</button>`).join("")}
+            </div>
+          </div>
+          <div class="qts-actions">
+            <button type="button" class="btn ghost small" id="qtsRestore">${ico("refresh", 14)} ${esc(tq("restore", null, "Restaurar cenário salvo"))}</button>
+            <button type="button" class="btn ghost small" id="qtsGoPremises">${ico("sliders", 14)} ${esc(tq("goPremises", null, "Abrir Premissas completas"))}</button>
+          </div>
+          <p class="qtp-hint">${esc(tq("syncHint", null, "Os controles alteram as mesmas Premissas do cenário e são salvos automaticamente."))}</p>
+        </aside>
+        <div class="qts-main">
+          <section class="qtp-card qts-eq-card" id="qtsEq" aria-live="polite">${renderSimpleEquation(sim, years)}</section>
+          <section class="qtp-card qts-fleet-card">
+            <div class="qts-card-head"><h3>${esc(tq("fleet", null, "Frota F-39 por ano (ANV)"))}</h3><span class="qtp-hint">${esc(tq("fleetHint", null, "Edite direto na faixa"))}</span></div>
+            <div class="qts-fleet-strip" id="qtsFleet">${renderSimpleFleetStrip(sc, sim, years)}</div>
+          </section>
+          <div id="qtsCharts" class="qts-charts">${renderSimpleCharts(sc, sim, years)}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  /* Recalcula somente as saídas (sem recriar os sliders) — mantém o arrasto fluido */
+  function refreshSimpleOutputs(root, sc) {
+    const Eng = getEng();
+    const sim = Eng.simulateScenario(sc);
+    const years = getHorizonYears(sim);
+    const eq = $("#qtsEq", root);
+    if (eq) eq.innerHTML = renderSimpleEquation(sim, years);
+    const charts = $("#qtsCharts", root);
+    if (charts) charts.innerHTML = renderSimpleCharts(sc, sim, years);
+    const fleet = $("#qtsFleet", root);
+    if (fleet && !fleet.contains(document.activeElement)) fleet.innerHTML = renderSimpleFleetStrip(sc, sim, years);
+    const badge = $("#qtsA29Badge", root);
+    if (badge) badge.textContent = tq("a29Start", { year: (Number(sc.basePfoYear) || 2030) + (Number(sc.bipostoDelayYears) || 0) }, "Início A-29: {year}");
+    bindSimpleOutputs(root, sc);
+    bindChartTooltips(charts || root);
+  }
+
+  function scheduleSimpleRefresh(root, sc) {
+    cancelAnimationFrame(ui.simpleRaf);
+    clearTimeout(ui.simpleTimer);
+    const run = () => {
+      cancelAnimationFrame(ui.simpleRaf);
+      clearTimeout(ui.simpleTimer);
+      refreshSimpleOutputs(root, sc);
+    };
+    // rAF agrupa eventos do arrasto; o timer garante a atualização mesmo com a aba em segundo plano
+    ui.simpleRaf = requestAnimationFrame(run);
+    ui.simpleTimer = setTimeout(run, 60);
+  }
+
+  function bindSimpleOutputs(root, sc) {
+    $("#qtsYear", root)?.addEventListener("change", e => {
+      ui.simpleYear = Number(e.target.value) || 2035;
+      const hAnv = getSimpleHoursPerAnv(sc, ui.simpleYear);
+      const s = $("#qtsHAnv", root);
+      if (s) { s.value = hAnv; const o = $("#qtsHAnvOut", root); if (o) o.textContent = `${hAnv} h`; }
+      scheduleSimpleRefresh(root, sc);
+    });
+    root.querySelectorAll("[data-qts-mode]").forEach(b => {
+      b.onclick = () => { ui.rankChartMode = b.dataset.qtsMode; scheduleSimpleRefresh(root, sc); };
+    });
+  }
+
+  function bindSimpleView(root, sc) {
+    const sliders = [
+      ["qtsHAnv", v => { YEARS_OF(sc).forEach(y => { sc.fleetByYear[y] = { ...(sc.fleetByYear[y] || {}), hoursPerAnv: v }; }); }, v => `${v} h`],
+      ["qtsHPil", v => { sc.minHoursPerPilot = v; if (Number(sc.idealMaxHoursPerPilot) < v) sc.idealMaxHoursPerPilot = v; }, v => `${v} h`],
+      ["qtsDelay", v => { sc.bipostoDelayYears = v; }, v => `${v}`],
+      ["qtsStay", v => { sc.f39StandardStayYears = v; if (Number(sc.f39MaxStayYears) < v) sc.f39MaxStayYears = v; }, v => `${v}`]
+    ];
+    sliders.forEach(([id, apply, fmt]) => {
+      const el = $(`#${id}`, root);
+      if (!el) return;
+      el.addEventListener("input", () => {
+        const v = Number(el.value);
+        apply(v);
+        const out = $(`#${id}Out`, root);
+        if (out) out.textContent = fmt(v);
+        scheduleSimpleRefresh(root, sc);
+      });
+      el.addEventListener("change", () => markDirtyAndScheduleSave());
+    });
+    root.querySelectorAll("[data-qts-horizon]").forEach(b => {
+      b.onclick = () => { ui.horizonEnd = Number(b.dataset.qtsHorizon) || 2040; render(); };
+    });
+    $("#qtsFleet", root)?.addEventListener("change", e => {
+      const inp = e.target.closest("[data-qts-fleet]");
+      if (!inp) return;
+      const y = Number(inp.dataset.qtsFleet);
+      const v = Math.max(0, Math.min(200, Math.round(Number(inp.value) || 0)));
+      sc.fleetByYear[y] = { ...(sc.fleetByYear[y] || {}), totalManual: v };
+      markDirtyAndScheduleSave();
+      scheduleSimpleRefresh(root, sc);
+    });
+    $("#qtsRestore", root)?.addEventListener("click", () => {
+      const snap = ui.simpleSnapshots[sc.id];
+      if (!snap) return;
+      const idx = store.scenarios.findIndex(s => s.id === sc.id);
+      if (idx >= 0) store.scenarios[idx] = getEng().createDefaultScenario(snap.name, cloneScenario(snap));
+      markDirtyAndScheduleSave();
+      render();
+      toast(tq("restored", null, "Cenário salvo restaurado."));
+    });
+    $("#qtsGoPremises", root)?.addEventListener("click", () => { ui.activeSubTab = "premises"; render(); });
+    bindSimpleOutputs(root, sc);
+  }
+
+  function YEARS_OF(sc) {
+    const Eng = getEng();
+    return (Eng?.YEARS || Object.keys(sc.fleetByYear || {}).map(Number));
   }
 
   /* ---------- Aba 1: Premissas ---------- */
@@ -1948,6 +2246,7 @@
     root.querySelectorAll("[data-qtp-subtab]").forEach(b => {
       b.onclick = () => { ui.activeSubTab = b.dataset.qtpSubtab; render(); };
     });
+    if (ui.activeSubTab === "simple") bindSimpleView(root, sc);
 
     // Botões de IA (qualquer clique limpa o slot anterior e gera o novo)
     root.querySelectorAll("[data-qtp-ai-btn]").forEach(btn => {
