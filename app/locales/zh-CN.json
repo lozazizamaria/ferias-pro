@@ -1398,5 +1398,20 @@
     "goPremises": "打开完整前提设置",
     "syncHint": "这些控件修改的是方案的同一组前提，并会自动保存。",
     "restored": "已恢复保存的方案。"
+  },
+  "mshell": {
+    "more": "更多",
+    "moreTitle": "更多选项",
+    "close": "关闭",
+    "destinations": "目的页面",
+    "quick": "快捷操作",
+    "navLabel": "主导航",
+    "add": "添加",
+    "ai": "用 AI 规划",
+    "minute": "新会议纪要",
+    "language": "语言",
+    "theme": "日间 / 夜间",
+    "sync": "同步",
+    "learn": "使用说明"
   }
 }

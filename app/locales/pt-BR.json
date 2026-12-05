@@ -1398,5 +1398,20 @@
     "goPremises": "Abrir Premissas completas",
     "syncHint": "Os controles alteram as mesmas Premissas do cenário e são salvos automaticamente.",
     "restored": "Cenário salvo restaurado."
+  },
+  "mshell": {
+    "more": "Mais",
+    "moreTitle": "Mais opções",
+    "close": "Fechar",
+    "destinations": "Destinos",
+    "quick": "Ações rápidas",
+    "navLabel": "Navegação principal",
+    "add": "Adicionar",
+    "ai": "Planejar com IA",
+    "minute": "Nova Ata",
+    "language": "Idioma",
+    "theme": "Dia / Noite",
+    "sync": "Sincronização",
+    "learn": "Como usar"
   }
 }

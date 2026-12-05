@@ -18341,3 +18341,194 @@ dialog::backdrop {
   .pa-swimlane > .pa-rail { position: sticky; left: -14px; z-index: 20; }
   .pa-header-box > .pa-rail { position: sticky; left: -14px; z-index: 40; }
 }
+
+/* ===== v100 — Redesign Mobile-First (360–768px) =====
+   Topbar 56px · barra inferior 60px + safe-area · FAB · bottom sheets com
+   cabeçalho/rodapé fixos · alvos ≥44px · inputs 16px · sem overflow horizontal */
+html, body { overflow-x: clip; }
+
+@media (max-width: 1023px) {
+  .context-bar { display: none; }
+}
+
+@media (max-width: 768px) {
+  /* Topbar compacta em uma linha */
+  body.mb-shell .topbar { padding-top: env(safe-area-inset-top); }
+  body.mb-shell .topbar-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    min-height: 56px;
+    max-height: 56px;
+    padding: 6px 10px;
+  }
+  body.mb-shell .brand-group { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; }
+  body.mb-shell .brand { flex: 0 0 auto; }
+  body.mb-shell #appBrand,
+  body.mb-shell #btnSidebarCollapse { display: none; }
+  body.mb-shell .trip-switcher { flex: 1 1 auto; min-width: 0; }
+  body.mb-shell .trip-switcher .msel-trip { min-width: 0; max-width: 100%; }
+  body.mb-shell .topbar .actions { flex: 0 0 auto; flex-wrap: nowrap; gap: 2px; width: auto; min-width: 0; max-width: none; margin-left: 0; }
+  body.mb-shell .brand-group { width: auto; }
+  body.mb-shell .pwa-banner { bottom: calc(140px + env(safe-area-inset-bottom)) !important; }
+  body.mb-shell #btnQuickNavPos,
+  body.mb-shell #btnModeSwitch,
+  body.mb-shell #btnTopLang,
+  body.mb-shell #btnTopLearnMore,
+  body.mb-shell #btnAiPlan,
+  body.mb-shell #syncBadge,
+  body.mb-shell #btnTheme,
+  body.mb-shell #btnAdd,
+  body.mb-shell #btnAddMinuteTop,
+  body.mb-shell .sb-cmdk-btn { display: none !important; }
+  body.mb-shell .topbar .actions .btn,
+  body.mb-shell #btnNewTrip { min-width: 44px; min-height: 44px; }
+
+  /* Abas originais dão lugar à barra inferior */
+  body.mb-shell nav.tabs { display: none !important; }
+  body.mb-shell .app-main-wrap,
+  body.mb-shell main { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  body.mb-shell .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+
+  .mb-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 900;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: calc(60px + env(safe-area-inset-bottom));
+    padding: 0 4px env(safe-area-inset-bottom);
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.08);
+  }
+  .mb-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.68rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 160ms cubic-bezier(0.2, 0, 0, 1);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mb-tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+  .mb-tab .mp-ico { padding: 3px 14px; border-radius: 999px; box-sizing: content-box; transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1); }
+  .mb-tab.active { color: var(--text-strong); }
+  .mb-tab.active .mp-ico { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+  .mb-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 10px; }
+
+  .mb-fab {
+    position: fixed;
+    right: 16px;
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    z-index: 901;
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+    border: 0;
+    display: grid;
+    place-items: center;
+    background: var(--accent);
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+    cursor: pointer;
+    transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .mb-fab:active { transform: scale(0.94); }
+  .mb-fab:focus-visible { outline: 3px solid var(--text-strong); outline-offset: 2px; }
+  body.mb-shell:has(dialog[open]) .mb-fab { display: none; }
+
+  dialog.mb-sheet {
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0 0;
+    padding: 0 16px calc(16px + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0;
+    max-height: 86dvh;
+  }
+  .mb-sheet-handle { display: flex; justify-content: center; padding: 8px 0 2px; }
+  .mb-sheet-handle span { width: 40px; height: 4px; border-radius: 999px; background: var(--border-strong); }
+  .mb-sheet-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0 10px; background: var(--bg2); }
+  .mb-sheet-head h2 { margin: 0; font-size: 1.05rem; color: var(--text-strong); }
+  .mb-sheet-close { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 12px; background: transparent; color: var(--muted); cursor: pointer; }
+  .mb-sheet-sec { margin: 10px 0 6px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  .mb-sheet-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .mb-sheet-item {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    min-height: 76px; padding: 10px 6px; border-radius: 14px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    font: inherit; font-size: 0.76rem; font-weight: 600; text-align: center; cursor: pointer;
+  }
+  .mb-sheet-item span { overflow-wrap: anywhere; }
+  .mb-sheet-item.active { border-color: var(--accent); color: var(--text-strong); box-shadow: inset 0 0 0 1px var(--accent); }
+  .mb-sheet-list { display: grid; gap: 2px; }
+  .mb-sheet-row {
+    display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 10px;
+    border: 0; border-radius: 12px; background: transparent; color: var(--text-strong);
+    font: inherit; font-size: 0.9rem; font-weight: 600; text-align: left; cursor: pointer;
+  }
+  .mb-sheet-row .mp-ico { color: var(--muted); flex: 0 0 auto; }
+  .mb-sheet-row:hover, .mb-sheet-item:hover { background: var(--surface-hover); }
+
+  /* Bottom sheets densos: cabeçalho e rodapé (Salvar) fixos */
+  dialog { --dlg-pad-t: 18px; --dlg-pad-b: calc(18px + env(safe-area-inset-bottom)); --dlg-pad-x: 16px; }
+  dialog.pro-card-dialog, dialog.import-cal-dialog { --dlg-pad-t: 14px; --dlg-pad-b: calc(16px + env(safe-area-inset-bottom)); --dlg-pad-x: 12px; }
+  dialog > .modal-head,
+  dialog > form > .modal-head {
+    position: sticky;
+    top: calc(-1 * var(--dlg-pad-t));
+    z-index: 6;
+    margin: calc(-1 * var(--dlg-pad-t)) calc(-1 * var(--dlg-pad-x)) 12px;
+    padding: calc(var(--dlg-pad-t) - 4px) var(--dlg-pad-x) 10px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+  }
+  dialog > .modal-actions,
+  dialog > form > .modal-actions {
+    position: sticky;
+    bottom: calc(-1 * var(--dlg-pad-b));
+    z-index: 6;
+    margin: 16px calc(-1 * var(--dlg-pad-x)) calc(-1 * var(--dlg-pad-b));
+    padding: 10px var(--dlg-pad-x) var(--dlg-pad-b);
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.06);
+  }
+  dialog .modal-actions .btn { min-height: 44px; }
+  dialog .modal-close { min-width: 44px; min-height: 44px; }
+
+  /* Campos ≥16px (sem zoom automático no iOS) e alvos de toque ≥44px */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea { font-size: 16px; }
+  .btn, .tab, .seg button, .gantt-pop-trigger { min-height: 44px; }
+  .btn.icon-only, .icon-btn { min-width: 44px; }
+
+  /* Barra de ferramentas do Gantt sem sobreposição */
+  .gantt-toolbar-row { flex-wrap: wrap; row-gap: 6px; }
+  .gantt-toolbar-row .gantt-fit-lbl { display: none; }
+}
+@media (max-width: 768px) {
+  .mb-tab, .mb-sheet-item { position: relative; }
+  .mb-badge {
+    position: absolute; top: 4px; left: calc(50% + 8px);
+    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+    background: #dc2626; color: #ffffff; font-size: 0.66rem; font-weight: 800; font-style: normal;
+    line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;
+  }
+}
+@media (min-width: 769px) {
+  .mb-tabbar, .mb-fab, dialog.mb-sheet { display: none !important; }
+}

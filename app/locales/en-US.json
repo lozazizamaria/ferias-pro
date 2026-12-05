@@ -1398,5 +1398,20 @@
     "goPremises": "Open full Assumptions",
     "syncHint": "These controls change the scenario's Assumptions and are saved automatically.",
     "restored": "Saved scenario restored."
+  },
+  "mshell": {
+    "more": "More",
+    "moreTitle": "More options",
+    "close": "Close",
+    "destinations": "Destinations",
+    "quick": "Quick actions",
+    "navLabel": "Main navigation",
+    "add": "Add",
+    "ai": "Plan with AI",
+    "minute": "New minutes",
+    "language": "Language",
+    "theme": "Day / Night",
+    "sync": "Sync",
+    "learn": "How to use"
   }
 }

@@ -672,7 +672,7 @@
   }
 
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "99";
+  const APP_ASSET_VER = "100";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);
@@ -692,13 +692,27 @@
   }
   const LAZY_MODULES = {
     cardPresentation: ["card-presentation.js", "MyPlanCardPresentation"],
-    qtExport: ["qt-planning-export.js", "MyPlanQtPlanningExport"]
+    qtExport: ["qt-planning-export.js", "MyPlanQtPlanningExport"],
+    mobileShell: ["mobile-shell.js", "MyPlanMobileShell"]
   };
   async function loadLazyModule(name) {
     const def = LAZY_MODULES[name];
     if (!def) return null;
     const ok = await loadScriptOnce(def[0], def[1]);
     return ok ? window[def[1]] : null;
+  }
+
+  // Shell mobile (barra inferior + FAB) só é baixado em telas ≤768px
+  if (typeof window !== "undefined" && window.matchMedia) {
+    const mobileMq = window.matchMedia("(max-width: 768px)");
+    const bootMobile = () => {
+      if (!mobileMq.matches) return;
+      const start = () => loadLazyModule("mobileShell");
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
+      else start();
+    };
+    mobileMq.addEventListener?.("change", bootMobile);
+    bootMobile();
   }
 
   /* Linha do Tempo: insere um cabeçalho de mês fixo (sticky) a cada mudança de mês/ano */

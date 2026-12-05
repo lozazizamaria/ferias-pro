@@ -1398,5 +1398,20 @@
     "goPremises": "Vollständige Annahmen öffnen",
     "syncHint": "Die Regler ändern dieselben Annahmen des Szenarios und werden automatisch gespeichert.",
     "restored": "Gespeichertes Szenario wiederhergestellt."
+  },
+  "mshell": {
+    "more": "Mehr",
+    "moreTitle": "Weitere Optionen",
+    "close": "Schließen",
+    "destinations": "Ziele",
+    "quick": "Schnellaktionen",
+    "navLabel": "Hauptnavigation",
+    "add": "Hinzufügen",
+    "ai": "Mit KI planen",
+    "minute": "Neues Protokoll",
+    "language": "Sprache",
+    "theme": "Tag / Nacht",
+    "sync": "Synchronisierung",
+    "learn": "Anleitung"
   }
 }

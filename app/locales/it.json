@@ -1398,5 +1398,20 @@
     "goPremises": "Apri Premesse complete",
     "syncHint": "I controlli modificano le stesse Premesse dello scenario e vengono salvati automaticamente.",
     "restored": "Scenario salvato ripristinato."
+  },
+  "mshell": {
+    "more": "Altro",
+    "moreTitle": "Altre opzioni",
+    "close": "Chiudi",
+    "destinations": "Destinazioni",
+    "quick": "Azioni rapide",
+    "navLabel": "Navigazione principale",
+    "add": "Aggiungi",
+    "ai": "Pianifica con l'IA",
+    "minute": "Nuovo verbale",
+    "language": "Lingua",
+    "theme": "Giorno / Notte",
+    "sync": "Sincronizzazione",
+    "learn": "Come usare"
   }
 }

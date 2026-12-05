@@ -1398,5 +1398,20 @@
     "goPremises": "Abrir Premisas completas",
     "syncHint": "Los controles cambian las mismas Premisas del escenario y se guardan automáticamente.",
     "restored": "Escenario guardado restaurado."
+  },
+  "mshell": {
+    "more": "Más",
+    "moreTitle": "Más opciones",
+    "close": "Cerrar",
+    "destinations": "Destinos",
+    "quick": "Acciones rápidas",
+    "navLabel": "Navegación principal",
+    "add": "Agregar",
+    "ai": "Planificar con IA",
+    "minute": "Nueva acta",
+    "language": "Idioma",
+    "theme": "Día / Noche",
+    "sync": "Sincronización",
+    "learn": "Cómo usar"
   }
 }

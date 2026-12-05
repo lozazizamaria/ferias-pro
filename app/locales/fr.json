@@ -1398,5 +1398,20 @@
     "goPremises": "Ouvrir les hypothèses complètes",
     "syncHint": "Ces contrôles modifient les hypothèses du scénario et sont enregistrés automatiquement.",
     "restored": "Scénario enregistré restauré."
+  },
+  "mshell": {
+    "more": "Plus",
+    "moreTitle": "Plus d'options",
+    "close": "Fermer",
+    "destinations": "Destinations",
+    "quick": "Actions rapides",
+    "navLabel": "Navigation principale",
+    "add": "Ajouter",
+    "ai": "Planifier avec l'IA",
+    "minute": "Nouveau compte rendu",
+    "language": "Langue",
+    "theme": "Jour / Nuit",
+    "sync": "Synchronisation",
+    "learn": "Mode d'emploi"
   }
 }
