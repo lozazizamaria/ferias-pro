@@ -5087,7 +5087,9 @@ function renderTimeline(allSorted) {
     if (rst) rst.onclick = () => { ganttConflictsOnly = false; resetGanttTypeFilter(); };
     return;
   }
-  tl.innerHTML = s.map(a => {
+  const monthHeads = window.MyPlanUtils?.withTimelineMonthHeads
+    || ((list, _g, fn) => list.map(fn).join(""));
+  tl.innerHTML = monthHeads(s, a => parseD(a.start), a => {
     const metaInfo = unifiedMetaMap.get(a);
     const info = getTypeInfoAny(a);
     const d = parseD(a.start);
@@ -5115,7 +5117,7 @@ function renderTimeline(allSorted) {
           <div class="tl-meta">${esc(meta)}</div>
         </div>
       </div>`;
-  }).join("");
+  });
   tl.querySelectorAll(".tl-item[data-id]").forEach(el => {
     el.onclick = () => {
       if (el.dataset.umode === "professional" && window.MyPlanPro) window.MyPlanPro.openProCardModal(el.dataset.id);

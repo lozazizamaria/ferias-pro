@@ -2918,7 +2918,9 @@
         : `<p class="muted">Nenhum cartão ou compromisso encontrado com os filtros atuais.</p>`;
       return;
     }
-    tl.innerHTML = s.map(a => {
+    const monthHeads = window.MyPlanUtils?.withTimelineMonthHeads
+      || ((list, _g, fn) => list.map(fn).join(""));
+    tl.innerHTML = monthHeads(s, a => core.parseD(a.start), a => {
       const metaObj = unified ? core.unifiedMetaMap?.get(a) : null;
       const conf = unified ? core.unifiedConflictMap?.get(a) : null;
       const umode = metaObj ? metaObj.mode : "professional";
@@ -2951,7 +2953,7 @@
           <div class="tl-meta">${core.esc(meta)}</div>
         </div>
       </div>`;
-    }).join("");
+    });
     tl.querySelectorAll(".tl-item[data-id]").forEach(el => {
       el.onclick = () => {
         if (el.dataset.umode === "personal") core.openModal(el.dataset.id);

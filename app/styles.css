@@ -18269,3 +18269,75 @@ dialog::backdrop {
     font-size: 16px;
   }
 }
+
+/* ===== v99 — Cabeçalho temporal fixo (Gantt · Linha do Tempo · Calendário Anual) =====
+   Um único viewport de rolagem por visão; cabeçalho opaco z 30, coluna de nomes z 20,
+   canto z 40; a linha de "hoje" (z 2 nas células) nunca cobre os rótulos do cabeçalho. */
+:root { --header-offset: 230px; }
+@media (max-width: 768px) { :root { --header-offset: 190px; } }
+
+.gantt-card:not(.is-fullscreen) .gantt-wrap {
+  max-height: calc(100dvh - var(--header-offset));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.g-month-head, .g-week-head, .g-head, .g-city-span { z-index: 30; background-color: var(--bg2); }
+.g-corner, .g-city-corner { z-index: 40; background-color: var(--bg2); }
+.g-name, .g-group-corner { z-index: 20; }
+/* Fundos semitransparentes viram camadas sobre base opaca (barras não aparecem por baixo) */
+.g-month-head.m-even { background: linear-gradient(rgba(37, 99, 235, 0.14), rgba(37, 99, 235, 0.14)), var(--bg2); }
+.g-month-head.m-odd { background: linear-gradient(rgba(15, 23, 42, 0.42), rgba(15, 23, 42, 0.42)), var(--bg2); }
+.g-week-head.w-odd { background: linear-gradient(rgba(56, 189, 248, 0.075), rgba(56, 189, 248, 0.075)), var(--bg2); }
+.g-week-head.today, .g-head.today { background: linear-gradient(rgba(34, 211, 238, 0.18), rgba(34, 211, 238, 0.18)), var(--bg2); }
+.g-head.w-odd { background: linear-gradient(rgba(56, 189, 248, 0.05), rgba(56, 189, 248, 0.05)), var(--bg2); }
+.g-head.weekend { background: linear-gradient(var(--weekend-bg), var(--weekend-bg)), var(--bg2); }
+.g-head.w-odd.weekend { background: linear-gradient(rgba(56, 189, 248, 0.085), rgba(56, 189, 248, 0.085)), var(--bg2); }
+[data-theme="light"] .g-month-head.m-even { background: #dbeafe; }
+[data-theme="light"] .g-month-head.m-odd { background: #e2e8f0; }
+[data-theme="light"] .g-week-head.w-even { background: #f8fafc; }
+[data-theme="light"] .g-week-head.w-odd { background: #e8eef6; }
+[data-theme="light"] .g-head.w-odd { background: linear-gradient(rgba(29, 78, 216, 0.045), rgba(29, 78, 216, 0.045)), var(--bg2); }
+/* Sombra sutil sob a última faixa do cabeçalho */
+.g-head, .g-city-span, .g-city-corner, .gantt.zoom-week-only .g-week-head { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06); }
+
+/* Linha do Tempo: viewport único com cabeçalho de mês fixo */
+.timeline-wrap {
+  max-height: calc(100dvh - var(--header-offset));
+  overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior: contain;
+  align-content: start;
+}
+.tl-month-head {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  color: var(--text-strong);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: capitalize;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Calendário Anual: faixa de meses/semanas fixa no topo, trilho de rótulos fixo à esquerda */
+@media screen {
+  .pa-sheet-scroll {
+    max-height: calc(100dvh - var(--header-offset));
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .pa-sheet > .pa-header-box {
+    position: sticky;
+    top: -14px;
+    z-index: 30;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  }
+  .pa-swimlane > .pa-rail { position: sticky; left: -14px; z-index: 20; }
+  .pa-header-box > .pa-rail { position: sticky; left: -14px; z-index: 40; }
+}

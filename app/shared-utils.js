@@ -672,7 +672,7 @@
   }
 
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "98";
+  const APP_ASSET_VER = "99";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);
@@ -701,8 +701,31 @@
     return ok ? window[def[1]] : null;
   }
 
+  /* Linha do Tempo: insere um cabeçalho de mês fixo (sticky) a cada mudança de mês/ano */
+  function withTimelineMonthHeads(items, getDate, renderItem) {
+    const lang = (window.MyPlanI18n?.getLang?.() || document.documentElement.lang || "pt-BR");
+    let prevKey = "";
+    let out = "";
+    (items || []).forEach((it, idx) => {
+      const d = getDate(it);
+      if (d instanceof Date && !Number.isNaN(d.getTime())) {
+        const key = `${d.getFullYear()}-${d.getMonth()}`;
+        if (key !== prevKey) {
+          prevKey = key;
+          let label;
+          try { label = new Date(d.getFullYear(), d.getMonth(), 1).toLocaleDateString(lang, { month: "long", year: "numeric" }); }
+          catch { label = `${d.getMonth() + 1}/${d.getFullYear()}`; }
+          out += `<div class="tl-month-head" role="heading" aria-level="3">${esc(label)}</div>`;
+        }
+      }
+      out += renderItem(it, idx);
+    });
+    return out;
+  }
+
   const api = {
     esc,
+    withTimelineMonthHeads,
     loadScriptOnce,
     loadLazyModule,
     ensureXlsx,
