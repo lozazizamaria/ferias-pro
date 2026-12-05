@@ -148,6 +148,7 @@ function migrateState(raw) {
     richDocs: Array.isArray(s.richDocs) ? clone(s.richDocs) : [],
     splitwise: s.splitwise && typeof s.splitwise === "object" ? clone(s.splitwise) : undefined
   };
+  window.MyPlanUtils?.carryEnterpriseKeys?.(s, merged);
   merged.activities.forEach(a => {
     if (!a.id) a.id = uid();
     if (!a.end) a.end = a.start;
@@ -450,6 +451,8 @@ function saveTripRecord(targetTrip, msg, skipRender = false) {
     const mode = getTripMode(tr);
     tr.mode = mode;
     if (tr.data && typeof tr.data === "object") tr.data.mode = mode;
+    // v102: automações e autoagendamento por dependências rodam antes do envio
+    try { window.MyPlanUtils?.runSaveHooks?.(tr); } catch (err) { console.warn(err); }
     const payloadFn = () => ({
       name: tr.data.title || tr.name,
       mode,
@@ -8110,8 +8113,10 @@ async function deletePersonalCardPermanent(id) {
     toast("Somente visualização.");
     return false;
   }
-  ctx.data.activities = (ctx.data.activities || []).filter(x => x.id !== id);
-  await saveTripRecord(ctx.trip, "Cartão arquivado excluído definitivamente.");
+  // v102: exclusão reversível (Lixeira por 30 dias)
+  const moved = window.MyPlanUtils?.moveCardToTrash?.(ctx.data, id, window.FeriasApi?.getUser?.()?.name || "");
+  if (!moved) ctx.data.activities = (ctx.data.activities || []).filter(x => x.id !== id);
+  await saveTripRecord(ctx.trip, window.MyPlanI18n?.t("pm.trash.moved", null, "Cartão movido para a Lixeira (restaurável por 30 dias)") || "Cartão movido para a Lixeira");
   return true;
 }
 
@@ -8580,10 +8585,13 @@ function readForm() {
 function delActivity(id) {
   const ctx = findActivityContext(id);
   const a = ctx?.activity;
-  if (!a || !confirm(`Excluir "${label(a)}"?`)) return;
+  if (!a || !confirm(window.MyPlanI18n?.t("pm.trash.confirmMove", { name: label(a) }, `Mover "${label(a)}" para a Lixeira? Pode ser restaurado por 30 dias.`) || `Excluir "${label(a)}"?`)) return;
   if (ctx.trip?.role === "viewer") return toast("Viagem compartilhada somente para visualização.");
   const tgtData = ctx.data || state;
-  tgtData.activities = tgtData.activities.filter(x => x.id !== id);
+  // v102: exclusão reversível (Lixeira por 30 dias)
+  if (!window.MyPlanUtils?.moveCardToTrash?.(tgtData, id, window.FeriasApi?.getUser?.()?.name || "")) {
+    tgtData.activities = tgtData.activities.filter(x => x.id !== id);
+  }
   if (window.MyPlanCardRelations?.removeCardFromAllRelations) {
     const allTripsPersonal = [...new Set([ctx.trip, ...getSelectedTrips()].filter(Boolean))];
     allTripsPersonal.forEach(tr => {
@@ -9878,6 +9886,7 @@ async function boot() {
       unarchivePersonalCard,
       unifiedConflictMap,
       unifiedMetaMap,
+      openTripById,
       WD
     });
   }
@@ -12047,8 +12056,6 @@ $("#form").onsubmit = async e => {
 $("#btnDelete").onclick = () => {
   const id = editing;
   if (!id) return;
-  const ctx = findActivityContext(id);
-  if (!confirm(`Excluir permanentemente "${ctx?.activity?.name || "este evento"}"?`)) return;
   $("#modal").close();
   delActivity(id);
 };

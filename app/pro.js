@@ -496,6 +496,8 @@
         ? { dailyRecords: s.finance.dailyRecords && typeof s.finance.dailyRecords === "object" ? core.clone(s.finance.dailyRecords) : {} }
         : { dailyRecords: {} }
     };
+    // v102: lixeira, modelos, automações, RAID, decisões e linhas de base
+    window.MyPlanUtils?.carryEnterpriseKeys?.(s, merged);
 
     const today = core.fmtISO(new Date());
     merged.activities.forEach((a, idx) => {
@@ -2792,6 +2794,7 @@
     });
     g.querySelectorAll(".g-bar").forEach(bindProGanttDrag);
     g.querySelectorAll(".g-resize").forEach(bindProGanttResize);
+    decorateProGanttDeps(g, s);
   }
 
   function bindProGanttDrag(bar) {
@@ -2973,7 +2976,8 @@
     { id: "pro-dashboard", tabId: "tab-pro-dashboard", label: "Dashboard" },
     { id: "pro-finance",   tabId: "tab-pro-finance",   label: "Financeiro" },
     { id: "pro-table",     tabId: "tab-pro-table",     label: "Tabela" },
-    { id: "pro-checklist", tabId: "tab-pro-checklist", label: "Checklist" }
+    { id: "pro-checklist", tabId: "tab-pro-checklist", label: "Checklist" },
+    { id: "pro-hub",       tabId: "tab-pro-hub",       label: "Gestão" }
   ];
 
   const PRO_DASH_WIDGETS = [
@@ -10821,8 +10825,50 @@
     updateProModalCalLink();
 
     proModalForceClose = false;
+    window.MyPlanDeps?.resetModal?.();
     proModalInitialSnapshot = JSON.stringify(readProCardForm());
     $("#proCardModal").showModal();
+    mountProCardEnterprisePanel(a, ctx);
+  }
+
+  /* v102: painel de gestão no cartão (dependências, prazo, agenda e histórico) */
+  function mountProCardEnterprisePanel(a, ctx) {
+    const host = $("#pc-pmBox");
+    if (!host) return;
+    host.innerHTML = `<div class="pm-card-sub" id="pc-pmDeps"></div><div class="pm-card-sub" id="pc-pmCal"></div><div class="pm-card-sub" id="pc-pmAudit"></div>`;
+    const U = window.MyPlanUtils;
+    const tripData = editingProTripRef?.data || core.getState();
+    const draftId = proModalDraftId;
+    U?.loadLazyModule?.("deps").then(m => {
+      if (!m || proModalDraftId !== draftId) return;
+      m.mountCardPanel($("#pc-pmDeps"), {
+        card: a,
+        cardId: draftId,
+        cards: (tripData?.activities || []),
+        onOpenCard: id => { if (confirmProModalLeave()) openProCardModal(id); }
+      });
+    });
+    if (a) {
+      U?.loadLazyModule?.("calendarLinks").then(m => {
+        if (!m || proModalDraftId !== draftId) return;
+        m.mountCardButtons?.($("#pc-pmCal"), () => ({ ...readProCardForm(), id: draftId }), tripData?.title || "My Plan");
+      });
+      const tripId = ctx?.trip?.id || editingProTripRef?.id || "";
+      if (tripId && window.FeriasApi?.isServer?.()) {
+        U?.loadLazyModule?.("trash").then(m => {
+          if (!m || proModalDraftId !== draftId) return;
+          m.mountAuditTrail?.($("#pc-pmAudit"), tripId, draftId);
+        });
+      }
+    }
+  }
+
+  function confirmProModalLeave() {
+    const dirty = JSON.stringify(readProCardForm()) !== proModalInitialSnapshot;
+    if (dirty && !confirm(tPro("pm.deps.leaveUnsaved", null, "Há alterações não salvas neste cartão. Descartar e abrir o outro cartão?"))) return false;
+    proModalForceClose = true;
+    $("#proCardModal").close();
+    return true;
   }
 
   function readProCardForm() {
@@ -10904,7 +10950,8 @@
       actionsLog: window._proActionsLogCtrl ? window._proActionsLogCtrl.getEntries() : [],
       relatedCardIds: window._proCardRelCtrl ? window._proCardRelCtrl.getRelatedIds() : [],
       notes: $("#pc-notes").value,
-      attachments: core.clone(proModalAttachments)
+      attachments: core.clone(proModalAttachments),
+      ...(window.MyPlanDeps?.readModalExtras?.() || {})
     };
   }
 
@@ -10921,10 +10968,19 @@
     const ctx = findProCardContext(id);
     if (!ctx) return;
     if (ctx.trip?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
-    if (!confirm(`Excluir permanentemente o cartão "${ctx.activity?.name || "Sem título"}"?`)) return;
-    ctx.data.activities = (ctx.data.activities || []).filter(x => x.id !== id);
+    if (!confirm(tPro("pm.trash.confirmMove", { name: ctx.activity?.name || "" }, `Mover o cartão "${ctx.activity?.name || ""}" para a Lixeira? Ele pode ser restaurado por 30 dias.`))) return;
+    trashProCard(ctx, id);
+  }
+
+  /** v102: exclusão reversível — o cartão vai para a Lixeira (30 dias) com seus anexos preservados. */
+  function trashProCard(ctx, id) {
+    const actor = window.FeriasApi?.getUser?.()?.name || "";
+    const entry = window.MyPlanUtils?.moveCardToTrash
+      ? window.MyPlanUtils.moveCardToTrash(ctx.data, id, actor)
+      : null;
+    if (!entry) ctx.data.activities = (ctx.data.activities || []).filter(x => x.id !== id);
     cleanupRemovedProCardRelations(id, ctx.trip);
-    core.saveTripRecord(ctx.trip, "Cartão removido");
+    core.saveTripRecord(ctx.trip, tPro("pm.trash.moved", null, "Cartão movido para a Lixeira (restaurável por 30 dias)"));
   }
 
   /* ---------- IA GEMINI NO MODAL DE CARTÃO ---------- */
@@ -11636,6 +11692,22 @@
     if ($("#btnProGanttZoomReset")) $("#btnProGanttZoomReset").onclick = () => { proGanttZoom = 50; updateProZoomReadout(); renderProGantt(); };
     if ($("#btnProGanttFit")) $("#btnProGanttFit").onclick = fitProGanttZoom;
     if ($("#btnProGanttFitEvents")) $("#btnProGanttFitEvents").onclick = toggleProGanttFitEvents;
+    if ($("#btnProGanttDeps")) {
+      $("#btnProGanttDeps").onclick = ev => {
+        const btn = ev.currentTarget;
+        window.MyPlanUtils?.loadLazyModule?.("deps").then(m => {
+          if (!m) return;
+          if (document.getElementById("pmGanttMenu")) { document.getElementById("pmGanttMenu").remove(); return; }
+          m.openGanttMenu(btn, {
+            getData: () => core.getActiveTrip()?.data || core.getState(),
+            getCards: () => ((core.getActiveTrip()?.data || core.getState())?.activities || []).filter(a => a && !a.archived),
+            save: msg => core.save(msg || null),
+            rerender: () => renderProGantt(),
+            openCard: id => openProCardModal(id)
+          });
+        });
+      };
+    }
     core.attachGanttPinchZoom?.($("#proGanttWrap"), {
       getZoom: () => proGanttZoom,
       setZoom: z => { proGanttZoom = z; updateProZoomReadout(); },
@@ -12611,11 +12683,10 @@
         const ctx = findProCardContext(id);
         if (!ctx) return;
         if (ctx.trip?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
-        if (!confirm(`Excluir permanentemente o cartão "${ctx.activity?.name || "Sem título"}"?`)) return;
+        if (!confirm(tPro("pm.trash.confirmMove", { name: ctx.activity?.name || "" }, `Mover o cartão "${ctx.activity?.name || ""}" para a Lixeira? Ele pode ser restaurado por 30 dias.`))) return;
+        proModalForceClose = true;
         $("#proCardModal").close();
-        ctx.data.activities = (ctx.data.activities || []).filter(x => x.id !== id);
-        cleanupRemovedProCardRelations(id, ctx.trip);
-        core.saveTripRecord(ctx.trip, "Cartão removido");
+        trashProCard(ctx, id);
       };
     }
     if ($("#btnProCardDuplicate")) {
@@ -12851,7 +12922,7 @@
           }
         } else {
           data.order = tgtData.activities.filter(x => x.columnId === data.columnId).length;
-          savedCardObj = { id: proModalDraftId || core.uid(), ...data };
+          savedCardObj = { id: proModalDraftId || core.uid(), createdAt: new Date().toISOString(), ...data };
           tgtData.activities.push(savedCardObj);
         }
         syncSavedProCardRelations(savedCardObj, prevRelatedIds, [targetTrip]);
@@ -13107,7 +13178,7 @@
   const ALL_PRO_VIEWS = [
     "pro-board", "pro-gantt", "pro-timeline", "pro-map",
     "pro-travels", "pro-control", "pro-docs", "pro-dashboard",
-    "pro-finance", "pro-table", "pro-params", "pro-checklist"
+    "pro-finance", "pro-table", "pro-params", "pro-checklist", "pro-hub"
   ];
   const proDirtyViews = new Set();
   let proLastRenderCtx = null;
@@ -13128,7 +13199,41 @@
       case "pro-table": renderProTable(ctx.cards); break;
       case "pro-params": renderProParams(); break;
       case "pro-checklist": renderProChecklist(); break;
+      case "pro-hub":
+        window.MyPlanUtils?.loadLazyModule?.("hub").then(m => m?.render(document.getElementById("view-pro-hub")));
+        break;
     }
+  }
+
+  /* v102: módulos de gestão (dependências, automações, lixeira) — carregados só quando o projeto usa */
+  function primeEnterpriseModules() {
+    const U = window.MyPlanUtils;
+    if (!U?.loadLazyModule) return;
+    const trips = core.getSelectedTrips() || [];
+    let needDeps = false, needAuto = false;
+    trips.forEach(tr => {
+      const d = tr?.data;
+      if (!d) return;
+      U.primeTripSnapshot?.(tr);
+      if (Array.isArray(d.trash) && d.trash.length && tr.role !== "viewer") {
+        if (U.purgeExpiredTrash(d) > 0) core.saveTripRecord(tr, null, true);
+      }
+      if ((d.activities || []).some(a => Array.isArray(a?.deps) && a.deps.length) || d.params?.pmGantt?.showCritical || d.params?.pmGantt?.baselineId) needDeps = true;
+      if ((d.automations || []).some(r => r && r.enabled !== false)) needAuto = true;
+    });
+    if (needDeps) U.loadLazyModule("deps");
+    if (needAuto) U.loadLazyModule("automations").then(m => m?.tick?.());
+  }
+
+  function decorateProGanttDeps(g, rows) {
+    const U = window.MyPlanUtils;
+    const data = core.getActiveTrip()?.data || core.getState();
+    const needs = rows.some(a => Array.isArray(a.deps) && a.deps.length) || data?.params?.pmGantt?.showCritical || data?.params?.pmGantt?.baselineId;
+    if (!needs && !window.MyPlanDeps) return;
+    U?.loadLazyModule?.("deps").then(m => {
+      if (!m || !g.isConnected) return;
+      requestAnimationFrame(() => m.decorateGantt(g, rows, data));
+    });
   }
 
   function renderProViewIfDirty(viewId) {
@@ -13163,6 +13268,7 @@
 
     if ($("#proAllCardsModal")?.open) renderAllCardsModal();
     if ($("#proArchivedCardsModal")?.open) renderArchivedCardsModal();
+    try { primeEnterpriseModules(); } catch (err) { console.warn(err); }
   }
 
   /* ---------- INTEGRAÇÃO & SINCRONIZAÇÃO COM GOOGLE DRIVE ---------- */
@@ -13513,9 +13619,8 @@
         const ctx = findProCardContext(id);
         if (!ctx?.activity) return;
         if (ctx.trip?.role === "viewer") return core.toast("Somente visualização.");
-        if (!confirm(`Excluir definitivamente o cartão arquivado "${ctx.activity.name || "Sem título"}"? Esta ação não pode ser desfeita.`)) return;
-        ctx.data.activities = (ctx.data.activities || []).filter(x => x.id !== id);
-        await core.saveTripRecord(ctx.trip, "Cartão arquivado excluído definitivamente.");
+        if (!confirm(tPro("pm.trash.confirmMove", { name: ctx.activity.name || "" }, `Mover o cartão "${ctx.activity.name || ""}" para a Lixeira? Ele pode ser restaurado por 30 dias.`))) return;
+        trashProCard(ctx, id);
         renderArchivedCardsModal();
       };
     });
@@ -13532,6 +13637,29 @@
   window.MyPlanPro = {
     init(c) {
       core = c;
+      // v102: ponte mínima para os módulos de gestão carregados sob demanda
+      window.MyPlanHubCore = {
+        getActiveTrip: () => core.getActiveTrip(),
+        getSelectedTrips: () => core.getSelectedTrips(),
+        getState: () => core.getState(),
+        save: (msg) => core.save(msg),
+        saveTripRecord: (tr, msg, skip) => core.saveTripRecord(tr, msg, skip),
+        toast: (m) => core.toast(m),
+        uid: () => core.uid(),
+        switchProView: (v) => core.switchProView(v),
+        openCard: (id) => openProCardModal(id),
+        openProject: (id) => core.openTripById?.(id),
+        isCardDone: (a, dataOpt) => {
+          const meta = getCardMeta(a);
+          const d = dataOpt || meta?.tripRef?.data || core.getState();
+          return isCardDone(a, d?.columns || getMergedColumns(), d?.params);
+        },
+        identityContext: () => getProIdentityContext(),
+        fmtDate: (iso) => (iso ? core.fmtBR(iso) : ""),
+        getMergedColumns: () => getMergedColumns(),
+        getCardMeta: (a) => getCardMeta(a),
+        renderAll: () => renderAll()
+      };
       bindProEvents();
       if (window.MyPlanMinutes?.init) {
         window.MyPlanMinutes.init({

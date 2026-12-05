@@ -672,7 +672,7 @@
   }
 
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "101";
+  const APP_ASSET_VER = "102";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);
@@ -693,7 +693,19 @@
   const LAZY_MODULES = {
     cardPresentation: ["card-presentation.js", "MyPlanCardPresentation"],
     qtExport: ["qt-planning-export.js", "MyPlanQtPlanningExport"],
-    mobileShell: ["mobile-shell.js", "MyPlanMobileShell"]
+    mobileShell: ["mobile-shell.js", "MyPlanMobileShell"],
+    hub: ["pm-hub.js", "MyPlanHub"],
+    deps: ["pm-deps.js", "MyPlanDeps"],
+    templates: ["pm-templates.js", "MyPlanTemplates"],
+    capacity: ["pm-capacity.js", "MyPlanCapacity"],
+    myday: ["pm-myday.js", "MyPlanMyDay"],
+    automations: ["pm-automations.js", "MyPlanAutomations"],
+    pmAi: ["pm-ai.js", "MyPlanPmAi"],
+    raid: ["pm-raid.js", "MyPlanRaid"],
+    trash: ["pm-trash.js", "MyPlanTrash"],
+    portal: ["pm-portal.js", "MyPlanPortal"],
+    offline: ["pm-offline.js", "MyPlanOffline"],
+    calendarLinks: ["pm-calendar.js", "MyPlanCalendarLinks"]
   };
   async function loadLazyModule(name) {
     const def = LAZY_MODULES[name];
@@ -737,9 +749,167 @@
     return out;
   }
 
+  /* ---------- v102: chaves de projeto dos módulos de gestão (preservadas nas migrações) ---------- */
+  const ENTERPRISE_DATA_KEYS = ["trash", "templates", "automations", "automationLog", "raid", "decisions", "baselines"];
+  function carryEnterpriseKeys(src, dst) {
+    if (!src || typeof src !== "object" || !dst || typeof dst !== "object") return dst;
+    ENTERPRISE_DATA_KEYS.forEach(k => {
+      if (Array.isArray(src[k])) dst[k] = JSON.parse(JSON.stringify(src[k]));
+    });
+    return dst;
+  }
+
+  /* ---------- v102: Lixeira (exclusão reversível por 30 dias) ---------- */
+  const TRASH_RETENTION_DAYS = 30;
+  function trashUid() {
+    return "tr_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+  /** Move o cartão para data.trash (soft delete). Anexos continuam referenciados → o servidor não os remove. */
+  function moveCardToTrash(data, cardId, actor = "", now = Date.now()) {
+    if (!data || !Array.isArray(data.activities)) return null;
+    const idx = data.activities.findIndex(a => a && String(a.id) === String(cardId));
+    if (idx < 0) return null;
+    const [card] = data.activities.splice(idx, 1);
+    if (!Array.isArray(data.trash)) data.trash = [];
+    const entry = {
+      id: trashUid(),
+      kind: "card",
+      card,
+      deletedAt: new Date(now).toISOString(),
+      deletedBy: String(actor || ""),
+      columnId: String(card?.columnId || "")
+    };
+    data.trash.unshift(entry);
+    // Remove referências de dependência apontando para o cartão excluído (restauradas junto com ele)
+    data.activities.forEach(a => {
+      if (!a || !Array.isArray(a.deps)) return;
+      const keep = a.deps.filter(d => String(d?.id) !== String(cardId));
+      if (keep.length !== a.deps.length) {
+        entry.depRefs = entry.depRefs || [];
+        a.deps.filter(d => String(d?.id) === String(cardId)).forEach(d => entry.depRefs.push({ succId: a.id, dep: { ...d } }));
+        a.deps = keep;
+      }
+    });
+    return entry;
+  }
+  /** Restaura um item da lixeira. Retorna o cartão restaurado (ou null). */
+  function restoreFromTrash(data, entryId) {
+    if (!data || !Array.isArray(data.trash)) return null;
+    const idx = data.trash.findIndex(e => e && e.id === entryId);
+    if (idx < 0) return null;
+    const [entry] = data.trash.splice(idx, 1);
+    const card = entry.card;
+    if (!card) return null;
+    if (!Array.isArray(data.activities)) data.activities = [];
+    if (data.activities.some(a => a && String(a.id) === String(card.id))) card.id = card.id + "_r" + Math.random().toString(36).slice(2, 5);
+    const cols = Array.isArray(data.columns) ? data.columns : [];
+    if (card.columnId && cols.length && !cols.some(c => c.id === card.columnId)) card.columnId = cols[0].id;
+    data.activities.push(card);
+    (entry.depRefs || []).forEach(ref => {
+      const succ = data.activities.find(a => a && String(a.id) === String(ref.succId));
+      if (!succ) return;
+      if (!Array.isArray(succ.deps)) succ.deps = [];
+      if (!succ.deps.some(d => String(d.id) === String(card.id))) succ.deps.push({ ...ref.dep, id: card.id });
+    });
+    return card;
+  }
+  /** Remove definitivamente itens com mais de 30 dias. Retorna quantos foram expurgados. */
+  function purgeExpiredTrash(data, now = Date.now(), days = TRASH_RETENTION_DAYS) {
+    if (!data || !Array.isArray(data.trash)) return 0;
+    const limit = now - days * 86400000;
+    const before = data.trash.length;
+    data.trash = data.trash.filter(e => {
+      const t = Date.parse(e?.deletedAt || "");
+      return Number.isFinite(t) && t >= limit;
+    });
+    return before - data.trash.length;
+  }
+  function trashDaysLeft(entry, now = Date.now(), days = TRASH_RETENTION_DAYS) {
+    const t = Date.parse(entry?.deletedAt || "");
+    if (!Number.isFinite(t)) return 0;
+    return Math.max(0, Math.ceil((t + days * 86400000 - now) / 86400000));
+  }
+
+  /* ---------- v102: ganchos de salvamento (automações, autoagendamento) ---------- */
+  const saveHooks = [];
+  const tripSnapshots = new Map();
+  function snapshotCards(data) {
+    const out = {};
+    (Array.isArray(data?.activities) ? data.activities : []).forEach(a => {
+      if (!a || !a.id) return;
+      out[a.id] = {
+        columnId: a.columnId || "",
+        start: a.start || "",
+        end: a.end || "",
+        completed: Boolean(a.completed),
+        progress: Number(a.progress) || 0,
+        priority: a.priority || "",
+        assignees: (Array.isArray(a.assigneesList) ? a.assigneesList : []).map(x => String(x?.name || x || "")).filter(Boolean).sort(),
+        tags: Array.isArray(a.tags) ? [...a.tags].sort() : [],
+        subDone: Array.isArray(a.subtasks) ? a.subtasks.filter(s => s && s.done).length : 0,
+        subTotal: Array.isArray(a.subtasks) ? a.subtasks.length : 0
+      };
+    });
+    return out;
+  }
+  function primeTripSnapshot(trip, force = false) {
+    if (!trip || !trip.id || !trip.data) return;
+    if (force || !tripSnapshots.has(trip.id)) tripSnapshots.set(trip.id, snapshotCards(trip.data));
+  }
+  function registerSaveHook(fn) {
+    if (typeof fn === "function" && !saveHooks.includes(fn)) saveHooks.push(fn);
+  }
+  /** Executa ganchos antes do envio ao servidor; cada gancho recebe (trip, prevSnapshot, nextSnapshot). */
+  function runSaveHooks(trip) {
+    if (!trip || !trip.data) return false;
+    const prev = tripSnapshots.get(trip.id) || null;
+    let changed = false;
+    if (prev && saveHooks.length) {
+      const next = snapshotCards(trip.data);
+      saveHooks.forEach(fn => {
+        try { if (fn(trip, prev, next)) changed = true; } catch (err) { if (typeof console !== "undefined") console.warn("save hook", err); }
+      });
+    }
+    tripSnapshots.set(trip.id, snapshotCards(trip.data));
+    return changed;
+  }
+
+  /* ---------- v102: utilitários de data ISO (dia inteiro, UTC) ---------- */
+  function isoToDayIdx(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+    if (!m) return null;
+    return Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000);
+  }
+  function dayIdxToIso(idx) {
+    const d = new Date(idx * 86400000);
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+  }
+  function addDaysIso(iso, n) {
+    const i = isoToDayIdx(iso);
+    return i == null ? "" : dayIdxToIso(i + (Number(n) || 0));
+  }
+  function todayIso(now = new Date()) {
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  }
+
   const api = {
     esc,
     withTimelineMonthHeads,
+    ENTERPRISE_DATA_KEYS,
+    carryEnterpriseKeys,
+    TRASH_RETENTION_DAYS,
+    moveCardToTrash,
+    restoreFromTrash,
+    purgeExpiredTrash,
+    trashDaysLeft,
+    registerSaveHook,
+    runSaveHooks,
+    primeTripSnapshot,
+    snapshotCards,
+    isoToDayIdx,
+    dayIdxToIso,
+    addDaysIso,
+    todayIso,
     loadScriptOnce,
     loadLazyModule,
     ensureXlsx,
