@@ -59,7 +59,7 @@ html[data-theme="light"] {
   --text-strong: #020617;
   --muted: #475569;
   --accent: #5b45e8;
-  --accent2: #0284c7;
+  --accent2: #0369a1; /* v101: AA 5,9:1 sobre branco (antes #0284c7, 4,1:1) */
   --trip: #0284c7;
   --trip-bg: rgba(2, 132, 199, 0.12);
   --event: #b45309;
@@ -18531,4 +18531,70 @@ html, body { overflow-x: clip; }
 }
 @media (min-width: 769px) {
   .mb-tabbar, .mb-fab, dialog.mb-sheet { display: none !important; }
+}
+
+/* ===== v101 — Auditoria de contraste WCAG AA (6 estilos × Dia/Noite × normal/hover/ativo) ===== */
+.notif-badge, .mb-badge { background: #dc2626; color: #ffffff; } /* 4,8:1 (antes #ef4444, 3,8:1) */
+html[data-theme="light"] .brand-mode-tag,
+html[data-theme="light"] .ctx-mode-pill,
+html[data-theme="light"] .ctx-mode-pill:hover { color: #075985; } /* ≥5,5:1 sobre os fundos lilás/azul-claro */
+html[data-theme="light"] .gantt-zoom-readout { color: #075985; }
+/* Chips de tipos personalizados: o matiz escolhido pelo usuário é preservado, mas o texto
+   é escurecido (Dia) ou clareado (Noite) para manter ≥4,5:1 com qualquer cor */
+.chip.pro-custom { color: color-mix(in srgb, var(--t-color, #60a5fa) 55%, #ffffff); }
+html[data-theme="light"] .chip.pro-custom { color: color-mix(in srgb, var(--t-color, #2563eb) 45%, #000000); }
+
+/* ===== v101 — Polimento desktop: escala de espaço, números tabulares, microinterações ===== */
+:root {
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 160ms;
+}
+/* Números alinhados em tabelas, KPIs, valores e contadores */
+td, th, .kpi, .kpi-val, .qtp-kpi-val, .money, .num, .stat-val, .pill, .chip, .gantt-pop-count,
+.notif-badge, .date-badge, .g-head b, .fin-val, input[type="number"] { font-variant-numeric: tabular-nums; }
+/* Microinterações consistentes (150–200ms) */
+.btn, .tab, .chip, .seg button, .qtp-subtab, .qtp-seg button, .ctx-crumb-btn, .menu button, .tl-item, .g-bar {
+  transition-timing-function: var(--ease-standard);
+  transition-duration: var(--dur-fast);
+}
+.btn:focus-visible, .tab:focus-visible, .chip:focus-visible, .seg button:focus-visible,
+.qtp-subtab:focus-visible, .qtp-seg button:focus-visible, .mb-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.btn:active:not(:disabled) { transform: translateY(0.5px); }
+/* Estados vazios das listas/linhas do tempo */
+.timeline-wrap > p.muted:only-child,
+.qtp-empty, .empty-state {
+  display: grid;
+  place-items: center;
+  gap: var(--space-2);
+  min-height: 160px;
+  padding: var(--space-5);
+  border: 1px dashed var(--border-strong);
+  border-radius: 14px;
+  text-align: center;
+  color: var(--muted);
+}
+/* Skeleton loader reutilizável */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--bg3);
+  min-height: 12px;
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text-strong) 8%, transparent), transparent);
+  animation: mp-skeleton 1.2s var(--ease-standard) infinite;
+}
+@keyframes mp-skeleton { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { animation: none; }
+  .btn, .tab, .chip, .mb-tab, .mb-fab { transition: none; }
 }
