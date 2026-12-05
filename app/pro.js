@@ -157,6 +157,74 @@
     return map;
   }
 
+  /**
+   * C3 — Duplica um cartão sem compartilhar nada com o original: novos IDs para cartão, atas,
+   * ações, subtarefas e trechos, e CÓPIA FÍSICA de cada anexo no servidor (novo att_ID).
+   */
+  async function cloneProCardIndependent(srcCard, targetTrip) {
+    const a = core.clone(srcCard);
+    a.id = core.uid();
+    a.relatedCardIds = [];
+    delete a.actionsLog;
+    const tripId = targetTrip?.id || core.getActiveTrip()?.id || "";
+    const api = window.FeriasApi;
+    const copyCache = new Map();
+    const copyAtt = async (att) => {
+      if (!att || typeof att !== "object") return att;
+      const out = { ...att };
+      if (out.isLink || out.url && !String(out.url).startsWith("/api/attachments/")) {
+        out.id = core.uid();
+        return out;
+      }
+      if (!out.id || String(out.id).startsWith("loc_") || !api?.copyAttachment) {
+        out.id = out.id && String(out.id).startsWith("loc_") ? "loc_" + core.uid() : core.uid();
+        return out;
+      }
+      if (!copyCache.has(out.id)) {
+        copyCache.set(out.id, api.copyAttachment(out.id, tripId, a.id).catch(() => null));
+      }
+      const copied = await copyCache.get(out.id);
+      if (!copied) throw new Error(tPro("card.duplicateAttError", { name: out.fileName || "" }, `Não foi possível copiar o anexo "${out.fileName || ""}". O cartão não foi duplicado.`));
+      out.id = copied.id;
+      if (out.url) out.url = `/api/attachments/${encodeURIComponent(copied.id)}`;
+      out.uploadedAt = copied.uploadedAt;
+      return out;
+    };
+    const copyList = async (list) => Array.isArray(list) ? Promise.all(list.map(copyAtt)) : list;
+
+    a.attachments = await copyList(a.attachments);
+    if (a.travelDetails && typeof a.travelDetails === "object") {
+      a.travelDetails.tickets = await copyList(a.travelDetails.tickets);
+      if (a.travelDetails.ticketFile) a.travelDetails.ticketFile = await copyAtt(a.travelDetails.ticketFile);
+      if (Array.isArray(a.travelDetails.segments)) a.travelDetails.segments.forEach(s => { if (s) s.id = core.uid(); });
+    }
+    if (Array.isArray(a.subtasks)) a.subtasks.forEach(s => { if (s && typeof s === "object") s.id = core.uid(); });
+    if (Array.isArray(a.minutes)) {
+      for (const m of a.minutes) {
+        if (!m || typeof m !== "object") continue;
+        m.id = core.uid();
+        m.attachments = await copyList(m.attachments);
+        m.linkedActions = [];
+        if (Array.isArray(m.versions)) m.versions.forEach(v => { if (v) v.id = core.uid(); });
+        // Imagens embutidas por URL (/api/attachments/ID) também ganham cópia própria
+        const rewriteHtml = async (html) => {
+          let outHtml = String(html || "");
+          const ids = [...new Set([...outHtml.matchAll(/\/api\/attachments\/([a-zA-Z0-9_]+)/g)].map(x => x[1]))];
+          for (const oldId of ids) {
+            const copied = await copyAtt({ id: oldId, url: `/api/attachments/${oldId}` });
+            outHtml = outHtml.split(`/api/attachments/${oldId}`).join(`/api/attachments/${copied.id}`);
+          }
+          return outHtml;
+        };
+        m.html = await rewriteHtml(m.html);
+        if (Array.isArray(m.versions)) {
+          for (const v of m.versions) if (v && v.html) v.html = await rewriteHtml(v.html);
+        }
+      }
+    }
+    return a;
+  }
+
   function cleanupRemovedProCardRelations(removedId, alreadySavingTrip = null) {
     if (!window.MyPlanCardRelations || !removedId) return;
     const allActs = getProAllActivitiesForRelations(alreadySavingTrip ? [alreadySavingTrip] : []);
@@ -341,6 +409,24 @@
     };
   }
 
+  // A8: carimbos de upload sempre em ISO 8601 (aceita ms, segundos, ISO e Date)
+  function toIsoStamp(v) {
+    const fn = window.MyPlanUtils?.toIsoTimestamp;
+    if (fn) return fn(v);
+    if (v == null || v === "") return "";
+    const d = new Date(typeof v === "string" && /^\d{9,13}$/.test(v) ? Number(v) : v);
+    return isNaN(d.getTime()) ? "" : d.toISOString();
+  }
+
+  // Q2: remove emojis/pictogramas legados no início de títulos gerados por versões antigas
+  // (listas, etiquetas, tipos). Texto livre do usuário no meio do nome é preservado.
+  const LEADING_EMOJI_RE = /^(?:[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2190}-\u{21FF}\u{FE0F}\u{200D}]\s*)+/u;
+  function stripLeadingEmoji(str) {
+    const s = String(str || "");
+    const out = s.replace(LEADING_EMOJI_RE, "").trim();
+    return out || s.trim();
+  }
+
   function migrateProState(raw) {
     const def = core.clone(window.createBlankProData ? window.createBlankProData() : window.PRO_DEFAULT_DATA);
     const s = raw && typeof raw === "object" ? raw : {};
@@ -349,7 +435,7 @@
     const cols = Array.isArray(s.columns) && s.columns.length
       ? s.columns.map(c => ({
           id: String(c?.id || core.uid()),
-          title: String(c?.title || "Lista").trim() || "Lista",
+          title: stripLeadingEmoji(c?.title || "Lista") || "Lista",
           color: String(c?.color || "#2563eb")
         }))
       : core.clone(def.columns);
@@ -359,7 +445,7 @@
     const labels = Array.isArray(s.labels) && s.labels.length
       ? s.labels.map(l => ({
           id: String(l?.id || core.uid()),
-          name: String(l?.name || "Etiqueta").trim() || "Etiqueta",
+          name: stripLeadingEmoji(l?.name || "Etiqueta") || "Etiqueta",
           color: String(l?.color || "#2563eb")
         }))
       : core.clone(def.labels);
@@ -415,7 +501,21 @@
     merged.activities.forEach((a, idx) => {
       if (!a.id) a.id = core.uid();
       const mappedType = legacyMap[a.type] || a.type;
-      a.type = (validTypes[mappedType] || customTypeMap.has(mappedType)) ? mappedType : "Desenvolvimento";
+      if (validTypes[mappedType] || customTypeMap.has(mappedType)) {
+        a.type = mappedType;
+      } else {
+        // A10: tipo desconhecido (ex.: importado de outro projeto) é preservado como tipo personalizado,
+        // em vez de virar "Desenvolvimento" silenciosamente. Q3: ausência de tipo → "Tarefa".
+        const unknownName = sanitizeProTypeName(mappedType);
+        if (unknownName) {
+          const autoType = { id: unknownName, name: unknownName, iconId: "flag", color: "#64748b", defaultFin: "none" };
+          customCardTypes.push(autoType);
+          customTypeMap.set(unknownName, autoType);
+          a.type = unknownName;
+        } else {
+          a.type = validTypes.Tarefa ? "Tarefa" : "Desenvolvimento";
+        }
+      }
       if (a.columnId === "") {
         a.columnId = "";
       } else if (!a.columnId || !colIds.has(a.columnId)) {
@@ -458,7 +558,8 @@
           else if (typeof item === "string") pushEntry(item, false, "", "", "");
         });
       }
-      if (a.assignee) pushEntry(a.assignee, a.assigneeTravels, a.assigneeTravelMode || "", a.assigneeTravelStart || "", a.assigneeTravelEnd || "");
+      // E5: espelhos assignee* só migram para a lista em dados legados (lista vazia); depois são derivados dela
+      if (a.assignee && !normEntries.length) pushEntry(a.assignee, a.assigneeTravels, a.assigneeTravelMode || "", a.assigneeTravelStart || "", a.assigneeTravelEnd || "");
       a.assigneesList = normEntries;
       a.assignee = normEntries[0]?.name || "";
       a.assigneeTravels = Boolean(normEntries[0]?.travels);
@@ -478,7 +579,7 @@
             url: String(t.url || ""),
             mimeType: String(t.mimeType || ""),
             size: Math.max(0, Number(t.size) || 0),
-            uploadedAt: String(t.uploadedAt || ""),
+            uploadedAt: toIsoStamp(t.uploadedAt),
             legType: ["ida", "conexao_ida", "volta", "conexao_volta", "outro"].includes(t.legType) ? t.legType : "ida",
             label: String(t.label || "").trim()
           }));
@@ -489,7 +590,7 @@
             url: String(td.ticketFile.url || ""),
             mimeType: String(td.ticketFile.mimeType || ""),
             size: Math.max(0, Number(td.ticketFile.size) || 0),
-            uploadedAt: String(td.ticketFile.uploadedAt || ""),
+            uploadedAt: toIsoStamp(td.ticketFile.uploadedAt),
             legType: "ida",
             label: ""
           });
@@ -540,6 +641,12 @@
       a.labels = Array.isArray(a.labels) ? [...new Set(a.labels.map(String).filter(Boolean))] : [];
       a.tags = Array.isArray(a.tags) ? [...new Set(a.tags.map(t => String(t || "").trim()).filter(Boolean))] : [];
       a.attachments = Array.isArray(a.attachments) ? a.attachments : [];
+      a.attachments.forEach(att => {
+        if (att && typeof att === "object" && att.uploadedAt != null && att.uploadedAt !== "") {
+          const iso = toIsoStamp(att.uploadedAt);
+          if (iso) att.uploadedAt = iso;
+        }
+      });
       a.relatedCardIds = window.MyPlanCardRelations
         ? window.MyPlanCardRelations.normalizeRelatedIds(a.relatedCardIds, a.id)
         : (Array.isArray(a.relatedCardIds) ? [...new Set(a.relatedCardIds.map(String).filter(Boolean))].filter(x => x !== String(a.id || "")) : []);
@@ -788,7 +895,7 @@
         else if (typeof it === "string") push(it, false, "", "", "");
       });
     }
-    if (a.assignee) push(a.assignee, a.assigneeTravels, a.assigneeTravelMode || "", a.assigneeTravelStart || "", a.assigneeTravelEnd || "");
+    if (a.assignee && !out.length) push(a.assignee, a.assigneeTravels, a.assigneeTravelMode || "", a.assigneeTravelStart || "", a.assigneeTravelEnd || "");
     return out;
   }
 
@@ -823,7 +930,7 @@
       if (it && typeof it === "object") pushAssigneeLegLocal(out, it);
       else if (typeof it === "string") pushAssigneeLegLocal(out, { name: it });
     });
-    if (a.assignee) pushAssigneeLegLocal(out, { name: a.assignee, travels: a.assigneeTravels, travelMode: a.assigneeTravelMode, travelStart: a.assigneeTravelStart, travelEnd: a.assigneeTravelEnd });
+    if (a.assignee && !out.length) pushAssigneeLegLocal(out, { name: a.assignee, travels: a.assigneeTravels, travelMode: a.assigneeTravelMode, travelStart: a.assigneeTravelStart, travelEnd: a.assigneeTravelEnd });
     return out;
   }
 
@@ -1567,7 +1674,7 @@
           ${lblsHtml ? `<div class="pro-card-labels">${lblsHtml}</div>` : ""}
           <div class="pro-card-top">
             <div class="pro-card-title" style="display:flex;align-items:flex-start;gap:6px">
-              <button type="button" class="pro-done-btn${done ? " is-done" : ""}" data-pro-toggle-done="${core.esc(c.id)}" title="${done ? "Reabrir tarefa" : "Marcar como concluída"}" aria-label="${done ? "Reabrir tarefa" : "Marcar como concluída"}">✓</button>
+              <button type="button" class="pro-done-btn${done ? " is-done" : ""}" data-pro-toggle-done="${core.esc(c.id)}" title="${done ? "Reabrir tarefa" : "Marcar como concluída"}" aria-label="${done ? "Reabrir tarefa" : "Marcar como concluída"}"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
               <span>${info.icon} ${core.esc(c.name)}</span>
             </div>
             <span class="chip ${info.cls}"${typeColStyle}>${core.esc(info.short)}</span>
@@ -1614,7 +1721,7 @@
             <input type="text" placeholder="Título do cartão..." required>
             <div class="inline-actions">
               <button type="submit" class="btn primary small">Adicionar</button>
-              <button type="button" class="btn ghost small" data-quick-cancel="${core.esc(col.id)}">✕</button>
+              <button type="button" class="btn ghost small" data-quick-cancel="${core.esc(col.id)}"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
             </div>
           </form>
         </footer>
@@ -1728,7 +1835,7 @@
         const nextOrder = (st.activities || []).filter(a => a.columnId === colId).length;
         st.activities.push({
           id: core.uid(),
-          type: "Desenvolvimento",
+          type: "Tarefa",
           columnId: colId,
           order: nextOrder,
           name: title,
@@ -2589,7 +2696,7 @@
       const rowStyleExtra = `${meta ? `--cal-color:${meta.calColor};` : ""}${typeColStyle}`;
       const badgeHtml = meta ? core.renderUnifiedCardSubBadges(a) : getCardTripBadgeHTML(a);
       const doneBtnHtml = (umode === "professional" && a.columnId)
-        ? `<button type="button" class="g-done-btn${done ? " is-done" : ""}" data-gantt-done="${core.esc(a.id)}" title="${done ? "Reabrir tarefa" : "Marcar como concluída"}" aria-label="${done ? "Reabrir tarefa" : "Marcar como concluída"}">✓</button>`
+        ? `<button type="button" class="g-done-btn${done ? " is-done" : ""}" data-gantt-done="${core.esc(a.id)}" title="${done ? "Reabrir tarefa" : "Marcar como concluída"}" aria-label="${done ? "Reabrir tarefa" : "Marcar como concluída"}"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>`
         : "";
 
       h += `<div class="g-name ${altCls}${meta ? " is-unified-row" : ""}${done ? " is-done" : ""}" style="grid-column:1;grid-row:${row};${rowStyleExtra}" data-id="${core.esc(a.id)}" data-umode="${umode}" title="${core.esc(conf ? `${a.name} — ${conf.summary}` : a.name)}">
@@ -3330,7 +3437,7 @@
           </div>
           <h3 class="pro-map-insp-title">${core.esc(c.name)}</h3>
         </div>
-        <button type="button" class="icon-btn" id="btnProMapInspClose" aria-label="${core.esc(tPro("common.close", null, "Fechar"))}">✕</button>
+        <button type="button" class="icon-btn" id="btnProMapInspClose" aria-label="${core.esc(tPro("common.close", null, "Fechar"))}"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
       <div class="pro-map-insp-body">
         <div class="pro-map-insp-row">
@@ -3385,7 +3492,7 @@
           <h3 class="pro-map-insp-title">${core.esc(group.cityLabel)}</h3>
           <div class="muted small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${core.esc(group.label)}</div>
         </div>
-        <button type="button" class="icon-btn" id="btnProMapInspClose" aria-label="${core.esc(tPro("common.close", null, "Fechar"))}">✕</button>
+        <button type="button" class="icon-btn" id="btnProMapInspClose" aria-label="${core.esc(tPro("common.close", null, "Fechar"))}"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
       <div class="pro-map-cluster-list">
         ${itemsHtml}
@@ -5431,6 +5538,12 @@
       .trim();
   }
 
+  function getCardTravelLocationSafe(card) {
+    const eng = window.MyPlanTravelEngine;
+    if (eng?.getCardTravelLocation) return eng.getCardTravelLocation(card);
+    return String(card?.location || "").trim();
+  }
+
   function classifyLocationTier(rawLocation, cfgOpt = null) {
     const cfg = cfgOpt || getTravelFinanceConfig();
     const clean = String(rawLocation || "").trim();
@@ -5461,7 +5574,17 @@
     const cfg = cfgOpt || getTravelFinanceConfig();
     const key = String(personName || "").trim().toLowerCase();
     if (!key) return null;
-    const rankId = cfg.assigneeRanks?.[key] || "";
+    let rankId = cfg.assigneeRanks?.[key] || "";
+    if (!rankId && cfg.assigneeRanks && typeof cfg.assigneeRanks === "object") {
+      // Fallback tolerante: acentos/espaços e identidade canônica (associações de usuários)
+      const norm = normalizeCityToken(key);
+      let canonKey = "";
+      try {
+        canonKey = String(resolveCanonicalAssigneeName(personName) || "").trim().toLowerCase();
+      } catch (_) { canonKey = ""; }
+      const hit = Object.keys(cfg.assigneeRanks).find(k => k === canonKey || normalizeCityToken(k) === norm);
+      if (hit) rankId = cfg.assigneeRanks[hit];
+    }
     if (!rankId) return null;
     return cfg.ranks.find(r => r.id === rankId) || null;
   }
@@ -5510,7 +5633,7 @@
     }
     const diasFora = diffDays + 1;
     const diariasQty = diffDays === 0 ? 0.5 : (diffDays + 0.5);
-    const tierInfo = classifyLocationTier(card?.location || "", cfg);
+    const tierInfo = classifyLocationTier(getCardTravelLocationSafe(card), cfg);
     const rank = getPersonRankRecord(personName, cfg);
     const diariaRow = rank ? cfg.diarias.find(d => d.circle === rank.circle) : null;
     const diariaBase = diariaRow
@@ -5562,6 +5685,19 @@
     };
   }
 
+  // A5: o modo financeiro do cartão (padrão para quem não tem modo próprio) segue o modo
+  // efetivo comum dos viajantes; com modos mistos, mantém o padrão e cada pessoa usa o seu.
+  function syncCardTravelFinanceMode(card, fallbackMode) {
+    if (!card) return;
+    const legs = Array.isArray(card.assigneesList) ? card.assigneesList : [];
+    const cardDefault = sanitizeTravelMode(card.travelFinanceMode) || "diaria";
+    const travelers = legs.filter(e => e && e.travels);
+    const pool = travelers.length ? travelers : legs;
+    const modes = new Set(pool.map(e => sanitizeTravelMode(e.travelMode) || cardDefault));
+    if (modes.size === 1) card.travelFinanceMode = [...modes][0];
+    else if (!pool.length && fallbackMode) card.travelFinanceMode = sanitizeTravelMode(fallbackMode) || cardDefault;
+  }
+
   function setCardPersonTravelMode(cardId, personName, nextMode) {
     const mode = sanitizeTravelMode(nextMode) || "diaria";
     const ctx = findProCardContext(cardId);
@@ -5585,12 +5721,15 @@
       card.assigneeTravelStart = updatedList[0].travelStart || "";
       card.assigneeTravelEnd = updatedList[0].travelEnd || "";
     }
-    const travelers = updatedList.filter(e => e.travels);
-    if (travelers.length <= 1 || updatedList.length <= 1) {
-      card.travelFinanceMode = mode;
-    }
-    const modeNames = { diaria: "Diária", grat_rep: "Grat. Representação", comissionamento: "Comissionamento" };
-    core.saveTripRecord(ctx.trip, `${modeNames[mode]} aplicada para ${personName}`);
+    syncCardTravelFinanceMode(card, mode);
+    core.saveTripRecord(ctx.trip, trT("modeAppliedTo", { mode: travelModeLabel(mode), name: personName }, "{mode} aplicada para {name}"));
+  }
+
+  // Q6: rótulos das modalidades financeiras traduzidos
+  function travelModeLabel(mode) {
+    const fb = { diaria: "Diária", grat_rep: "Grat. Representação", comissionamento: "Comissionamento" };
+    const m = sanitizeTravelMode(mode) || "diaria";
+    return trT(`modeName_${m}`, null, fb[m] || fb.diaria);
   }
 
   /* ---------- TOOLTIP FLUTUANTE EM PRIMEIRO PLANO (Z-INDEX 9999) ---------- */
@@ -5677,6 +5816,24 @@
     const assignees = getAllProAssignees(st.activities);
     const gratPct = Number(cfg.gratRepPct) >= 0 ? Number(cfg.gratRepPct) : 2;
 
+    // Migração única: chaves órfãs (alias, acento, caixa) passam para a chave canônica do responsável
+    if (core?.getActiveTrip?.()?.role !== "viewer" && cfg.assigneeRanks && Object.keys(cfg.assigneeRanks).length) {
+      let migrated = false;
+      assignees.forEach(name => {
+        const key = name.toLowerCase();
+        if (cfg.assigneeRanks[key]) return;
+        const rec = getPersonRankRecord(name, cfg);
+        if (rec) {
+          const tf = ensureWritableTravelFinanceConfig(st);
+          if (!tf.assigneeRanks) tf.assigneeRanks = {};
+          tf.assigneeRanks[key] = rec.id;
+          cfg.assigneeRanks[key] = rec.id;
+          migrated = true;
+        }
+      });
+      if (migrated) core.save?.(undefined, true);
+    }
+
     if ($("#proTfGratPct")) $("#proTfGratPct").value = String(gratPct);
 
     // 1.1 Pessoas -> Posto / Graduação
@@ -5745,7 +5902,7 @@
               <td class="num muted">${core.money(bruta)}</td>
               <td class="num"><input type="number" step="0.5" min="0" max="100" class="pro-tf-inp num" data-tf-rfield="irPct" value="${r.irPct}"></td>
               <td class="num"><strong style="color:var(--ok)">${core.money(liq)}</strong></td>
-              <td><button type="button" class="icon-btn" data-tf-rank-del="${idx}" title="Remover posto">✕</button></td>
+              <td><button type="button" class="icon-btn" data-tf-rank-del="${idx}" title="Remover posto"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></td>
             </tr>`;
           }).join("")}
         </tbody>`;
@@ -5858,13 +6015,12 @@
         card.assigneeTravelStart = updatedList[0].travelStart || "";
         card.assigneeTravelEnd = updatedList[0].travelEnd || "";
       }
-      if (updatedList.filter(e => e.travels).length <= 1 || updatedList.length <= 1) card.travelFinanceMode = mode;
+      syncCardTravelFinanceMode(card, mode);
       if (ctx.trip) touchedTrips.set(ctx.trip.id || ctx.trip, ctx.trip);
     });
     if (blocked) core.toast(trT("viewerBlocked", null, "Projeto compartilhado somente para visualização."));
-    const modeNames = { diaria: "Diária", grat_rep: "Grat. Representação", comissionamento: "Comissionamento" };
     const trips = [...touchedTrips.values()];
-    trips.forEach((tr, i) => core.saveTripRecord(tr, `${modeNames[mode]} — ${personName} (${ids.length})`, i < trips.length - 1));
+    trips.forEach((tr, i) => core.saveTripRecord(tr, `${travelModeLabel(mode)} — ${personName} (${ids.length})`, i < trips.length - 1));
   }
 
   function renderProControl(filteredCardsOpt) {
@@ -6687,8 +6843,8 @@
     win.document.close();
   }
 
-  function exportProControlXlsx() {
-    if (!window.XLSX) return core.toast("Biblioteca Excel não carregou (verifique sua conexão).");
+  async function exportProControlXlsx() {
+    if (!(await window.MyPlanUtils?.ensureXlsx?.())) return core.toast(tPro("common.xlsxLoadError", null, "Biblioteca Excel não carregou (sem internet?)"));
     if (!proControlLastReport) renderProControl();
     const rep = proControlLastReport;
     if (!rep || !rep.sortedRows.length) return core.toast("Não há viagens neste filtro para exportar.");
@@ -6733,7 +6889,7 @@
     const san = core.sanitizeSheetRows || (x => x);
     const ws = XLSX.utils.json_to_sheet(san(cleanRows));
     XLSX.utils.book_append_sheet(wb, ws, "Controle Viagens");
-    const safeTitle = (rep.title || "Controle_Viagens").replace(/[^\w\-]+/g, "_");
+    const safeTitle = (rep.title || "Controle_Viagens").replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, "_");
     XLSX.writeFile(wb, `Controle_Viagens_${safeTitle}.xlsx`);
     core.toast(`Excel exportado (${cleanRows.length} registros)!`);
   }
@@ -6895,7 +7051,7 @@
       });
       if (!travelModes.size && c.travelFinanceMode) travelModes.add(sanitizeTravelMode(c.travelFinanceMode));
 
-      const rawLoc = String(c.location || "").trim();
+      const rawLoc = getCardTravelLocationSafe(c);
       const city = rawLoc ? shortLocationCityName(rawLoc) : "";
       const colTitle = colMap.get(c.columnId) || c.columnTitle || "Sem lista";
       const td = (c.travelDetails && typeof c.travelDetails === "object") ? c.travelDetails : {};
@@ -6910,7 +7066,7 @@
         const isLink = Boolean(raw.isLink);
         const mimeType = String(raw.mimeType || "");
         const fileCategory = detectFileCategory(fileName, mimeType, isLink);
-        const uploadedAt = String(raw.uploadedAt || raw.createdAt || "").trim();
+        const uploadedAt = toIsoStamp(raw.uploadedAt || raw.createdAt);
         const uploadIso = /^\d{4}-\d{2}-\d{2}/.test(uploadedAt) ? uploadedAt.slice(0, 10) : (c.start || "");
         const eventIso = String(c._origStart || c.start || "").trim();
         const legType = origin === "travel" ? (raw.legType || "ida") : "";
@@ -7303,7 +7459,7 @@
       });
     }
     if (doc.id && !doc.isLink && window.FeriasApi?.deleteAttachment) {
-      try { await window.FeriasApi.deleteAttachment(doc.id); } catch {}
+      try { await window.FeriasApi.deleteAttachment(doc.id, { cardId: a.id }); } catch {}
     }
     await core.saveTripRecord(ctx.trip, `Documento "${doc.fileName}" removido!`);
   }
@@ -7870,7 +8026,7 @@
           <div class="pbi-cross-left">
             <span class="pbi-cross-title"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polygon points='13 2 3 14 12 14 11 22 21 10 12 10 13 2'/></svg> Filtro interativo ativo:</span>
             ${chips.map(ch => `<button type="button" class="pbi-cross-chip" data-pbi-rm-dim="${core.esc(ch.dim)}" data-pbi-rm-val="${core.esc(ch.val)}" title="Remover seleção">
-              <span>${core.esc(ch.label)}</span><i aria-hidden="true">×</i>
+              <span>${core.esc(ch.label)}</span><i aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></i>
             </button>`).join("")}
           </div>
           <div class="pbi-cross-right">
@@ -8791,7 +8947,7 @@
           const col = colorForAssignee(name);
           return `<span class="pro-assignee-badge" style="--asg-bg:${col.bg};--asg-fg:${col.fg};--asg-bd:${col.bd};padding:4px 10px;gap:6px">
             <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${core.esc(name)}</span>
-            <button type="button" class="icon-btn" data-passignee-del="${core.esc(name)}" title="Remover responsável" style="padding:0 3px;font-size:.75rem;color:inherit">✕</button>
+            <button type="button" class="icon-btn" data-passignee-del="${core.esc(name)}" title="Remover responsável" style="padding:0 3px;font-size:.75rem;color:inherit"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
           </span>`;
         }).join("");
         asgMgr.querySelectorAll("[data-passignee-del]").forEach(b => {
@@ -9097,11 +9253,11 @@
           <button type="button" class="subtask-due-btn" data-sub-due-trigger="${idx}" title="${due ? `Prazo: ${core.fmtBR ? core.fmtBR(due) : due} (clique para alterar)` : "Definir prazo"}">
             <span class="subtask-due-ico" aria-hidden="true"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg></span>${dueLabel ? `<span class="subtask-due-lbl">${core.esc(dueLabel)}</span>` : ""}
           </button>
-          ${due ? `<button type="button" class="subtask-due-clear" data-sub-due-clear="${idx}" title="Remover prazo" aria-label="Remover prazo">×</button>` : ""}
+          ${due ? `<button type="button" class="subtask-due-clear" data-sub-due-clear="${idx}" title="Remover prazo" aria-label="Remover prazo"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>` : ""}
           <input type="date" class="subtask-due-input" data-sub-due="${idx}" value="${core.esc(due)}" aria-label="Prazo do item">
         </span>
         <button type="button" class="icon-btn subtask-promote-btn" data-sub-promote="${idx}" title="Transformar em cartão" aria-label="Transformar em cartão"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='7' y1='17' x2='17' y2='7'/><polyline points='7 7 17 7 17 17'/></svg></button>
-        <button type="button" class="icon-btn" data-sub-del="${idx}" title="Remover subtarefa">✕</button>
+        <button type="button" class="icon-btn" data-sub-del="${idx}" title="Remover subtarefa"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>`;
     }).join("");
 
@@ -9248,7 +9404,7 @@
         </button>
         <div class="inline-actions" style="gap:4px">
           <button type="button" class="icon-btn" data-prdoc-pdf="${core.esc(rd.id)}" title="Exportar PDF"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 18v-6'/><path d='m9 15 3 3 3-3'/><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/></svg></button>
-          <button type="button" class="icon-btn" data-prdoc-del="${core.esc(rd.id)}" title="Excluir documento">✕</button>
+          <button type="button" class="icon-btn" data-prdoc-del="${core.esc(rd.id)}" title="Excluir documento"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
       </div>`).join("");
     box.innerHTML = richDocsHtml + proModalAttachments.map((att, idx) => {
@@ -9269,7 +9425,7 @@
             <button type="button" class="icon-btn" data-patt-wa="${idx}" title="Enviar link no WhatsApp" aria-label="Enviar link no WhatsApp"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z'/></svg></button>
             <button type="button" class="icon-btn" data-patt-min="${idx}" title="Abrir/Criar Ata desta Reunião" aria-label="Abrir ou criar ata desta reunião"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg></button>
             <button type="button" class="icon-btn" data-patt-ren="${idx}" title="Renomear" aria-label="Renomear"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
-            <button type="button" class="icon-btn" data-patt-del="${idx}" title="Remover" aria-label="Remover">✕</button>
+            <button type="button" class="icon-btn" data-patt-del="${idx}" title="Remover" aria-label="Remover"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
           </div>
         </div>`;
       }
@@ -9277,7 +9433,7 @@
       return `<div class="attach-chip">
         <a href="${core.esc(href)}" target="_blank" rel="noopener">${ico} ${core.esc(att.fileName || att.url || "Anexo")}</a>
         <button type="button" class="icon-btn" data-patt-ren="${idx}" title="Renomear" aria-label="Renomear"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
-        <button type="button" class="icon-btn" data-patt-del="${idx}" title="Remover" aria-label="Remover">✕</button>
+        <button type="button" class="icon-btn" data-patt-del="${idx}" title="Remover" aria-label="Remover"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>`;
     }).join("");
     box.querySelectorAll("[data-prdoc-open]").forEach(b => {
@@ -9362,7 +9518,7 @@
         const att = proModalAttachments[idx];
         if (!confirm(`Excluir o anexo "${att?.fileName || att?.url || "arquivo"}"?`)) return;
         if (att && att.id && !att.isLink) {
-          await window.FeriasApi.deleteAttachment(att.id).catch(() => {});
+          await window.FeriasApi.deleteAttachment(att.id, { cardId: editingProCardId || "" }).catch(() => {});
         }
         proModalAttachments.splice(idx, 1);
         renderProModalAttachments();
@@ -9664,7 +9820,7 @@
           <button type="button" class="icon-btn" data-tk-ren="${idx}" title="Renomear bilhete"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
           ${href ? `<button type="button" class="icon-btn" data-tk-view="${idx}" title="Visualizar bilhete"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z'/><circle cx='12' cy='12' r='3'/></svg></button>` : ""}
           ${href ? `<a class="icon-btn" href="${core.esc(href)}" download="${core.esc(t.fileName || "bilhete")}" target="_blank" rel="noopener" title="Baixar bilhete"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='7 10 12 15 17 10'/><line x1='12' y1='15' x2='12' y2='3'/></svg></a>` : ""}
-          <button type="button" class="icon-btn" data-tk-del="${idx}" title="Remover bilhete">✕</button>
+          <button type="button" class="icon-btn" data-tk-del="${idx}" title="Remover bilhete"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
       </div>`;
     }).join("");
@@ -9845,7 +10001,7 @@
               ${GOOGLE_WALLET_ICON_SVG}<span>Carteira</span>
             </button>
             <button type="button" class="icon-btn" data-seg-edit="${idx}" title="${isEditing ? "Concluir edição" : "Editar trecho"}">${isEditing ? "✓" : ""}</button>
-            <button type="button" class="icon-btn" data-seg-del="${idx}" title="Remover trecho">✕</button>
+            <button type="button" class="icon-btn" data-seg-del="${idx}" title="Remover trecho"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
           </div>
         </div>
         <div class="pro-seg-meta">${metaBits.map(b => `<span>${core.esc(b)}</span>`).join("")}</div>
@@ -10272,7 +10428,7 @@
       travelFreeLodging: Boolean($("#pc-travelFreeLodging")?.checked)
     };
 
-    const tierInfo = classifyLocationTier(draftCard.location, cfg);
+    const tierInfo = classifyLocationTier(getCardTravelLocationSafe({ location: draftCard.location, travelDetails: { segments: Array.isArray(proModalSegments) ? proModalSegments : [] } }), cfg);
     const tierBadge = $("#pc-travelFinanceTierBadge");
     if (tierBadge) {
       tierBadge.textContent = draftCard.location
@@ -10375,7 +10531,7 @@
             <option value="grat_rep" ${modeVal === "grat_rep" ? "selected" : ""}>Grat. Rep.</option>
             <option value="comissionamento" ${modeVal === "comissionamento" ? "selected" : ""}>Comiss.</option>
           </select>
-          <button type="button" class="icon-btn" data-ex-asg-del="${idx}" title="Remover responsável deste cartão">✕</button>
+          <button type="button" class="icon-btn" data-ex-asg-del="${idx}" title="Remover responsável deste cartão"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
         ${row.travels ? `<div class="pro-asg-travel-dates">
           <label>
@@ -10711,7 +10867,7 @@
     };
 
     return {
-      type: $("#pc-type").value || "Desenvolvimento",
+      type: $("#pc-type").value || "Tarefa",
       columnId: $("#pc-column").value || "",
       name: $("#pc-name").value.trim() || "Cartão Profissional",
       start: startVal,
@@ -10899,8 +11055,8 @@
   }
 
   /* ---------- EXPORTS & WHATSAPP PROFISSIONAL ---------- */
-  function exportProXlsx() {
-    if (!window.XLSX) return core.toast("Biblioteca Excel não carregou (sem internet?)");
+  async function exportProXlsx() {
+    if (!(await window.MyPlanUtils?.ensureXlsx?.())) return core.toast(tPro("common.xlsxLoadError", null, "Biblioteca Excel não carregou (sem internet?)"));
     const wb = XLSX.utils.book_new();
     const st = core.getState();
     const cards = getProSortedActivities();
@@ -10929,7 +11085,7 @@
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(san((st.checklist || []).map((c, i) => ({
       "#": i + 1, Categoria: c.cat, Item: c.item, Prioridade: c.prio, Status: c.status, Notas: c.notes || ""
     })))), "Checklist Executivo");
-    XLSX.writeFile(wb, `${(st.title || "My_Plan_Pro").replace(/[^\w\-]+/g, "_")}.xlsx`);
+    XLSX.writeFile(wb, `${(st.title || "My_Plan_Pro").replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, "_")}.xlsx`);
     core.toast("Excel profissional exportado!");
   }
 
@@ -12428,14 +12584,16 @@
       };
     }
     if ($("#btnProCardPresentation")) {
-      $("#btnProCardPresentation").onclick = () => {
+      $("#btnProCardPresentation").onclick = async () => {
+        const pres = window.MyPlanCardPresentation || await window.MyPlanUtils?.loadLazyModule?.("cardPresentation");
+        if (!pres) return core.toast(tPro("common.moduleLoadError", null, "Não foi possível carregar este recurso. Verifique a conexão."));
         const ctx = editingProCardId ? findProCardContext(editingProCardId) : null;
         const formCard = { id: editingProCardId || proModalDraftId, ...readProCardForm() };
         const baseCard = ctx?.activity ? { ...ctx.activity, ...formCard } : formCard;
         const st = editingProTripRef?.data || core.getState();
         const cols = getMergedColumns();
         const colTitle = cols.find(col => col.id === baseCard.columnId)?.title || baseCard.columnTitle || "";
-        window.MyPlanCardPresentation?.openForCard({
+        pres.openForCard({
           card: { ...baseCard, columnTitle: colTitle },
           state: st,
           mode: "professional",
@@ -12459,15 +12617,22 @@
       };
     }
     if ($("#btnProCardDuplicate")) {
-      $("#btnProCardDuplicate").onclick = () => {
+      $("#btnProCardDuplicate").onclick = async () => {
         const target = editingProTripRef || core.getActiveTrip();
-        if (target?.role === "viewer") return core.toast("Somente visualização.");
-        const a = { id: core.uid(), ...readProCardForm() };
-        a.name += " (cópia)";
-        a.relatedCardIds = [];
-        target.data.activities.push(a);
-        $("#proCardModal").close();
-        core.saveTripRecord(target, "⧉ Cartão duplicado");
+        if (target?.role === "viewer") return core.toast(tPro("common.viewOnly", null, "Somente visualização."));
+        const btn = $("#btnProCardDuplicate");
+        btn.disabled = true;
+        try {
+          const a = await cloneProCardIndependent({ ...readProCardForm() }, target);
+          a.name += tPro("card.copySuffix", null, " (cópia)");
+          target.data.activities.push(a);
+          $("#proCardModal").close();
+          core.saveTripRecord(target, tPro("card.duplicatedToast", null, "Cartão duplicado"));
+        } catch (err) {
+          core.toast(String(err?.message || err));
+        } finally {
+          btn.disabled = false;
+        }
       };
     }
     if ($("#proCardForm")) {
@@ -12530,50 +12695,67 @@
         if (!Array.isArray(tgtData.activities)) tgtData.activities = [];
 
         // Validação inteligente de conflito de viagem (mesmo local = válido sem duplicar dias; locais diferentes = Pop-up de aviso!)
-        const draftStart = String(data.start || "").slice(0, 10);
-        const draftEndRaw = String(data.end || draftStart).slice(0, 10);
-        const draftEnd = draftEndRaw >= draftStart ? draftEndRaw : draftStart;
+        // A7: usa o período real de cada pessoa (Ida/Regresso explícitos via getPersonTravelRange,
+        // não as datas do evento), o local efetivo (inclui destino dos trechos) e a identidade canônica.
+        const engA7 = window.MyPlanTravelEngine;
+        const legRange = (card, leg) => {
+          if (engA7?.getPersonTravelRange) {
+            const r = engA7.getPersonTravelRange(card, leg);
+            return { start: r.start || "", end: r.end || r.start || "" };
+          }
+          const s = String(card.start || "").slice(0, 10);
+          const eRaw = String(card.end || s).slice(0, 10);
+          return { start: s, end: eRaw >= s ? eRaw : s };
+        };
+        const isTravelLeg = (card, leg) => {
+          const typeTravel = card.type === "Viagem" || card.type === "Deslocamento";
+          return typeTravel || (engA7?.isTravelAssignment ? engA7.isTravelAssignment(leg) : Boolean(leg.travels));
+        };
+        const idCtxA7 = getProIdentityContext();
+        const canonKeyA7 = (nm) => String(resolveCanonicalAssigneeName(nm, idCtxA7) || nm || "").trim().toLowerCase();
         const draftAsgs = getCardAssigneesList(data);
-        const isTravelType = data.type === "Viagem" || data.type === "Deslocamento";
-        const draftTravelers = draftAsgs.filter(a => a.travels || isTravelType);
+        const draftTravelers = draftAsgs.filter(a => isTravelLeg(data, a));
         let hasSameLocationOverlap = false;
 
-        if (draftStart && draftTravelers.length) {
+        if (draftTravelers.length) {
           const normCity = window.MyPlanUtils?.normalizeCityKey || (s => String(s || "").trim().toLowerCase());
-          const draftCity = data.location ? shortLocationCityName(data.location) : "";
+          const draftLoc = getCardTravelLocationSafe({ location: data.location, travelDetails: data.travelDetails });
+          const draftCity = draftLoc ? shortLocationCityName(draftLoc) : "";
           const draftCityKey = normCity(draftCity);
           const diffLocConflicts = [];
+          const seenPairs = new Set();
 
           draftTravelers.forEach(trv => {
-            const pKey = trv.name.toLowerCase();
+            const pKey = canonKeyA7(trv.name);
+            const dR = legRange(data, trv);
+            if (!dR.start) return;
             (tgtData.activities || []).forEach(other => {
               if (!other || other.archived || (editingProCardId && other.id === editingProCardId)) return;
-              const oStart = String(other.start || "").slice(0, 10);
-              if (!oStart) return;
-              const oEndRaw = String(other.end || oStart).slice(0, 10);
-              const oEnd = oEndRaw >= oStart ? oEndRaw : oStart;
-              if (draftStart > oEnd || oStart > draftEnd) return;
-              const oAsgs = getCardAssigneesList(other);
-              const oIsTravel = other.type === "Viagem" || other.type === "Deslocamento";
-              const otherMatches = oAsgs.some(oa => oa.name.toLowerCase() === pKey && (oa.travels || oIsTravel));
-              if (!otherMatches) return;
-
-              const otherCity = other.location ? shortLocationCityName(other.location) : "";
-              const otherCityKey = normCity(otherCity);
-              const bothNamed = Boolean(draftCityKey && otherCityKey);
-              if (bothNamed && draftCityKey !== otherCityKey) {
-                diffLocConflicts.push({
-                  personName: trv.name,
-                  existingCard: other,
-                  existingCity: otherCity,
-                  existingPeriod: `${core.fmtBR(oStart)}${oEnd !== oStart ? ` – ${core.fmtBR(oEnd)}` : ""}`,
-                  currentTitle: data.name || "Cartão atual",
-                  currentCity: draftCity,
-                  currentPeriod: `${core.fmtBR(draftStart)}${draftEnd !== draftStart ? ` – ${core.fmtBR(draftEnd)}` : ""}`
-                });
-              } else {
-                hasSameLocationOverlap = true;
-              }
+              getCardAssigneesList(other).forEach(oa => {
+                if (canonKeyA7(oa.name) !== pKey || !isTravelLeg(other, oa)) return;
+                const oR = legRange(other, oa);
+                if (!oR.start || dR.start > oR.end || oR.start > dR.end) return;
+                const otherLoc = getCardTravelLocationSafe(other);
+                const otherCity = otherLoc ? shortLocationCityName(otherLoc) : "";
+                const otherCityKey = normCity(otherCity);
+                const bothNamed = Boolean(draftCityKey && otherCityKey);
+                if (bothNamed && draftCityKey !== otherCityKey) {
+                  const pairKey = `${pKey}|${other.id}|${oR.start}`;
+                  if (seenPairs.has(pairKey)) return;
+                  seenPairs.add(pairKey);
+                  diffLocConflicts.push({
+                    personName: trv.name,
+                    existingCard: other,
+                    existingCity: otherCity,
+                    existingPeriod: `${core.fmtBR(oR.start)}${oR.end !== oR.start ? ` – ${core.fmtBR(oR.end)}` : ""}`,
+                    currentTitle: data.name || trT("currentCard", null, "Cartão atual"),
+                    currentCity: draftCity,
+                    currentPeriod: `${core.fmtBR(dR.start)}${dR.end !== dR.start ? ` – ${core.fmtBR(dR.end)}` : ""}`
+                  });
+                } else {
+                  hasSameLocationOverlap = true;
+                }
+              });
             });
           });
 
@@ -12585,8 +12767,8 @@
               listEl.innerHTML = diffLocConflicts.map(cf => `
                 <div class="tc-conflict-item">
                   <div class="tc-conflict-person">${core.esc(cf.personName)}</div>
-                  <div class="tc-conflict-row"><span>Existente:</span> <b>${core.esc(cf.existingCard.name)}</b> · ${core.esc(cf.existingCity)} (${core.esc(cf.existingPeriod)})</div>
-                  <div class="tc-conflict-row"><span>Atual:</span> <b>${core.esc(cf.currentTitle)}</b> · ${core.esc(cf.currentCity)} (${core.esc(cf.currentPeriod)})</div>
+                  <div class="tc-conflict-row"><span>${core.esc(trT("tcExisting", null, "Existente:"))}</span> <b>${core.esc(cf.existingCard.name)}</b> · ${core.esc(cf.existingCity)} (${core.esc(cf.existingPeriod)})</div>
+                  <div class="tc-conflict-row"><span>${core.esc(trT("tcCurrent", null, "Atual:"))}</span> <b>${core.esc(cf.currentTitle)}</b> · ${core.esc(cf.currentCity)} (${core.esc(cf.currentPeriod)})</div>
                 </div>`).join("");
               let settled = false;
               const done = ans => {
@@ -12899,6 +13081,17 @@
           proGanttTypeSet.add(clean);
           proTableTypeSet.add(clean);
         }
+
+        // Q4: novos tipos e renomeações refletem nas ordens do Gantt e do Calendário Anual
+        const syncOrder = (arr) => {
+          if (!Array.isArray(arr) || !arr.length) return arr;
+          let out = editingProTypeId && editingProTypeId !== clean ? arr.map(id => id === editingProTypeId ? clean : id) : arr.slice();
+          out = [...new Set(out)];
+          if (!out.includes(clean)) out.push(clean);
+          return out;
+        };
+        st.ganttTypeOrder = syncOrder(st.ganttTypeOrder);
+        if (st.params && Array.isArray(st.params.annualTypeOrder)) st.params.annualTypeOrder = syncOrder(st.params.annualTypeOrder);
 
         const cb = proTypeModalCallback;
         proTypeModalCallback = null;

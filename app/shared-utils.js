@@ -39,6 +39,11 @@
     return clean.join("; ");
   }
 
+  const LEGACY_CAPTION_PLACEHOLDERS = new Set([
+    "legenda da imagem (clique para editar)",
+    "image caption (click to edit)"
+  ]);
+
   function sanitizeMinuteHtml(rawHtml) {
     const fallback = "<p><br></p>";
     const str = String(rawHtml || "").trim();
@@ -61,7 +66,8 @@
       "p", "div", "br", "h1", "h2", "h3", "h4", "h5", "h6",
       "ul", "ol", "li", "b", "strong", "i", "em", "u", "s", "strike", "del",
       "blockquote", "pre", "code", "hr", "table", "thead", "tbody", "tfoot",
-      "tr", "th", "td", "a", "span", "img", "sub", "sup", "font", "colgroup", "col", "input"
+      "tr", "th", "td", "a", "span", "img", "sub", "sup", "font", "colgroup", "col", "input",
+      "figure", "figcaption"
     ]);
     const doc = new DOMParser().parseFromString(`<div>${str}</div>`, "text/html");
     const rootEl = doc.body.firstElementChild;
@@ -115,6 +121,15 @@
             continue;
           }
           if (name === "dir" || name === "align" || name === "title") continue;
+          // Q1: legenda de imagem editável com placeholder visual (data-ph), sem gravar texto falso
+          if ((tag === "figcaption" || tag === "figure") && name === "contenteditable") {
+            ch.setAttribute("contenteditable", val === "false" ? "false" : "true");
+            continue;
+          }
+          if (tag === "figcaption" && name === "data-ph") {
+            ch.setAttribute("data-ph", String(val).slice(0, 120));
+            continue;
+          }
           if (tag === "a" && name === "href") {
             const trimmed = String(val || "").trim();
             if (/^(https?:\/\/|mailto:|tel:|#)/i.test(trimmed)) ch.setAttribute("href", trimmed);
@@ -143,6 +158,10 @@
           if ((tag === "td" || tag === "th" || tag === "col") && (name === "colspan" || name === "rowspan" || name === "scope")) continue;
           if (tag === "font" && (name === "color" || name === "face" || name === "size")) continue;
           ch.removeAttribute(attr.name);
+        }
+        // Q1 (migração): legenda-placeholder antiga gravada como texto real vira legenda vazia
+        if (tag === "figcaption" && LEGACY_CAPTION_PLACEHOLDERS.has(String(ch.textContent || "").trim().toLowerCase())) {
+          ch.textContent = "";
         }
         cleanNode(ch);
       }
@@ -601,8 +620,94 @@
     return condensed;
   }
 
+  /** A8: normaliza qualquer carimbo (ms, segundos, "1712345678901", ISO, Date) para ISO 8601. */
+  function toIsoTimestamp(v) {
+    if (v == null || v === "") return "";
+    if (v instanceof Date) return isNaN(v.getTime()) ? "" : v.toISOString();
+    let n = null;
+    if (typeof v === "number") n = v;
+    else if (/^\d{9,13}$/.test(String(v).trim())) n = Number(String(v).trim());
+    if (n != null) {
+      if (n < 1e11) n *= 1000; // segundos → ms
+      const d = new Date(n);
+      return isNaN(d.getTime()) ? "" : d.toISOString();
+    }
+    const s = String(v).trim();
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? "" : (/^\d{4}-\d{2}-\d{2}$/.test(s) ? s : d.toISOString());
+  }
+
+  /** Q5: nome de arquivo para download preservando acentos (remove só caracteres proibidos). */
+  function safeDownloadName(raw, fallback = "arquivo", maxLen = 80) {
+    const s = String(raw || "").normalize("NFC")
+      .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_")
+      .replace(/\s+/g, "_")
+      .replace(/_+/g, "_")
+      .replace(/^[_.]+|[_.]+$/g, "")
+      .slice(0, maxLen);
+    return s || fallback;
+  }
+
+  /** Q10: SheetJS sob demanda (só quando o usuário exporta/importa Excel), versão corrigida
+      (>= 0.20.2: CVE-2023-30533 / CVE-2024-22363). XLSX_SRI pode receber o hash sha384 do arquivo. */
+  const XLSX_SRC = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+  const XLSX_SRI = "";
+  let xlsxPromise = null;
+  function ensureXlsx() {
+    if (typeof window === "undefined" || typeof document === "undefined") return Promise.resolve(false);
+    if (window.XLSX) return Promise.resolve(true);
+    if (xlsxPromise) return xlsxPromise;
+    xlsxPromise = new Promise((resolve) => {
+      const s = document.createElement("script");
+      s.src = XLSX_SRC;
+      s.async = true;
+      s.crossOrigin = "anonymous";
+      s.referrerPolicy = "no-referrer";
+      if (XLSX_SRI) s.integrity = XLSX_SRI;
+      s.onload = () => resolve(Boolean(window.XLSX));
+      s.onerror = () => { xlsxPromise = null; s.remove(); resolve(false); };
+      document.head.appendChild(s);
+    });
+    return xlsxPromise;
+  }
+
+  /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
+  const APP_ASSET_VER = "96";
+  const lazyScripts = new Map();
+  function loadScriptOnce(src, globalName) {
+    if (typeof document === "undefined") return Promise.resolve(false);
+    if (globalName && typeof window !== "undefined" && window[globalName]) return Promise.resolve(true);
+    const url = `${src}${src.includes("?") ? "&" : "?"}v=${APP_ASSET_VER}`;
+    if (lazyScripts.has(url)) return lazyScripts.get(url);
+    const p = new Promise((resolve) => {
+      const s = document.createElement("script");
+      s.src = url;
+      s.async = true;
+      s.onload = () => resolve(globalName ? Boolean(window[globalName]) : true);
+      s.onerror = () => { lazyScripts.delete(url); s.remove(); resolve(false); };
+      document.body.appendChild(s);
+    });
+    lazyScripts.set(url, p);
+    return p;
+  }
+  const LAZY_MODULES = {
+    cardPresentation: ["card-presentation.js", "MyPlanCardPresentation"],
+    qtExport: ["qt-planning-export.js", "MyPlanQtPlanningExport"]
+  };
+  async function loadLazyModule(name) {
+    const def = LAZY_MODULES[name];
+    if (!def) return null;
+    const ok = await loadScriptOnce(def[0], def[1]);
+    return ok ? window[def[1]] : null;
+  }
+
   const api = {
     esc,
+    loadScriptOnce,
+    loadLazyModule,
+    ensureXlsx,
+    toIsoTimestamp,
+    safeDownloadName,
     safeCmpIso,
     fetchWithTimeout,
     sanitizeStyleAttr,

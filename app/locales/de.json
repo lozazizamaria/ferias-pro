@@ -68,7 +68,10 @@
     "dayPlural": "Tage",
     "tripSingular": "Reise",
     "tripPlural": "Reisen",
-    "action": "Aktion"
+    "action": "Aktion",
+    "viewOnly": "Projekt nur zur Ansicht freigegeben.",
+    "xlsxLoadError": "Excel-Bibliothek konnte nicht geladen werden (offline?)",
+    "moduleLoadError": "Diese Funktion konnte nicht geladen werden. Prüfen Sie die Verbindung."
   },
   "auth": {
     "learnMore": "Mehr erfahren",
@@ -1194,7 +1197,14 @@
     "tableSub": "Eine Zeile pro konsolidierter Reise (Person + Ort) — zum Sortieren auf die Spaltentitel klicken",
     "biFinance": "Tagegeld + Zulage",
     "biFinanceTitle": "Tagegeld & Zulage (konsolidiert, ohne Doppelungen)",
-    "biFinanceSub": "Gleiche Werte wie im Menü Kontrolle"
+    "biFinanceSub": "Gleiche Werte wie im Menü Kontrolle",
+    "tcExisting": "Bestehend:",
+    "tcCurrent": "Aktuell:",
+    "currentCard": "Aktuelle Karte",
+    "modeAppliedTo": "{mode} für {name} angewendet",
+    "modeName_diaria": "Tagegeld",
+    "modeName_grat_rep": "Repräsentationszulage",
+    "modeName_comissionamento": "Dienstreise-Kommandierung"
   },
   "notif": {
     "act_doc_created": "{actor} hat das Dokument {entity} erstellt",
@@ -1258,7 +1268,13 @@
     "editPrefix": "Präfix bearbeiten",
     "defaultList": "Standard-Zielliste",
     "simulateBtn": "E-Mail testen / simulieren",
-    "copiedToast": "Projekt-E-Mail kopiert!"
+    "copiedToast": "Projekt-E-Mail kopiert!",
+    "senderPolicy": "Wer Karten per E-Mail erstellen darf",
+    "policyMembers": "Nur Projektmitglieder und autorisierte Absender",
+    "policyAny": "Jeder Absender (nicht empfohlen)",
+    "allowedSenders": "Autorisierte externe Absender (einer pro Zeile: E-Mail oder @domain.com)",
+    "saveSenders": "Absender speichern",
+    "sendersSaved": "Absenderregeln gespeichert!"
   },
   "assoc.cardTitle": "Benutzer & Verantwortliche verknüpfen",
   "assoc.cardSub": "Führe manuelle Verantwortliche mit eingeladenen Konten zusammen oder verknüpfe mehrere E-Mails derselben Person",
@@ -1318,5 +1334,29 @@
   "assoc.confirmRemoveSecEmail": "Diese sekundäre E-Mail aus deinem Konto entfernen?",
   "assoc.secEmailRemoved": "Sekundäre E-Mail entfernt.",
   "notif.act_user_associated": "{actor} hat {count} bestehende Karten/Einträge im Projekt {project} mit deinem Konto verknüpft",
-  "notif.act_merge_suggestion": "{actor} ist dem Projekt {project} beigetreten. Verantwortlicher {entity} ({count} Karten) gefunden. Zum Verknüpfen klicken."
+  "notif.act_merge_suggestion": "{actor} ist dem Projekt {project} beigetreten. Verantwortlicher {entity} ({count} Karten) gefunden. Zum Verknüpfen klicken.",
+  "uadmin.contentRestricted": "Eingeschränkter Inhalt: nur Metadaten",
+  "card.copySuffix": "(Kopie)",
+  "card.duplicatedToast": "Karte mit unabhängigen Anhängen dupliziert!",
+  "card.duplicateAttError": "Die Anhänge der Karte konnten nicht kopiert werden. Nichts wurde dupliziert.",
+  "minutes.imgCaptionPh": "Bildunterschrift (zum Bearbeiten klicken)",
+  "minutes.imgInserted": "Bild in das Protokoll eingefügt!",
+  "minutes.savedAt": "Gespeichert um {time}",
+  "minutes.savedBtn": "Protokoll gespeichert!",
+  "minutes.saveBtn": "Protokoll speichern",
+  "minutes.savedToast": "Protokoll erfolgreich gespeichert!",
+  "minutes.verAudio": "Protokoll aus Audio erstellt (KI)",
+  "minutes.audioOk": "Management-Protokoll aus Audio erstellt!",
+  "minutes.audioErr": "Protokoll konnte nicht aus Audio erstellt werden.",
+  "minutes.aiEmpty": "Schreiben Sie Inhalt ins Protokoll, bevor Sie es mit KI verbessern.",
+  "minutes.aiWorking": "Verbesserung mit KI...",
+  "minutes.verOriginal": "Original (vor KI)",
+  "minutes.styleClarity": "Klarheit und Grammatik",
+  "minutes.styleBullets": "Prägnante Stichpunkte",
+  "minutes.styleExecutive": "Management-Protokoll",
+  "minutes.verImproved": "Mit KI verbessert ({style})",
+  "minutes.aiOk": "Text mit KI verbessert! Vorherige Version im Verlauf gespeichert.",
+  "minutes.aiErr": "Text konnte nicht mit KI verbessert werden.",
+  "minutes.aiBtn": "Text mit KI verbessern ▾",
+  "notif.liveConnected": "Echtzeit-Benachrichtigungen aktiv"
 }

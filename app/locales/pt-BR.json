@@ -68,7 +68,10 @@
     "dayPlural": "dias",
     "tripSingular": "viagem",
     "tripPlural": "viagens",
-    "action": "Ação"
+    "action": "Ação",
+    "viewOnly": "Projeto compartilhado somente para visualização.",
+    "xlsxLoadError": "Biblioteca Excel não carregou (sem internet?)",
+    "moduleLoadError": "Não foi possível carregar este recurso. Verifique a conexão."
   },
   "auth": {
     "learnMore": "Saiba mais",
@@ -1194,7 +1197,14 @@
     "tableSub": "Uma linha por viagem consolidada (pessoa + localidade) — clique nos títulos para ordenar",
     "biFinance": "Diárias + GratRep",
     "biFinanceTitle": "Diárias & GratRep (consolidado, sem duplicidade)",
-    "biFinanceSub": "Mesmos valores do menu Controle"
+    "biFinanceSub": "Mesmos valores do menu Controle",
+    "tcExisting": "Existente:",
+    "tcCurrent": "Atual:",
+    "currentCard": "Cartão atual",
+    "modeAppliedTo": "{mode} aplicada para {name}",
+    "modeName_diaria": "Diária",
+    "modeName_grat_rep": "Grat. Representação",
+    "modeName_comissionamento": "Comissionamento"
   },
   "notif": {
     "act_doc_created": "{actor} criou o documento {entity}",
@@ -1258,7 +1268,13 @@
     "editPrefix": "Editar prefixo",
     "defaultList": "Lista de destino padrão",
     "simulateBtn": "Testar / Simular E-mail",
-    "copiedToast": "E-mail do projeto copiado!"
+    "copiedToast": "E-mail do projeto copiado!",
+    "senderPolicy": "Quem pode criar cartões por e-mail",
+    "policyMembers": "Somente membros do projeto e remetentes autorizados",
+    "policyAny": "Qualquer remetente (não recomendado)",
+    "allowedSenders": "Remetentes externos autorizados (um por linha: e-mail ou @dominio.com)",
+    "saveSenders": "Salvar remetentes",
+    "sendersSaved": "Regras de remetentes salvas!"
   },
   "assoc.cardTitle": "Associar Usuários e Responsáveis",
   "assoc.cardSub": "Unifique responsáveis manuais a contas convidadas ou vincule múltiplos e-mails da mesma pessoa",
@@ -1318,5 +1334,29 @@
   "assoc.confirmRemoveSecEmail": "Remover este e-mail secundário da sua conta?",
   "assoc.secEmailRemoved": "E-mail secundário removido.",
   "notif.act_user_associated": "{actor} associou {count} cartões/registros existentes à sua conta no projeto {project}",
-  "notif.act_merge_suggestion": "{actor} entrou no projeto {project}. Encontramos o responsável {entity} ({count} cartões). Clique para associar."
+  "notif.act_merge_suggestion": "{actor} entrou no projeto {project}. Encontramos o responsável {entity} ({count} cartões). Clique para associar.",
+  "uadmin.contentRestricted": "Conteúdo restrito: apenas metadados visíveis",
+  "card.copySuffix": "(cópia)",
+  "card.duplicatedToast": "Cartão duplicado com anexos independentes!",
+  "card.duplicateAttError": "Não foi possível copiar os anexos do cartão. Nada foi duplicado.",
+  "minutes.imgCaptionPh": "Legenda da imagem (clique para editar)",
+  "minutes.imgInserted": "Imagem inserida na ata!",
+  "minutes.savedAt": "Salvo às {time}",
+  "minutes.savedBtn": "Ata salva!",
+  "minutes.saveBtn": "Salvar Ata",
+  "minutes.savedToast": "Ata salva com sucesso!",
+  "minutes.verAudio": "Ata gerada por Áudio (IA)",
+  "minutes.audioOk": "Ata Executiva gerada com sucesso a partir do áudio!",
+  "minutes.audioErr": "Falha ao gerar ata a partir do áudio.",
+  "minutes.aiEmpty": "Escreva algum conteúdo na ata antes de melhorar com IA.",
+  "minutes.aiWorking": "Melhorando com IA...",
+  "minutes.verOriginal": "Original (antes da IA)",
+  "minutes.styleClarity": "Clareza e Gramática",
+  "minutes.styleBullets": "Tópicos Objetivos",
+  "minutes.styleExecutive": "Ata Executiva",
+  "minutes.verImproved": "Melhorado com IA ({style})",
+  "minutes.aiOk": "Texto melhorado com IA! Versão anterior salva no Histórico.",
+  "minutes.aiErr": "Falha ao melhorar texto com IA.",
+  "minutes.aiBtn": "Melhorar o texto com IA ▾",
+  "notif.liveConnected": "Notificações em tempo real ativas"
 }

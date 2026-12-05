@@ -11,14 +11,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="My Plan">
-<link rel="manifest" href="/manifest.webmanifest?v=95">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=95">
-<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=95">
+<link rel="manifest" href="/manifest.webmanifest?v=96">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=96">
+<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=96">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=95">
-<link rel="stylesheet" href="qt-planning.css?v=95">
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+<link rel="stylesheet" href="styles.css?v=96">
+<link rel="stylesheet" href="qt-planning.css?v=96">
 </head>
 <body>
 <div class="bg-glow" aria-hidden="true"></div>
@@ -29,7 +28,7 @@
     <div class="auth-top">
       <div class="brand">
         <span class="logo" aria-hidden="true">
-          <img src="icons/icon.svg?v=95" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
+          <img src="icons/icon.svg?v=96" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
         </span>
         <h1 id="authBrandName">My Plan</h1>
       </div>
@@ -137,7 +136,7 @@
       <div class="brand-group">
         <div class="brand">
           <span class="logo" id="appBrandLogoWrap" aria-hidden="true">
-            <img src="icons/icon.svg?v=95" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
+            <img src="icons/icon.svg?v=96" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
           </span>
           <h1 id="appBrand"><span id="appBrandName">My Plan</span> <span class="brand-mode-tag" id="brandModeTag" data-i18n="nav.modePersonal">Pessoal</span></h1>
           <button type="button" class="btn ghost icon-only sb-collapse-btn" id="btnSidebarCollapse" title="Recolher/expandir barra lateral" aria-label="Recolher ou expandir barra lateral" aria-expanded="true">
@@ -157,7 +156,7 @@
         <span class="global-search-ico" aria-hidden="true" data-pro-ico="search"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> </span>
         <input type="search" id="globalCardSearchInput" placeholder="Buscar cartão... (Ctrl+K)" data-i18n-placeholder="nav.searchCardPlaceholder" autocomplete="off" aria-label="Buscar cartão em todo o sistema">
         <button type="button" class="cmdk-kbd-hint" id="btnCmdkHint" title="Abrir Command Palette (Ctrl+K)" aria-label="Abrir paleta de comandos (Ctrl+K)">Ctrl K</button>
-        <button type="button" class="global-search-close" id="btnMobileSearchClose" aria-label="Fechar busca" title="Fechar busca">✕</button>
+        <button type="button" class="global-search-close" id="btnMobileSearchClose" aria-label="Fechar busca" title="Fechar busca"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         <div class="global-search-dd" id="globalCardSearchDropdown" hidden role="listbox"></div>
       </div>
 
@@ -351,7 +350,7 @@
       </div>
       <div class="puf-head-actions">
         <button type="button" class="btn ghost small" id="btnPufHeadClear" hidden title="Limpar todos os filtros" data-i18n="common.clearFilters">Limpar</button>
-        <button type="button" class="icon-btn" id="btnPufClose" aria-label="Fechar filtros">✕</button>
+        <button type="button" class="icon-btn" id="btnPufClose" aria-label="Fechar filtros"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
     </div>
     <div class="puf-body">
@@ -1235,6 +1234,20 @@
                     <span data-i18n="e2c.simulateBtn">Testar / Simular E-mail</span>
                   </button>
                 </div>
+              </div>
+              <div class="e2c-senders">
+                <label class="e2c-senders-field">
+                  <span data-i18n="e2c.senderPolicy">Quem pode criar cartões por e-mail</span>
+                  <select id="personalE2cSenderPolicy">
+                    <option value="members" data-i18n="e2c.policyMembers">Somente membros do projeto e remetentes permitidos</option>
+                    <option value="any" data-i18n="e2c.policyAny">Qualquer remetente (menos seguro)</option>
+                  </select>
+                </label>
+                <label class="e2c-senders-field">
+                  <span data-i18n="e2c.allowedSenders">Remetentes permitidos (e-mails ou @domínio, um por linha)</span>
+                  <textarea id="personalE2cAllowedSenders" rows="3" spellcheck="false" placeholder="diretoria@empresa.com.br&#10;@parceiro.com.br"></textarea>
+                </label>
+                <button type="button" class="btn ghost small" id="btnPersonalE2cSaveSenders"><span data-i18n="e2c.saveSenders">Salvar remetentes</span></button>
               </div>
             </div>
           </div>
@@ -3252,6 +3265,20 @@
                   </button>
                 </div>
               </div>
+              <div class="e2c-senders">
+                <label class="e2c-senders-field">
+                  <span data-i18n="e2c.senderPolicy">Quem pode criar cartões por e-mail</span>
+                  <select id="proE2cSenderPolicy">
+                    <option value="members" data-i18n="e2c.policyMembers">Somente membros do projeto e remetentes permitidos</option>
+                    <option value="any" data-i18n="e2c.policyAny">Qualquer remetente (menos seguro)</option>
+                  </select>
+                </label>
+                <label class="e2c-senders-field">
+                  <span data-i18n="e2c.allowedSenders">Remetentes permitidos (e-mails ou @domínio, um por linha)</span>
+                  <textarea id="proE2cAllowedSenders" rows="3" spellcheck="false" placeholder="diretoria@empresa.com.br&#10;@parceiro.com.br"></textarea>
+                </label>
+                <button type="button" class="btn ghost small" id="btnProE2cSaveSenders"><span data-i18n="e2c.saveSenders">Salvar remetentes</span></button>
+              </div>
             </div>
           </div>
         </details>
@@ -3430,7 +3457,7 @@
     <div class="modal-head pro-card-modal-head">
       <div class="pro-card-head-top">
         <h2 id="modalTitle">Novo Cartão</h2>
-        <button type="button" class="icon-btn modal-close" id="btnCloseX" aria-label="Fechar">✕</button>
+        <button type="button" class="icon-btn modal-close" id="btnCloseX" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
       <div class="pro-card-head-actions">
         <button type="button" class="btn primary small" id="btnHeadSave" title="Salvar alterações do cartão"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Salvar</button>
@@ -3836,7 +3863,7 @@
   <form id="personalColForm" method="dialog">
     <div class="modal-head">
       <h2 id="pcolModalTitle">Editar Lista</h2>
-      <button type="button" class="icon-btn modal-close" id="btnPcolClose" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnPcolClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="form-grid">
       <label class="span2">Nome da lista *
@@ -3860,7 +3887,7 @@
   <form id="swParticipantForm" method="dialog">
     <div class="modal-head">
       <h2 id="swPartModalTitle">Novo Participante</h2>
-      <button type="button" class="icon-btn modal-close" id="btnSwpClose" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnSwpClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="form-grid">
       <label class="span2">Nome do Participante *
@@ -3889,7 +3916,7 @@
   <form id="swExpenseForm" method="dialog">
     <div class="modal-head">
       <h2 id="swExpModalTitle">Nova Despesa</h2>
-      <button type="button" class="icon-btn modal-close" id="btnSweClose" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnSweClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="form-grid">
       <label class="span2">Descrição da despesa *
@@ -3940,7 +3967,7 @@
 <dialog id="swPixModal" class="sw-pix-dialog">
   <div class="modal-head">
     <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg> Pagar com Pix</h2>
-    <button type="button" class="icon-btn modal-close" id="btnSwPixClose" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn modal-close" id="btnSwPixClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="sw-pix-body">
     <div id="swPixSummary" class="sw-pix-summary"></div>
@@ -3961,7 +3988,7 @@
   <form id="swImportCardsForm" method="dialog">
     <div class="modal-head">
       <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg> Importar Despesas dos Cartões</h2>
-      <button type="button" class="icon-btn modal-close" id="btnSwImpClose" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnSwImpClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <p class="muted small" style="margin-top:0">Selecione cartões/eventos do projeto com valor cadastrado para incluí-los na divisão de custos sem duplicar valores.</p>
     <div class="form-grid" style="margin-bottom:10px">
@@ -3986,7 +4013,7 @@
 <dialog id="swInviteModal" class="sw-pix-dialog">
   <div class="modal-head">
     <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg> Convidar para Dividir Despesas</h2>
-    <button type="button" class="icon-btn modal-close" id="btnSwInvClose" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn modal-close" id="btnSwInvClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="sw-inv-body">
     <p class="muted small" style="margin:0">Gere um link seguro restrito <b>apenas ao Dividir Despesas deste projeto</b>. Convidados podem ver os gastos, lançar despesas e consultar os acertos/Pix sem acessar seus outros projetos ou dados privados.</p>
@@ -4032,7 +4059,7 @@
   <form id="personalMinuteForm" method="dialog">
     <div class="modal-head">
       <h2 id="pminModalTitle"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> Ata / Nota do Cartão</h2>
-      <button type="button" class="icon-btn modal-close" id="btnPminClose" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnPminClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="form-grid">
       <label class="span2">Título da Ata / Registro *
@@ -4055,7 +4082,7 @@
   <form id="personalSegmentForm" method="dialog">
     <div class="modal-head">
       <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg> Adicionar Trecho da Viagem</h2>
-      <button type="button" class="icon-btn modal-close" id="btnPsegClose" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnPsegClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="form-grid">
       <label>Modalidade de transporte
@@ -4101,7 +4128,7 @@
   <form id="personalCustomTypeForm" method="dialog">
     <div class="modal-head">
       <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg> Novo Tipo de Atividade Pessoal</h2>
-      <button type="button" class="icon-btn modal-close" id="btnPtypeClose" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnPtypeClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="form-grid">
       <label class="span2">Nome do tipo *
@@ -4121,7 +4148,7 @@
   <form id="myplanPromptForm" method="dialog">
     <div class="modal-head">
       <h2 id="mpPromptTitle">Informar valor</h2>
-      <button type="button" class="icon-btn modal-close" id="btnMpPromptClose" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnMpPromptClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="form-grid">
       <label class="span2"><span id="mpPromptLabel1">Valor</span>
@@ -4144,7 +4171,7 @@
   <form id="proMeetForm" method="dialog">
     <div class="modal-head">
       <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg> Reunião Google Meet</h2>
-      <button type="button" class="icon-btn modal-close" id="btnPmeetClose" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnPmeetClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <p class="muted small" style="margin:0 0 10px">Salva o link do Meet diretamente em <b>Anexos, Contratos e Links</b> deste cartão (sem duplicar barra no Gantt).</p>
     <div class="form-grid">
@@ -4189,7 +4216,7 @@
 <dialog id="aiPlanModal">
   <div class="modal-head">
     <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg> Planejar Viagem com IA (Gemini)</h2>
-    <button type="button" class="icon-btn modal-close" id="btnCloseAiPlan" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn modal-close" id="btnCloseAiPlan" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="ai-plan-body">
     <p class="muted small">Fale por áudio, envie fotos/prints (voos, ingressos, documento do carro, hotel) ou escreva seu roteiro — a IA cria uma nova viagem completa com datas, veículo, trajetos e checklist.</p>
@@ -4234,7 +4261,7 @@
 <dialog id="aiImportCalModal" class="import-cal-dialog">
   <div class="modal-head">
     <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg> Importar Calendário por Imagem (IA)</h2>
-    <button type="button" class="icon-btn modal-close" id="btnCloseImportCal" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn modal-close" id="btnCloseImportCal" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="ai-plan-body">
     <p class="muted small">Envie 1 ou mais imagens/PDFs de qualquer calendário ou planilha (Excel, agenda mensal, cronograma customizado, print). A IA lê datas e eventos, exibe a prévia e pergunta onde salvar.</p>
@@ -4309,7 +4336,7 @@
   <form id="ganttPrintForm" method="dialog">
     <div class="modal-head">
       <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> Imprimir / Exportar Gantt Atual</h2>
-      <button type="button" class="icon-btn modal-close" id="btnCloseGanttPrint" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnCloseGanttPrint" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <p class="muted small">O intervalo abaixo reflete exatamente o que está visível na tela do seu Gantt agora (datas, filtros ativos e nível de detalhe). Tudo cabe em <b>1 página horizontal</b>.</p>
     <div id="gpViewportBadge" class="gp-viewport-badge" hidden></div>
@@ -4335,7 +4362,7 @@
   <form id="profileForm" method="dialog">
     <div class="modal-head">
       <h2>Meu Perfil &amp; Cadastro</h2>
-      <button type="button" class="icon-btn modal-close" id="btnCloseProfile" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnCloseProfile" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="form-grid">
       <label class="span2">Nome completo *
@@ -4466,7 +4493,7 @@
 <dialog id="walletModal">
   <div class="modal-head">
     <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg> Carteira do Google &amp; Passe Digital</h2>
-    <button type="button" class="icon-btn modal-close" id="btnCloseWallet" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn modal-close" id="btnCloseWallet" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div id="walletBody" class="cal-sync-body"></div>
   <canvas id="walletPassCanvas" style="width:100%;border-radius:14px;border:1px solid var(--border);margin-top:10px"></canvas>
@@ -4485,7 +4512,7 @@
   <form id="newTripForm" method="dialog">
     <div class="modal-head">
       <h2 id="nt-modalTitle"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg> Criar Nova Viagem / Férias</h2>
-      <button type="button" class="icon-btn modal-close" id="btnCloseNewTrip" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnCloseNewTrip" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="form-grid">
       <label class="span2"><span id="nt-nameLabel">Nome das férias / viagem</span>
@@ -4508,7 +4535,7 @@
 <dialog id="shareModal">
   <div class="modal-head">
     <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.25a3.5 3.5 0 0 1 0 6.5"/></svg> <span id="shareModalTitleText">Compartilhar Projeto</span></h2>
-    <button type="button" class="icon-btn modal-close" id="btnCloseShare" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn modal-close" id="btnCloseShare" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <p class="muted small">Insira o e-mail da pessoa para compartilhar este planejamento.</p>
   <form id="shareForm" class="key-input-row" style="margin-bottom:10px">
@@ -4542,7 +4569,7 @@
 <dialog id="crossingsModal">
   <div class="modal-head">
     <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Cruzamentos de Viagens</h2>
-    <button type="button" class="icon-btn modal-close" id="btnCloseCrossings" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn modal-close" id="btnCloseCrossings" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <p class="muted small">Veja em quais cidades e datas você e outras pessoas das viagens compartilhadas estarão juntos no mesmo lugar.</p>
   <div id="crossingsBody" class="crossings-body"></div>
@@ -4558,7 +4585,7 @@
     <div style="display:flex;align-items:center;gap:10px;min-width:0">
       <h2 id="adminUserModalTitle"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6"/></svg> Detalhes do Usuário</h2>
     </div>
-    <button type="button" class="icon-btn modal-close" id="btnCloseAdminUser" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn modal-close" id="btnCloseAdminUser" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div id="adminUserDetailBody" class="admin-detail-body"></div>
   <div class="modal-actions">
@@ -4571,7 +4598,7 @@
 <dialog id="calSyncModal">
   <div class="modal-head">
     <h2><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg> Sincronizar Google Agenda</h2>
-    <button type="button" class="icon-btn modal-close" id="btnCloseCalSync" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn modal-close" id="btnCloseCalSync" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div id="calSyncBody" class="cal-sync-body"></div>
   <div class="modal-actions">
@@ -4586,7 +4613,7 @@
   <form id="checkForm" method="dialog">
     <div class="modal-head">
       <h2 id="checkModalTitle">Novo item do checklist</h2>
-      <button type="button" class="icon-btn modal-close" id="btnCloseCheckModal" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnCloseCheckModal" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="form-grid">
       <label class="span2">Item / O que fazer
@@ -4638,7 +4665,7 @@
   <form id="financeDayForm" method="dialog">
     <div class="modal-head">
       <h2 id="finModalTitle">Lançamento Financeiro do Dia</h2>
-      <button type="button" class="icon-btn modal-close" id="btnCloseFinModal" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnCloseFinModal" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
 
     <div id="finModalSummary" class="fin-modal-summary"></div>
@@ -4681,7 +4708,7 @@
     <div class="modal-head pro-card-modal-head">
       <div class="pro-card-head-top">
         <h2 id="proCardModalTitle">Cartão Profissional</h2>
-        <button type="button" class="icon-btn modal-close" id="btnProCardCloseX" aria-label="Fechar">✕</button>
+        <button type="button" class="icon-btn modal-close" id="btnProCardCloseX" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
       <div class="pro-card-head-actions">
         <button type="button" class="btn primary small" id="btnProCardHeadSave" title="Salvar alterações do cartão"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Salvar</button>
@@ -5026,7 +5053,7 @@
   <form id="proColumnForm" method="dialog">
     <div class="modal-head">
       <h2 id="proColModalTitle">Nova Lista do Quadro</h2>
-      <button type="button" class="icon-btn modal-close" id="btnProColClose" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnProColClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="form-grid">
       <label class="span2">Nome da lista / etapa *
@@ -5050,7 +5077,7 @@
   <form id="proTypeForm" method="dialog">
     <div class="modal-head">
       <h2 id="proTypeModalTitle">Novo Tipo de Cartão</h2>
-      <button type="button" class="icon-btn modal-close" id="btnProTypeClose" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnProTypeClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="form-grid">
       <label class="span2">Nome único do tipo * <small class="muted">(apenas uma palavra, sem espaços ou &ldquo;/&rdquo;)</small>
@@ -5087,7 +5114,7 @@
       <h3 id="proDocPreviewTitle" style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> Documento</h3>
       <div class="muted small" id="proDocPreviewMeta"></div>
     </div>
-    <button type="button" class="icon-btn" id="btnProDocPreviewClose" aria-label="Fechar visualização">✕</button>
+    <button type="button" class="icon-btn" id="btnProDocPreviewClose" aria-label="Fechar visualização"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div id="proDocPreviewBody" class="pro-doc-preview-body"></div>
   <div class="modal-actions">
@@ -5102,7 +5129,7 @@
 <dialog id="proDocDeleteModal" class="pro-doc-delete-dialog">
   <div class="modal-head">
     <h3><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> Excluir Documento</h3>
-    <button type="button" class="icon-btn" id="btnProDocDelClose" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn" id="btnProDocDelClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div style="padding:4px 0 12px">
     <p id="proDocDelMessage" style="margin:0 0 8px"></p>
@@ -5151,7 +5178,7 @@
           <button type="button" data-pm-exp="full:pptx"> PowerPoint (.pptx) — Relatório Completo</button>
         </div>
       </div>
-      <button type="button" class="icon-btn" id="btnPmClose" aria-label="Fechar editor de ata">✕</button>
+      <button type="button" class="icon-btn" id="btnPmClose" aria-label="Fechar editor de ata"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
   </div>
 
@@ -5317,7 +5344,7 @@
 <dialog id="proMinuteHistoryModal" class="pro-minute-subdialog">
   <div class="modal-head">
     <h3> Histórico de Versões da Ata</h3>
-    <button type="button" class="icon-btn" id="btnPmHistClose" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn" id="btnPmHistClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="pm-history-layout">
     <div class="pm-history-list" id="pm-historyList"></div>
@@ -5338,7 +5365,7 @@
       <h3 style="margin:0"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg> Apresentação Clean — Preview Editável</h3>
       <div class="muted small" id="pm-slidesSubtitle">Fundo branco, texto preto, tópicos diretos prontos para projetor</div>
     </div>
-    <button type="button" class="icon-btn" id="btnPmSlidesClose" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn" id="btnPmSlidesClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="pm-slides-layout">
     <div class="pm-slides-rail" id="pm-slidesRail"></div>
@@ -5360,7 +5387,7 @@
   <form id="proMinuteQuickCardForm" method="dialog">
     <div class="modal-head">
       <h3><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M15 3v12"/></svg> Transformar Parágrafo em Novo Cartão</h3>
-      <button type="button" class="icon-btn" id="btnPmQcClose" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn" id="btnPmQcClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="form-grid">
       <label class="span2">Título do Novo Cartão *
@@ -5409,7 +5436,7 @@
   <form id="renameAttForm" method="dialog">
     <div class="modal-head">
       <h3><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg> Renomear Documento</h3>
-      <button type="button" class="icon-btn" id="btnRenameAttClose" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn" id="btnRenameAttClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <label class="pro-field-stack" style="margin:12px 0">
       <span>Novo nome do arquivo</span>
@@ -5430,7 +5457,7 @@
 <dialog id="driveFolderPickerModal" class="drive-picker-dialog">
   <div class="modal-head">
     <h3><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg> Escolher Pasta no Google Drive</h3>
-    <button type="button" class="icon-btn" id="btnDrivePickerClose" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn" id="btnDrivePickerClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="key-input-row" style="margin:10px 0">
     <input type="search" id="drivePickerSearch" placeholder="Filtrar pastas do seu Google Drive...">
@@ -5450,7 +5477,7 @@
       <h3><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg> Todos os Cartões Ativos</h3>
       <span class="pill" id="proAllCardsCount">0 cartões</span>
     </div>
-    <button type="button" class="icon-btn" id="btnProAllCardsClose" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn" id="btnProAllCardsClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="pro-cards-dir-toolbar">
     <input type="search" id="proAllCardsSearch" placeholder="Filtrar por título, descrição, responsável ou etiqueta..." autocomplete="off">
@@ -5479,7 +5506,7 @@
       <h3><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg> Cartões Arquivados</h3>
       <span class="pill warn" id="proArchivedCardsCount">0 arquivados</span>
     </div>
-    <button type="button" class="icon-btn" id="btnProArchivedClose" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn" id="btnProArchivedClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="pro-cards-dir-toolbar">
     <input type="search" id="proArchivedCardsSearch" placeholder="Buscar nos cartões arquivados..." autocomplete="off">
@@ -5533,7 +5560,7 @@
 <dialog id="logoSearchModal" class="logo-search-dialog" closedby="any" aria-labelledby="logoSearchTitle">
   <div class="modal-head">
     <h1 id="logoSearchTitle" style="margin:0;font-size:1.1rem"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> Procurar Logo na Internet</h1>
-    <button type="button" class="icon-btn modal-close" id="btnLogoSearchClose" aria-label="Fechar busca de logo">✕</button>
+    <button type="button" class="icon-btn modal-close" id="btnLogoSearchClose" aria-label="Fechar busca de logo"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <p class="muted small" style="margin:6px 0 12px" id="logoSearchScopeHint">A imagem escolhida será baixada pelo servidor (sem erro de CORS) e aplicada ao escopo selecionado.</p>
 
@@ -5563,7 +5590,7 @@
       <h2 id="journeyModalTitle" data-i18n="journey.title"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg> Jornada da Viagem</h2>
       <p class="muted small" id="journeyAiSourceBadge" data-i18n="journey.subtitle">Preparando resumo visual compartilhável...</p>
     </div>
-    <button type="button" class="icon-btn modal-close" id="btnCloseJourneyModal" aria-label="Fechar Jornada da Viagem">✕</button>
+    <button type="button" class="icon-btn modal-close" id="btnCloseJourneyModal" aria-label="Fechar Jornada da Viagem"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
 
   <div class="journey-controls-bar">
@@ -5621,7 +5648,7 @@
 <dialog id="collabDeleteModal" class="modal modal-sm del-protect-modal">
   <div class="modal-head">
     <h3><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Solicitar Exclusão de Planejamento Compartilhado</h3>
-    <button type="button" class="icon-btn" id="btnCollabDeleteClose" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn" id="btnCollabDeleteClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="del-protect-body">
     <p id="collabDeleteMsg">Este planejamento foi criado por outra pessoa. Ao confirmar, o criador será notificado sobre sua solicitação de exclusão. Caso não haja resposta em até <strong>10 dias</strong>, o planejamento será excluído automaticamente.</p>
@@ -5654,7 +5681,7 @@
       <h3><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg> Central de Exportação para Celular (Vertical 9:16)</h3>
       <div class="muted small">Monte seu pacote em lote em alta resolução (PNG / ZIP ou PDF único otimizado para tela de celular)</div>
     </div>
-    <button type="button" class="icon-btn" id="btnMexpClose" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn" id="btnMexpClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
 
   <div class="mexp-body">
@@ -5789,7 +5816,7 @@
 <dialog id="travelConflictModal" class="modal modal-sm del-protect-modal travel-conflict-modal">
   <div class="modal-head">
     <h3><svg class="mp-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> <span data-i18n="ui.tc_modal_title">Conflito de Viagem Detectado</span></h3>
-    <button type="button" class="icon-btn" id="btnTravelConflictClose" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn" id="btnTravelConflictClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="del-protect-body">
     <p id="travelConflictIntro" data-i18n="ui.tc_modal_intro">Um ou mais responsáveis estão escalados para locais diferentes nas mesmas datas:</p>
@@ -5808,7 +5835,7 @@
     <div class="bi-drill-head-actions">
       <button type="button" class="btn ghost small" id="btnBiDrillCsv">CSV</button>
       <button type="button" class="btn ghost small" id="btnBiDrillPng">PNG</button>
-      <button type="button" class="icon-btn" id="btnBiDrillClose" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn" id="btnBiDrillClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
   </div>
   <div class="bi-drill-body">
@@ -5821,7 +5848,7 @@
 <dialog id="biCustomizeModal" class="modal modal-sm bi-cust-modal">
   <div class="modal-head">
     <h3 data-i18n="ui.bi_customize">Personalizar Dashboard</h3>
-    <button type="button" class="icon-btn" id="btnBiCustClose" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn" id="btnBiCustClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="bi-cust-body">
     <p class="muted small" data-i18n="ui.bi_cust_hint">Marque/desmarque os cards que deseja exibir nesta aba ou reordene com as setas.</p>
@@ -5840,7 +5867,7 @@
 <aside id="notifPanel" class="notif-panel" hidden role="dialog" aria-label="Notificações">
   <div class="notif-panel-head">
     <h3 data-i18n="notif.panel_title">Notificações</h3>
-    <button type="button" class="icon-btn" id="btnNotifClose" aria-label="Fechar">✕</button>
+    <button type="button" class="icon-btn" id="btnNotifClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="notif-filters" role="tablist">
     <button type="button" class="notif-filter-btn active" data-notif-filter="all" role="tab" aria-selected="true" data-i18n="notif.filter_all">Todos</button>
@@ -5855,7 +5882,7 @@
   <div class="card-pres-shell">
     <div class="modal-head">
       <h2 id="cardPresModalTitle" data-i18n="pres.modal_title">Apresentação de Slides</h2>
-      <button type="button" class="icon-btn modal-close" id="btnCardPresClose" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnCardPresClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div id="cardPresProgressWrap" class="cp-progress-wrap" hidden>
       <div class="cp-progress-top">
@@ -5903,7 +5930,7 @@
   <div class="user-admin-shell">
     <div class="modal-head">
       <h2><svg class="mp-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.25a3.5 3.5 0 0 1 0 6.5"/></svg> <span data-i18n="uadmin.modal_title">Admin — Meus Compartilhamentos</span></h2>
-      <button type="button" class="icon-btn modal-close" id="btnUserAdminClose" aria-label="Fechar">✕</button>
+      <button type="button" class="icon-btn modal-close" id="btnUserAdminClose" aria-label="Fechar"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="uadmin-tabs" role="tablist">
       <button type="button" class="uadmin-tab active" data-uadmin-tab="mine" role="tab" aria-selected="true"><span data-i18n="uadmin.tab_mine">Meus Compartilhados</span> <span class="pill" id="uadminCntMine">0</span></button>
@@ -5999,38 +6026,35 @@
 <input type="file" id="fileXlsx" accept=".xlsx,.xls" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="i18n.js?v=95"></script>
-<script src="shared-utils.js?v=95"></script>
-<script src="user-identity-resolver.js?v=95"></script>
-<script src="user-associations-ui.js?v=95"></script>
-<script src="travel-engine.js?v=95"></script>
-<script src="qt-planning-engine.js?v=95"></script>
-<script src="qt-planning-export.js?v=95"></script>
-<script src="qt-planning-f39.js?v=95"></script>
-<script src="config.example.js?v=95"></script>
-<script src="vehicles.js?v=95"></script>
-<script src="countries.js?v=95"></script>
-<script src="data.js?v=95"></script>
-<script src="maps.js?v=95"></script>
-<script src="calendar.js?v=95"></script>
-<script src="drive.js?v=95"></script>
-<script src="report.js?v=95"></script>
-<script src="api.js?v=95"></script>
-<script src="minutes.js?v=95"></script>
-<script src="pro-annual.js?v=95"></script>
-<script src="checklists.js?v=95"></script>
-<script src="pro-bi.js?v=95"></script>
-<script src="actions-log.js?v=95"></script>
-<script src="card-relations.js?v=95"></script>
-<script src="user-admin.js?v=95"></script>
-<script src="pro.js?v=95"></script>
-<script src="personal-map.js?v=95"></script>
-<script src="splitwise.js?v=95"></script>
-<script src="journey.js?v=95"></script>
-<script src="mobile-export.js?v=95"></script>
-<script src="notifications.js?v=95"></script>
-<script src="card-presentation.js?v=95"></script>
-<script src="doc-editor.js?v=95"></script>
-<script src="app.js?v=95"></script>
+<script src="i18n.js?v=96"></script>
+<script src="shared-utils.js?v=96"></script>
+<script src="user-identity-resolver.js?v=96"></script>
+<script src="user-associations-ui.js?v=96"></script>
+<script src="travel-engine.js?v=96"></script>
+<script src="qt-planning-engine.js?v=96"></script>
+<script src="qt-planning-f39.js?v=96"></script>
+<script src="vehicles.js?v=96"></script>
+<script src="countries.js?v=96"></script>
+<script src="data.js?v=96"></script>
+<script src="maps.js?v=96"></script>
+<script src="calendar.js?v=96"></script>
+<script src="drive.js?v=96"></script>
+<script src="report.js?v=96"></script>
+<script src="api.js?v=96"></script>
+<script src="minutes.js?v=96"></script>
+<script src="pro-annual.js?v=96"></script>
+<script src="checklists.js?v=96"></script>
+<script src="pro-bi.js?v=96"></script>
+<script src="actions-log.js?v=96"></script>
+<script src="card-relations.js?v=96"></script>
+<script src="user-admin.js?v=96"></script>
+<script src="pro.js?v=96"></script>
+<script src="personal-map.js?v=96"></script>
+<script src="splitwise.js?v=96"></script>
+<script src="journey.js?v=96"></script>
+<script src="mobile-export.js?v=96"></script>
+<script src="notifications.js?v=96"></script>
+<script src="doc-editor.js?v=96"></script>
+<script src="app.js?v=96"></script>
 </body>
 </html>

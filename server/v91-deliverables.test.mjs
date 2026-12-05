@@ -281,6 +281,37 @@ test("v92: GET /api/trips/:id retorna inboundEmail automático (@myplan.digitali
     body: { listId: "doing", enabled: true }
   });
 
+  // 4.1 C2: remetente externo NÃO autorizado é rejeitado (política padrão "members")
+  const spoofMime = [
+    `From: "Externo" <intruso@spam.test>`,
+    `To: <operacaoartemis@myplan.digitalinpulse.com.br>`,
+    `Subject: Tentativa externa`,
+    `Content-Type: text/plain; charset="UTF-8"`,
+    ``,
+    `Mensagem de remetente desconhecido.`,
+    `.`
+  ].join("\r\n");
+  const rejectTranscript = await sendRawSmtpSession(smtpPort, [
+    "EHLO spam.test",
+    "MAIL FROM:<intruso@spam.test>",
+    "RCPT TO:<operacaoartemis@myplan.digitalinpulse.com.br>",
+    "DATA",
+    spoofMime,
+    "QUIT"
+  ]);
+  assert.ok(rejectTranscript.some(l => l.startsWith("554")), "Remetente fora da lista deve ser rejeitado com 554");
+  const afterReject = await api(`/api/trips/${tripId}`, { cookie: ownerCookie });
+  assert.equal((afterReject.data.trip.data.activities || []).length, 0, "Nenhum cartão deve ser criado para remetente não autorizado");
+
+  // 4.2 C2: autorizar o domínio externo da diretoria
+  const sendersRes = await api(`/api/trips/${tripId}/inbound-email`, {
+    method: "PUT",
+    cookie: ownerCookie,
+    body: { senderPolicy: "members", allowedSenders: ["@empresa.com.br"] }
+  });
+  assert.equal(sendersRes.status, 200);
+  assert.deepEqual(sendersRes.data.inboundAllowedSenders, ["@empresa.com.br"]);
+
   // 5. ENVIO REAL DE E-MAIL DIRETO VIA PROTOCOLO SMTP NATIVO (RFC 5321 + MIME Multipart + UTF-8 RFC 2047 + Anexo)
   const utf8SubjB64 = Buffer.from("Relatório Urgente: Revisão Final", "utf8").toString("base64");
   const pdfAttachmentB64 = Buffer.from("%PDF-1.4 Conteudo de teste PDF", "utf8").toString("base64");

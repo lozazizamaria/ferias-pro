@@ -311,7 +311,49 @@ function pushNotificationToUser(userId, payload) {
   };
   db.notifications.unshift(notif);
   if (db.notifications.length > 2000) db.notifications.length = 2000;
+  // E4: avisa em tempo real as abas conectadas por SSE (depois que o save atual concluir)
+  setImmediate(() => broadcastNotificationEvent(userId, { type: "notification", id: notif.id }));
   return notif;
+}
+
+/* ---------- E4: NOTIFICAÇÕES EM TEMPO REAL (Server-Sent Events) ---------- */
+// userId → Set<ServerResponse>. O cliente recebe apenas um "ping" e busca /api/notifications.
+const notificationStreams = new Map();
+const SSE_MAX_STREAMS_PER_USER = 8;
+const SSE_HEARTBEAT_MS = 25000;
+function broadcastNotificationEvent(userId, data) {
+  const set = notificationStreams.get(userId);
+  if (!set || !set.size) return;
+  const frame = `event: notify\ndata: ${JSON.stringify(data || {})}\n\n`;
+  for (const res of set) {
+    try { res.write(frame); } catch { set.delete(res); }
+  }
+}
+function openNotificationStream(req, res, userId) {
+  let set = notificationStreams.get(userId);
+  if (!set) { set = new Set(); notificationStreams.set(userId, set); }
+  if (set.size >= SSE_MAX_STREAMS_PER_USER) {
+    const oldest = set.values().next().value;
+    try { oldest.end(); } catch {}
+    set.delete(oldest);
+  }
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-store, no-transform",
+    "Connection": "keep-alive",
+    "X-Accel-Buffering": "no"
+  });
+  res.write(`retry: 15000\nevent: ready\ndata: {}\n\n`);
+  set.add(res);
+  const hb = setInterval(() => { try { res.write(`: hb ${Date.now()}\n\n`); } catch {} }, SSE_HEARTBEAT_MS);
+  if (typeof hb.unref === "function") hb.unref();
+  const cleanup = () => {
+    clearInterval(hb);
+    set.delete(res);
+    if (!set.size) notificationStreams.delete(userId);
+  };
+  req.on("close", cleanup);
+  res.on("error", cleanup);
 }
 
 function ensureAppUpdateNotifications(userId) {
@@ -674,6 +716,27 @@ function buildContentDisposition(disposition, fileName) {
     .replace(/["\\;]/g, "_");
   const encoded = encodeURIComponent(raw).replace(/['()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
   return `${mode}; filename="${asciiFallback}"; filename*=UTF-8''${encoded}`;
+}
+
+/**
+ * C1 — Decide como servir um anexo enviado por usuário/remetente externo.
+ * Apenas tipos que o navegador não executa como documento ativo abrem inline;
+ * todo o resto (HTML, SVG, XML, JS, desconhecidos) vira download opaco.
+ */
+const INLINE_SAFE_MIME = new Set([
+  "application/pdf",
+  "image/png", "image/jpeg", "image/jpg", "image/gif", "image/webp", "image/bmp", "image/avif", "image/heic",
+  "text/plain", "text/csv",
+  "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/webm", "audio/ogg", "audio/mp4", "audio/aac", "audio/x-m4a",
+  "video/mp4", "video/webm", "video/ogg", "video/quicktime"
+]);
+function resolveSafeAttachmentServing(rawMime) {
+  const mime = String(rawMime || "").split(";")[0].trim().toLowerCase();
+  if (INLINE_SAFE_MIME.has(mime)) {
+    const contentType = mime.startsWith("text/") ? `${mime}; charset=utf-8` : (mime === "image/jpg" ? "image/jpeg" : mime);
+    return { inline: true, contentType };
+  }
+  return { inline: false, contentType: "application/octet-stream" };
 }
 
 function hashPassword(password) {
@@ -2054,14 +2117,32 @@ function serveStaticFile(req, res, reqPath) {
   fs.createReadStream(resolved).pipe(res);
 }
 
+const SAFE_FILENAME_MAX = 120;
+/** Q5: limpa o nome e, se precisar cortar, corta só o nome-base — a extensão (.pdf/.docx…) é sempre preservada. */
 function safeFileName(name) {
-  const base = path.basename(String(name || "documento"));
+  const base = path.basename(String(name || "documento").replace(/\\/g, "/"));
   const cleaned = base
     .replace(/[^\p{L}\p{N}.\-() _]+/gu, "_")
     .replace(/^\.+/, "")
-    .trim()
-    .slice(0, 120);
-  return cleaned || "documento";
+    .trim();
+  if (!cleaned) return "documento";
+  if (cleaned.length <= SAFE_FILENAME_MAX) return cleaned;
+  const dot = cleaned.lastIndexOf(".");
+  const ext = dot > 0 && cleaned.length - dot <= 12 ? cleaned.slice(dot) : "";
+  const stem = (ext ? cleaned.slice(0, dot) : cleaned).slice(0, SAFE_FILENAME_MAX - ext.length).trim();
+  return (stem || "documento") + ext;
+}
+
+/** Nome de arquivo para exportações (Content-Disposition): mantém acentos; o header usa filename* UTF-8. */
+function exportFileName(raw, fallback, ext) {
+  const clean = String(raw || fallback || "arquivo")
+    .normalize("NFC")
+    .replace(/[\\/:*?"<>|\r\n\t]+/g, "_")
+    .replace(/\s+/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^[._]+|[._]+$/g, "")
+    .slice(0, 80);
+  return (clean || fallback || "arquivo") + ext;
 }
 
 function addDaysISO(iso, delta) {
@@ -2109,7 +2190,8 @@ function buildTripIcs(trip) {
   activities.forEach(a => {
     if (!a || !a.start) return;
     const isRouteOrTransit = ["Viagem", "Voo", "Trem", "Ônibus", "Navio"].includes(a.type);
-    const modePrefix = a.type === "Voo" ? "✈️ " : a.type === "Navio" ? "🚢 " : a.type === "Trem" ? "🚂 " : a.type === "Ônibus" ? "🚌 " : "";
+    // Q2: prefixos textuais (sem emojis) no feed de agenda
+    const modePrefix = a.type === "Voo" ? "[Voo] " : a.type === "Navio" ? "[Navio] " : a.type === "Trem" ? "[Trem] " : a.type === "Ônibus" ? "[Ônibus] " : "";
     const colTitle = isPro ? (colMap.get(a.columnId) || "") : "";
     let summary = isRouteOrTransit && (a.from || a.to)
       ? `${modePrefix}${a.name} (${a.from || "?"} ➔ ${a.to || "?"})`
@@ -2172,7 +2254,7 @@ function buildTripIcs(trip) {
       `DTSTAMP:${stamp}`,
       `DTSTART:${prevDay}T${hh}${mm}00`,
       `DTEND:${prevDay}T${hh}${String(endRemMin).padStart(2, "0")}00`,
-      `SUMMARY:${escapeIcsText("🔔 Lembrete amanhã: " + summary)}`,
+      `SUMMARY:${escapeIcsText("Lembrete amanhã: " + summary)}`,
       ...(locProp ? [`LOCATION:${escapeIcsText(locProp)}`] : []),
       `DESCRIPTION:${escapeIcsText(desc)}`,
       "BEGIN:VALARM",
@@ -2209,15 +2291,159 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+/* ---------- C3/C4: REFERÊNCIAS DE ANEXOS ENTRE CARTÕES E PROJETOS ---------- */
+/** Percorre qualquer estrutura de dados e coleta IDs de anexos registrados em db.attachments. */
+function collectReferencedAttachmentIds(data, out = new Set()) {
+  const stack = [data];
+  let guard = 0;
+  while (stack.length && guard++ < 400000) {
+    const v = stack.pop();
+    if (!v || typeof v !== "object") continue;
+    if (Array.isArray(v)) {
+      for (const x of v) if (x && typeof x === "object") stack.push(x);
+      continue;
+    }
+    if (typeof v.id === "string" && db.attachments && db.attachments[v.id]) out.add(v.id);
+    for (const k of Object.keys(v)) {
+      const x = v[k];
+      if (x && typeof x === "object") stack.push(x);
+      else if (typeof x === "string" && x.includes("/api/attachments/")) {
+        // Imagens das atas/documentos e links de ações referenciam o anexo por URL
+        for (const m of x.matchAll(/\/api\/attachments\/([a-zA-Z0-9_]+)/g)) {
+          if (db.attachments && db.attachments[m[1]]) out.add(m[1]);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+// Carência longa: rascunhos de ata ainda não vinculados (localStorage) podem segurar imagens por alguns dias
+const ORPHAN_ATTACHMENT_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+function attachmentUploadedMs(meta) {
+  const raw = meta?.uploadedAt;
+  if (typeof raw === "number") return raw;
+  if (/^\d{10,}$/.test(String(raw || ""))) return Number(raw);
+  const t = Date.parse(String(raw || ""));
+  return Number.isFinite(t) ? t : 0;
+}
+
+/** true se o anexo ainda é usado em algum cartão (ou parte do projeto) além do cartão/projeto excluídos. */
+function isAttachmentReferencedElsewhere(attId, { exceptTripId = "", exceptCardId = "" } = {}) {
+  for (const t of Object.values(db.trips || {})) {
+    if (!t || !t.data || t.id === exceptTripId) continue;
+    const acts = Array.isArray(t.data.activities) ? t.data.activities : [];
+    for (const a of acts) {
+      if (!a || (exceptCardId && a.id === exceptCardId)) continue;
+      if (collectReferencedAttachmentIds(a).has(attId)) return true;
+    }
+    const { activities, ...rest } = t.data;
+    if (collectReferencedAttachmentIds(rest).has(attId)) return true;
+  }
+  return false;
+}
+
+/**
+ * C4: depois de salvar um projeto, anexos que passaram a pertencer a ele (cartão movido de outro projeto)
+ * são transferidos, desde que o usuário tenha acesso ao projeto de origem e a origem não os use mais.
+ */
+function reconcileTripAttachments(trip, user) {
+  if (!trip || !trip.data) return 0;
+  let moved = 0;
+  const refs = collectReferencedAttachmentIds(trip.data);
+  for (const attId of refs) {
+    const meta = db.attachments[attId];
+    if (!meta || meta.tripId === trip.id) continue;
+    const srcTrip = db.trips[meta.tripId];
+    if (srcTrip && !getTripAccess(srcTrip, user)) continue;
+    if (srcTrip && collectReferencedAttachmentIds(srcTrip.data || {}).has(attId)) continue;
+    meta.tripId = trip.id;
+    const owner = (Array.isArray(trip.data.activities) ? trip.data.activities : [])
+      .find(a => a && collectReferencedAttachmentIds(a).has(attId));
+    if (owner) meta.activityId = String(owner.id || meta.activityId || "");
+    moved++;
+  }
+
+  // Segunda passada: anexos deste projeto que ele não usa mais
+  const unreferenced = Object.values(db.attachments || {}).filter(m => m && m.tripId === trip.id && !refs.has(m.id));
+  if (unreferenced.length) {
+    let otherRefs = null;
+    const now = Date.now();
+    for (const meta of unreferenced) {
+      if (!otherRefs) {
+        otherRefs = new Map();
+        for (const t of Object.values(db.trips || {})) {
+          if (!t || t.id === trip.id) continue;
+          collectReferencedAttachmentIds(t.data || {}).forEach(id => { if (!otherRefs.has(id)) otherRefs.set(id, t.id); });
+        }
+      }
+      if (otherRefs.has(meta.id)) {
+        // Cartão foi movido para outro projeto (que salvou antes da origem): o anexo acompanha o cartão
+        meta.tripId = otherRefs.get(meta.id);
+        moved++;
+        continue;
+      }
+      // Q9: anexo órfão (cartão excluído) é removido após o período de carência; uploads recentes ainda não salvos ficam
+      const uploadedMs = attachmentUploadedMs(meta);
+      if (uploadedMs && now - uploadedMs > ORPHAN_ATTACHMENT_GRACE_MS) {
+        try { fs.unlinkSync(path.join(UPLOADS_DIR, meta.id)); } catch {}
+        delete db.attachments[meta.id];
+      }
+    }
+  }
+  return moved;
+}
+
+/** Remove os anexos de um projeto, preservando (e transferindo) os que ainda são usados por outro projeto. */
+function deleteTripAttachmentsSafely(tripId) {
+  const usedElsewhere = new Map();
+  for (const t of Object.values(db.trips || {})) {
+    if (!t || t.id === tripId) continue;
+    collectReferencedAttachmentIds(t.data || {}).forEach(id => { if (!usedElsewhere.has(id)) usedElsewhere.set(id, t.id); });
+  }
+  for (const [attId, att] of Object.entries(db.attachments || {})) {
+    if (!att || att.tripId !== tripId) continue;
+    if (usedElsewhere.has(attId)) {
+      att.tripId = usedElsewhere.get(attId);
+      continue;
+    }
+    try { fs.unlinkSync(path.join(UPLOADS_DIR, attId)); } catch {}
+    delete db.attachments[attId];
+  }
+}
+
+// A2: imagens de atas/apresentações referenciadas por URL (/api/attachments/<id>) são
+// embutidas como data URL apenas no momento da exportação (docx/pptx), com checagem de acesso.
+const EXPORT_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+function inlineAttachmentImagesForExport(node, user, depth = 0) {
+  if (!node || typeof node !== "object" || depth > 12) return;
+  const entries = Array.isArray(node) ? node.map((v, i) => [i, v]) : Object.entries(node);
+  for (const [k, v] of entries) {
+    if (typeof v === "string") {
+      if (!/^(dataUrl|imageDataUrl|src|logo|logoDataUrl|customLogo)$/i.test(String(k))) continue;
+      const m = v.match(/^(?:https?:\/\/[^/]+)?\/api\/attachments\/([a-zA-Z0-9_]+)(?:[?#].*)?$/);
+      if (!m) continue;
+      const att = db.attachments[m[1]];
+      if (!att || !/^image\/(png|jpe?g|gif|webp)$/i.test(String(att.mimeType || ""))) continue;
+      const trip = db.trips[att.tripId];
+      if (!getTripAccess(trip, user) && !isSuperAdminEmail(user?.email)) continue;
+      try {
+        const fp = path.resolve(UPLOADS_DIR, att.id);
+        if (!fp.startsWith(path.resolve(UPLOADS_DIR) + path.sep)) continue;
+        const st = fs.statSync(fp);
+        if (st.size > EXPORT_IMAGE_MAX_BYTES) continue;
+        node[k] = `data:${String(att.mimeType).toLowerCase()};base64,${fs.readFileSync(fp).toString("base64")}`;
+      } catch { /* mantém a URL: o gerador ignora */ }
+    } else if (v && typeof v === "object") {
+      inlineAttachmentImagesForExport(v, user, depth + 1);
+    }
+  }
+}
+
 function executeTripDeletion(tripId) {
   if (!tripId) return false;
   const existed = Boolean(db.trips[tripId]);
-  for (const [attId, att] of Object.entries(db.attachments || {})) {
-    if (att && att.tripId === tripId) {
-      try { fs.unlinkSync(path.join(UPLOADS_DIR, attId)); } catch {}
-      delete db.attachments[attId];
-    }
-  }
+  deleteTripAttachmentsSafely(tripId);
   db.shares = (db.shares || []).filter(s => s.tripId !== tripId);
   if (Array.isArray(db.deletionRequests)) {
     for (const r of db.deletionRequests) {
@@ -2977,24 +3203,6 @@ function ensureAllTripsInboundEmails() {
   if (changed) saveDb();
 }
 
-function stripHtmlToText(html) {
-  return String(html || "")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<\s*br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li|tr|h[1-6]|blockquote)>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
 function extractRecipientAddresses(raw) {
   const out = [];
   const pushStr = (s) => {
@@ -3042,7 +3250,7 @@ function normalizeInboundWebhookPayload(body) {
     src["stripped-text"] || src.StrippedTextReply || src.text || src.TextBody || src["body-plain"] || ""
   ).trim();
   const rawHtml = String(src.html || src.HtmlBody || src["body-html"] || "").trim();
-  const cleanBody = rawText || (rawHtml ? stripHtmlToText(rawHtml) : "");
+  const cleanBody = cleanInboundBodyText(rawText || (rawHtml ? stripHtmlToText(rawHtml) : ""));
 
   const rawAtts = Array.isArray(src.attachments) ? src.attachments : (Array.isArray(src.Attachments) ? src.Attachments : []);
   const attachments = rawAtts
@@ -3082,7 +3290,64 @@ function findTripForInboundRecipients(toList) {
   return null;
 }
 
-function processInboundEmailPayload(rawPayload, { forcedTripId = "" } = {}) {
+/* ---------- C2: POLÍTICA DE REMETENTES DO EMAIL-TO-CARD ---------- */
+const INBOUND_SENDER_POLICIES = new Set(["members", "any"]);
+const INBOUND_MAX_CARDS_PER_HOUR = Math.max(5, parseInt(process.env.INBOUND_MAX_CARDS_PER_HOUR || "60", 10) || 60);
+const INBOUND_MAX_TOTAL_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+
+function extractEmailAddress(raw) {
+  const s = String(raw || "");
+  const angle = s.match(/<\s*([^<>\s@]+@[^<>\s@]+)\s*>/);
+  if (angle) return angle[1].trim().toLowerCase();
+  const plain = s.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+  return plain ? plain[0].trim().toLowerCase() : "";
+}
+
+function normalizeInboundAllowedSenders(list) {
+  const arr = Array.isArray(list) ? list : String(list || "").split(/[\s,;]+/);
+  const out = [];
+  for (const raw of arr) {
+    const v = String(raw || "").trim().toLowerCase();
+    if (!v) continue;
+    // Aceita e-mail completo ou domínio inteiro (@empresa.com.br)
+    if (/^@[a-z0-9.-]+\.[a-z]{2,}$/.test(v) || /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(v)) {
+      if (!out.includes(v)) out.push(v);
+    }
+    if (out.length >= 100) break;
+  }
+  return out;
+}
+
+/** E-mails autorizados: dono + membros aceitos + e-mails secundários verificados + identidades associadas + lista manual. */
+function getTripAllowedSenderEmails(trip) {
+  const emails = new Set();
+  if (!trip) return emails;
+  const addUser = (u) => {
+    if (!u) return;
+    getLinkedUserIdentitySet(u, trip).emails.forEach(e => emails.add(String(e || "").trim().toLowerCase()));
+  };
+  addUser(db.users[trip.ownerId]);
+  (db.shares || []).forEach(s => {
+    if (!s || s.tripId !== trip.id || s.status !== "accepted") return;
+    if (s.targetEmail) emails.add(String(s.targetEmail).trim().toLowerCase());
+    if (s.targetUserId) addUser(db.users[s.targetUserId]);
+  });
+  emails.delete("");
+  return emails;
+}
+
+function isInboundSenderAllowed(trip, senderRaw) {
+  const policy = INBOUND_SENDER_POLICIES.has(trip?.inboundSenderPolicy) ? trip.inboundSenderPolicy : "members";
+  if (policy === "any") return true;
+  const addr = extractEmailAddress(senderRaw);
+  if (!addr) return false;
+  if (getTripAllowedSenderEmails(trip).has(addr)) return true;
+  const allowList = normalizeInboundAllowedSenders(trip.inboundAllowedSenders);
+  const domain = "@" + addr.split("@")[1];
+  return allowList.includes(addr) || allowList.includes(domain);
+}
+
+function processInboundEmailPayload(rawPayload, { forcedTripId = "", envelopeFrom = "" } = {}) {
   const norm = normalizeInboundWebhookPayload(rawPayload);
   let trip = forcedTripId ? db.trips[forcedTripId] : null;
   if (!trip && norm.toList.length) {
@@ -3094,6 +3359,21 @@ function processInboundEmailPayload(rawPayload, { forcedTripId = "" } = {}) {
   ensureTripInboundEmail(trip);
   if (trip.inboundEmailEnabled === false && !forcedTripId) {
     return { ok: false, status: 403, error: "Recebimento por e-mail desativado neste projeto." };
+  }
+  if (!forcedTripId) {
+    // Remetente (cabeçalho From; se ausente, o envelope SMTP) precisa ser membro do projeto ou estar na lista permitida.
+    // Envelope não é exigido junto porque encaminhamentos (SRS do Gmail, gateways corporativos) reescrevem o MAIL FROM.
+    const senderForCheck = extractEmailAddress(norm.from) ? norm.from : envelopeFrom;
+    if (!isInboundSenderAllowed(trip, senderForCheck)) {
+      auditLog("email_to_card.rejected_sender", {
+        detail: `Remetente não autorizado (${extractEmailAddress(norm.from) || "desconhecido"}) para o projeto ${trip.id}`
+      });
+      return { ok: false, status: 403, error: "Remetente não autorizado para este projeto." };
+    }
+    const rl = checkRateLimit(`inbound_trip:${trip.id}`, INBOUND_MAX_CARDS_PER_HOUR, 60 * 60 * 1000);
+    if (!rl.allowed) {
+      return { ok: false, status: 429, error: "Limite de cartões por e-mail atingido. Tente novamente mais tarde." };
+    }
   }
 
   const mode = getTripMode(trip);
@@ -3118,10 +3398,13 @@ function processInboundEmailPayload(rawPayload, { forcedTripId = "" } = {}) {
 
   const cardId = uid("act_");
   const savedAttachments = [];
+  let totalAttBytes = 0;
   for (const att of norm.attachments.slice(0, 10)) {
     try {
       const buf = Buffer.from(att.base64Data, "base64");
       if (!buf.length || buf.length > 10 * 1024 * 1024) continue;
+      if (totalAttBytes + buf.length > INBOUND_MAX_TOTAL_ATTACHMENT_BYTES) break;
+      totalAttBytes += buf.length;
       const attId = uid("att_");
       const fileName = safeFileName(att.fileName);
       const mimeType = String(att.mimeType || "application/octet-stream").slice(0, 100);
@@ -3217,46 +3500,14 @@ function processInboundEmailPayload(rawPayload, { forcedTripId = "" } = {}) {
 }
 
 /* ---------- PARSER MIME NATIVO RFC 5322 + SERVIDOR SMTP INBOUND PORTA 25 + POLLER IMAP ---------- */
-function decodeBufferCharset(buf, charset = "utf-8") {
-  const cs = String(charset || "utf-8").trim().toLowerCase();
-  if (cs === "iso-8859-1" || cs === "latin1" || cs === "windows-1252") {
-    return buf.toString("latin1");
-  }
-  return buf.toString("utf8");
-}
-
-function decodeQuotedPrintableBuffer(str) {
-  const cleaned = String(str || "").replace(/=\r?\n/g, "");
-  const bytes = [];
-  for (let i = 0; i < cleaned.length; i++) {
-    const ch = cleaned[i];
-    if (ch === "=" && i + 2 < cleaned.length && /^[0-9A-Fa-f]{2}$/.test(cleaned.slice(i + 1, i + 3))) {
-      bytes.push(parseInt(cleaned.slice(i + 1, i + 3), 16));
-      i += 2;
-    } else {
-      bytes.push(cleaned.charCodeAt(i) & 0xff);
-    }
-  }
-  return Buffer.from(bytes);
-}
-
-function decodeRfc2047(rawHeader) {
-  const unfolded = String(rawHeader || "").replace(/\r?\n[ \t]+/g, " ").trim();
-  if (!unfolded.includes("=?")) return unfolded;
-  // Remove espaços entre encoded-words adjacentes
-  const joined = unfolded.replace(/(\?=)\s+(=\?)/g, "$1$2");
-  return joined.replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=/g, (_, charset, enc, data) => {
-    try {
-      if (String(enc).toUpperCase() === "B") {
-        return decodeBufferCharset(Buffer.from(data.replace(/\s+/g, ""), "base64"), charset);
-      }
-      const qData = data.replace(/_/g, " ");
-      return decodeBufferCharset(decodeQuotedPrintableBuffer(qData), charset);
-    } catch {
-      return data;
-    }
-  });
-}
+// E1: charset (A3), quoted-printable, RFC 2047 e limpeza do corpo (A4) ficam em server/mail-text.js
+const {
+  decodeBufferCharset,
+  decodeQuotedPrintableBuffer,
+  decodeRfc2047,
+  stripHtmlToText,
+  cleanInboundBodyText
+} = require("./mail-text");
 
 function parseMimeHeaders(headerBlock) {
   const headers = {};
@@ -3529,7 +3780,7 @@ function startInboundSmtpServer(portToBind) {
           dataBuffer = "";
           try {
             const parsed = parseRawMimeEmail(rawMsg, rcptTo, mailFrom);
-            const res = processInboundEmailPayload(parsed);
+            const res = processInboundEmailPayload(parsed, { envelopeFrom: mailFrom });
             if (res.ok) {
               sendLine(`250 2.0.0 OK queued as card ${res.card?.id || ""}`);
             } else {
@@ -3694,7 +3945,7 @@ function buildResetEmailContent(name, resetUrl) {
   const html = `
   <div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#f8fafc;color:#0f172a">
     <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:28px">
-      <h2 style="margin:0 0 12px;color:#1e293b">🔐 Redefinição de Senha — My Plan</h2>
+      <h2 style="margin:0 0 12px;color:#1e293b">Redefinição de Senha — My Plan</h2>
       <p style="margin:0 0 14px;line-height:1.55">Olá, <b>${safeName}</b>!</p>
       <p style="margin:0 0 20px;line-height:1.55">Recebemos uma solicitação para redefinir sua senha. Clique no botão abaixo para cadastrar uma nova senha forte (link válido por <b>30 minutos</b>):</p>
       <p style="margin:0 0 22px;text-align:center">
@@ -5091,6 +5342,8 @@ const server = http.createServer(async (req, res) => {
           inboundEmail: t.inboundEmail || "",
           inboundEmailEnabled: t.inboundEmailEnabled !== false,
           inboundListId: t.inboundListId || "",
+          inboundSenderPolicy: INBOUND_SENDER_POLICIES.has(t.inboundSenderPolicy) ? t.inboundSenderPolicy : "members",
+          inboundAllowedSenders: normalizeInboundAllowedSenders(t.inboundAllowedSenders),
           sharedCount: db.shares.filter(sh => sh.tripId === t.id && sh.status !== "declined").length,
           count: Array.isArray(t.data?.activities) ? t.data.activities.length : 0
         }));
@@ -5164,11 +5417,14 @@ const server = http.createServer(async (req, res) => {
         .map(buildAdminUserSummary)
         .sort((a, b) => Number(b.isSuperAdmin) - Number(a.isSuperAdmin) || Number(b.isAdmin) - Number(a.isAdmin) || (b.lastLoginAt || 0) - (a.lastLoginAt || 0));
 
+      const overviewIsSuper = isSuperAdminEmail(auth.user.email);
       const tripsList = Object.values(db.trips)
         .map(t => {
           const owner = db.users[t.ownerId];
           const tripShares = db.shares.filter(s => s.tripId === t.id && s.status !== "declined");
           const tripAtts = Object.values(db.attachments).filter(a => a.tripId === t.id);
+          // C6: conteúdo do projeto só para o Super Admin ou para quem já tem acesso a ele
+          const canSeeContent = overviewIsSuper || Boolean(getTripAccess(t, auth.user));
           return {
             id: t.id,
             name: t.name,
@@ -5183,7 +5439,8 @@ const server = http.createServer(async (req, res) => {
             activitiesCount: Array.isArray(t.data?.activities) ? t.data.activities.length : 0,
             sharesCount: tripShares.length,
             attachmentsCount: tripAtts.length,
-            data: t.data
+            contentRestricted: !canSeeContent,
+            data: canSeeContent ? t.data : { mode: t.data?.mode || getTripMode(t), title: t.data?.title || t.name || "", activities: [], restricted: true }
           };
         })
         .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
@@ -5254,10 +5511,23 @@ const server = http.createServer(async (req, res) => {
       const target = db.users[adminUserMatch[1]];
       if (!target) return sendJson(res, 404, { ok: false, error: "Usuário não encontrado." });
 
+      // C6: Admin delegado só vê metadados; conteúdo completo só para o Super Admin ou para quem já tem acesso ao projeto
+      const viewerIsSuper = isSuperAdminEmail(auth.user.email);
       const mapTripFull = (t, extra = {}) => {
+        const canSeeContent = viewerIsSuper || Boolean(getTripAccess(t, auth.user));
         const atts = Object.values(db.attachments || {})
           .filter(a => a.tripId === t.id)
-          .map(a => ({ id: a.id, activityId: a.activityId, fileName: a.fileName, mimeType: a.mimeType, size: a.size, createdAt: a.createdAt }));
+          .map(a => canSeeContent
+            ? { id: a.id, activityId: a.activityId, fileName: a.fileName, mimeType: a.mimeType, size: a.size, createdAt: a.createdAt }
+            : { id: a.id, mimeType: a.mimeType, size: a.size, createdAt: a.createdAt });
+        const acts = Array.isArray(t.data?.activities) ? t.data.activities : [];
+        const restrictedData = {
+          mode: t.data?.mode || getTripMode(t),
+          title: t.data?.title || t.name || "",
+          activities: [],
+          restricted: true,
+          activitiesCount: acts.length
+        };
         const shares = db.shares
           .filter(s => s.tripId === t.id)
           .map(s => ({ id: s.id, targetEmail: s.targetEmail, role: s.role, status: s.status, createdAt: s.createdAt }));
@@ -5269,7 +5539,8 @@ const server = http.createServer(async (req, res) => {
           createdAt: t.createdAt || null,
           updatedAt: t.updatedAt || null,
           revision: t.revision || 1,
-          data: t.data,
+          data: canSeeContent ? t.data : restrictedData,
+          contentRestricted: !canSeeContent,
           attachments: atts,
           shares,
           ...extra
@@ -5318,12 +5589,8 @@ const server = http.createServer(async (req, res) => {
 
       const ownedTrips = Object.values(db.trips).filter(t => t.ownerId === target.id);
       for (const tr of ownedTrips) {
-        for (const [attId, att] of Object.entries(db.attachments || {})) {
-          if (att.tripId === tr.id) {
-            try { fs.unlinkSync(path.join(UPLOADS_DIR, attId)); } catch {}
-            delete db.attachments[attId];
-          }
-        }
+        // C4: anexos usados por cartões movidos para projetos de outros usuários são preservados
+        deleteTripAttachmentsSafely(tr.id);
         db.shares = db.shares.filter(s => s.tripId !== tr.id);
         delete db.trips[tr.id];
       }
@@ -5847,6 +6114,8 @@ const server = http.createServer(async (req, res) => {
             inboundEmail: trip.inboundEmail || "",
             inboundEmailEnabled: trip.inboundEmailEnabled !== false,
             inboundListId: trip.inboundListId || "",
+            inboundSenderPolicy: INBOUND_SENDER_POLICIES.has(trip.inboundSenderPolicy) ? trip.inboundSenderPolicy : "members",
+            inboundAllowedSenders: normalizeInboundAllowedSenders(trip.inboundAllowedSenders),
             updatedAt: trip.updatedAt || 0,
             revision: trip.revision || 1,
             gmapsKey: trip.gmapsKey || "",
@@ -5880,6 +6149,8 @@ const server = http.createServer(async (req, res) => {
         try {
           diffAndNotifySharedTrip(trip, prevDataSnapshot, trip.data || {}, auth.user);
         } catch {}
+        // C4: cartões movidos de outro projeto trazem seus anexos junto
+        try { reconcileTripAttachments(trip, auth.user); } catch {}
         saveDb();
         return sendJson(res, 200, { ok: true, revision: trip.revision, updatedAt: trip.updatedAt });
       }
@@ -6587,6 +6858,40 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 201, { ok: true, attachment: meta });
     }
 
+    // C3: cópia física de um anexo com novo ID (usada ao duplicar cartões)
+    const attCopyMatch = pathname.match(/^\/api\/attachments\/([a-zA-Z0-9_]+)\/copy$/);
+    if (attCopyMatch && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const src = db.attachments[attCopyMatch[1]];
+      if (!src) return sendJson(res, 404, { ok: false, error: "Anexo não encontrado." });
+      if (!getTripAccess(db.trips[src.tripId], auth.user)) {
+        return sendJson(res, 403, { ok: false, error: "Sem permissão no anexo de origem." });
+      }
+      const body = await readBody(req).catch(() => ({}));
+      const targetTrip = db.trips[String(body.tripId || src.tripId)];
+      const targetAccess = getTripAccess(targetTrip, auth.user);
+      if (!targetTrip || (targetAccess !== "owner" && targetAccess !== "editor")) {
+        return sendJson(res, 403, { ok: false, error: "Sem permissão no projeto de destino." });
+      }
+      const srcPath = path.join(UPLOADS_DIR, src.id);
+      if (!fs.existsSync(srcPath)) return sendJson(res, 404, { ok: false, error: "Arquivo ausente no disco." });
+      const newId = uid("att_");
+      fs.copyFileSync(srcPath, path.join(UPLOADS_DIR, newId));
+      const meta = {
+        ...src,
+        id: newId,
+        tripId: targetTrip.id,
+        activityId: String(body.activityId || ""),
+        uploadedBy: auth.user.name,
+        uploadedAt: new Date().toISOString(),
+        copiedFrom: src.id
+      };
+      db.attachments[newId] = meta;
+      saveDb();
+      return sendJson(res, 201, { ok: true, attachment: meta });
+    }
+
     const attItemMatch = pathname.match(/^\/api\/attachments\/([a-zA-Z0-9_]+)$/);
     if (attItemMatch) {
       const auth = getAuthUser(req);
@@ -6595,7 +6900,8 @@ const server = http.createServer(async (req, res) => {
       if (!att) return sendJson(res, 404, { ok: false, error: "Anexo não encontrado." });
       const trip = db.trips[att.tripId];
       const access = getTripAccess(trip, auth.user);
-      const isAdminRead = req.method === "GET" && isAdminUser(auth.user);
+      // C6: somente o Super Admin pode abrir anexos de projetos aos quais não tem acesso
+      const isAdminRead = req.method === "GET" && isSuperAdminEmail(auth.user.email);
       if (!access && !isAdminRead) return sendJson(res, 403, { ok: false, error: "Sem permissão." });
 
       if (req.method === "GET") {
@@ -6604,12 +6910,21 @@ const server = http.createServer(async (req, res) => {
         if (!filePath.startsWith(uploadsBase) || !fs.existsSync(filePath)) {
           return sendJson(res, 404, { ok: false, error: "Arquivo ausente no disco." });
         }
-        res.writeHead(200, {
-          "Content-Type": att.mimeType || "application/octet-stream",
-          "Content-Disposition": buildContentDisposition("inline", att.fileName),
-          "Content-Length": att.size,
-          "X-Content-Type-Options": "nosniff"
-        });
+        // C1: só tipos seguros abrem inline; HTML/SVG/XML/JS etc. são forçados a download opaco + sandbox CSP
+        const safe = resolveSafeAttachmentServing(att.mimeType);
+        const attHeaders = {
+          "Content-Type": safe.contentType,
+          "Content-Disposition": buildContentDisposition(safe.inline ? "inline" : "attachment", att.fileName),
+          "Content-Length": fs.statSync(filePath).size,
+          "X-Content-Type-Options": "nosniff",
+          "X-Frame-Options": "SAMEORIGIN",
+          "Cache-Control": "private, no-store"
+        };
+        // PDF precisa do visualizador nativo do navegador (incompatível com CSP sandbox); demais tipos ficam isolados
+        if (safe.contentType !== "application/pdf") {
+          attHeaders["Content-Security-Policy"] = "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox";
+        }
+        res.writeHead(200, attHeaders);
         return fs.createReadStream(filePath).pipe(res);
       }
 
@@ -6628,6 +6943,11 @@ const server = http.createServer(async (req, res) => {
       if (req.method === "DELETE") {
         if (access !== "owner" && access !== "editor") {
           return sendJson(res, 403, { ok: false, error: "Sem permissão para excluir." });
+        }
+        // C3: se outro cartão (ex.: cópia duplicada antes da correção) ainda usa este arquivo, apenas desvincula
+        const exceptCardId = String(url.searchParams.get("cardId") || "").trim();
+        if (exceptCardId && isAttachmentReferencedElsewhere(att.id, { exceptCardId })) {
+          return sendJson(res, 200, { ok: true, kept: true });
         }
         try { fs.unlinkSync(path.join(UPLOADS_DIR, att.id)); } catch {}
         delete db.attachments[att.id];
@@ -7179,7 +7499,7 @@ Regras importantes:
           const attMeta = db.attachments[item.id];
           const trip = db.trips[attMeta.tripId];
           const access = getTripAccess(trip, auth.user);
-          if (access || isAdminUser(auth.user)) {
+          if (access || isSuperAdminEmail(auth.user.email)) {
             const filePath = path.resolve(UPLOADS_DIR, attMeta.id);
             if (filePath.startsWith(uploadsBase) && fs.existsSync(filePath)) {
               buf = fs.readFileSync(filePath);
@@ -7483,12 +7803,13 @@ REGRAS INVIOLÁVEIS:
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const body = await readBody(req);
+      inlineAttachmentImagesForExport(body, auth.user);
       try {
         const { buffer } = buildDocxBuffer(body, buildZipBuffer);
-        const safeName = String(body.fileName || body.title || "Ata_Reuniao").replace(/[^\w\-]+/g, "_").slice(0, 80) + ".docx";
+        const safeName = exportFileName(body.fileName || body.title, "Ata_Reuniao", ".docx");
         res.writeHead(200, {
           "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "Content-Disposition": `attachment; filename="${safeName}"`,
+          "Content-Disposition": buildContentDisposition("attachment", safeName),
           "Content-Length": buffer.length,
           "Cache-Control": "no-store"
         });
@@ -7502,12 +7823,13 @@ REGRAS INVIOLÁVEIS:
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const body = await readBody(req);
+      inlineAttachmentImagesForExport(body, auth.user);
       try {
         const { buffer } = buildPptxBuffer(body, buildZipBuffer);
-        const safeName = String(body.fileName || body.title || "Apresentacao_Ata").replace(/[^\w\-]+/g, "_").slice(0, 80) + ".pptx";
+        const safeName = exportFileName(body.fileName || body.title, "Apresentacao_Ata", ".pptx");
         res.writeHead(200, {
           "Content-Type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-          "Content-Disposition": `attachment; filename="${safeName}"`,
+          "Content-Disposition": buildContentDisposition("attachment", safeName),
           "Content-Length": buffer.length,
           "Cache-Control": "no-store"
         });
@@ -7518,6 +7840,13 @@ REGRAS INVIOLÁVEIS:
     }
 
     /* ---------- CENTRAL DE NOTIFICAÇÕES (v79) ---------- */
+    if (pathname === "/api/notifications/stream" && req.method === "GET") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      openNotificationStream(req, res, auth.user.id);
+      return;
+    }
+
     if (pathname === "/api/notifications" && req.method === "GET") {
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
@@ -7811,10 +8140,10 @@ REGRAS INVIOLÁVEIS:
       const body = await readBody(req);
       try {
         const { buffer, slidesCount } = buildPptxBuffer(body, buildZipBuffer);
-        const baseName = String(body.fileName || body.title || "Planejamento_QT_F39").replace(/[^\w\-]+/g, "_").slice(0, 80) + ".pptx";
+        const baseName = exportFileName(body.fileName || body.title, "Planejamento_QT_F39", ".pptx");
         res.writeHead(200, applySecurityHeaders(res, {
           "Content-Type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-          "Content-Disposition": buildContentDisposition(baseName, true),
+          "Content-Disposition": buildContentDisposition("attachment", baseName),
           "Content-Length": buffer.length,
           "X-Slides-Count": String(slidesCount),
           "Cache-Control": "no-store"
@@ -7832,10 +8161,10 @@ REGRAS INVIOLÁVEIS:
       const body = await readBody(req);
       try {
         const { buffer, slidesCount } = buildPptxBuffer(body, buildZipBuffer);
-        const baseName = String(body.fileName || body.title || "Apresentacao_Cartao").replace(/[^\w\-]+/g, "_").slice(0, 80) + ".pptx";
+        const baseName = exportFileName(body.fileName || body.title, "Apresentacao_Cartao", ".pptx");
         res.writeHead(200, {
           "Content-Type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-          "Content-Disposition": buildContentDisposition(baseName, true),
+          "Content-Disposition": buildContentDisposition("attachment", baseName),
           "Content-Length": buffer.length,
           "X-Slides-Count": String(slidesCount),
           "Cache-Control": "no-store"
@@ -8183,7 +8512,11 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
     /* ---------- CALENDAR FEED (.ics ASSINÁVEL) ---------- */
     /* ---------- EMAIL-TO-CARD: CONFIGURAÇÃO, SIMULAÇÃO E WEBHOOK REAL ---------- */
     if (pathname === "/api/webhooks/inbound-email" && req.method === "POST") {
-      if (INBOUND_EMAIL_WEBHOOK_SECRET) {
+      // C2: sem segredo configurado o webhook fica desligado (o SMTP nativo continua funcionando)
+      if (!INBOUND_EMAIL_WEBHOOK_SECRET) {
+        return sendJson(res, 503, { ok: false, error: "Webhook desativado: defina INBOUND_EMAIL_WEBHOOK_SECRET no .env do servidor." });
+      }
+      {
         const hdrSecret = String(
           req.headers["x-webhook-secret"] ||
           req.headers["x-inbound-secret"] ||
@@ -8239,6 +8572,12 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
         if (typeof body.listId === "string") {
           trip.inboundListId = body.listId.trim().slice(0, 80);
         }
+        if (typeof body.senderPolicy === "string" && INBOUND_SENDER_POLICIES.has(body.senderPolicy)) {
+          trip.inboundSenderPolicy = body.senderPolicy;
+        }
+        if (body.allowedSenders !== undefined) {
+          trip.inboundAllowedSenders = normalizeInboundAllowedSenders(body.allowedSenders);
+        }
         if (typeof body.prefix === "string" && body.prefix.trim()) {
           const cleanPrefix = body.prefix
             .normalize("NFD")
@@ -8262,7 +8601,9 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
           ok: true,
           inboundEmail: trip.inboundEmail,
           inboundEmailEnabled: trip.inboundEmailEnabled !== false,
-          inboundListId: trip.inboundListId || ""
+          inboundListId: trip.inboundListId || "",
+          inboundSenderPolicy: INBOUND_SENDER_POLICIES.has(trip.inboundSenderPolicy) ? trip.inboundSenderPolicy : "members",
+          inboundAllowedSenders: normalizeInboundAllowedSenders(trip.inboundAllowedSenders)
         });
       }
     }

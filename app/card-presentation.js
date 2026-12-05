@@ -1216,7 +1216,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `Apresentacao_${title.replace(/[^\w\-]+/g, "_").slice(0, 60)}.pptx`;
+      a.download = `Apresentacao_${title.replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, "_").slice(0, 60)}.pptx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -1252,7 +1252,7 @@
       const url = URL.createObjectURL(pdfBlob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `Apresentacao_${title.replace(/[^\w\-]+/g, "_").slice(0, 60)}.pdf`;
+      a.download = `Apresentacao_${title.replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, "_").slice(0, 60)}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();

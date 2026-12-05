@@ -1870,9 +1870,10 @@
     `);
   }
 
-  function openExportModal(sim, years) {
-    const Exp = window.MyPlanQtPlanningExport;
-    if (!Exp) return toast("Exportador ainda não carregado.");
+  async function openExportModal(sim, years) {
+    // E3: exportador PPTX/PDF carregado sob demanda
+    const Exp = window.MyPlanQtPlanningExport || await window.MyPlanUtils?.loadLazyModule?.("qtExport");
+    if (!Exp) return toast(window.MyPlanI18n?.t?.("common.moduleLoadError", null, "Não foi possível carregar este recurso. Verifique a conexão.") || "Não foi possível carregar este recurso. Verifique a conexão.");
     openGenericDialog("Baixar / Exportar Briefing Executivo (Fundo Branco Clean)", `
       <p style="margin:0;font-size:0.83rem;color:var(--muted)">Selecione os blocos desejados. Os arquivos (.pptx editável 16:9 e .pdf 16:9) são gerados com fundo branco puro (#FFFFFF) e texto preto (#000000).</p>
       <div class="qtp-check-list">

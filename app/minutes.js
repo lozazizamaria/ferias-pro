@@ -5,6 +5,12 @@
    ========================================================================== */
 (() => {
   const $ = (sel, el = document) => el.querySelector(sel);
+  const t = (key, fallback, vars) => {
+    const i18n = window.MyPlanI18n;
+    const v = i18n?.t ? i18n.t(key, vars || null, fallback) : null;
+    const out = (!v || v === key) ? String(fallback ?? key) : v;
+    return out.replace(/\{([a-zA-Z0-9_]+)\}/g, (_, k) => (vars && vars[k] != null ? String(vars[k]) : `{${k}}`));
+  };
 
   let host = null; // { core, findCardContext, getMergedColumns, getAllAssignees, openCardModal, openDocPreview, onCardMinutesChanged }
   let bound = false;
@@ -93,7 +99,8 @@
       html: sanitizeMinuteHtml(m.html || "<p><br></p>"),
       createdAt: String(m.createdAt || nowIso),
       updatedAt: String(m.updatedAt || nowIso),
-      versions: Array.isArray(m.versions) ? m.versions.slice(-30).map(v => ({
+      // A9: versões mais recentes ficam no início (unshift) — manter as 30 primeiras, não as 30 últimas
+      versions: Array.isArray(m.versions) ? m.versions.slice(0, 30).map(v => ({
         id: String(v?.id || uid()),
         label: String(v?.label || "Versão salva"),
         savedAt: String(v?.savedAt || nowIso),
@@ -293,7 +300,7 @@
         <div class="pro-min-card-acts">
           <button type="button" class="btn ghost small" data-min-open="${esc(m.id)}" title="Abrir / Editar Ata"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg> Abrir</button>
           <button type="button" class="icon-btn" data-min-dl="${esc(m.id)}" title="Baixar Ata (Word / PDF / PPTX)"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='7 10 12 15 17 10'/><line x1='12' y1='15' x2='12' y2='3'/></svg></button>
-          <button type="button" class="icon-btn" data-min-dup="${esc(m.id)}" title="Duplicar Ata">⧉</button>
+          <button type="button" class="icon-btn" data-min-dup="${esc(m.id)}" title="Duplicar Ata"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
           <button type="button" class="icon-btn" data-min-del="${esc(m.id)}" title="Excluir Ata"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg></button>
         </div>
       </div>`;
@@ -418,7 +425,7 @@
     box.innerHTML = list.map((p, idx) => `
       <span class="pm-part-chip">
         <span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${esc(p)}</span>
-        <button type="button" data-pm-part-del="${idx}" title="Remover">✕</button>
+        <button type="button" data-pm-part-del="${idx}" title="Remover"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </span>`).join("");
     box.querySelectorAll("[data-pm-part-del]").forEach(btn => {
       btn.onclick = () => {
@@ -478,19 +485,19 @@
       ctx.minute.html = sanitizeMinuteHtml($("#pm-editor")?.innerHTML || "<p><br></p>");
       ctx.minute.updatedAt = new Date().toISOString();
       await host.core.saveTripRecord(ctx.trip, "");
-      if ($("#pm-saveStatus")) $("#pm-saveStatus").textContent = `✓ Salvo às ${fmtTimeNow()}`;
+      if ($("#pm-saveStatus")) $("#pm-saveStatus").textContent = t("minutes.savedAt", "Salvo às {time}", { time: fmtTimeNow() });
       renderCardMinutesList(activeCardId);
       if (explicitFeedback) {
         const btn = $("#btnPmSave");
         if (btn) {
           btn.classList.add("is-saved");
-          btn.textContent = "✓ Ata salva!";
+          btn.textContent = t("minutes.savedBtn", "Ata salva!");
           setTimeout(() => {
             btn.classList.remove("is-saved");
-            btn.textContent = "Salvar Ata";
+            btn.textContent = t("minutes.saveBtn", "Salvar Ata");
           }, 2200);
         }
-        toast("Ata salva com sucesso!");
+        toast(t("minutes.savedToast", "Ata salva com sucesso!"));
       }
       return true;
     };
@@ -528,7 +535,7 @@
         <button type="button" class="pm-att-name" data-pm-att-view="${idx}" title="Visualizar">${esc(att.fileName || "Arquivo")}</button>
         <button type="button" class="icon-btn" data-pm-att-ren="${idx}" title="Renomear"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/></svg></button>
         ${href ? `<a class="icon-btn" href="${esc(href)}" download="${esc(att.fileName || "arquivo")}" target="_blank" rel="noopener" title="Baixar"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='7 10 12 15 17 10'/><line x1='12' y1='15' x2='12' y2='3'/></svg></a>` : ""}
-        <button type="button" class="icon-btn" data-pm-att-del="${idx}" title="Remover">✕</button>
+        <button type="button" class="icon-btn" data-pm-att-del="${idx}" title="Remover"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>`;
     }).join("");
     box.querySelectorAll("[data-pm-att-ren]").forEach(b => {
@@ -595,19 +602,51 @@
   }
 
   /* ---------- INSERIR IMAGEM NO CORPO DO TEXTO (BOTÃO, PASTE, DRAG) ---------- */
-  function insertImageFileIntoEditor(file) {
+  function isExportableImgSrc(src) {
+    const s = String(src || "");
+    return s.startsWith("data:image/") || /^(?:https?:\/\/[^/]+)?\/api\/attachments\/[a-zA-Z0-9_]+/.test(s);
+  }
+
+  // A2: a imagem vira anexo no servidor e o corpo da ata guarda só a URL (sem base64 no db).
+  // Offline/falha de upload: mantém o data URL como fallback para não perder a imagem.
+  async function insertImageFileIntoEditor(file) {
     if (!file || !file.type.startsWith("image/")) return;
-    const fr = new FileReader();
-    fr.onload = () => {
-      const ed = $("#pm-editor");
-      if (!ed) return;
-      ed.focus();
-      const figHtml = `<figure class="pm-img-fig" contenteditable="false"><img src="${fr.result}" alt="${esc(file.name)}" style="max-width:100%"><figcaption contenteditable="true" class="pm-img-cap">Legenda da imagem (clique para editar)</figcaption></figure><p><br></p>`;
-      document.execCommand("insertHTML", false, figHtml);
-      scheduleAutoSave();
-      toast("Imagem inserida na ata!");
-    };
-    fr.readAsDataURL(file);
+    const ed = $("#pm-editor");
+    if (!ed) return;
+    // Salva a seleção atual para reinserir após o upload assíncrono
+    const sel = window.getSelection();
+    const savedRange = sel && sel.rangeCount && ed.contains(sel.getRangeAt(0).commonAncestorContainer) ? sel.getRangeAt(0).cloneRange() : null;
+    let src = "";
+    try {
+      const ctx = getActiveContext();
+      const tripId = ctx?.trip?.id || host.core?.getActiveTrip?.()?.id || "";
+      const cardId = ctx?.card?.id || activeCardId || "minute";
+      if (tripId && tripId !== "local" && window.FeriasApi?.uploadAttachment && navigator.onLine !== false) {
+        const up = await window.FeriasApi.uploadAttachment(tripId, cardId, file);
+        if (up?.id && !up.offline) src = `/api/attachments/${encodeURIComponent(up.id)}`;
+      }
+    } catch (_) { src = ""; }
+    if (!src) {
+      src = await new Promise((resolve) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result || ""));
+        fr.onerror = () => resolve("");
+        fr.readAsDataURL(file);
+      });
+    }
+    if (!src) return;
+    ed.focus();
+    if (savedRange) {
+      const s2 = window.getSelection();
+      s2.removeAllRanges();
+      s2.addRange(savedRange);
+    }
+    // Q1: legenda vazia com placeholder visual (CSS), nunca gravado como texto real
+    const capPh = t("minutes.imgCaptionPh", "Legenda da imagem (clique para editar)");
+    const figHtml = `<figure class="pm-img-fig" contenteditable="false"><img src="${esc(src)}" alt="${esc(file.name)}" style="max-width:100%"><figcaption contenteditable="true" class="pm-img-cap" data-ph="${esc(capPh)}"></figcaption></figure><p><br></p>`;
+    document.execCommand("insertHTML", false, figHtml);
+    scheduleAutoSave();
+    toast(t("minutes.imgInserted", "Imagem inserida na ata!"));
   }
 
   /* ---------- BUBBLE MENU & BOTÃO + NA MARGEM (TRANSFORMAR EM CHECKLIST OU CARTÃO) ---------- */
@@ -900,13 +939,13 @@
             titleInp.value = res.title;
           }
         }
-        if (ctx?.minute) pushVersionSnapshot(ctx.minute, "Ata gerada por Áudio (IA)");
+        if (ctx?.minute) pushVersionSnapshot(ctx.minute, t("minutes.verAudio", "Ata gerada por Áudio (IA)"));
         updateWordCount();
         scheduleAutoSave(true);
-        toast(`${res.summary || "Ata Executiva gerada com sucesso a partir do áudio!"}`);
+        toast(`${res.summary || t("minutes.audioOk", "Ata Executiva gerada com sucesso a partir do áudio!")}`);
       }
     } catch (err) {
-      toast("" + (err.message || "Falha ao gerar ata a partir do áudio."));
+      toast("" + (err.message || t("minutes.audioErr", "Falha ao gerar ata a partir do áudio.")));
     } finally {
       resetPmAudioUI();
     }
@@ -918,13 +957,13 @@
     if (!ctx?.minute) return;
     const ed = $("#pm-editor");
     const plainText = (ed?.innerText || "").trim();
-    if (!plainText) return toast("Escreva algum conteúdo na ata antes de melhorar com IA.");
+    if (!plainText) return toast(t("minutes.aiEmpty", "Escreva algum conteúdo na ata antes de melhorar com IA."));
     const btn = $("#btnPmAiMenu");
     if ($("#pm-aiMenu")) $("#pm-aiMenu").hidden = true;
-    if (btn) { btn.disabled = true; btn.textContent = "Melhorando com IA..."; }
+    if (btn) { btn.disabled = true; btn.textContent = t("minutes.aiWorking", "Melhorando com IA..."); }
     try {
       // REGRA OBRIGATÓRIA: Salvar snapshot do texto antigo ANTES de aplicar IA
-      pushVersionSnapshot(ctx.minute, "Original (antes da IA)");
+      pushVersionSnapshot(ctx.minute, t("minutes.verOriginal", "Original (antes da IA)"));
       const res = await window.FeriasApi.aiImproveMinutes({
         style,
         html: ed.innerHTML,
@@ -934,16 +973,18 @@
       });
       if (res && res.html) {
         ed.innerHTML = sanitizeMinuteHtml(res.html);
-        const styleLbl = style === "clarity" ? "Clareza e Gramática" : (style === "bullets" ? "Tópicos Objetivos" : "Ata Executiva");
-        pushVersionSnapshot(ctx.minute, `Melhorado com IA (${styleLbl})`);
+        const styleLbl = style === "clarity"
+          ? t("minutes.styleClarity", "Clareza e Gramática")
+          : (style === "bullets" ? t("minutes.styleBullets", "Tópicos Objetivos") : t("minutes.styleExecutive", "Ata Executiva"));
+        pushVersionSnapshot(ctx.minute, t("minutes.verImproved", "Melhorado com IA ({style})", { style: styleLbl }));
         updateWordCount();
         scheduleAutoSave(true);
-        toast(`${res.summary || "Texto melhorado com IA! Versão anterior salva no Histórico."}`);
+        toast(`${res.summary || t("minutes.aiOk", "Texto melhorado com IA! Versão anterior salva no Histórico.")}`);
       }
     } catch (err) {
-      toast("" + (err.message || "Falha ao melhorar texto com IA."));
+      toast("" + (err.message || t("minutes.aiErr", "Falha ao melhorar texto com IA.")));
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = "Melhorar o texto com IA ▾"; }
+      if (btn) { btn.disabled = false; btn.textContent = t("minutes.aiBtn", "Melhorar o texto com IA ▾"); }
     }
   }
 
@@ -1051,14 +1092,15 @@
         if (rows.length) blocks.push({ type: "table", rows });
       } else if (tag === "FIGURE" || tag === "IMG") {
         const img = tag === "IMG" ? node : node.querySelector("img");
-        const cap = tag === "FIGURE" ? (node.querySelector("figcaption")?.innerText || "").trim() : "";
-        if (img && img.src && img.src.startsWith("data:image/")) {
-          blocks.push({ type: "image", dataUrl: img.src, caption: cap });
+        const capRaw = tag === "FIGURE" ? (node.querySelector("figcaption")?.innerText || "").trim() : "";
+        const cap = /^(legenda da imagem|image caption) \((clique para editar|click to edit)\)$/i.test(capRaw) ? "" : capRaw;
+        if (img && isExportableImgSrc(img.getAttribute("src"))) {
+          blocks.push({ type: "image", dataUrl: img.getAttribute("src"), caption: cap });
         }
       } else if (tag === "P" || tag === "DIV") {
         const img = node.querySelector("img");
-        if (img && img.src && img.src.startsWith("data:image/") && !(node.innerText || "").trim()) {
-          blocks.push({ type: "image", dataUrl: img.src, caption: "" });
+        if (img && isExportableImgSrc(img.getAttribute("src")) && !(node.innerText || "").trim()) {
+          blocks.push({ type: "image", dataUrl: img.getAttribute("src"), caption: "" });
           return;
         }
         const t = (node.innerText || "").trim();
@@ -1205,7 +1247,7 @@
       const oldAtt = ctx.minute.attachments[prevIdx];
       if (oldAtt?.driveFileId) newAtt.driveFileId = oldAtt.driveFileId;
       if (oldAtt?.id && oldAtt.id !== newAtt.id && window.FeriasApi?.deleteAttachment) {
-        window.FeriasApi.deleteAttachment(oldAtt.id).catch(() => {});
+        window.FeriasApi.deleteAttachment(oldAtt.id, { cardId: ctx.activity?.id || "" }).catch(() => {});
       }
       ctx.minute.attachments[prevIdx] = newAtt;
     } else {
@@ -1443,7 +1485,7 @@
   async function exportMinute(card, minute, scope = "simple", format = "docx") {
     if (!minute) return;
     const prefix = scope === "full" ? "Relatorio_Completo" : "Ata_Reuniao";
-    const safe = String(minute.title || card?.name || "Ata").replace(/[^\w\-]+/g, "_").slice(0, 60);
+    const safe = String(minute.title || card?.name || "Ata").replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, "_").slice(0, 60);
     try {
       if (format === "pdf") {
         printMinutePdf(card, minute, scope);
@@ -1741,7 +1783,7 @@
         ctx.data.activities.push({
           id: newId,
           name: title,
-          type: "Desenvolvimento",
+          type: "Tarefa",
           columnId: colId,
           start: due,
           end: due,
@@ -1832,7 +1874,7 @@
     if ($("#btnPmSlidesDownloadPptx")) {
       $("#btnPmSlidesDownloadPptx").onclick = async () => {
         const ctx = getActiveContext();
-        const safe = String(ctx?.minute?.title || "Apresentacao").replace(/[^\w\-]+/g, "_").slice(0, 60);
+        const safe = String(ctx?.minute?.title || "Apresentacao").replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, "_").slice(0, 60);
         try {
           await window.FeriasApi.exportMinutesPptx({ title: ctx?.minute?.title || "Apresentação", fileName: `Apresentacao_${safe}`, slides: currentDeckSlides }, `Apresentacao_${safe}.pptx`);
           toast("Apresentação PowerPoint (.pptx) baixada!");

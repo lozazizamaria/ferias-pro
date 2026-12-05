@@ -5002,7 +5002,8 @@ dialog.pro-minute-dialog.is-focus-mode .pm-header-box { display: none; }
 .pm-editor-surface blockquote { border-left: 3px solid #2563eb; background: #f8fafc; padding: 6px 12px; margin: 8px 0; font-style: italic; color: #334155; }
 .pm-img-fig { margin: 12px 0; text-align: center; }
 .pm-img-fig img { max-width: 100%; border-radius: 8px; border: 1px solid #e2e8f0; resize: both; }
-.pm-img-cap { font-size: 0.8rem; color: #64748b; margin-top: 4px; outline: none; }
+.pm-img-cap { font-size: 0.8rem; color: #64748b; margin-top: 4px; outline: none; min-height: 1.2em; }
+.pm-img-cap:empty::before { content: attr(data-ph); color: var(--muted, #94a3b8); font-style: italic; pointer-events: none; }
 .pm-task-li { list-style: none; margin-left: -18px; }
 
 .pm-bubble-menu {
@@ -17927,6 +17928,29 @@ html[data-theme="dark"] .rdoc-badge-native {
   gap: 12px;
   align-items: end;
 }
+.e2c-senders {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border, rgba(148, 163, 184, 0.3));
+}
+.e2c-senders > * { min-width: 0; }
+.e2c-senders-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.e2c-senders-field textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  font-weight: 400;
+}
+.e2c-senders > .btn { justify-self: start; }
 .e2c-toggle-label {
   display: inline-flex;
   align-items: center;

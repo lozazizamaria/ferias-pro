@@ -68,7 +68,10 @@
     "dayPlural": "天",
     "tripSingular": "行程",
     "tripPlural": "行程",
-    "action": "操作"
+    "action": "操作",
+    "viewOnly": "项目仅以只读方式共享。",
+    "xlsxLoadError": "Excel 库加载失败（无网络？）",
+    "moduleLoadError": "无法加载此功能，请检查网络连接。"
   },
   "auth": {
     "learnMore": "了解更多",
@@ -1194,7 +1197,14 @@
     "tableSub": "每次合并出差一行（人员 + 地点）— 点击表头排序",
     "biFinance": "补贴 + 津贴",
     "biFinanceTitle": "补贴与津贴（合并，无重复）",
-    "biFinanceSub": "与“控制”菜单数值一致"
+    "biFinanceSub": "与“控制”菜单数值一致",
+    "tcExisting": "已有：",
+    "tcCurrent": "当前：",
+    "currentCard": "当前卡片",
+    "modeAppliedTo": "已为 {name} 应用 {mode}",
+    "modeName_diaria": "每日津贴",
+    "modeName_grat_rep": "代表津贴",
+    "modeName_comissionamento": "派遣任务"
   },
   "notif": {
     "act_doc_created": "{actor} 创建了文档 {entity}",
@@ -1258,7 +1268,13 @@
     "editPrefix": "编辑前缀",
     "defaultList": "默认目标列表",
     "simulateBtn": "测试 / 模拟邮件",
-    "copiedToast": "项目邮箱已复制！"
+    "copiedToast": "项目邮箱已复制！",
+    "senderPolicy": "谁可以通过邮件创建卡片",
+    "policyMembers": "仅限项目成员和授权发件人",
+    "policyAny": "任何发件人（不推荐）",
+    "allowedSenders": "授权的外部发件人（每行一个：邮箱或 @domain.com）",
+    "saveSenders": "保存发件人",
+    "sendersSaved": "发件人规则已保存！"
   },
   "assoc.cardTitle": "关联用户与负责人",
   "assoc.cardSub": "将手动负责人合并到受邀账号，或将同一人的多个邮箱关联为统一身份",
@@ -1318,5 +1334,29 @@
   "assoc.confirmRemoveSecEmail": "从您的账号中移除此备用邮箱？",
   "assoc.secEmailRemoved": "备用邮箱已移除。",
   "notif.act_user_associated": "{actor} 在项目 {project} 中将 {count} 条现有卡片/记录关联到了您的账号",
-  "notif.act_merge_suggestion": "{actor} 已加入项目 {project}。发现负责人 {entity}（{count} 张卡片），点击立即关联。"
+  "notif.act_merge_suggestion": "{actor} 已加入项目 {project}。发现负责人 {entity}（{count} 张卡片），点击立即关联。",
+  "uadmin.contentRestricted": "受限内容：仅显示元数据",
+  "card.copySuffix": "（副本）",
+  "card.duplicatedToast": "卡片已复制，附件相互独立！",
+  "card.duplicateAttError": "无法复制卡片附件，未执行复制。",
+  "minutes.imgCaptionPh": "图片说明（点击编辑）",
+  "minutes.imgInserted": "图片已插入会议纪要！",
+  "minutes.savedAt": "已于 {time} 保存",
+  "minutes.savedBtn": "纪要已保存！",
+  "minutes.saveBtn": "保存纪要",
+  "minutes.savedToast": "纪要保存成功！",
+  "minutes.verAudio": "由音频生成的纪要（AI）",
+  "minutes.audioOk": "已根据音频生成执行纪要！",
+  "minutes.audioErr": "无法根据音频生成纪要。",
+  "minutes.aiEmpty": "请先在纪要中输入内容，再使用 AI 优化。",
+  "minutes.aiWorking": "AI 优化中...",
+  "minutes.verOriginal": "原始版本（AI 之前）",
+  "minutes.styleClarity": "清晰与语法",
+  "minutes.styleBullets": "简明要点",
+  "minutes.styleExecutive": "执行纪要",
+  "minutes.verImproved": "已用 AI 优化（{style}）",
+  "minutes.aiOk": "文本已由 AI 优化！旧版本已保存到历史记录。",
+  "minutes.aiErr": "AI 优化文本失败。",
+  "minutes.aiBtn": "使用 AI 优化文本 ▾",
+  "notif.liveConnected": "实时通知已启用"
 }

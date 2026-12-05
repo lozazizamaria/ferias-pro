@@ -200,7 +200,7 @@
     const a = document.createElement("a");
     a.href = u;
     const prefix = mode === "professional" ? "pro" : "pessoal";
-    a.download = `myplan_${prefix}_${(tripName || "agenda").replace(/[^\w\-]+/g, "_")}.ics`;
+    a.download = `myplan_${prefix}_${(tripName || "agenda").replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, "_")}.ics`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(u), 1000);
   }

@@ -740,7 +740,7 @@
       const u = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = u;
-      a.download = `${(state.title || "my_plan").replace(/[^\w\-]+/g, "_")}_gantt_${fromISO}_${toISO}.png`;
+      a.download = `${(state.title || "my_plan").replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, "_")}_gantt_${fromISO}_${toISO}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(u), 1500);
     }, "image/png");

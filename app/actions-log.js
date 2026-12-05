@@ -21,6 +21,25 @@
     return String(u.nickname || "").trim() || String(u.displayName || u.name || u.email || "").trim() || t("actions.you", "Você");
   }
 
+  // A11: o nome do autor é resolvido no momento da exibição a partir do authorId
+  // (participantes atuais do projeto), usando o authorName gravado apenas como fallback.
+  let participantsProvider = null;
+  function setParticipantsProvider(fn) {
+    participantsProvider = typeof fn === "function" ? fn : null;
+  }
+  function resolveAuthorName(item) {
+    const fallback = String(item?.authorName || "").trim();
+    const id = String(item?.authorId || "").trim();
+    const email = String(item?.authorEmail || "").trim().toLowerCase();
+    if (!participantsProvider || (!id && !email)) return fallback;
+    try {
+      const list = participantsProvider() || [];
+      const p = list.find(x => x && ((id && x.userId === id) || (email && String(x.email || "").toLowerCase() === email)));
+      if (p) return String(p.displayName || p.nickname || p.name || "").trim() || fallback;
+    } catch (_) { /* fallback */ }
+    return fallback;
+  }
+
   function formatExactDateTime(isoOrTs) {
     if (!isoOrTs) return "";
     const d = new Date(isoOrTs);
@@ -110,6 +129,7 @@
         id: `actlog_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         text: text || t("actions.attached_only", "Anexo registrado"),
         authorId: u?.id || "",
+        authorEmail: String(u?.email || "").trim().toLowerCase(),
         authorName: getUserDisplayName(u),
         createdAt: new Date().toISOString(),
         attachments: pendingAttachments.slice()
@@ -131,7 +151,7 @@
         ? `<div class="actlog-pending-atts">${pendingAttachments.map((a, idx) => `
             <span class="actlog-att-chip">
               ${ico("paperclip", 12)} <span>${esc(a.name)}</span>
-              <button type="button" class="actlog-att-rm" data-rm-pend="${idx}" aria-label="Remover">✕</button>
+              <button type="button" class="actlog-att-rm" data-rm-pend="${idx}" aria-label="Remover"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
             </span>`).join("")}</div>`
         : "";
 
@@ -139,7 +159,7 @@
         ? `<div class="actlog-feed">${entries.map(item => {
             const isMine = !item.authorId || (myId && item.authorId === myId);
             // Se o autor for o usuário logado, reflete sempre o nickname atual em tempo real!
-            const shownAuthor = isMine && u ? myName : (item.authorName || t("actions.collaborator", "Colaborador"));
+            const shownAuthor = isMine && u ? myName : (resolveAuthorName(item) || t("actions.collaborator", "Colaborador"));
             const dtStr = formatExactDateTime(item.createdAt);
             const attsHtml = (item.attachments && item.attachments.length)
               ? `<div class="actlog-item-atts">${item.attachments.map(a => {
@@ -247,6 +267,8 @@
 
   window.MyPlanActionsLog = {
     createController,
+    setParticipantsProvider,
+    resolveAuthorName,
     getUserDisplayName,
     formatExactDateTime
   };

@@ -578,7 +578,7 @@
         mimeType: file.type,
         size: file.size,
         dataUrl: base64Data,
-        uploadedAt: Date.now()
+        uploadedAt: new Date().toISOString()
       };
     }
 
@@ -605,11 +605,27 @@
     return r.data;
   }
 
-  async function deleteAttachment(attId) {
+  /**
+   * Exclui um anexo. Com `cardId`, o servidor só apaga o arquivo físico se nenhum OUTRO cartão
+   * ainda usar o mesmo anexo (proteção contra exclusão cruzada entre cópias).
+   */
+  async function deleteAttachment(attId, opts = {}) {
     if (!serverAvailable || String(attId).startsWith("loc_")) return { ok: true };
-    const r = await req(`/api/attachments/${encodeURIComponent(attId)}`, { method: "DELETE" });
+    const qs = opts && opts.cardId ? `?cardId=${encodeURIComponent(opts.cardId)}` : "";
+    const r = await req(`/api/attachments/${encodeURIComponent(attId)}${qs}`, { method: "DELETE" });
     if (!r.ok) throw new Error(r.data?.error || "Erro ao excluir documento.");
     return r.data;
+  }
+
+  /** Cria uma cópia física independente de um anexo (novo ID), usada ao duplicar cartões. */
+  async function copyAttachment(attId, tripId, activityId = "") {
+    if (!serverAvailable || String(attId).startsWith("loc_")) return null;
+    const r = await req(`/api/attachments/${encodeURIComponent(attId)}/copy`, {
+      method: "POST",
+      body: JSON.stringify({ tripId, activityId })
+    });
+    if (!r.ok) throw new Error(r.data?.error || "Erro ao copiar anexo.");
+    return r.data.attachment;
   }
 
   function attachmentHref(att) {
@@ -1014,6 +1030,7 @@
     uploadAttachment,
     renameAttachment,
     deleteAttachment,
+    copyAttachment,
     attachmentHref,
     rotateCalToken,
     getCalendarFeedUrl,

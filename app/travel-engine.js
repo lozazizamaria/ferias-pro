@@ -111,10 +111,11 @@
      Regra: uma entrada repetida vira um NOVO trecho se for viajante com datas de
      Ida/Regresso explícitas diferentes de todos os trechos já existentes da pessoa.
      Caso contrário é mesclada à primeira entrada (comportamento legado). */
-  function pushAssigneeLeg(list, raw) {
+  function pushAssigneeLeg(list, raw, keyFn) {
     const clean = String(raw?.name || "").trim();
     if (!clean) return list;
-    const k = clean.toLowerCase();
+    const keyOf = typeof keyFn === "function" ? keyFn : (s => String(s || "").toLowerCase());
+    const k = keyOf(clean);
     const entry = {
       name: clean,
       travels: Boolean(raw.travels),
@@ -122,7 +123,7 @@
       travelStart: sanitizeDateTime(raw.travelStart),
       travelEnd: sanitizeDateTime(raw.travelEnd)
     };
-    const same = list.filter(e => e.name.toLowerCase() === k);
+    const same = list.filter(e => keyOf(e.name) === k);
     if (!same.length) {
       list.push(entry);
       return list;
@@ -151,7 +152,8 @@
         else if (typeof it === "string") pushAssigneeLeg(out, { name: it });
       });
     }
-    if (card.assignee) {
+    // E5: assigneesList é a fonte da verdade; os campos espelhados (assignee*) só valem para dados legados sem lista
+    if (card.assignee && !out.length) {
       pushAssigneeLeg(out, { name: card.assignee, travels: card.assigneeTravels, travelMode: card.assigneeTravelMode, travelStart: card.assigneeTravelStart, travelEnd: card.assigneeTravelEnd });
     }
     return out;
@@ -183,6 +185,25 @@
       eventStart: evStart,
       eventEnd: evEnd
     };
+  }
+
+  /** A6: local efetivo da viagem. Usa card.location; se vazio, o destino do último trecho
+      de ida (ou do primeiro trecho com destino) em travelDetails.segments.
+      "GRU - São Paulo" → "São Paulo" (remove o código IATA). */
+  function cleanSegmentPlace(raw) {
+    const s = String(raw || "").trim();
+    const m = s.match(/^[A-Z]{3}\s*[-–—]\s*(.+)$/);
+    return (m ? m[1] : s).trim();
+  }
+  function getCardTravelLocation(card) {
+    const direct = String(card?.location || "").trim();
+    if (direct) return direct;
+    const segs = Array.isArray(card?.travelDetails?.segments) ? card.travelDetails.segments : [];
+    const withDest = segs.filter(s => s && String(s.destination || "").trim());
+    if (!withDest.length) return "";
+    const idas = withDest.filter(s => !s.legType || s.legType === "ida" || s.legType === "conexao_ida");
+    const pick = idas.length ? idas[idas.length - 1] : withDest[0];
+    return cleanSegmentPlace(pick.destination);
   }
 
   /** Critério único e transparente de viagem em todo o sistema. */
@@ -242,7 +263,7 @@
         const personName = canon.name || entry.name;
         if (filt && filt !== "__none__" && personKey !== filt) return;
         const rng = getPersonTravelRange(card, entry);
-        const rawLoc = String(card.location || "").trim();
+        const rawLoc = getCardTravelLocation(card);
         const label = rawLoc ? (cityLabelFn(rawLoc) || shortCityLabel(rawLoc)) : "";
         const seg = {
           id: `${cardId}|${personKey}|${legIdx}`,
@@ -637,6 +658,7 @@
     isTravelAssignment,
     getPersonTravelRange,
     isTravelCard,
+    getCardTravelLocation,
     extractTravelSegments,
     mergeIntervals,
     detectLocationConflicts,

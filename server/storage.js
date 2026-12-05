@@ -152,68 +152,169 @@ function createSqliteStorage({ sqliteFile, dbFile, emptyDb, DatabaseSync }) {
     );
   `);
 
-  const stmtInsUser = conn.prepare("INSERT INTO users (id, email, data_json) VALUES (?, ?, ?)");
-  const stmtInsTrip = conn.prepare("INSERT INTO trips (id, owner_id, mode, updated_at, data_json) VALUES (?, ?, ?, ?, ?)");
-  const stmtInsShare = conn.prepare("INSERT INTO shares (id, trip_id, target_email, data_json) VALUES (?, ?, ?, ?)");
-  const stmtInsAtt = conn.prepare("INSERT INTO attachments (id, trip_id, data_json) VALUES (?, ?, ?)");
-  const stmtInsSess = conn.prepare("INSERT INTO sessions (token_hash, user_id, expires_at, data_json) VALUES (?, ?, ?, ?)");
-  const stmtInsReset = conn.prepare("INSERT INTO password_resets (token_hash, user_id, expires_at, data_json) VALUES (?, ?, ?, ?)");
+  // A1: gravação incremental — cada tabela guarda um cache (chave → JSON persistido) e só
+  // faz UPSERT do que mudou e DELETE do que sumiu. O audit log é append-only (nunca reescrito).
+  const stmtUpsertUser = conn.prepare("INSERT INTO users (id, email, data_json) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET email = excluded.email, data_json = excluded.data_json");
+  const stmtDelUser = conn.prepare("DELETE FROM users WHERE id = ?");
+  const stmtUpsertTrip = conn.prepare("INSERT INTO trips (id, owner_id, mode, updated_at, data_json) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET owner_id = excluded.owner_id, mode = excluded.mode, updated_at = excluded.updated_at, data_json = excluded.data_json");
+  const stmtDelTrip = conn.prepare("DELETE FROM trips WHERE id = ?");
+  const stmtUpsertShare = conn.prepare("INSERT INTO shares (id, trip_id, target_email, data_json) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET trip_id = excluded.trip_id, target_email = excluded.target_email, data_json = excluded.data_json");
+  const stmtDelShare = conn.prepare("DELETE FROM shares WHERE id = ?");
+  const stmtUpsertAtt = conn.prepare("INSERT INTO attachments (id, trip_id, data_json) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET trip_id = excluded.trip_id, data_json = excluded.data_json");
+  const stmtDelAtt = conn.prepare("DELETE FROM attachments WHERE id = ?");
+  const stmtUpsertSess = conn.prepare("INSERT INTO sessions (token_hash, user_id, expires_at, data_json) VALUES (?, ?, ?, ?) ON CONFLICT(token_hash) DO UPDATE SET user_id = excluded.user_id, expires_at = excluded.expires_at, data_json = excluded.data_json");
+  const stmtDelSess = conn.prepare("DELETE FROM sessions WHERE token_hash = ?");
+  const stmtUpsertReset = conn.prepare("INSERT INTO password_resets (token_hash, user_id, expires_at, data_json) VALUES (?, ?, ?, ?) ON CONFLICT(token_hash) DO UPDATE SET user_id = excluded.user_id, expires_at = excluded.expires_at, data_json = excluded.data_json");
+  const stmtDelReset = conn.prepare("DELETE FROM password_resets WHERE token_hash = ?");
   const stmtInsAudit = conn.prepare("INSERT INTO audit_logs (ts, data_json) VALUES (?, ?)");
   const stmtUpsertKv = conn.prepare("INSERT INTO kv_store (key, value_json) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json");
+  const stmtGetKv = conn.prepare("SELECT value_json FROM kv_store WHERE key = ?");
+
+  const AUDIT_RETENTION_ROWS = Math.max(1000, Number(process.env.AUDIT_RETENTION_ROWS) || 50000);
+  const AUDIT_LOAD_ROWS = 1000;
 
   let closed = false;
+  // Caches do último estado persistido (preenchidos em load() e a cada save)
+  const persisted = {
+    users: new Map(), trips: new Map(), shares: new Map(), attachments: new Map(),
+    sessions: new Map(), passwordResets: new Map(), kv: new Map()
+  };
+  const persistedAuditIds = new Set();
+  let cachesPrimed = false;
+
+  function primeCachesFromDisk() {
+    for (const [tbl, key, cacheName] of [
+      ["users", "id", "users"], ["trips", "id", "trips"], ["shares", "id", "shares"],
+      ["attachments", "id", "attachments"], ["sessions", "token_hash", "sessions"],
+      ["password_resets", "token_hash", "passwordResets"]
+    ]) {
+      persisted[cacheName].clear();
+      for (const row of conn.prepare(`SELECT ${key} AS k, data_json FROM ${tbl}`).all()) {
+        persisted[cacheName].set(row.k, row.data_json);
+      }
+    }
+    persisted.kv.clear();
+    for (const row of conn.prepare("SELECT key, value_json FROM kv_store").all()) persisted.kv.set(row.key, row.value_json);
+    persistedAuditIds.clear();
+    for (const row of conn.prepare(`SELECT data_json FROM audit_logs ORDER BY seq DESC LIMIT ${AUDIT_RETENTION_ROWS}`).all()) {
+      try { const e = JSON.parse(row.data_json); if (e && e.id) persistedAuditIds.add(String(e.id)); } catch {}
+    }
+    cachesPrimed = true;
+  }
+
+  function syncTable(cache, entries, upsert, del) {
+    const seen = new Set();
+    let writes = 0;
+    for (const [key, obj, extra] of entries) {
+      seen.add(key);
+      const json = JSON.stringify(obj);
+      if (cache.get(key) === json) continue;
+      upsert(key, json, extra);
+      cache.set(key, json);
+      writes++;
+    }
+    for (const key of [...cache.keys()]) {
+      if (seen.has(key)) continue;
+      del.run(key);
+      cache.delete(key);
+      writes++;
+    }
+    return writes;
+  }
+
+  function upsertKv(key, json) {
+    if (persisted.kv.get(key) === json) return;
+    stmtUpsertKv.run(key, json);
+    persisted.kv.set(key, json);
+  }
+
+  function migrateAuditToAppendOnly(db) {
+    // Formato antigo: tabela reescrita a cada save, mais novo primeiro e truncada em 500.
+    // Reinsere em ordem cronológica (seq crescente = mais antigo → mais novo).
+    const flag = stmtGetKv.get("__auditAppendOnly");
+    if (flag) return;
+    conn.exec("DELETE FROM audit_logs");
+    persistedAuditIds.clear();
+    const logs = Array.isArray(db.auditLogs) ? db.auditLogs.slice().reverse() : [];
+    for (const entry of logs) {
+      if (!entry) continue;
+      if (!entry.id) entry.id = `aud_legacy_${entry.ts || 0}_${Math.random().toString(36).slice(2, 8)}`;
+      stmtInsAudit.run(Number(entry.ts) || Date.now(), JSON.stringify(entry));
+      persistedAuditIds.add(String(entry.id));
+    }
+    stmtUpsertKv.run("__auditAppendOnly", "1");
+    persisted.kv.set("__auditAppendOnly", "1");
+  }
 
   function saveSync(db) {
     if (closed) return;
+    if (!cachesPrimed) primeCachesFromDisk();
     conn.exec("BEGIN IMMEDIATE");
     try {
-      conn.exec("DELETE FROM users; DELETE FROM trips; DELETE FROM shares; DELETE FROM attachments; DELETE FROM sessions; DELETE FROM password_resets; DELETE FROM audit_logs;");
-
-      for (const [id, u] of Object.entries(db.users || {})) {
-        if (!u) continue;
-        stmtInsUser.run(id, String(u.email || ""), JSON.stringify(u));
-      }
-      for (const [id, t] of Object.entries(db.trips || {})) {
-        if (!t) continue;
-        stmtInsTrip.run(id, String(t.ownerId || ""), String(t.mode || "personal"), Number(t.updatedAt) || 0, JSON.stringify(t));
-      }
+      syncTable(persisted.users,
+        Object.entries(db.users || {}).filter(([, u]) => u).map(([id, u]) => [id, u]),
+        (id, json) => stmtUpsertUser.run(id, String(db.users[id]?.email || ""), json), stmtDelUser);
+      syncTable(persisted.trips,
+        Object.entries(db.trips || {}).filter(([, t]) => t).map(([id, t]) => [id, t]),
+        (id, json) => { const t = db.trips[id]; stmtUpsertTrip.run(id, String(t.ownerId || ""), String(t.mode || "personal"), Number(t.updatedAt) || 0, json); },
+        stmtDelTrip);
       let shIdx = 0;
+      const shareRows = [];
+      const shareById = new Map();
       for (const sh of (db.shares || [])) {
         if (!sh) continue;
         const shId = String(sh.id || `sh_${++shIdx}`);
-        stmtInsShare.run(shId, String(sh.tripId || ""), String(sh.targetEmail || ""), JSON.stringify(sh));
+        shareRows.push([shId, sh]);
+        shareById.set(shId, sh);
       }
-      for (const [id, a] of Object.entries(db.attachments || {})) {
-        if (!a) continue;
-        stmtInsAtt.run(id, String(a.tripId || ""), JSON.stringify(a));
-      }
-      for (const [tk, s] of Object.entries(db.sessions || {})) {
-        if (!s) continue;
-        stmtInsSess.run(tk, String(s.userId || ""), Number(s.expiresAt) || 0, JSON.stringify(s));
-      }
-      for (const [tk, r] of Object.entries(db.passwordResets || {})) {
-        if (!r) continue;
-        stmtInsReset.run(tk, String(r.userId || ""), Number(r.expiresAt) || 0, JSON.stringify(r));
-      }
-      const logs = Array.isArray(db.auditLogs) ? db.auditLogs.slice(0, 500) : [];
+      syncTable(persisted.shares, shareRows,
+        (id, json) => { const sh = shareById.get(id); stmtUpsertShare.run(id, String(sh.tripId || ""), String(sh.targetEmail || ""), json); },
+        stmtDelShare);
+      syncTable(persisted.attachments,
+        Object.entries(db.attachments || {}).filter(([, a]) => a).map(([id, a]) => [id, a]),
+        (id, json) => stmtUpsertAtt.run(id, String(db.attachments[id]?.tripId || ""), json), stmtDelAtt);
+      syncTable(persisted.sessions,
+        Object.entries(db.sessions || {}).filter(([, s]) => s).map(([tk, s]) => [tk, s]),
+        (tk, json) => { const s = db.sessions[tk]; stmtUpsertSess.run(tk, String(s.userId || ""), Number(s.expiresAt) || 0, json); },
+        stmtDelSess);
+      syncTable(persisted.passwordResets,
+        Object.entries(db.passwordResets || {}).filter(([, r]) => r).map(([tk, r]) => [tk, r]),
+        (tk, json) => { const r = db.passwordResets[tk]; stmtUpsertReset.run(tk, String(r.userId || ""), Number(r.expiresAt) || 0, json); },
+        stmtDelReset);
+
+      // Audit log append-only: insere só entradas novas, do mais antigo para o mais novo
+      migrateAuditToAppendOnly(db);
+      const logs = Array.isArray(db.auditLogs) ? db.auditLogs : [];
+      const fresh = [];
       for (const entry of logs) {
         if (!entry) continue;
-        stmtInsAudit.run(Number(entry.ts) || Date.now(), JSON.stringify(entry));
+        if (!entry.id) entry.id = `aud_${entry.ts || Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        if (persistedAuditIds.has(String(entry.id))) continue;
+        fresh.push(entry);
+      }
+      for (let i = fresh.length - 1; i >= 0; i--) {
+        stmtInsAudit.run(Number(fresh[i].ts) || Date.now(), JSON.stringify(fresh[i]));
+        persistedAuditIds.add(String(fresh[i].id));
+      }
+      if (fresh.length) {
+        conn.prepare(`DELETE FROM audit_logs WHERE seq <= (SELECT seq FROM audit_logs ORDER BY seq DESC LIMIT 1 OFFSET ${AUDIT_RETENTION_ROWS})`).run();
       }
 
-      stmtUpsertKv.run("admins", JSON.stringify(Array.isArray(db.admins) ? db.admins : []));
-      stmtUpsertKv.run("deletionRequests", JSON.stringify(Array.isArray(db.deletionRequests) ? db.deletionRequests : []));
-      stmtUpsertKv.run("notifications", JSON.stringify(Array.isArray(db.notifications) ? db.notifications.slice(0, 2000) : []));
-      stmtUpsertKv.run("systemSettings", JSON.stringify(db.systemSettings || {}));
-      stmtUpsertKv.run("meta", JSON.stringify(db.meta || {}));
-      stmtUpsertKv.run("qtPlanningF39", JSON.stringify(db.qtPlanningF39 || null));
-      stmtUpsertKv.run("userAssociations", JSON.stringify(Array.isArray(db.userAssociations) ? db.userAssociations : []));
-      stmtUpsertKv.run("emailVerifications", JSON.stringify(db.emailVerifications || {}));
-      stmtUpsertKv.run("__initialized", "1");
+      upsertKv("admins", JSON.stringify(Array.isArray(db.admins) ? db.admins : []));
+      upsertKv("deletionRequests", JSON.stringify(Array.isArray(db.deletionRequests) ? db.deletionRequests : []));
+      upsertKv("notifications", JSON.stringify(Array.isArray(db.notifications) ? db.notifications.slice(0, 2000) : []));
+      upsertKv("systemSettings", JSON.stringify(db.systemSettings || {}));
+      upsertKv("meta", JSON.stringify(db.meta || {}));
+      upsertKv("qtPlanningF39", JSON.stringify(db.qtPlanningF39 || null));
+      upsertKv("userAssociations", JSON.stringify(Array.isArray(db.userAssociations) ? db.userAssociations : []));
+      upsertKv("emailVerifications", JSON.stringify(db.emailVerifications || {}));
+      upsertKv("__initialized", "1");
 
       conn.exec("COMMIT");
     } catch (err) {
       try { conn.exec("ROLLBACK"); } catch {}
+      // Em caso de falha os caches podem ter divergido do disco: recarrega na próxima gravação
+      cachesPrimed = false;
       throw err;
     }
   }
@@ -259,7 +360,13 @@ function createSqliteStorage({ sqliteFile, dbFile, emptyDb, DatabaseSync }) {
     for (const row of conn.prepare("SELECT token_hash, data_json FROM password_resets").all()) {
       try { out.passwordResets[row.token_hash] = JSON.parse(row.data_json); } catch {}
     }
-    for (const row of conn.prepare("SELECT data_json FROM audit_logs ORDER BY seq ASC").all()) {
+    // Append-only: seq crescente = cronológico. Memória recebe os mais recentes primeiro.
+    // Formato antigo (sem a flag) gravava o mais novo primeiro — mantém a ordem original.
+    const appendOnly = Boolean(stmtGetKv.get("__auditAppendOnly"));
+    const auditSql = appendOnly
+      ? `SELECT data_json FROM audit_logs ORDER BY seq DESC LIMIT ${AUDIT_LOAD_ROWS}`
+      : `SELECT data_json FROM audit_logs ORDER BY seq ASC LIMIT ${AUDIT_LOAD_ROWS}`;
+    for (const row of conn.prepare(auditSql).all()) {
       try { out.auditLogs.push(JSON.parse(row.data_json)); } catch {}
     }
     for (const row of conn.prepare("SELECT key, value_json FROM kv_store").all()) {
@@ -272,6 +379,7 @@ function createSqliteStorage({ sqliteFile, dbFile, emptyDb, DatabaseSync }) {
       else if (row.key === "userAssociations") { try { out.userAssociations = JSON.parse(row.value_json); } catch {} }
       else if (row.key === "emailVerifications") { try { out.emailVerifications = JSON.parse(row.value_json); } catch {} }
     }
+    primeCachesFromDisk();
     return normalizeLoadedDb(out, emptyDb);
   }
 

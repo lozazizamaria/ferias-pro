@@ -68,7 +68,10 @@
     "dayPlural": "days",
     "tripSingular": "trip",
     "tripPlural": "trips",
-    "action": "Action"
+    "action": "Action",
+    "viewOnly": "Project shared as view-only.",
+    "xlsxLoadError": "Excel library failed to load (offline?)",
+    "moduleLoadError": "Could not load this feature. Check your connection."
   },
   "auth": {
     "learnMore": "Learn more",
@@ -1194,7 +1197,14 @@
     "tableSub": "One row per consolidated trip (person + location) — click headers to sort",
     "biFinance": "Per diem + allowance",
     "biFinanceTitle": "Per diem & allowance (consolidated, no duplicates)",
-    "biFinanceSub": "Same values as the Control menu"
+    "biFinanceSub": "Same values as the Control menu",
+    "tcExisting": "Existing:",
+    "tcCurrent": "Current:",
+    "currentCard": "Current card",
+    "modeAppliedTo": "{mode} applied to {name}",
+    "modeName_diaria": "Per diem",
+    "modeName_grat_rep": "Representation allowance",
+    "modeName_comissionamento": "Commissioning"
   },
   "notif": {
     "act_doc_created": "{actor} created the document {entity}",
@@ -1258,7 +1268,13 @@
     "editPrefix": "Edit prefix",
     "defaultList": "Default target list",
     "simulateBtn": "Test / Simulate Email",
-    "copiedToast": "Project email copied!"
+    "copiedToast": "Project email copied!",
+    "senderPolicy": "Who can create cards by email",
+    "policyMembers": "Only project members and authorized senders",
+    "policyAny": "Any sender (not recommended)",
+    "allowedSenders": "Authorized external senders (one per line: email or @domain.com)",
+    "saveSenders": "Save senders",
+    "sendersSaved": "Sender rules saved!"
   },
   "assoc.cardTitle": "Associate Users & Assignees",
   "assoc.cardSub": "Merge manual assignees into invited accounts or link multiple emails belonging to the same person",
@@ -1318,5 +1334,29 @@
   "assoc.confirmRemoveSecEmail": "Remove this secondary email from your account?",
   "assoc.secEmailRemoved": "Secondary email removed.",
   "notif.act_user_associated": "{actor} linked {count} existing cards/records to your account in project {project}",
-  "notif.act_merge_suggestion": "{actor} joined project {project}. Found assignee {entity} ({count} cards). Click to associate."
+  "notif.act_merge_suggestion": "{actor} joined project {project}. Found assignee {entity} ({count} cards). Click to associate.",
+  "uadmin.contentRestricted": "Restricted content: metadata only",
+  "card.copySuffix": "(copy)",
+  "card.duplicatedToast": "Card duplicated with independent attachments!",
+  "card.duplicateAttError": "Could not copy the card attachments. Nothing was duplicated.",
+  "minutes.imgCaptionPh": "Image caption (click to edit)",
+  "minutes.imgInserted": "Image inserted into the minutes!",
+  "minutes.savedAt": "Saved at {time}",
+  "minutes.savedBtn": "Minutes saved!",
+  "minutes.saveBtn": "Save minutes",
+  "minutes.savedToast": "Minutes saved successfully!",
+  "minutes.verAudio": "Minutes generated from audio (AI)",
+  "minutes.audioOk": "Executive minutes generated from audio!",
+  "minutes.audioErr": "Failed to generate minutes from audio.",
+  "minutes.aiEmpty": "Write some content in the minutes before improving with AI.",
+  "minutes.aiWorking": "Improving with AI...",
+  "minutes.verOriginal": "Original (before AI)",
+  "minutes.styleClarity": "Clarity and grammar",
+  "minutes.styleBullets": "Concise bullet points",
+  "minutes.styleExecutive": "Executive minutes",
+  "minutes.verImproved": "Improved with AI ({style})",
+  "minutes.aiOk": "Text improved with AI! Previous version saved in History.",
+  "minutes.aiErr": "Failed to improve text with AI.",
+  "minutes.aiBtn": "Improve text with AI ▾",
+  "notif.liveConnected": "Real-time notifications active"
 }

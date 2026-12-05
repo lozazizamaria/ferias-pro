@@ -68,7 +68,10 @@
     "dayPlural": "días",
     "tripSingular": "viaje",
     "tripPlural": "viajes",
-    "action": "Acción"
+    "action": "Acción",
+    "viewOnly": "Proyecto compartido solo para visualización.",
+    "xlsxLoadError": "La biblioteca de Excel no cargó (¿sin internet?)",
+    "moduleLoadError": "No se pudo cargar este recurso. Verifica la conexión."
   },
   "auth": {
     "learnMore": "Saber más",
@@ -1194,7 +1197,14 @@
     "tableSub": "Una fila por viaje consolidado (persona + localidad) — clic en los títulos para ordenar",
     "biFinance": "Dietas + gratificación",
     "biFinanceTitle": "Dietas y gratificación (consolidado, sin duplicidad)",
-    "biFinanceSub": "Mismos valores del menú Control"
+    "biFinanceSub": "Mismos valores del menú Control",
+    "tcExisting": "Existente:",
+    "tcCurrent": "Actual:",
+    "currentCard": "Tarjeta actual",
+    "modeAppliedTo": "{mode} aplicada a {name}",
+    "modeName_diaria": "Viático",
+    "modeName_grat_rep": "Gratif. de representación",
+    "modeName_comissionamento": "Comisión de servicio"
   },
   "notif": {
     "act_doc_created": "{actor} creó el documento {entity}",
@@ -1258,7 +1268,13 @@
     "editPrefix": "Editar prefijo",
     "defaultList": "Lista de destino predeterminada",
     "simulateBtn": "Probar / Simular Correo",
-    "copiedToast": "¡Correo del proyecto copiado!"
+    "copiedToast": "¡Correo del proyecto copiado!",
+    "senderPolicy": "Quién puede crear tarjetas por correo",
+    "policyMembers": "Solo miembros del proyecto y remitentes autorizados",
+    "policyAny": "Cualquier remitente (no recomendado)",
+    "allowedSenders": "Remitentes externos autorizados (uno por línea: correo o @dominio.com)",
+    "saveSenders": "Guardar remitentes",
+    "sendersSaved": "¡Reglas de remitentes guardadas!"
   },
   "assoc.cardTitle": "Asociar Usuarios y Responsables",
   "assoc.cardSub": "Unifica responsables manuales con cuentas invitadas o vincula múltiples correos de la misma persona",
@@ -1318,5 +1334,29 @@
   "assoc.confirmRemoveSecEmail": "¿Eliminar este correo secundario de tu cuenta?",
   "assoc.secEmailRemoved": "Correo secundario eliminado.",
   "notif.act_user_associated": "{actor} asoció {count} tarjetas/registros existentes a tu cuenta en el proyecto {project}",
-  "notif.act_merge_suggestion": "{actor} se unió al proyecto {project}. Encontramos al responsable {entity} ({count} tarjetas). Haz clic para asociar."
+  "notif.act_merge_suggestion": "{actor} se unió al proyecto {project}. Encontramos al responsable {entity} ({count} tarjetas). Haz clic para asociar.",
+  "uadmin.contentRestricted": "Contenido restringido: solo metadatos",
+  "card.copySuffix": "(copia)",
+  "card.duplicatedToast": "¡Tarjeta duplicada con adjuntos independientes!",
+  "card.duplicateAttError": "No se pudieron copiar los adjuntos de la tarjeta. No se duplicó nada.",
+  "minutes.imgCaptionPh": "Leyenda de la imagen (clic para editar)",
+  "minutes.imgInserted": "¡Imagen insertada en el acta!",
+  "minutes.savedAt": "Guardado a las {time}",
+  "minutes.savedBtn": "¡Acta guardada!",
+  "minutes.saveBtn": "Guardar acta",
+  "minutes.savedToast": "¡Acta guardada con éxito!",
+  "minutes.verAudio": "Acta generada desde audio (IA)",
+  "minutes.audioOk": "¡Acta ejecutiva generada a partir del audio!",
+  "minutes.audioErr": "Error al generar el acta desde el audio.",
+  "minutes.aiEmpty": "Escribe algún contenido en el acta antes de mejorar con IA.",
+  "minutes.aiWorking": "Mejorando con IA...",
+  "minutes.verOriginal": "Original (antes de la IA)",
+  "minutes.styleClarity": "Claridad y gramática",
+  "minutes.styleBullets": "Puntos concisos",
+  "minutes.styleExecutive": "Acta ejecutiva",
+  "minutes.verImproved": "Mejorado con IA ({style})",
+  "minutes.aiOk": "¡Texto mejorado con IA! Versión anterior guardada en el Historial.",
+  "minutes.aiErr": "Error al mejorar el texto con IA.",
+  "minutes.aiBtn": "Mejorar el texto con IA ▾",
+  "notif.liveConnected": "Notificaciones en tiempo real activas"
 }

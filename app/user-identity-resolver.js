@@ -519,6 +519,9 @@
   }
 
   function pushMergedAssigneeLeg(list, raw) {
+    // E2: regra única de trechos — delega ao motor de viagens quando carregado
+    const engine = (typeof globalThis !== "undefined") ? globalThis.MyPlanTravelEngine : null;
+    if (engine?.pushAssigneeLeg) return engine.pushAssigneeLeg(list, raw, normalizeText);
     const clean = String(raw?.name || "").trim();
     if (!clean) return list;
     const k = normalizeText(clean);
@@ -709,17 +712,55 @@
       }
     }
 
-    // 3. Configurações de Controle / Viagens (personRanks / diárias por pessoa)
-    if (tripData.travelFinance && tripData.travelFinance.personRanks && typeof tripData.travelFinance.personRanks === "object") {
-      const ranks = tripData.travelFinance.personRanks;
+    // 3. Configurações de Controle / Viagens (Posto/Graduação por pessoa)
+    //    Caminho real: tripData.params.travelFinance.assigneeRanks, chaves em minúsculas (name.toLowerCase()).
+    //    Mantém compatibilidade com o caminho legado tripData.travelFinance.personRanks.
+    const targetRankKey = String(targetName || "").trim().toLowerCase();
+    const migrateRankMap = (ranks) => {
+      if (!ranks || typeof ranks !== "object" || !targetRankKey) return;
       Object.keys(ranks).forEach(rk => {
-        if (tokens.has(normalizeText(rk)) && normalizeText(rk) !== targetKey) {
-          if (!ranks[targetName]) ranks[targetName] = ranks[rk];
-          if (removeSourceFromList) delete ranks[rk];
-          changed = true;
-        }
+        const nk = normalizeText(rk);
+        if (!tokens.has(nk) || rk === targetRankKey) return;
+        if (!ranks[targetRankKey]) ranks[targetRankKey] = ranks[rk];
+        delete ranks[rk];
+        changed = true;
       });
-    }
+    };
+    migrateRankMap(tripData.params?.travelFinance?.assigneeRanks);
+    migrateRankMap(tripData.travelFinance?.personRanks);
+
+    // 3.1 Atas de reunião: participantes e autores registrados como texto
+    (Array.isArray(tripData.activities) ? tripData.activities : []).forEach(card => {
+      (Array.isArray(card?.minutes) ? card.minutes : []).forEach(m => {
+        if (!m || typeof m !== "object") return;
+        if (Array.isArray(m.participants)) {
+          const seenP = new Set();
+          const nextP = [];
+          let pChanged = false;
+          m.participants.forEach(p => {
+            const isObj = p && typeof p === "object";
+            const nm = String(isObj ? (p.name || "") : (p || "")).trim();
+            if (!nm) return;
+            let out = p;
+            if (tokens.has(normalizeText(nm)) || (isObj && (tokens.has(normalizeText(p.email)) || tokens.has(normalizeText(p.userId))))) {
+              out = isObj ? { ...p, name: targetName, ...(targetEmail ? { email: targetEmail } : {}), ...(targetUserId ? { userId: targetUserId } : {}) } : targetName;
+              pChanged = true;
+            }
+            const k = normalizeText(isObj ? out.name : out);
+            if (seenP.has(k)) { pChanged = true; return; }
+            seenP.add(k);
+            nextP.push(out);
+          });
+          if (pChanged) { m.participants = nextP; changed = true; }
+        }
+        ["authorName", "createdBy", "secretary", "chair"].forEach(fk => {
+          if (typeof m[fk] === "string" && m[fk] && tokens.has(normalizeText(m[fk]))) {
+            m[fk] = targetName;
+            changed = true;
+          }
+        });
+      });
+    });
 
     // 4. Splitwise (Divisão de Despesas — Modo Pessoal)
     const sw = tripData.splitwise;

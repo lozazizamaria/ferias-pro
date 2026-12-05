@@ -548,7 +548,7 @@
       const url = canvas.toDataURL("image/png");
       const a = document.createElement("a");
       a.href = url;
-      const safeTitle = String(model.projectTitle || "Calendario_Anual").replace(/[^\w\-]+/g, "_").slice(0, 48);
+      const safeTitle = String(model.projectTitle || "Calendario_Anual").replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, "_").slice(0, 48);
       a.download = `${safeTitle}_${model.period.year}.png`;
       document.body.appendChild(a);
       a.click();
@@ -753,7 +753,7 @@
                       : `left:calc(${ev.startPct.toFixed(4)}% + ${ev.widthPct.toFixed(4)}% + 5px);`;
                     return `<div class="pa-bar-item" data-pa-card="${esc(ev.card.id)}" title="${esc(tip)}" style="left:${ev.startPct.toFixed(4)}%;width:${ev.widthPct.toFixed(4)}%;background:${esc(ev.color)};color:${ev.textColor}">
                       ${ev.fitsInside ? `<span class="pa-bar-txt-in">${esc(ev.label)}</span>` : ""}
-                      <button type="button" class="pa-bar-hide annual-no-export" data-pa-hide-card="${esc(ev.card.id)}" title="${esc(tAnn("annual.hideOnlyAnnual", null, "Ocultar apenas no Calendário Anual"))}" aria-label="${esc(tAnn("annual.hideOnlyAnnual", null, "Ocultar"))} ${esc(ev.label)}">✕</button>
+                      <button type="button" class="pa-bar-hide annual-no-export" data-pa-hide-card="${esc(ev.card.id)}" title="${esc(tAnn("annual.hideOnlyAnnual", null, "Ocultar apenas no Calendário Anual"))}" aria-label="${esc(tAnn("annual.hideOnlyAnnual", null, "Ocultar"))} ${esc(ev.label)}"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
                     </div>
                     ${!ev.fitsInside ? `<span class="pa-bar-txt-out" data-pa-card="${esc(ev.card.id)}" title="${esc(tip)}" style="${outStyle}">${esc(ev.label)}</span>` : ""}`;
                   }).join("")}

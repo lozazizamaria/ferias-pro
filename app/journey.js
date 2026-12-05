@@ -1016,7 +1016,7 @@
 
   function downloadCanvasPng(canvas, filePrefix, toast) {
     if (!canvas) return;
-    const safe = String(filePrefix || "Jornada_Viagem").replace(/[^\w\-]+/g, "_").slice(0, 48);
+    const safe = String(filePrefix || "Jornada_Viagem").replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, "_").slice(0, 48);
     const a = document.createElement("a");
     a.href = canvas.toDataURL("image/png");
     a.download = `${safe}.png`;
@@ -1032,7 +1032,7 @@
       if (canvas && navigator.share) {
         const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
         if (blob) {
-          const safe = String(facts?.projectTitle || "Jornada_Viagem").replace(/[^\w\-]+/g, "_").slice(0, 42);
+          const safe = String(facts?.projectTitle || "Jornada_Viagem").replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, "_").slice(0, 42);
           const file = new File([blob], `${safe}_Story.png`, { type: "image/png" });
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
             await navigator.share({

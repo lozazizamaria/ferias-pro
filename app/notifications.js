@@ -319,11 +319,62 @@
     }
 
     fetchNotifications();
+    startLiveChannel();
+  }
+
+  /* E4: canal em tempo real (SSE). Com SSE ativo o polling vira só uma rede de segurança
+     (5 min); sem SSE (proxy, navegador antigo, offline) volta ao polling de 30 s. */
+  const POLL_FAST_MS = 30000;
+  const POLL_SLOW_MS = 300000;
+  let eventSource = null;
+  let sseRetryTimer = null;
+  let sseFailures = 0;
+
+  function setPollInterval(ms) {
     if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(fetchNotifications, 30000);
+    pollTimer = setInterval(fetchNotifications, ms);
+  }
+
+  function startLiveChannel() {
+    setPollInterval(POLL_FAST_MS);
+    if (typeof window.EventSource !== "function" || eventSource) return;
+    try {
+      eventSource = new EventSource("/api/notifications/stream", { withCredentials: true });
+    } catch {
+      eventSource = null;
+      return;
+    }
+    let debounce = null;
+    eventSource.addEventListener("ready", () => {
+      sseFailures = 0;
+      setPollInterval(POLL_SLOW_MS);
+    });
+    eventSource.addEventListener("notify", () => {
+      clearTimeout(debounce);
+      debounce = setTimeout(fetchNotifications, 250);
+    });
+    eventSource.onerror = () => {
+      // Fecha e tenta de novo com backoff; enquanto isso o polling rápido cobre
+      setPollInterval(POLL_FAST_MS);
+      if (eventSource) { try { eventSource.close(); } catch {} }
+      eventSource = null;
+      sseFailures++;
+      if (sseFailures > 6) return; // desiste do SSE nesta sessão: fica no polling
+      clearTimeout(sseRetryTimer);
+      sseRetryTimer = setTimeout(startLiveChannel, Math.min(60000, 3000 * sseFailures));
+    };
+  }
+
+  function stopLiveChannel() {
+    clearTimeout(sseRetryTimer);
+    sseRetryTimer = null;
+    if (eventSource) { try { eventSource.close(); } catch {} }
+    eventSource = null;
+    sseFailures = 0;
   }
 
   function stop() {
+    stopLiveChannel();
     if (pollTimer) {
       clearInterval(pollTimer);
       pollTimer = null;

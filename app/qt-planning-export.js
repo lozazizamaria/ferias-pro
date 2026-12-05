@@ -917,7 +917,7 @@
       throw new Error(err.error || "Falha ao gerar PowerPoint (.pptx).");
     }
     const blob = await res.blob();
-    triggerDownloadBlob(blob, `${title.replace(/[^\w\-]+/g, "_").slice(0, 64)}.pptx`);
+    triggerDownloadBlob(blob, `${title.replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, "_").slice(0, 64)}.pptx`);
     return slides.length;
   }
 
@@ -930,7 +930,7 @@
     }
     const pdfBlob = buildWidescreenPdfBlob(canvases);
     const title = `Planejamento_QT_F39_${sim.scenario.name}`;
-    triggerDownloadBlob(pdfBlob, `${title.replace(/[^\w\-]+/g, "_").slice(0, 64)}.pdf`);
+    triggerDownloadBlob(pdfBlob, `${title.replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, "_").slice(0, 64)}.pdf`);
     return slides.length;
   }
 

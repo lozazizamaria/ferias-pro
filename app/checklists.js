@@ -410,7 +410,7 @@
       } else {
         let html = `<thead><tr>
           <th style="width:32px" title="Arraste para alterar prioridade"></th>
-          <th style="width:36px">✓</th>
+          <th style="width:36px"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></th>
           <th>Item do Checklist</th>
           <th style="width:112px">Prioridade</th>
           <th style="width:104px">Data</th>

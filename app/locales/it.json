@@ -68,7 +68,10 @@
     "dayPlural": "giorni",
     "tripSingular": "viaggio",
     "tripPlural": "viaggi",
-    "action": "Azione"
+    "action": "Azione",
+    "viewOnly": "Progetto condiviso in sola lettura.",
+    "xlsxLoadError": "Libreria Excel non caricata (offline?)",
+    "moduleLoadError": "Impossibile caricare questa funzione. Verifica la connessione."
   },
   "auth": {
     "learnMore": "Scopri di più",
@@ -1194,7 +1197,14 @@
     "tableSub": "Una riga per viaggio consolidato (persona + località) — clic sui titoli per ordinare",
     "biFinance": "Diarie + indennità",
     "biFinanceTitle": "Diarie e indennità (consolidato, senza duplicati)",
-    "biFinanceSub": "Stessi valori del menu Controllo"
+    "biFinanceSub": "Stessi valori del menu Controllo",
+    "tcExisting": "Esistente:",
+    "tcCurrent": "Attuale:",
+    "currentCard": "Scheda attuale",
+    "modeAppliedTo": "{mode} applicata a {name}",
+    "modeName_diaria": "Diaria",
+    "modeName_grat_rep": "Indennità di rappresentanza",
+    "modeName_comissionamento": "Missione di servizio"
   },
   "notif": {
     "act_doc_created": "{actor} ha creato il documento {entity}",
@@ -1258,7 +1268,13 @@
     "editPrefix": "Modifica prefisso",
     "defaultList": "Lista di destinazione predefinita",
     "simulateBtn": "Testa / Simula Email",
-    "copiedToast": "Email del progetto copiata!"
+    "copiedToast": "Email del progetto copiata!",
+    "senderPolicy": "Chi può creare schede via e-mail",
+    "policyMembers": "Solo membri del progetto e mittenti autorizzati",
+    "policyAny": "Qualsiasi mittente (sconsigliato)",
+    "allowedSenders": "Mittenti esterni autorizzati (uno per riga: e-mail o @dominio.com)",
+    "saveSenders": "Salva mittenti",
+    "sendersSaved": "Regole dei mittenti salvate!"
   },
   "assoc.cardTitle": "Associa Utenti e Responsabili",
   "assoc.cardSub": "Unifica responsabili manuali con account invitati o collega più e-mail della stessa persona",
@@ -1318,5 +1334,29 @@
   "assoc.confirmRemoveSecEmail": "Rimuovere questa e-mail secondaria dal tuo account?",
   "assoc.secEmailRemoved": "E-mail secondaria rimossa.",
   "notif.act_user_associated": "{actor} ha associato {count} schede/registri esistenti al tuo account nel progetto {project}",
-  "notif.act_merge_suggestion": "{actor} è entrato nel progetto {project}. Trovato il responsabile {entity} ({count} schede). Clicca per associare."
+  "notif.act_merge_suggestion": "{actor} è entrato nel progetto {project}. Trovato il responsabile {entity} ({count} schede). Clicca per associare.",
+  "uadmin.contentRestricted": "Contenuto riservato: solo metadati",
+  "card.copySuffix": "(copia)",
+  "card.duplicatedToast": "Scheda duplicata con allegati indipendenti!",
+  "card.duplicateAttError": "Impossibile copiare gli allegati della scheda. Nulla è stato duplicato.",
+  "minutes.imgCaptionPh": "Didascalia dell'immagine (clicca per modificare)",
+  "minutes.imgInserted": "Immagine inserita nel verbale!",
+  "minutes.savedAt": "Salvato alle {time}",
+  "minutes.savedBtn": "Verbale salvato!",
+  "minutes.saveBtn": "Salva verbale",
+  "minutes.savedToast": "Verbale salvato con successo!",
+  "minutes.verAudio": "Verbale generato dall'audio (IA)",
+  "minutes.audioOk": "Verbale esecutivo generato dall'audio!",
+  "minutes.audioErr": "Impossibile generare il verbale dall'audio.",
+  "minutes.aiEmpty": "Scrivi del contenuto nel verbale prima di migliorarlo con l'IA.",
+  "minutes.aiWorking": "Miglioramento con IA...",
+  "minutes.verOriginal": "Originale (prima dell'IA)",
+  "minutes.styleClarity": "Chiarezza e grammatica",
+  "minutes.styleBullets": "Punti sintetici",
+  "minutes.styleExecutive": "Verbale esecutivo",
+  "minutes.verImproved": "Migliorato con IA ({style})",
+  "minutes.aiOk": "Testo migliorato con IA! Versione precedente salvata nella Cronologia.",
+  "minutes.aiErr": "Impossibile migliorare il testo con IA.",
+  "minutes.aiBtn": "Migliora il testo con IA ▾",
+  "notif.liveConnected": "Notifiche in tempo reale attive"
 }

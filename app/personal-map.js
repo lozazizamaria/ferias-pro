@@ -274,7 +274,7 @@ function updatePersonalUnifiedFilterBadge() {
 
   const chips = getPersonalActiveFilterChipList();
   const chipsHtml = chips.map(ch =>
-    `<button type="button" class="puf-chip" data-puf-rm="${esc(ch.key)}" title="Remover filtro ${esc(ch.label)}"><span>${esc(ch.label)}</span><span aria-hidden="true">✕</span></button>`
+    `<button type="button" class="puf-chip" data-puf-rm="${esc(ch.key)}" title="Remover filtro ${esc(ch.label)}"><span>${esc(ch.label)}</span><span aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></button>`
   ).join("");
   document.querySelectorAll("[data-puf-chips]").forEach(host => {
     host.innerHTML = chipsHtml;

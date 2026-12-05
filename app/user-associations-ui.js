@@ -109,7 +109,7 @@
         <form method="dialog" class="assoc-confirm-form">
           <div class="modal-head">
             <h2 id="assocConfirmTitle">${SVG.link2} ${esc(t("assoc.confirmTitle", "Confirmar Associação de Usuários"))}</h2>
-            <button type="submit" value="cancel" class="icon-btn modal-close" aria-label="${esc(t("common.close", "Fechar"))}">✕</button>
+            <button type="submit" value="cancel" class="icon-btn modal-close" aria-label="${esc(t("common.close", "Fechar"))}"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
           </div>
           <div class="assoc-confirm-body">
             <p class="assoc-confirm-pair">
@@ -493,7 +493,7 @@
     dlg.innerHTML = `
       <div class="modal-head">
         <h2 id="quickAssocTitle">${SVG.link2} ${esc(t("assoc.quickTitle", "Associar Usuário / Responsável"))}</h2>
-        <button type="button" class="icon-btn modal-close" id="btnCloseQuickAssoc" aria-label="${esc(t("common.close", "Fechar"))}">✕</button>
+        <button type="button" class="icon-btn modal-close" id="btnCloseQuickAssoc" aria-label="${esc(t("common.close", "Fechar"))}"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
       ${availableTrips.length > 1 && !tripId ? `
         <label class="assoc-field" style="margin-bottom:10px">

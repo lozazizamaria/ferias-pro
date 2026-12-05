@@ -1342,7 +1342,7 @@ function renderRegionSettingsPanel(hostEl, mode) {
 
 function getEffectiveLogoForMode(mode) {
   const m = mode === "professional" ? "professional" : "personal";
-  const projLogo = (m === appMode && typeof state?.params?.customLogo === "string" && state.params.customLogo.startsWith("data:image/"))
+  const projLogo = (m === appMode && typeof state?.params?.customLogo === "string" && /^(data:image\/|\/api\/attachments\/[a-zA-Z0-9_]+$)/.test(state.params.customLogo))
     ? state.params.customLogo
     : "";
   if (projLogo) return { src: projLogo, scope: "project" };
@@ -1515,14 +1515,32 @@ function compressRasterDataUrl(rawDataUrl) {
   });
 }
 
-function applyChosenLogoDataUrl(mode, scope, dataUrl) {
+// A2: logo do projeto vira anexo no servidor (URL), sem base64 dentro do JSON do projeto.
+async function uploadProjectLogoAsAttachment(dataUrl) {
+  try {
+    if (!activeTrip?.id || !window.FeriasApi?.uploadAttachment || navigator.onLine === false) return "";
+    const m = String(dataUrl || "").match(/^data:(image\/(?:png|jpe?g|webp|gif));base64,(.+)$/);
+    if (!m) return "";
+    const bin = atob(m[2]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const ext = m[1].split("/")[1].replace("jpeg", "jpg");
+    const file = new File([bytes], `logo-projeto.${ext}`, { type: m[1] });
+    const up = await window.FeriasApi.uploadAttachment(activeTrip.id, "project-logo", file);
+    return up?.id && !up.offline ? `/api/attachments/${encodeURIComponent(up.id)}` : "";
+  } catch {
+    return "";
+  }
+}
+
+async function applyChosenLogoDataUrl(mode, scope, dataUrl) {
   const m = mode === "professional" ? "professional" : "personal";
   const chosenScope = scope === "mode" ? "mode" : "project";
   const modeLabel = m === "professional" ? "Modo Profissional" : "Modo Pessoal";
   appearanceLogoScope[m] = chosenScope;
   if (chosenScope === "project") {
     if (!state.params) state.params = {};
-    state.params.customLogo = dataUrl;
+    state.params.customLogo = (await uploadProjectLogoAsAttachment(dataUrl)) || dataUrl;
     applyCurrentAppearance();
     save("Logo e favicon aplicados a este calendário/projeto!");
   } else {
@@ -1562,7 +1580,7 @@ function renderAppearancePanel(hostEl, mode) {
     const active = cfg.paletteId === p.id;
     const pName = tr(`appearance.palettes.${p.id}`, p.name);
     return `<button type="button" class="palette-card${active ? " is-active" : ""}" data-app-pal="${esc(p.id)}" aria-pressed="${active ? "true" : "false"}">
-      ${active ? '<span class="palette-card-check" aria-hidden="true">✓</span>' : ""}
+      ${active ? '<span class="palette-card-check" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>' : ""}
       <span class="palette-swatches" aria-hidden="true">
         <span class="palette-dot" style="background:${esc(sw[0])}"></span>
         <span class="palette-dot" style="background:${esc(sw[1])}"></span>
@@ -1713,7 +1731,7 @@ function renderAppearancePanel(hostEl, mode) {
       <div class="palette-grid">
         ${paletteCardsHtml}
         <button type="button" class="palette-card${customActive ? " is-active" : ""}" data-app-pal="custom" aria-pressed="${customActive ? "true" : "false"}">
-          ${customActive ? '<span class="palette-card-check" aria-hidden="true">✓</span>' : ""}
+          ${customActive ? '<span class="palette-card-check" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>' : ""}
           <span class="palette-swatches" aria-hidden="true">
             <span class="palette-dot" style="background:${esc(customHex)}"></span>
             <span class="palette-dot" style="background:${esc(customAccentHex)}"></span>
@@ -2403,7 +2421,7 @@ function initContextBarAndLayoutControls() {
         const icoHtml = icons ? `<span class="ctx-menu-ico" aria-hidden="true">${icons.icon(m.ico, 14)}</span>` : "";
         return `<button type="button" class="${isCur ? "is-current" : ""}" data-ctx-mode="${m.id}" role="menuitem">
           <span class="ctx-menu-item-main">${icoHtml}<span>${esc(m.label)}</span></span>
-          ${isCur ? '<span class="ctx-menu-check" aria-hidden="true">✓</span>' : ""}
+          ${isCur ? '<span class="ctx-menu-check" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>' : ""}
         </button>`;
       }).join("");
       modeMenu.querySelectorAll("[data-ctx-mode]").forEach(btn => {
@@ -2445,7 +2463,7 @@ function initContextBarAndLayoutControls() {
           const isCur = activeTrip && t.id === activeTrip.id;
           return `<button type="button" class="${isCur ? "is-current" : ""}" data-ctx-trip="${esc(t.id)}" role="menuitem">
             <span class="ctx-menu-item-main"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.name || t.data?.title || unnamedTxt)}</span></span>
-            ${isCur ? '<span class="ctx-menu-check" aria-hidden="true">✓</span>' : ""}
+            ${isCur ? '<span class="ctx-menu-check" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>' : ""}
           </button>`;
         }).join("") + `<hr class="ctx-menu-sep"><button type="button" data-ctx-new-trip role="menuitem"><span class="ctx-menu-item-main">${plusIco}<span>${esc(newTxt)}</span></span></button>`;
         projMenu.querySelectorAll("[data-ctx-trip]").forEach(btn => {
@@ -2494,7 +2512,7 @@ function initContextBarAndLayoutControls() {
         }
         return `<button type="button" class="${isCur ? "is-current" : ""}" data-ctx-view="${esc(vid)}" role="menuitem">
           <span class="ctx-menu-item-main">${icoHtml}<span>${esc(lbl)}</span></span>
-          ${isCur ? '<span class="ctx-menu-check" aria-hidden="true">✓</span>' : ""}
+          ${isCur ? '<span class="ctx-menu-check" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>' : ""}
         </button>`;
       }).join("");
       const settingsIco = icons ? `<span class="ctx-menu-ico" aria-hidden="true">${icons.icon("settings", 14)}</span>` : "";
@@ -2503,7 +2521,7 @@ function initContextBarAndLayoutControls() {
       tabMenu.innerHTML = itemsHtml + `<hr class="ctx-menu-sep">
         <button type="button" class="${isSettingsCur ? "is-current" : ""}" data-ctx-view="${esc(settingsViewId)}" role="menuitem">
           <span class="ctx-menu-item-main">${settingsIco}<span>${esc(settingsLbl)}</span></span>
-          ${isSettingsCur ? '<span class="ctx-menu-check" aria-hidden="true">✓</span>' : ""}
+          ${isSettingsCur ? '<span class="ctx-menu-check" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>' : ""}
         </button>`;
       tabMenu.querySelectorAll("[data-ctx-view]").forEach(btn => {
         btn.onclick = () => {
@@ -4873,7 +4891,7 @@ function renderGantt(allSorted) {
         : `${fmtShortBR(a.start)}${days(a) > 1 ? ` · ${days(a)}d` : ""}`);
 
     const doneBtnHtml = isProRow
-      ? `<button type="button" class="g-done-btn${rowDone ? " is-done" : ""}" data-gantt-done="${esc(a.id)}" title="${rowDone ? "Reabrir tarefa" : "Marcar como concluída"}" aria-label="${rowDone ? "Reabrir tarefa" : "Marcar como concluída"}">✓</button>`
+      ? `<button type="button" class="g-done-btn${rowDone ? " is-done" : ""}" data-gantt-done="${esc(a.id)}" title="${rowDone ? "Reabrir tarefa" : "Marcar como concluída"}" aria-label="${rowDone ? "Reabrir tarefa" : "Marcar como concluída"}"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>`
       : "";
 
     h += `<div class="g-name ${altCls}${meta ? " is-unified-row" : ""}${rowDone ? " is-done" : ""}" style="grid-column:1;grid-row:${row};${rowStyleExtra}" data-id="${esc(a.id)}" data-umode="${meta ? meta.mode : "personal"}" title="${esc(conf ? `${label(a)} — ${conf.summary}` : label(a))}">
@@ -6184,7 +6202,7 @@ function renderFinModalEntries() {
       <select data-fe="cat">${cats.map(c => `<option value="${c}"${en.cat === c ? " selected" : ""}>${c}</option>`).join("")}</select>
       <input type="text" data-fe="desc" value="${esc(en.desc || "")}" placeholder="Ex: Almoço / Posto">
       <input type="number" step="0.01" min="0" data-fe="amount" value="${en.amount ?? ""}" placeholder="R$ 0,00">
-      <button type="button" class="icon-btn" data-frem="${i}" title="Remover">✕</button>
+      <button type="button" class="icon-btn" data-frem="${i}" title="Remover"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>`).join("");
 
   box.querySelectorAll("[data-fe]").forEach(el => {
@@ -6999,6 +7017,39 @@ function renderEmailToCardPanel(modeKey) {
       }
     };
   }
+  // C2: política de remetentes (membros + lista permitida, ou qualquer remetente)
+  const policySel = $(`#${prefix}SenderPolicy`);
+  const allowTa = $(`#${prefix}AllowedSenders`);
+  const btnSaveSenders = $(`#${btnPfx}SaveSenders`);
+  const tE2c = (k, fb) => window.MyPlanI18n?.t?.(k, fb) || fb;
+  if (policySel) {
+    policySel.value = trip.inboundSenderPolicy === "any" ? "any" : "members";
+    policySel.disabled = isReadOnly;
+  }
+  if (allowTa) {
+    allowTa.value = (Array.isArray(trip.inboundAllowedSenders) ? trip.inboundAllowedSenders : []).join("\n");
+    allowTa.disabled = isReadOnly;
+  }
+  if (btnSaveSenders) {
+    btnSaveSenders.disabled = isReadOnly;
+    btnSaveSenders.onclick = async () => {
+      btnSaveSenders.disabled = true;
+      try {
+        const res = await window.FeriasApi.updateInboundEmailConfig(trip.id, {
+          senderPolicy: policySel?.value === "any" ? "any" : "members",
+          allowedSenders: String(allowTa?.value || "").split(/[\s,;]+/).filter(Boolean)
+        });
+        trip.inboundSenderPolicy = res.inboundSenderPolicy || policySel?.value || "members";
+        trip.inboundAllowedSenders = Array.isArray(res.inboundAllowedSenders) ? res.inboundAllowedSenders : [];
+        if (allowTa) allowTa.value = trip.inboundAllowedSenders.join("\n");
+        toast(tE2c("e2c.sendersSaved", "Remetentes do Email-to-Card atualizados!"));
+      } catch (err) {
+        toast("" + err.message);
+      } finally {
+        btnSaveSenders.disabled = isReadOnly;
+      }
+    };
+  }
   if (btnSim) {
     btnSim.disabled = isReadOnly;
     btnSim.onclick = async () => {
@@ -7531,7 +7582,7 @@ function renderModalAttachments() {
       const idx = parseInt(btn.dataset.attdel, 10);
       const att = modalAttachments[idx];
       if (att && att.id && !att.url) {
-        await window.FeriasApi.deleteAttachment(att.id).catch(() => {});
+        await window.FeriasApi.deleteAttachment(att.id, { cardId: editing || "" }).catch(() => {});
         personalModalTempAttIds = personalModalTempAttIds.filter(tid => tid !== att.id);
       }
       modalAttachments.splice(idx, 1);
@@ -8247,10 +8298,12 @@ window.openModal = function (idOrOpts) {
   $("#btnDelete").style.visibility = id ? "visible" : "hidden";
   if ($("#btnPersonalCardPresentation")) {
     $("#btnPersonalCardPresentation").hidden = !id;
-    $("#btnPersonalCardPresentation").onclick = () => {
+    $("#btnPersonalCardPresentation").onclick = async () => {
       if (!id) return;
       const curCard = (state.activities || []).find(x => x.id === id) || a;
-      window.MyPlanCardPresentation?.openForCard({
+      const pres = window.MyPlanCardPresentation || await window.MyPlanUtils?.loadLazyModule?.("cardPresentation");
+      if (!pres) return toast(window.MyPlanI18n?.t?.("common.moduleLoadError", null, "Não foi possível carregar este recurso. Verifique a conexão.") || "Não foi possível carregar este recurso. Verifique a conexão.");
+      pres.openForCard({
         card: curCard,
         state,
         mode: "personal",
@@ -9151,8 +9204,8 @@ function sanitizeSheetRows(list) {
   });
 }
 
-function exportXlsx() {
-  if (!window.XLSX) return toast("Biblioteca Excel não carregou (sem internet?)");
+async function exportXlsx() {
+  if (!(await window.MyPlanUtils?.ensureXlsx?.())) return toast(window.MyPlanI18n?.t?.("common.xlsxLoadError", null, "Biblioteca Excel não carregou (sem internet?)") || "Biblioteca Excel não carregou (sem internet?)");
   const wb = XLSX.utils.book_new();
   const t = totals();
   const rows = sorted().map((a, i) => {
@@ -9179,12 +9232,12 @@ function exportXlsx() {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sanitizeSheetRows(state.checklist.map((c, i) => ({
     "#": i + 1, Categoria: c.cat, Item: c.item, Prioridade: c.prio, Status: c.status, Notas: c.notes
   })))), "Checklist");
-  XLSX.writeFile(wb, `${(state.title || "My_Plan").replace(/[^\w\-]+/g, "_")}.xlsx`);
+  XLSX.writeFile(wb, `${(state.title || "My_Plan").replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, "_")}.xlsx`);
   toast("Excel exportado");
 }
 
 async function importXlsx(file) {
-  if (!window.XLSX) return toast("Biblioteca Excel não carregou");
+  if (!(await window.MyPlanUtils?.ensureXlsx?.())) return toast(window.MyPlanI18n?.t?.("common.xlsxLoadError", null, "Biblioteca Excel não carregou (sem internet?)") || "Biblioteca Excel não carregou (sem internet?)");
   const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true });
   const g = wb.Sheets["Cronograma Gantt"], tb = wb.Sheets["Tabela Completa"], rs = wb.Sheets["Resumo & Dashboard"];
   if (!g) return toast("Aba 'Cronograma Gantt' não encontrada");
@@ -9559,6 +9612,12 @@ async function enterApp() {
       tripId: editingTripRef?.id || activeTrip?.id || ""
     });
   }
+
+  // A11: autores de "Ações Adotadas" resolvidos pelos participantes atuais do projeto
+  window.MyPlanActionsLog?.setParticipantsProvider?.(() => {
+    const tr = (typeof editingTripRef !== "undefined" && editingTripRef) || activeTrip;
+    return Array.isArray(tr?.participants) ? tr.participants : [];
+  });
 
   // Configurar UI de Associação e Unificação de Usuários (v95)
   window.MyPlanUserAssociationsUI?.configure({
@@ -11211,6 +11270,7 @@ async function openAdminUserModal(userId, focusTripId = null) {
       ownerName: t.ownerName || u.name,
       ownerEmail: t.ownerEmail || u.email,
       isAdminGlobal: true,
+      restrictedCount: t.contentRestricted ? Number(t.data?.activitiesCount || 0) : 0,
       data: migrateState(t.data)
     }));
     if (adminOwnTrips.length && targetTrips.length && u.id !== me?.id) {
@@ -11249,7 +11309,7 @@ async function openAdminUserModal(userId, focusTripId = null) {
           <div class="admin-trip-head">
             <div>
               <strong style="font-size:1rem;color:var(--text-strong)"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'/></svg> ${esc(tr.name)}</strong>
-              <div class="muted small">${roleLbl} · ${acts.length} atividade(s) · ${num(tot.km)} km · <b>Total ${money(tot.grandTotal)}</b></div>
+              <div class="muted small">${roleLbl} · ${tr.contentRestricted ? tr.restrictedCount : acts.length} atividade(s)${tr.contentRestricted ? ` · <b>${esc(window.MyPlanI18n?.t?.("uadmin.contentRestricted", "Conteúdo restrito ao Super Admin") || "Conteúdo restrito ao Super Admin")}</b>` : ` · ${num(tot.km)} km · <b>Total ${money(tot.grandTotal)}</b>`}</div>
             </div>
             <div class="inline-actions">
               <span class="pill">${fmtDateTimeBR(tr.updatedAt)}</span>
@@ -11606,7 +11666,7 @@ $("#btnAttachLink").onclick = async () => {
   const cleanUrl = res.value.trim();
   if (!/^https?:\/\//i.test(cleanUrl)) return toast("Informe um link iniciando com http:// ou https://");
   const name = (res.secondValue || "").trim() || "Documento";
-  modalAttachments.push({ id: uid(), fileName: name, url: cleanUrl, uploadedAt: Date.now() });
+  modalAttachments.push({ id: uid(), fileName: name, url: cleanUrl, uploadedAt: new Date().toISOString() });
   renderModalAttachments();
 };
 
@@ -14184,7 +14244,7 @@ function renderImpCalThumbs() {
     <div class="imp-cal-thumb">
       ${f.mimeType.startsWith("image/") ? `<img src="data:${esc(f.mimeType)};base64,${f.dataBase64}" alt="">` : "<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg></span>"}
       <span>${esc(f.fileName)}</span>
-      <button type="button" class="icon-btn" data-icdel="${idx}" title="Remover">✕</button>
+      <button type="button" class="icon-btn" data-icdel="${idx}" title="Remover"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>`).join("");
   box.querySelectorAll("[data-icdel]").forEach(b => {
     b.onclick = () => { impCalFiles.splice(parseInt(b.dataset.icdel, 10), 1); renderImpCalThumbs(); };
@@ -14912,7 +14972,7 @@ $("#btnExportXlsx").onclick = () => {
   else exportXlsx();
 };
 $("#btnExportJson").onclick = () => {
-  download(`${(state.title || "my_plan").replace(/[^\w\-]+/g, "_")}.json`, new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
+  download(`${(state.title || "my_plan").replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, "_")}.json`, new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
   toast("Backup salvo");
 };
 $("#btnImportJson").onclick = () => $("#fileJson").click();
@@ -15163,11 +15223,11 @@ function renderPersonalModalSubtasks() {
         <button type="button" class="subtask-due-btn" data-psub-due-trigger="${idx}" title="${due ? `Prazo: ${fmtBR(due)} (clique para alterar)` : "Definir prazo"}">
           <span class="subtask-due-ico" aria-hidden="true"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg></span>${dueLabel ? `<span class="subtask-due-lbl">${esc(dueLabel)}</span>` : ""}
         </button>
-        ${due ? `<button type="button" class="subtask-due-clear" data-psub-due-clear="${idx}" title="Remover prazo" aria-label="Remover prazo">×</button>` : ""}
+        ${due ? `<button type="button" class="subtask-due-clear" data-psub-due-clear="${idx}" title="Remover prazo" aria-label="Remover prazo"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>` : ""}
         <input type="date" class="subtask-due-input" data-psub-due="${idx}" value="${esc(due)}" aria-label="Prazo do item">
       </span>
       <button type="button" class="icon-btn subtask-promote-btn" data-psub-promote="${idx}" title="Transformar em cartão" aria-label="Transformar em cartão"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='7' y1='17' x2='17' y2='7'/><polyline points='7 7 17 7 17 17'/></svg></button>
-      <button type="button" class="icon-btn" data-psub-del="${idx}" title="Remover item">✕</button>
+      <button type="button" class="icon-btn" data-psub-del="${idx}" title="Remover item"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>`;
   }).join("");
   listEl.querySelectorAll("[data-psub-chk]").forEach(cb => {
@@ -15270,7 +15330,7 @@ function renderPersonalModalTravelTickets() {
       </div>
       <div class="pro-ticket-item-actions">
         ${href ? `<a class="icon-btn" href="${esc(href)}" target="_blank" rel="noopener" title="Abrir"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z'/><circle cx='12' cy='12' r='3'/></svg></a>` : ""}
-        <button type="button" class="icon-btn" data-ptk-del="${idx}" title="Remover">✕</button>
+        <button type="button" class="icon-btn" data-ptk-del="${idx}" title="Remover"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
     </div>`;
   }).join("");
@@ -15300,7 +15360,7 @@ function renderPersonalModalSegments() {
       </div>
       <div class="inline-actions" style="gap:4px">
         <button type="button" class="btn ghost small" data-pseg-wallet="${idx}" title="Abrir na Carteira do Google"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='2' y='5' width='20' height='14' rx='2'/><line x1='2' y1='10' x2='22' y2='10'/></svg> Carteira</button>
-        <button type="button" class="icon-btn" data-pseg-del="${idx}" title="Remover trecho" aria-label="Remover trecho">✕</button>
+        <button type="button" class="icon-btn" data-pseg-del="${idx}" title="Remover trecho" aria-label="Remover trecho"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
     </div>`).join("");
   box.querySelectorAll("[data-pseg-wallet]").forEach(btn => {
@@ -15878,7 +15938,7 @@ function renderPersonalBoard() {
             ${tags.length ? `<div class="pro-card-labels">${tags.map(tg => `<span class="pro-lbl-pill pboard-tag-pill">#${esc(tg)}</span>`).join("")}</div>` : ""}
             <div class="pro-card-top">
               <div class="pro-card-title" style="display:flex;align-items:flex-start;gap:7px">
-                <button type="button" class="pro-done-btn${done ? " is-done" : ""}" data-pb-toggle-done="${esc(a.id)}" title="${done ? "Reabrir tarefa" : "Marcar como concluída"}" aria-label="${done ? "Reabrir tarefa" : "Marcar como concluída"}" aria-pressed="${done ? "true" : "false"}">✓</button>
+                <button type="button" class="pro-done-btn${done ? " is-done" : ""}" data-pb-toggle-done="${esc(a.id)}" title="${done ? "Reabrir tarefa" : "Marcar como concluída"}" aria-label="${done ? "Reabrir tarefa" : "Marcar como concluída"}" aria-pressed="${done ? "true" : "false"}"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
                 <span>${info.icon || ""} ${esc(a.name || "Sem título")}</span>
               </div>
               <span class="chip ${info.cls || ""}"${typeColStyle}>${esc(info.short || a.type || "Evento")}</span>
@@ -15922,7 +15982,7 @@ function renderPersonalBoard() {
           <input type="text" placeholder="Título do cartão..." required>
           <div class="inline-actions">
             <button type="submit" class="btn primary small">Adicionar</button>
-            <button type="button" class="btn ghost small" data-pb-quick-cancel="${esc(col.id)}">✕</button>
+            <button type="button" class="btn ghost small" data-pb-quick-cancel="${esc(col.id)}"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
           </div>
         </form>
       </footer>

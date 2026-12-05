@@ -5,7 +5,7 @@
    Regional Business Rules (BR Military Module & Pix vs. Global Payments)
    ========================================================================== */
 (() => {
-  const ASSET_VER = "87";
+  const ASSET_VER = "96";
   const STORAGE_LANG_KEY = "myplan-lang";
   const STORAGE_FIRST_DAY_KEY = "myplan-first-day"; // "auto" | "0" | "1"
   const STORAGE_MILITARY_KEY = "myplan-br-military"; // "true" | "false"
@@ -146,6 +146,8 @@
 
   function getNested(obj, path) {
     if (!obj || !path) return undefined;
+    // Chaves planas com ponto no nível raiz (ex.: "uadmin.menu_label", "notif.empty") têm prioridade
+    if (typeof obj[path] === "string") return obj[path];
     const parts = String(path).split(".");
     let cur = obj;
     for (let i = 0; i < parts.length; i++) {

@@ -68,7 +68,10 @@
     "dayPlural": "jours",
     "tripSingular": "voyage",
     "tripPlural": "voyages",
-    "action": "Action"
+    "action": "Action",
+    "viewOnly": "Projet partagé en lecture seule.",
+    "xlsxLoadError": "La bibliothèque Excel n'a pas pu être chargée (hors ligne ?)",
+    "moduleLoadError": "Impossible de charger cette fonctionnalité. Vérifiez la connexion."
   },
   "auth": {
     "learnMore": "En savoir plus",
@@ -1194,7 +1197,14 @@
     "tableSub": "Une ligne par voyage consolidé (personne + localité) — cliquez sur les titres pour trier",
     "biFinance": "Indemnités + gratification",
     "biFinanceTitle": "Indemnités et gratification (consolidé, sans doublon)",
-    "biFinanceSub": "Mêmes valeurs que le menu Contrôle"
+    "biFinanceSub": "Mêmes valeurs que le menu Contrôle",
+    "tcExisting": "Existant :",
+    "tcCurrent": "Actuel :",
+    "currentCard": "Carte actuelle",
+    "modeAppliedTo": "{mode} appliquée à {name}",
+    "modeName_diaria": "Indemnité journalière",
+    "modeName_grat_rep": "Indemnité de représentation",
+    "modeName_comissionamento": "Mission commandée"
   },
   "notif": {
     "act_doc_created": "{actor} a créé le document {entity}",
@@ -1258,7 +1268,13 @@
     "editPrefix": "Modifier le préfixe",
     "defaultList": "Liste de destination par défaut",
     "simulateBtn": "Tester / Simuler un E-mail",
-    "copiedToast": "E-mail du projet copié !"
+    "copiedToast": "E-mail du projet copié !",
+    "senderPolicy": "Qui peut créer des cartes par e-mail",
+    "policyMembers": "Uniquement les membres du projet et les expéditeurs autorisés",
+    "policyAny": "N'importe quel expéditeur (déconseillé)",
+    "allowedSenders": "Expéditeurs externes autorisés (un par ligne : e-mail ou @domaine.com)",
+    "saveSenders": "Enregistrer les expéditeurs",
+    "sendersSaved": "Règles d'expéditeurs enregistrées !"
   },
   "assoc.cardTitle": "Associer Utilisateurs et Responsables",
   "assoc.cardSub": "Fusionnez des responsables manuels avec des comptes invités ou liez plusieurs e-mails d'une même personne",
@@ -1318,5 +1334,29 @@
   "assoc.confirmRemoveSecEmail": "Supprimer cet e-mail secondaire de votre compte ?",
   "assoc.secEmailRemoved": "E-mail secondaire supprimé.",
   "notif.act_user_associated": "{actor} a associé {count} cartes/enregistrements existants à votre compte dans le projet {project}",
-  "notif.act_merge_suggestion": "{actor} a rejoint le projet {project}. Responsable {entity} trouvé ({count} cartes). Cliquez pour associer."
+  "notif.act_merge_suggestion": "{actor} a rejoint le projet {project}. Responsable {entity} trouvé ({count} cartes). Cliquez pour associer.",
+  "uadmin.contentRestricted": "Contenu restreint : métadonnées uniquement",
+  "card.copySuffix": "(copie)",
+  "card.duplicatedToast": "Carte dupliquée avec des pièces jointes indépendantes !",
+  "card.duplicateAttError": "Impossible de copier les pièces jointes de la carte. Rien n'a été dupliqué.",
+  "minutes.imgCaptionPh": "Légende de l'image (cliquez pour modifier)",
+  "minutes.imgInserted": "Image insérée dans le compte rendu !",
+  "minutes.savedAt": "Enregistré à {time}",
+  "minutes.savedBtn": "Compte rendu enregistré !",
+  "minutes.saveBtn": "Enregistrer le compte rendu",
+  "minutes.savedToast": "Compte rendu enregistré avec succès !",
+  "minutes.verAudio": "Compte rendu généré à partir de l'audio (IA)",
+  "minutes.audioOk": "Compte rendu exécutif généré à partir de l'audio !",
+  "minutes.audioErr": "Échec de la génération du compte rendu à partir de l'audio.",
+  "minutes.aiEmpty": "Rédigez du contenu avant d'améliorer avec l'IA.",
+  "minutes.aiWorking": "Amélioration avec l'IA...",
+  "minutes.verOriginal": "Original (avant l'IA)",
+  "minutes.styleClarity": "Clarté et grammaire",
+  "minutes.styleBullets": "Points concis",
+  "minutes.styleExecutive": "Compte rendu exécutif",
+  "minutes.verImproved": "Amélioré avec l'IA ({style})",
+  "minutes.aiOk": "Texte amélioré avec l'IA ! Version précédente enregistrée dans l'historique.",
+  "minutes.aiErr": "Échec de l'amélioration du texte avec l'IA.",
+  "minutes.aiBtn": "Améliorer le texte avec l'IA ▾",
+  "notif.liveConnected": "Notifications en temps réel actives"
 }
