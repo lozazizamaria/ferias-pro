@@ -225,3 +225,74 @@ test("11. Ciclo de Vida Contínuo F-5 — PFO de um ano vira Operacional no ano 
     }
   }
 });
+
+/* ---------- v97: Tenentes (1T) no QT do F-39 após o Biposto ---------- */
+function firstYearWith1T(sim) {
+  const row = sim.f39Yearly.find(r => (r.byRank["1T"] || 0) > 0);
+  return row ? row.year : null;
+}
+
+test("v97-1. Posto por TMPP: Turma 2023 em 2031 = 1T (ano 1T/CP conta como 1T) e CP em 2032", () => {
+  const tmpp = E.CAREER_PRESETS.qoav_default;
+  const r = E.computeRankForYear(2023, 2031, tmpp);
+  assert.equal(r.rank, "1T");
+  assert.equal(r.stageLabel, "1T/CP");
+  assert.equal(E.computeRankForYear(2023, 2032, tmpp).rank, "CP");
+  assert.equal(E.mapDisplayRank("1T", true), "TEN");
+  assert.equal(E.mapDisplayRank("1T", false), "1T");
+});
+
+test("v97-2. Cenário base (Atraso 0): 1T > 0 no F-39 a partir da entrada A-29 e em todos os anos de 2031 em diante", () => {
+  const sim = E.simulateScenario(E.createDefaultScenario("Base", { groupTenentes: false }));
+  const first = firstYearWith1T(sim);
+  assert.ok(first !== null && first <= 2031, `1T deveria surgir até 2031 (surgiu em ${first})`);
+  for (const row of sim.f39Yearly.filter(r => r.year >= 2031)) {
+    assert.ok(row.byRank["1T"] > 0, `Ano ${row.year}: 1T deveria ser > 0`);
+  }
+  assert.ok(sim.f39ActiveRanks.includes("1T"), "1T deve constar dos postos ativos");
+  // Agrupado: TEN recebe os 1T
+  const simG = E.simulateScenario(E.createDefaultScenario("Base G", { groupTenentes: true }));
+  const row2033 = simG.f39Yearly.find(r => r.year === 2033);
+  assert.ok(row2033.byRank.TEN > 0, "TEN agrupado deve somar os 1T");
+});
+
+test("v97-3. Atraso Biposto +2: o aparecimento de 1T desloca 2 anos e não há turma pulada", () => {
+  const base = E.simulateScenario(E.createDefaultScenario("A0", { groupTenentes: false, bipostoDelayYears: 0 }));
+  const late = E.simulateScenario(E.createDefaultScenario("A2", { groupTenentes: false, bipostoDelayYears: 2 }));
+  const f0 = firstYearWith1T(base);
+  const f2 = firstYearWith1T(late);
+  assert.ok(f0 && f2, "1T deve surgir nos dois cenários");
+  assert.equal(f2 - f0, 2, `Deslocamento esperado de 2 anos (${f0} → ${f2})`);
+  assert.deepEqual(base.skippedTurmas, [], "Plano padrão não pode pular turma AFA");
+});
+
+test("v97-4. Sugestão Automática: turmas A-29 avançam pelo pipeline, sem pular turma, e geram 1T", () => {
+  for (const delay of [0, 2]) {
+    const sc = E.createDefaultScenario("Sug", { groupTenentes: false, bipostoDelayYears: delay });
+    sc.f39Intakes = E.generateSuggestedIntakes(sc);
+    const a29 = sc.f39Intakes.filter(b => b.origin === "A-29");
+    assert.ok(a29.length > 0, "Deve haver ingressos A-29");
+    assert.ok(a29.every(b => b.year >= 2030 + delay), "Nenhum A-29 antes do Biposto efetivo");
+    // A partir do 3º ano pós-Biposto a turma mais nova é exatamente Ano − pipeline
+    const pipe = E.getA29PipelineYears(sc);
+    const late = a29.filter(b => b.year >= 2030 + delay + 2);
+    late.forEach(b => assert.ok(b.year - b.turmaAfa >= pipe, `Turma ${b.turmaAfa} nova demais para ${b.year}`));
+    const newestByYear = {};
+    a29.forEach(b => { newestByYear[b.year] = Math.max(newestByYear[b.year] || 0, b.turmaAfa); });
+    Object.entries(newestByYear).filter(([y]) => Number(y) >= 2030 + delay + 2)
+      .forEach(([y, t]) => assert.equal(Number(y) - t, pipe, `Ano ${y}: turma mais nova deveria ser ${Number(y) - pipe}`));
+    const turmas = [...new Set(sc.f39Intakes.map(b => b.turmaAfa))].sort((a, b) => a - b);
+    for (let i = 1; i < turmas.length; i++) {
+      assert.equal(turmas[i] - turmas[i - 1], 1, `Turma pulada entre ${turmas[i - 1]} e ${turmas[i]}`);
+    }
+    const sim = E.simulateScenario(sc);
+    assert.ok(sim.f39Yearly.some(r => r.year >= 2031 + delay && r.byRank["1T"] > 0), `Atraso ${delay}: 1T deve aparecer`);
+  }
+});
+
+test("v97-5. Pipeline A-29 configurável: valores inválidos voltam ao padrão", () => {
+  assert.equal(E.getA29PipelineYears({}), E.DEFAULT_A29_PIPELINE_YEARS);
+  assert.equal(E.getA29PipelineYears({ a29PipelineYears: 99 }), E.DEFAULT_A29_PIPELINE_YEARS);
+  assert.equal(E.getA29PipelineYears({ a29PipelineYears: 6 }), 6);
+  assert.equal(E.getIdealA29Turma(2031, { a29PipelineYears: 7 }), 2024);
+});

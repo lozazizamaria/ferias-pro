@@ -908,6 +908,12 @@
             <input type="number" min="1" max="25" class="qtp-input" id="qtpMaxTurma" value="${sc.maxPerTurma}">
           </label>
 
+          <label class="qtp-field">
+            <span>Pipeline A-29 — anos da formatura AFA ao F-39</span>
+            <input type="number" min="3" max="12" class="qtp-input" id="qtpA29Pipeline" value="${Eng.getA29PipelineYears(sc)}">
+            <span class="qtp-hint">Após o Biposto, cada ano recebe a turma (Ano − pipeline). Padrão 7: a Turma 2024 entra em 2031 como 1T.</span>
+          </label>
+
           <div class="qtp-field" style="justify-content:center">
             <label class="qtp-toggle-row"><input type="checkbox" id="qtpChkNoSkip" ${sc.noSkipTurmas ? "checked" : ""}> Não pular Turmas AFA (alertar e bloquear saltos)</label>
             <label class="qtp-toggle-row"><input type="checkbox" id="qtpChkEnforceLead" ${sc.enforceLeadership ? "checked" : ""}> Garantir Liderança Obrigatória (1 TC CMT + ≥1 MJ OP, ideal 2 MJ/base)</label>
@@ -2079,6 +2085,7 @@
     $("#qtpF39Stay", root)?.addEventListener("change", e => { sc.f39StandardStayYears = Math.max(1, Number(e.target.value) || 5); markDirtyAndScheduleSave(); render(); });
     $("#qtpF39MaxStay", root)?.addEventListener("change", e => { sc.f39MaxStayYears = Math.max(sc.f39StandardStayYears, Number(e.target.value) || 8); markDirtyAndScheduleSave(); render(); });
     $("#qtpMaxTurma", root)?.addEventListener("change", e => { sc.maxPerTurma = Math.max(1, Number(e.target.value) || 10); markDirtyAndScheduleSave(); render(); });
+    $("#qtpA29Pipeline", root)?.addEventListener("change", e => { sc.a29PipelineYears = Math.max(3, Math.min(12, Math.round(Number(e.target.value)) || Eng.DEFAULT_A29_PIPELINE_YEARS)); markDirtyAndScheduleSave(); render(); });
     $("#qtpChkNoSkip", root)?.addEventListener("change", e => { sc.noSkipTurmas = e.target.checked; markDirtyAndScheduleSave(); render(); });
     $("#qtpChkEnforceLead", root)?.addEventListener("change", e => { sc.enforceLeadership = e.target.checked; markDirtyAndScheduleSave(); render(); });
 
@@ -2261,7 +2268,7 @@
           id: `in_${yr}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
           year: yr,
           origin: defOrigin,
-          turmaAfa: yr - 9,
+          turmaAfa: defOrigin === "A-29" ? Eng.getIdealA29Turma(yr, sc) : yr - 9,
           count: 2,
           allowPreBiposto: false
         });

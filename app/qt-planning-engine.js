@@ -145,18 +145,34 @@
     { id: "in_2028_2", year: 2028, origin: "F-5", turmaAfa: 2017, count: 4, allowPreBiposto: false },
     { id: "in_2029_1", year: 2029, origin: "F-5", turmaAfa: 2018, count: 5, allowPreBiposto: false },
     { id: "in_2030_1", year: 2030, origin: "F-5", turmaAfa: 2019, count: 2, allowPreBiposto: false },
-    { id: "in_2030_2", year: 2030, origin: "A-29", turmaAfa: 2020, count: 6, allowPreBiposto: false },
-    { id: "in_2031_1", year: 2031, origin: "A-29", turmaAfa: 2021, count: 10, allowPreBiposto: false },
-    { id: "in_2032_1", year: 2032, origin: "A-29", turmaAfa: 2022, count: 9, allowPreBiposto: false },
-    { id: "in_2033_1", year: 2033, origin: "A-29", turmaAfa: 2023, count: 9, allowPreBiposto: false },
-    { id: "in_2034_1", year: 2034, origin: "A-29", turmaAfa: 2024, count: 9, allowPreBiposto: false },
-    { id: "in_2035_1", year: 2035, origin: "A-29", turmaAfa: 2025, count: 9, allowPreBiposto: false },
-    { id: "in_2036_1", year: 2036, origin: "A-29", turmaAfa: 2026, count: 9, allowPreBiposto: false },
-    { id: "in_2037_1", year: 2037, origin: "A-29", turmaAfa: 2027, count: 9, allowPreBiposto: false },
-    { id: "in_2038_1", year: 2038, origin: "A-29", turmaAfa: 2028, count: 10, allowPreBiposto: false },
-    { id: "in_2039_1", year: 2039, origin: "A-29", turmaAfa: 2029, count: 9, allowPreBiposto: false },
-    { id: "in_2040_1", year: 2040, origin: "A-29", turmaAfa: 2030, count: 9, allowPreBiposto: false }
+    // A-29 pós-Biposto: turmas avançam pelo pipeline AFA→F-39 (padrão 7 anos), recuperando
+    // em 2030–2031 as turmas 2020–2022 que estavam no A-29 (sem pular turma) — chegam como 1T/CP.
+    { id: "in_2030_2", year: 2030, origin: "A-29", turmaAfa: 2020, count: 2, allowPreBiposto: false },
+    { id: "in_2030_3", year: 2030, origin: "A-29", turmaAfa: 2021, count: 2, allowPreBiposto: false },
+    { id: "in_2030_4", year: 2030, origin: "A-29", turmaAfa: 2022, count: 2, allowPreBiposto: false },
+    { id: "in_2031_1", year: 2031, origin: "A-29", turmaAfa: 2023, count: 5, allowPreBiposto: false },
+    { id: "in_2031_2", year: 2031, origin: "A-29", turmaAfa: 2024, count: 5, allowPreBiposto: false },
+    { id: "in_2032_1", year: 2032, origin: "A-29", turmaAfa: 2025, count: 9, allowPreBiposto: false },
+    { id: "in_2033_1", year: 2033, origin: "A-29", turmaAfa: 2026, count: 9, allowPreBiposto: false },
+    { id: "in_2034_1", year: 2034, origin: "A-29", turmaAfa: 2027, count: 9, allowPreBiposto: false },
+    { id: "in_2035_1", year: 2035, origin: "A-29", turmaAfa: 2028, count: 9, allowPreBiposto: false },
+    { id: "in_2036_1", year: 2036, origin: "A-29", turmaAfa: 2029, count: 9, allowPreBiposto: false },
+    { id: "in_2037_1", year: 2037, origin: "A-29", turmaAfa: 2030, count: 9, allowPreBiposto: false },
+    { id: "in_2038_1", year: 2038, origin: "A-29", turmaAfa: 2031, count: 10, allowPreBiposto: false },
+    { id: "in_2039_1", year: 2039, origin: "A-29", turmaAfa: 2032, count: 9, allowPreBiposto: false },
+    { id: "in_2040_1", year: 2040, origin: "A-29", turmaAfa: 2033, count: 9, allowPreBiposto: false }
   ];
+
+  /* Anos entre a formatura AFA e o ingresso no F-39 via A-29 (ASP + 2T + instrução/esquadrão A-29). */
+  const DEFAULT_A29_PIPELINE_YEARS = 7;
+  function getA29PipelineYears(scenario) {
+    const n = Math.round(Number(scenario?.a29PipelineYears));
+    return Number.isFinite(n) && n >= 3 && n <= 12 ? n : DEFAULT_A29_PIPELINE_YEARS;
+  }
+  /* Turma AFA ideal para um ingresso A-29 no ano informado (a mais nova já pronta para o F-39). */
+  function getIdealA29Turma(year, scenario) {
+    return Number(year) - getA29PipelineYears(scenario);
+  }
 
   function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -379,6 +395,7 @@
       enforceLeadership: false,
       maxPerTurma: 10,
       noSkipTurmas: true,
+      a29PipelineYears: DEFAULT_A29_PIPELINE_YEARS,
       pyramidMode: "ratio", // "percent" | "ratio"
       pyramidRatios: { "2T": 0, "1T": 1, TEN: 1, CP: 2, MJ: 2, TC: 1, CL: 0 },
       pyramidPercents: { "2T": 0, "1T": 16.7, TEN: 16.7, CP: 33.3, MJ: 33.3, TC: 16.7, CL: 0 },
@@ -663,16 +680,39 @@
           }
         }
         if (remainingNeed > 0) {
-          // Garante sequência contínua de turmas AFA (não pular turma quando noSkipTurmas está ativo)
-          const idealTurmaA29 = scenario.noSkipTurmas !== false
-            ? (lastTurmaUsed + 1)
-            : Math.max(lastTurmaUsed + 1, y - 9);
-          const takeA29 = Math.min(remainingNeed, maxPerTurma);
-          for (let k = 0; k < takeA29; k++) {
-            f39Sim.push({ id: `sug_${y}_a29_${idealTurmaA29}_${k}`, turmaAfa: idealTurmaA29, origin: "A-29", entryYear: y, exitYear: y + f39Stay });
+          // Pipeline A-29: a turma avança com o calendário (ano − anos AFA→F-39), e não com a
+          // sequência herdada do F-5 — senão as turmas A-29 envelhecem 1 ano por ano e chegam
+          // sempre como CP, zerando os Tenentes (1T) do QT.
+          const idealTurma = getIdealA29Turma(y, scenario);
+          let turmas;
+          if (idealTurma <= lastTurmaUsed) {
+            turmas = [lastTurmaUsed + 1];
+          } else if (scenario.noSkipTurmas !== false) {
+            // Sem pular turma: recupera o atraso em até 3 turmas por ano, terminando na mais nova possível
+            const first = lastTurmaUsed + 1;
+            const last = Math.min(idealTurma, first + 2);
+            turmas = [];
+            for (let t = first; t <= last; t++) turmas.push(t);
+          } else {
+            turmas = [idealTurma];
           }
-          outIntakes.push({ id: `in_${y}_a29_${idealTurmaA29}`, year: y, origin: "A-29", turmaAfa: idealTurmaA29, count: takeA29, allowPreBiposto: false });
-          lastTurmaUsed = Math.max(lastTurmaUsed, idealTurmaA29);
+          const totalA29 = Math.min(remainingNeed, maxPerTurma * turmas.length);
+          // Necessidade pequena: usa só as turmas mais antigas pendentes (nunca deixa buraco)
+          if (totalA29 < turmas.length) turmas = turmas.slice(0, totalA29);
+          const per = Math.floor(totalA29 / turmas.length);
+          let extra = totalA29 - per * turmas.length;
+          // A sobra vai para as turmas mais novas (base da pirâmide)
+          const counts = turmas.map(() => per);
+          for (let i = counts.length - 1; i >= 0 && extra > 0; i--, extra--) counts[i]++;
+          turmas.forEach((turma, idx) => {
+            const take = counts[idx];
+            if (take <= 0) return;
+            for (let k = 0; k < take; k++) {
+              f39Sim.push({ id: `sug_${y}_a29_${turma}_${k}`, turmaAfa: turma, origin: "A-29", entryYear: y, exitYear: y + f39Stay });
+            }
+            outIntakes.push({ id: `in_${y}_a29_${turma}`, year: y, origin: "A-29", turmaAfa: turma, count: take, allowPreBiposto: false });
+            lastTurmaUsed = Math.max(lastTurmaUsed, turma);
+          });
         }
       }
     }
@@ -1876,6 +1916,9 @@
     isPilotPfoInYear,
     computeFleetYear,
     generateSuggestedIntakes,
+    DEFAULT_A29_PIPELINE_YEARS,
+    getA29PipelineYears,
+    getIdealA29Turma,
     simulateScenario,
     compareScenarios,
     buildDeterministicAiAnalysis,
