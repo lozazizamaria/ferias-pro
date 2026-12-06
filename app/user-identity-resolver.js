@@ -839,12 +839,29 @@
     return { changed, stats };
   }
 
+  /**
+   * Rótulo de exibição de um responsável (nome, apelido ou e-mail):
+   * apelido do grupo unificado || apelido || nome completo || e-mail.
+   * Nunca devolve o e-mail cru quando existe apelido/nome em qualquer conta
+   * do grupo (os participantes já chegam com displayName do servidor).
+   */
+  function resolveDisplayName(assigneeOrEmail, ctxOrAssocs) {
+    const raw = String(assigneeOrEmail == null ? "" : assigneeOrEmail).trim();
+    if (!raw) return "";
+    const r = resolveCanonicalUser(raw, ctxOrAssocs);
+    const name = String(r?.canonicalName || "").trim();
+    if (name && !name.includes("@")) return name;
+    // Só cai no e-mail quando nenhuma conta do grupo tem nome/apelido.
+    return name || raw;
+  }
+
   return {
     normalizeText,
     normalizeEmail,
     buildTokenSet,
     createContext,
     resolveCanonicalUser,
+    resolveDisplayName,
     validateAssociation,
     extractManualResponsibles,
     findSimilarManualResponsibles,

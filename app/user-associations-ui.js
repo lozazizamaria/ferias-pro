@@ -236,6 +236,7 @@
           <div class="assoc-preview-box" hidden></div>
           <div class="assoc-error-box auth-error" hidden></div>
           <div class="assoc-actions-row">
+            <button type="button" class="btn ghost small assoc-btn-self" title="${esc(t("assoc.selfHint", "Define você como usuário principal do destino — tudo da origem passa a somar na sua conta unificada."))}">${SVG.users} ${esc(t("assoc.selfBtn", "Associar a mim mesmo"))}</button>
             <button type="button" class="btn primary small assoc-btn-submit" disabled>${SVG.link2} ${esc(t("assoc.submitBtn", "Associar Usuários"))}</button>
           </div>
         ` : `<p class="muted small">${esc(t("assoc.ownerOnlyHint", "Apenas o criador do projeto ou Super Admin pode criar ou desfazer associações."))}</p>`}
@@ -254,8 +255,21 @@
     const previewBox = hostEl.querySelector(".assoc-preview-box");
     const errBox = hostEl.querySelector(".assoc-error-box");
     const btnSubmit = hostEl.querySelector(".assoc-btn-submit");
+    const btnSelf = hostEl.querySelector(".assoc-btn-self");
 
     let latestPreview = null;
+
+    /* "Associar a mim mesmo": escolhe automaticamente a MINHA conta como
+       destino (reconhecendo todos os e-mails da identidade unificada). */
+    const myCandidate = () => {
+      const me = window.FeriasApi?.getUser?.();
+      if (!me) return null;
+      const mine = new Set([String(me.email || "").toLowerCase(), ...(Array.isArray(me.secondaryEmails) ? me.secondaryEmails.map(x => String((x && x.email) || x || "").toLowerCase()) : [])].filter(Boolean));
+      return candidates.find(c => c.type === "account" && (
+        String(c.key || "") === String(me.id || "")
+        || mine.has(String(c.email || "").toLowerCase())
+      )) || null;
+    };
 
     const refreshPreview = async () => {
       if (!selSrc || !selTgt || !previewBox || !errBox || !btnSubmit) return;
@@ -292,6 +306,19 @@
 
     if (selSrc) selSrc.onchange = refreshPreview;
     if (selTgt) selTgt.onchange = refreshPreview;
+    if (btnSelf) {
+      const me = myCandidate();
+      if (!me) btnSelf.hidden = true;
+      else btnSelf.onclick = () => {
+        selTgt.value = encodeCandVal(me);
+        if (selSrc && decodeCandVal(selSrc.value).key === me.key) selSrc.value = "";
+        if (!selSrc.value) {
+          const first = [...selSrc.options].find(o => o.value && decodeCandVal(o.value).key !== me.key);
+          if (first) selSrc.value = first.value;
+        }
+        refreshPreview();
+      };
+    }
 
     if (btnSubmit) {
       btnSubmit.onclick = async () => {
@@ -582,6 +609,31 @@
 
     const hasPending = list.some(se => !se.verified);
 
+    /* Conta unificada: e-mails que pertencem a outras contas do mesmo grupo.
+       Aparecem sempre, mesmo quando o vínculo foi criado pela outra conta. */
+    const linked = Array.isArray(data?.linkedAccounts) ? data.linkedAccounts : [];
+    const extraEmails = (Array.isArray(data?.groupEmails) ? data.groupEmails : [])
+      .filter(em => !linked.some(a => a.email === em));
+    const groupNick = String(data?.groupNickname || "").trim();
+    const linkedHtml = (linked.length || extraEmails.length) ? `
+      <div class="assoc-group-box">
+        <p class="muted small" style="margin:0 0 6px">${esc(t("assoc.groupTitle", "Contas vinculadas a esta identidade (tudo se soma e qualquer login administra):"))}</p>
+        ${linked.map(a => `
+          <div class="assoc-email-row is-linked">
+            <div class="assoc-email-info">
+              ${SVG.link2}
+              <span>${esc(a.email)}</span>
+              <span class="assoc-badge is-verified">${esc(a.displayName || a.name || "")}</span>
+            </div>
+          </div>`).join("")}
+        ${extraEmails.map(em => `
+          <div class="assoc-email-row is-linked">
+            <div class="assoc-email-info">${SVG.mail}<span>${esc(em)}</span>
+              <span class="assoc-badge is-verified">${esc(t("assoc.emailVerified", "Confirmado"))}</span></div>
+          </div>`).join("")}
+        ${groupNick ? `<p class="muted small" style="margin:6px 0 0">${esc(t("assoc.groupNick", "Apelido compartilhado:"))} <strong>${esc(groupNick)}</strong></p>` : ""}
+      </div>` : "";
+
     hostEl.innerHTML = `
       <div class="assoc-emails-panel">
         <div class="assoc-email-row is-primary">
@@ -592,6 +644,7 @@
           </div>
         </div>
         ${itemsHtml}
+        ${linkedHtml}
         <div class="key-input-row" style="margin-top:8px">
           <input type="email" id="profSecEmailInput" placeholder="${esc(t("assoc.secEmailPlaceholder", "ex: corporativo@empresa.com"))}">
           <button type="button" class="btn primary small" id="btnProfAddSecEmail">${SVG.link2} ${esc(t("assoc.addSecEmailBtn", "Adicionar"))}</button>
@@ -622,7 +675,7 @@
           toast(r.emailStatus?.status === "sent"
             ? t("assoc.secEmailSent", "E-mail de confirmação enviado!")
             : t("assoc.secEmailAdded", "E-mail adicionado! Use o código de confirmação para validar."));
-          renderProfileSecondaryEmailsBody(hostEl, { primaryEmail: primary, secondaryEmails: r.secondaryEmails }, r);
+          renderProfileSecondaryEmailsBody(hostEl, { ...data, primaryEmail: primary, secondaryEmails: r.secondaryEmails }, r);
         } catch (err) {
           toast(err.message || "Erro ao adicionar e-mail.");
           btnAdd.disabled = false;
@@ -640,10 +693,7 @@
         try {
           const r = await window.FeriasApi.confirmSecondaryEmail(token);
           toast(t("assoc.secEmailConfirmed", "E-mail secundário confirmado com sucesso!"));
-          renderProfileSecondaryEmailsBody(hostEl, {
-            primaryEmail: primary,
-            secondaryEmails: r.user?.secondaryEmails || []
-          });
+          renderProfileSecondaryEmails(hostEl);
         } catch (err) {
           toast(err.message || "Código inválido.");
           btnConfirm.disabled = false;
@@ -657,7 +707,7 @@
         try {
           const r = await window.FeriasApi.removeSecondaryEmail(btn.dataset.secEmailRem);
           toast(t("assoc.secEmailRemoved", "E-mail secundário removido."));
-          renderProfileSecondaryEmailsBody(hostEl, { primaryEmail: primary, secondaryEmails: r.secondaryEmails || [] });
+          renderProfileSecondaryEmailsBody(hostEl, { ...data, primaryEmail: primary, secondaryEmails: r.secondaryEmails || [] });
         } catch (err) {
           toast(err.message || "Erro ao remover e-mail.");
         }

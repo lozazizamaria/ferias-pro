@@ -33,11 +33,15 @@ test("1. Regra de Virada de Posto — Turma 2008: MJ em 2026, MJ (MJ/TC) em 2027
   assert.equal(ov.rank, "MJ");
 });
 
-test("2. Regra Estrita de Ocultação de Postos Zerados (CL = 0 e 2T = 0 omitidos das séries)", () => {
+test("2. Ocultação de Postos Zerados (CL = 0 omitido) — exceto Tenentes, que nunca saem das séries (v105)", () => {
   const sc = E.createDefaultScenario("Teste Zero Ranks", { groupTenentes: false });
   const sim = E.simulateScenario(sc);
   assert.equal(sim.f39ActiveRanks.includes("CL"), false, "CL=0 deve ser omitido");
-  assert.equal(sim.f39ActiveRanks.includes("2T"), false, "2T=0 deve ser omitido");
+  // v105: Tenentes são obrigatórios na projeção do QT F-39 e permanecem na
+  // série mesmo zerados (o opt-out explícito preserva a regra antiga).
+  assert.equal(sim.f39ActiveRanks.includes("2T"), true, "2T permanece visível mesmo zerado");
+  assert.equal(sim.f39ActiveRanks.includes("1T"), true, "1T permanece visível");
+  assert.equal(E.filterNonZeroRanks(sim.f39Yearly, false, { alwaysKeepTenentes: false }).includes("2T"), false);
   assert.equal(sim.f39ActiveRanks.includes("CP"), true);
   assert.equal(sim.f39ActiveRanks.includes("MJ"), true);
   assert.equal(sim.f39ActiveRanks.includes("TC"), true);

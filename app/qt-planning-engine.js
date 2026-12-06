@@ -15,6 +15,8 @@
   const YEARS = Array.from({ length: END_YEAR - BASE_YEAR + 1 }, (_, i) => BASE_YEAR + i);
 
   const RANK_ORDER_SEPARATED = ["2T", "1T", "CP", "MJ", "TC", "CL"];
+  /* Postos de Tenente: sempre visíveis no QT (agrupado "TEN" ou separado 2T/1T). */
+  const TENENTE_RANK_KEYS = new Set(["2T", "1T", "TEN"]);
   const RANK_ORDER_GROUPED = ["TEN", "CP", "MJ", "TC", "CL"];
 
   const RANK_LABELS = {
@@ -317,10 +319,15 @@
    * Regra Estrita de Ocultação de Postos Zerados:
    * Retorna somente os postos cujo somatório ao longo de todos os anos exibidos é > 0.
    */
-  function filterNonZeroRanks(yearRecords, groupTenentes) {
+  function filterNonZeroRanks(yearRecords, groupTenentes, opts = {}) {
     const order = getOrderedRanks(groupTenentes);
+    // Regra do QT F-39: os Tenentes NUNCA são ocultados, nem quando a janela
+    // de anos exibida ainda está zerada — senão a série "Tenente" (agrupada)
+    // ou "1º Ten"/"2º Ten" (separada) desaparece do gráfico e da tabela.
+    const keepTen = opts.alwaysKeepTenentes !== false;
     return order.filter(rk =>
-      yearRecords.some(rec => (Number(rec.byRank?.[rk]) || 0) > 0)
+      (keepTen && TENENTE_RANK_KEYS.has(rk))
+      || yearRecords.some(rec => (Number(rec.byRank?.[rk]) || 0) > 0)
     );
   }
 
@@ -508,6 +515,93 @@
     if (pilot.isNaoOrganico && !includeNonOrganicF5) return false;
     if (isPilotPfoInYear(pilot, year)) return false;
     return true;
+  }
+
+  /* ==========================================================================
+     Necessidade real de PFOs no F-5 — simulação ESTOQUE-E-FLUXO ano a ano
+     com retroalimentação. Independe do que o usuário digitou em "PFOs
+     Planejados": responde "quantos PFOs são de fato necessários".
+
+     Regra crítica: os PFOs que entram no ano Y passam a integrar o efetivo
+     ativo com tempoDeUae = 1 e PERMANECEM ativos de Y até Y + permanência − 1.
+     Sem isso o estoque nunca se recompõe e o total explode (bug dos "132").
+
+     opts: { from = 2027, to = 2035, drainedByYear = {} }
+     @returns { byYear:[], total, years, perYear, startActive, startRoles }
+     ========================================================================== */
+  function computePfoRequirement(rawScenario, opts = {}) {
+    const scenario = rawScenario && typeof rawScenario === "object" ? rawScenario : {};
+    const from = Math.max(BASE_YEAR + 1, Math.round(Number(opts.from) || BASE_YEAR + 1));
+    const to = Math.min(END_YEAR, Math.max(from, Math.round(Number(opts.to) || 2035)));
+    const stay = Math.max(1, Number(scenario.f5StandardStayYears) || 5);
+    const rounding = scenario.roundingMode || "floor";
+    const drained = opts.drainedByYear && typeof opts.drainedByYear === "object" ? opts.drainedByYear : {};
+
+    // Efetivo inicial de 2026 (padrão: 30 pilotos — 2 Cmt, 2 Operações, 26 operacionais/PFOs)
+    // Um array vazio é um efetivo inicial vazio de verdade (não cai no padrão).
+    const roster = Array.isArray(scenario.f5Roster) ? scenario.f5Roster : DEFAULT_F5_ROSTER_2026;
+    const pool = roster.map((p, i) => {
+      const entry = Number(p.entryYear) || (BASE_YEAR - (Number(p.tempoUae2026) || 1) + 1);
+      return {
+        id: p.id || `f5_${i}`,
+        isComandante: Boolean(p.isComandante),
+        isOperacoes: Boolean(p.isOperacoes),
+        isNaoOrganico: Boolean(p.isNaoOrganico),
+        entryYear: entry,
+        exitYear: getF5NaturalExitYear({ ...p, entryYear: entry }, stay),
+        drainedYear: null
+      };
+    });
+    const startRoles = {
+      cmt: pool.filter(p => p.isComandante).length,
+      op: pool.filter(p => p.isOperacoes).length,
+      operational: pool.filter(p => !p.isComandante && !p.isOperacoes).length
+    };
+    const startActive = pool.filter(p => p.entryYear <= BASE_YEAR && p.exitYear > BASE_YEAR).length;
+
+    const byYear = [];
+    let total = 0;
+    for (let y = from; y <= to; y++) {
+      const ann = (scenario.f5Annual && scenario.f5Annual[y]) || {};
+      const effort = Math.max(0, Number(ann.effortHours ?? 2800));
+      const perPilot = Math.max(1, Number(ann.hoursPerPilot ?? 100));
+      const qtTarget = applyRounding(effort / perPilot, rounding);
+
+      // Saídas naturais e drenagem para o F-39 no ano Y
+      const exits = pool.filter(p => p.exitYear === y && !p.drainedYear).length;
+      let toDrain = Math.max(0, Math.round(Number(drained[y]) || 0));
+      if (toDrain > 0) {
+        pool.forEach(p => {
+          if (toDrain <= 0 || p.drainedYear || p.isComandante || p.isOperacoes) return;
+          if (p.entryYear >= y || p.exitYear <= y) return;
+          p.drainedYear = y;
+          toDrain--;
+        });
+      }
+
+      // Efetivo ativo ANTES dos novos PFOs (quem entrou em anos anteriores e continua)
+      const activeBefore = pool.filter(p => p.entryYear < y && p.exitYear > y && (!p.drainedYear || p.drainedYear > y)).length;
+      const need = Math.max(0, qtTarget - activeBefore);
+
+      // Os PFOs do ano Y entram no estoque (tempoDeUae = 1) e ficam ativos até Y + permanência − 1
+      for (let k = 0; k < need; k++) {
+        pool.push({ id: `pfo_${y}_${k}`, isComandante: false, isOperacoes: false, isNaoOrganico: false, entryYear: y, exitYear: y + stay, drainedYear: null });
+      }
+      const activeAfter = pool.filter(p => p.entryYear <= y && p.exitYear > y && (!p.drainedYear || p.drainedYear > y)).length;
+
+      total += need;
+      byYear.push({ year: y, qtTarget, activeBefore, naturalExits: exits, drainedToF39: Math.max(0, Math.round(Number(drained[y]) || 0)), newPfos: need, activeAfter });
+    }
+
+    const years = byYear.length;
+    return {
+      byYear,
+      total,
+      years,
+      perYear: years ? Math.round((total / years) * 10) / 10 : 0,
+      startActive,
+      startRoles
+    };
   }
 
   /* ---------- Frota e Esforço Aéreo F-39 ---------- */
@@ -1203,9 +1297,18 @@
       // Quando "PFOs Planejados" estiver em modo Automático (vazio/null), os PFOs sugeridos ingressam de fato no F-5 no ano Y:
       // no ano Y atuam como PFO (1º ano) e a partir de Y+1 passam a Operacionais até a saída natural (Y + permanência F-5).
       const hasManualPlannedPfos = annF5.plannedPfos !== null && annF5.plannedPfos !== undefined && annF5.plannedPfos !== "";
-      if (y > BASE_YEAR && !hasManualPlannedPfos && suggestedPfos > 0) {
+      /* RETROALIMENTAÇÃO OBRIGATÓRIA: os PFOs que ENTRAM no ano Y passam a
+         integrar o efetivo ativo (tempoDeUae = 1) e permanecem ativos de Y a
+         Y + permanência − 1, tanto no modo Automático quanto com PFOs
+         planejados manualmente. Sem isso o estoque nunca se recompõe e a
+         sugestão volta a pedir a lacuna inteira todo ano, inflando o total
+         (ex.: 158 PFOs em 9 anos em vez de ~53). */
+      const enteringPfosY = hasManualPlannedPfos
+        ? Math.max(0, Math.round(Number(annF5.plannedPfos) || 0))
+        : suggestedPfos;
+      if (y > BASE_YEAR && enteringPfosY > 0) {
         const alreadyEnteringY = f5Pool.filter(p => p.entryYear === y && !p.isComandante && !p.isOperacoes).length;
-        const toInject = Math.max(0, suggestedPfos - alreadyEnteringY);
+        const toInject = Math.max(0, enteringPfosY - alreadyEnteringY);
         for (let i = 0; i < toInject; i++) {
           const uae = (alreadyEnteringY + i) % 2 === 0 ? "1° GAVCA" : "1°/14° GAV";
           const turmaAfa = y - 7;
@@ -1625,6 +1728,23 @@
     const totalDrainedF5 = f5Yearly.reduce((s, r) => s + r.drainedToF39, 0);
     const totalSuggestedPfosF5 = f5Yearly.filter(r => r.year >= 2027 && r.year <= 2035).reduce((s, r) => s + r.suggestedPfos, 0);
 
+    /* Necessidade real de PFOs: simulação estoque-e-fluxo (2027→2035) alimentada
+       pela drenagem efetiva deste cenário, mais a mesma conta sem atraso do
+       Biposto para medir o delta exato que o atraso custa ao F-5. */
+    const drainedByYear = {};
+    f5Yearly.forEach(r => { drainedByYear[r.year] = r.drainedToF39; });
+    const pfoRequirement = computePfoRequirement(scenario, { from: 2027, to: 2035, drainedByYear });
+    const pfoRequirementBase = (Math.round(Number(scenario.bipostoDelayYears) || 0) === 0)
+      ? pfoRequirement
+      : (() => {
+          try {
+            const zero = simulateCore({ ...deepClone(scenario), bipostoDelayYears: 0 }, { skipBaselineCompare: true, skipPfoRequirement: true });
+            const d0 = {};
+            zero.f5Yearly.forEach(r => { d0[r.year] = r.drainedToF39; });
+            return computePfoRequirement({ ...scenario, bipostoDelayYears: 0 }, { from: 2027, to: 2035, drainedByYear: d0 });
+          } catch { return pfoRequirement; }
+        })();
+
     // Saldo disponível F-5 por turma e ano (útil para tela Espelho F-39 & Escalonamento)
     function getF5AvailableByTurmaYear(year, turmaAfa) {
       return f5Pool.filter(p =>
@@ -1681,7 +1801,14 @@
         actualFirstA29Year,
         totalDrainedF5,
         totalSuggestedPfosF5,
-        secondBaseOpeningYear
+        secondBaseOpeningYear,
+        /* Necessidade REAL de PFOs (estoque-e-fluxo com retroalimentação):
+           total no horizonte, média/ano e o delta exato do atraso do Biposto. */
+        pfoRequirement,
+        pfoRequirementBase,
+        pfoTotal: pfoRequirement.total,
+        pfoPerYear: pfoRequirement.perYear,
+        pfoDeltaFromBipostoDelay: pfoRequirement.total - pfoRequirementBase.total
       },
       getF5AvailableByTurmaYear
     };
@@ -1919,6 +2046,7 @@
     DEFAULT_A29_PIPELINE_YEARS,
     getA29PipelineYears,
     getIdealA29Turma,
+    computePfoRequirement,
     simulateScenario,
     compareScenarios,
     buildDeterministicAiAnalysis,

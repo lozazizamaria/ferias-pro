@@ -679,6 +679,7 @@
               ${store.scenarios.map(s => `<option value="${esc(s.id)}"${s.id === sc.id ? " selected" : ""}>${esc(s.name)}</option>`).join("")}
             </select>
             <button type="button" class="btn ghost small" id="qtpBtnResetStd" title="Reiniciar cenário com o padrão de referência (52 ANV, 130h/anv, 90h/pil, Biposto 2030, 5-8a, 5%, 1TC:2MJ:8CP:7TEN)">${ico("refresh", 14)} Reiniciar Padrão</button>
+            <button type="button" class="btn ghost small" id="qtpBtnRecalcBase" title="Recalcular os ingressos deste cenário salvo com a progressão de carreira corrigida (Tenentes do A-29 a partir do Biposto), preservando frota, parâmetros e metas">${ico("refresh", 14)} Recalcular / Restaurar Cenário-Base Atualizado</button>
             <button type="button" class="btn ghost small" id="qtpBtnNewScn" title="Criar novo cenário">${ico("plus", 14)} Novo</button>
             <button type="button" class="btn ghost small" id="qtpBtnDupScn" title="Duplicar cenário">${ico("copy", 14)} Duplicar</button>
             <button type="button" class="btn ghost small" id="qtpBtnRenScn" title="Renomear cenário">${ico("edit", 14)} Renomear</button>
@@ -836,8 +837,11 @@
     const delay = Math.max(0, Math.round(Number(sc.bipostoDelayYears) || 0));
     const rows = sim.f5Yearly.filter(r => r.year > 2026 && r.year <= 2035);
     const drained = rows.reduce((s, r) => s + (r.drainedToF39 || 0), 0);
-    const pfos = rows.reduce((s, r) => s + (r.suggestedPfos || 0), 0);
-    return `${ico("alert", 15)}<span>${esc(tq("impact", { delay, drained, pfos }, "Com {delay} anos de atraso no Biposto: {drained} pilotos drenados do F-5 até 2035 • Reposição necessária: {pfos} PFOs no F-5"))}</span>`;
+    const req = sim.kpis.pfoRequirement || { total: 0, perYear: 0, years: 0 };
+    const pfos = req.total;
+    const dPfo = Number(sim.kpis.pfoDeltaFromBipostoDelay) || 0;
+    const extra = `${pfos} PFOs em ${req.years} anos • ~${req.perYear}/ano${dPfo ? ` • ${dPfo > 0 ? "+" : ""}${dPfo} por causa do atraso` : ""}`;
+    return `${ico("alert", 15)}<span>${esc(tq("impact", { delay, drained, pfos }, "Com {delay} anos de atraso no Biposto: {drained} pilotos drenados do F-5 até 2035 • Reposição necessária: {pfos} PFOs no F-5"))} — ${esc(extra)}</span>`;
   }
 
   function renderSimpleCharts(sc, sim, years) {
@@ -1270,7 +1274,10 @@
 
     const f5Now = sim.f5Yearly[0] || { activeCount: 0, qtTarget: 0 };
     const totalDrained = sim.f5Yearly.reduce((s, r) => s + r.drainedToF39, 0);
-    const totalSugPfos = sim.f5Yearly.filter(r => r.year >= 2027 && r.year <= 2035).reduce((s, r) => s + r.suggestedPfos, 0);
+    // Necessidade REAL de PFOs: simulação estoque-e-fluxo com retroalimentação
+    // (os PFOs que entram no ano Y ficam ativos de Y a Y + permanência − 1).
+    const pfoReq = sim.kpis.pfoRequirement || { total: 0, perYear: 0, years: 0 };
+    const pfoDelta = Number(sim.kpis.pfoDeltaFromBipostoDelay) || 0;
 
     return `
       <div class="qtp-card qtp-seg-amber">
@@ -1291,7 +1298,7 @@
         <div class="qtp-kpi-grid">
           <div class="qtp-kpi kpi-amber"><span class="qtp-kpi-lbl">Efetivo F-5 (2026)</span><span class="qtp-kpi-val">${f5Now.activeCount}</span><span class="qtp-kpi-sub">QT Alvo: ${f5Now.qtTarget} pil</span></div>
           <div class="qtp-kpi kpi-sky"><span class="qtp-kpi-lbl">Drenados p/ F-39</span><span class="qtp-kpi-val">${totalDrained}</span><span class="qtp-kpi-sub">Transferências 2027–2040</span></div>
-          <div class="qtp-kpi kpi-teal"><span class="qtp-kpi-lbl">PFOs Sugeridos (27–35)</span><span class="qtp-kpi-val">${totalSugPfos}</span><span class="qtp-kpi-sub">Reposição automática</span></div>
+          <div class="qtp-kpi kpi-teal"><span class="qtp-kpi-lbl">PFOs necessários (27–35)</span><span class="qtp-kpi-val">${pfoReq.total}</span><span class="qtp-kpi-sub">${pfoReq.total} PFOs em ${pfoReq.years} anos • ~${pfoReq.perYear}/ano${pfoDelta ? ` • ${pfoDelta > 0 ? "+" : ""}${pfoDelta} pelo atraso do Biposto` : ""}</span></div>
           <div class="qtp-kpi kpi-violet"><span class="qtp-kpi-lbl">Permanência F-5</span><span class="qtp-kpi-val">${sc.f5StandardStayYears}–${sc.f5MaxStayYears || 8}a</span><span class="qtp-kpi-sub">Padrão / Máx. c/ prorrog.</span></div>
         </div>
         <div class="qtp-grid-3">
@@ -1569,7 +1576,8 @@
     const firstYr = sim.f39Yearly.find(r => r.year === years[0]);
     const lastYr = sim.f39Yearly.find(r => r.year === years[years.length - 1]);
     const drainedHorizon = sim.f5Yearly.filter(r => years.includes(r.year)).reduce((s, r) => s + r.drainedToF39, 0);
-    const pfosHorizon = sim.f5Yearly.filter(r => years.includes(r.year) && r.year >= 2027).reduce((s, r) => s + r.suggestedPfos, 0);
+    const pfoReqDash = sim.kpis.pfoRequirement || { total: 0, perYear: 0, years: 0 };
+    const pfosHorizon = pfoReqDash.total;
     const mYears = years;
 
     return `
@@ -1590,7 +1598,7 @@
           <div class="qtp-kpi kpi-sky"><span class="qtp-kpi-lbl">QT F-39 (${years[0]} → ${years[years.length - 1]})</span><span class="qtp-kpi-val">${firstYr.totalPilots} → ${lastYr.totalPilots}</span><span class="qtp-kpi-sub">${lastYr.realHoursPerPilot}h/pil em ${lastYr.year} (${lastYr.fleet.totalAnv} ANV)</span></div>
           <div class="qtp-kpi kpi-teal"><span class="qtp-kpi-lbl">Entrada A-29 (Biposto)</span><span class="qtp-kpi-val">${sim.actualFirstA29Year || sim.effectivePfoYear}</span><span class="qtp-kpi-sub">Atraso Biposto: ${sc.bipostoDelayYears} ano(s)</span></div>
           <div class="qtp-kpi kpi-amber"><span class="qtp-kpi-lbl">Total Drenado F-5</span><span class="qtp-kpi-val">${drainedHorizon}</span><span class="qtp-kpi-sub">Transferidos F-5 → F-39</span></div>
-          <div class="qtp-kpi kpi-violet"><span class="qtp-kpi-lbl">PFOs Necessários F-5</span><span class="qtp-kpi-val">${pfosHorizon}</span><span class="qtp-kpi-sub">Reposição sugerida no período</span></div>
+          <div class="qtp-kpi kpi-violet"><span class="qtp-kpi-lbl">PFOs Necessários F-5</span><span class="qtp-kpi-val">${pfosHorizon}</span><span class="qtp-kpi-sub">${pfosHorizon} em ${pfoReqDash.years} anos • ~${pfoReqDash.perYear}/ano</span></div>
           <div class="qtp-kpi kpi-emerald"><span class="qtp-kpi-lbl">Abertura 2ª Base</span><span class="qtp-kpi-val">${sim.secondBase.openingYear || "N/A"}</span><span class="qtp-kpi-sub">${sim.secondBase.requiredTotalPilots} pil · ${sim.secondBase.requiredTotalAircraft} ANV</span></div>
         </div>
         ${sim.bottlenecks.length ? `<div class="qtp-alert danger">${ico("alert", 16)}<span>${sim.bottlenecks.length} alerta(s) de gargalo F-5 → F-39 detectado(s). Verifique a aba Espelho F-39 &amp; Escalonamento.</span></div>` : ""}
@@ -2237,6 +2245,29 @@
     toast("Padrão reiniciado: 52 ANV, Biposto 2030, 130h/anv, 90h/pil, 2ª Base 18×2/22 ANV, 1TC:2MJ:8CP:7TEN, 5–8a, 5% atrito.");
   }
 
+  /**
+   * Recalcula os ingressos de um cenário JÁ SALVO com a progressão corrigida
+   * (pipeline AFA→F-39 de 7 anos ⇒ Tenentes a partir do Biposto), preservando
+   * frota, parâmetros, metas hierárquicas e efetivos iniciais.
+   */
+  function recalcScenarioBase(sc) {
+    const Eng = getEng();
+    const before = Array.isArray(sc.f39Intakes) ? sc.f39Intakes.length : 0;
+    sc.a29PipelineYears = Eng.DEFAULT_A29_PIPELINE_YEARS;
+    sc.noSkipTurmas = sc.noSkipTurmas !== false;
+    sc.autoAdaptToBipostoDelay = true;
+    sc.f39Intakes = Eng.generateSuggestedIntakes(sc);
+    ui.activeAi = null;
+    ui.aiLoadingTarget = null;
+    markDirtyAndScheduleSave();
+    render();
+    const sim = Eng.simulateScenario(sc);
+    const tenYears = sim.f39Yearly.filter(r => ((r.byRank.TEN || 0) + (r.byRank["1T"] || 0) + (r.byRank["2T"] || 0)) > 0).map(r => r.year);
+    toast(tenYears.length
+      ? `Cenário-base recalculado: ${before} → ${sc.f39Intakes.length} ingressos · Tenentes de ${tenYears[0]} a ${tenYears[tenYears.length - 1]}.`
+      : `Cenário-base recalculado: ${before} → ${sc.f39Intakes.length} ingressos.`);
+  }
+
   /* ---------- Vinculação de Eventos ---------- */
   function bindEvents(sc, sim, years) {
     const Eng = getEng();
@@ -2293,6 +2324,7 @@
     };
 
     $("#qtpBtnResetStd", root)?.addEventListener("click", () => resetScenarioToStandard(sc));
+    $("#qtpBtnRecalcBase", root)?.addEventListener("click", () => recalcScenarioBase(sc));
     $("#qtpBtnResetStdCard", root)?.addEventListener("click", () => resetScenarioToStandard(sc));
 
     $("#qtpBtnNewScn", root)?.addEventListener("click", async () => {

@@ -1862,5 +1862,11 @@
       "tag": "Tag",
       "clear": "Clear filters"
     }
+  },
+  "assoc": {
+    "selfBtn": "Link to myself",
+    "selfHint": "Sets you as the target's primary user — everything from the source adds up in your unified account.",
+    "groupTitle": "Accounts linked to this identity (everything adds up and either login administers):",
+    "groupNick": "Shared nickname:"
   }
 }

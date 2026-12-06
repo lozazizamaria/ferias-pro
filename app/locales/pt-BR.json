@@ -1862,5 +1862,11 @@
       "tag": "Etiqueta",
       "clear": "Limpar filtros"
     }
+  },
+  "assoc": {
+    "selfBtn": "Associar a mim mesmo",
+    "selfHint": "Define você como usuário principal do destino — tudo da origem passa a somar na sua conta unificada.",
+    "groupTitle": "Contas vinculadas a esta identidade (tudo se soma e qualquer login administra):",
+    "groupNick": "Apelido compartilhado:"
   }
 }

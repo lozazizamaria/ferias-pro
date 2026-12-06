@@ -24,6 +24,41 @@ function userEmails(u) {
   return out;
 }
 
+/**
+ * Vínculos derivados dos e-mails secundários verificados: se o e-mail
+ * secundário de A é o e-mail principal de B, A e B são a mesma pessoa.
+ */
+function deriveSecondaryEmailLinks(users) {
+  const list = Array.isArray(users) ? users : Object.values(users || {});
+  const byPrimary = new Map();
+  list.forEach(u => { const em = lower(u?.email); if (em) byPrimary.set(em, u.id); });
+  const out = [];
+  list.forEach(u => {
+    (Array.isArray(u?.secondaryEmails) ? u.secondaryEmails : []).forEach(se => {
+      const em = lower(typeof se === "object" ? (se && se.verified ? se.email : "") : se);
+      if (!em) return;
+      out.push({
+        linkedType: "account",
+        primaryUserId: u.id,
+        primaryEmail: u.email,
+        linkedUserIdOrLocalId: byPrimary.get(em) || em,
+        linkedEmail: em
+      });
+    });
+  });
+  return out;
+}
+
+/** Todas as associações de conta conhecidas no banco (globais, de projeto e derivadas). */
+function allAccountAssociations(db) {
+  return [
+    ...(Array.isArray(db?.userAssociations) ? db.userAssociations : []),
+    ...(Array.isArray(db?.globalAssociations) ? db.globalAssociations : []),
+    ...Object.values(db?.trips || {}).flatMap(tr => (Array.isArray(tr?.data?.userAssociations) ? tr.data.userAssociations : [])),
+    ...deriveSecondaryEmailLinks(db?.users)
+  ];
+}
+
 /* ---------------- Union-find sobre contas ---------------- */
 function makeUnion() {
   const parent = new Map();
@@ -125,11 +160,7 @@ function applyGroupNickname(groupUsers, nickname, now = Date.now()) {
  */
 function syncIdentityGroups(db, now = Date.now()) {
   if (!db || !db.users) return { groupsChanged: 0, nicknamesPropagated: 0 };
-  const assocs = [
-    ...(Array.isArray(db.globalAssociations) ? db.globalAssociations : []),
-    ...Object.values(db.trips || {}).flatMap(t => (Array.isArray(t?.data?.userAssociations) ? t.data.userAssociations : []))
-  ];
-  const { groups, groupIdByUserId } = buildIdentityGroups(db.users, assocs);
+  const { groups, groupIdByUserId } = buildIdentityGroups(db.users, allAccountAssociations(db));
   let groupsChanged = 0;
   let nicknamesPropagated = 0;
   groupIdByUserId.forEach((gid, uid) => {
@@ -146,8 +177,47 @@ function syncIdentityGroups(db, now = Date.now()) {
   return { groupsChanged, nicknamesPropagated };
 }
 
+/**
+ * Resolvedor por banco: calcula os grupos uma vez e responde pelo rótulo
+ * unificado, pelos membros e por todos os e-mails do grupo.
+ */
+function makeResolver(db) {
+  const users = db?.users || {};
+  const { groupIdByUserId, groups, groupIdByEmail } = buildIdentityGroups(users, allAccountAssociations(db));
+  const membersOf = uid => {
+    const gid = groupIdByUserId.get(String(uid || ""));
+    return ((gid && groups.get(gid)) || []).map(id => users[id]).filter(Boolean);
+  };
+  return {
+    groupIdOf: uid => groupIdByUserId.get(String(uid || "")) || "",
+    groupIdOfEmail: em => groupIdByEmail.get(lower(em)) || "",
+    membersOf,
+    /** Apelido do grupo (vazio quando ninguém do grupo tem apelido). */
+    nicknameOf: uid => resolveGroupNickname(membersOf(uid)),
+    /** Rótulo nunca cru: apelido do grupo || apelido || nome || e-mail. */
+    displayNameOf: user => resolveDisplayNameFor(user, user ? membersOf(user.id) : []),
+    /** Rótulo a partir de qualquer e-mail do grupo. */
+    displayNameForEmail: em => {
+      const low = lower(em);
+      const gid = groupIdByEmail.get(low);
+      const members = ((gid && groups.get(gid)) || []).map(id => users[id]).filter(Boolean);
+      const owner = members.find(u => userEmails(u).includes(low)) || members[0] || null;
+      return owner ? resolveDisplayNameFor(owner, members) : clean(em);
+    },
+    /** Todos os e-mails verificados do grupo do usuário. */
+    emailsOf: uid => {
+      const out = [];
+      membersOf(uid).forEach(u => userEmails(u).forEach(em => { if (!out.includes(em)) out.push(em); }));
+      return out;
+    }
+  };
+}
+
 module.exports = {
   userEmails,
+  deriveSecondaryEmailLinks,
+  allAccountAssociations,
+  makeResolver,
   buildIdentityGroups,
   resolveGroupNickname,
   resolveDisplayNameFor,

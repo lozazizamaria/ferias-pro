@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node server/server.js",
     "dev": "node --watch server/server.js",
-    "test": "node --test server/test.mjs server/travel-engine.test.mjs server/qt-planning-engine.test.mjs server/card-relations.test.mjs server/v91-deliverables.test.mjs server/user-identity.test.mjs server/v96-audit.test.mjs server/v102-enterprise.test.mjs server/v105-ui.test.mjs",
+    "test": "node --test server/test.mjs server/travel-engine.test.mjs server/qt-planning-engine.test.mjs server/card-relations.test.mjs server/v91-deliverables.test.mjs server/user-identity.test.mjs server/v96-audit.test.mjs server/v102-enterprise.test.mjs server/v105-ui.test.mjs server/v105-identity.test.mjs server/v105-qt.test.mjs",
     "check": "node scripts/check-syntax.mjs"
   }
 }

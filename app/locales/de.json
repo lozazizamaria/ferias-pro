@@ -1862,5 +1862,11 @@
       "tag": "Etikett",
       "clear": "Filter löschen"
     }
+  },
+  "assoc": {
+    "selfBtn": "Mir selbst zuordnen",
+    "selfHint": "Setzt Sie als Hauptbenutzer des Ziels — alles von der Quelle zählt in Ihrem vereinten Konto.",
+    "groupTitle": "Mit dieser Identität verknüpfte Konten (alles summiert sich, jede Anmeldung verwaltet):",
+    "groupNick": "Gemeinsamer Spitzname:"
   }
 }

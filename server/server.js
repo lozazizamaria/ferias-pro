@@ -12,6 +12,7 @@ const { buildDocxBuffer, buildPptxBuffer } = require("./ooxml");
 const { createStorage } = require("./storage");
 const IdentityResolver = require("../app/user-identity-resolver.js");
 const Enterprise = require("./enterprise");
+const Identity = require("./identity");
 let APP_VERSION = "58.0.0";
 try { APP_VERSION = String(require("../package.json").version || APP_VERSION); } catch {}
 
@@ -219,6 +220,16 @@ function loadDb() {
 
 let db = loadDb();
 let dbVersion = 0;
+
+/* ---------- Conta unificada simétrica: cache do resolvedor por versão do banco ---------- */
+let identityCache = { v: -1, r: null };
+function identity() {
+  if (identityCache.v !== dbVersion || !identityCache.r) {
+    identityCache = { v: dbVersion, r: Identity.makeResolver(db) };
+  }
+  return identityCache.r;
+}
+function invalidateIdentityCache() { identityCache = { v: -1, r: null }; }
 let dbWrittenVersion = 0;
 let dbDirty = false;
 let dbSaveTimer = null;
@@ -1597,7 +1608,30 @@ function sniffImageMime(buf, headerMime = "") {
 
 function getUserDisplayName(u) {
   if (!u) return "";
+  // Conta unificada: o apelido vale para todo o grupo de contas vinculadas.
+  try {
+    const label = identity().displayNameOf(u);
+    if (label) return label;
+  } catch {}
   return String(u.nickname || "").trim() || String(u.name || u.email || "").trim();
+}
+
+/**
+ * Rótulo de exibição de um responsável (nome, apelido ou e-mail):
+ * apelido do grupo || apelido || nome completo || e-mail.
+ * Nunca devolve o e-mail cru quando existe apelido em qualquer conta do grupo.
+ */
+function resolveDisplayName(assigneeOrEmail) {
+  const raw = String(assigneeOrEmail == null ? "" : assigneeOrEmail).trim();
+  if (!raw) return "";
+  if (raw.includes("@")) {
+    try { return identity().displayNameForEmail(raw) || raw; } catch { return raw; }
+  }
+  const found = Object.values(db.users || {}).find(u => u && (
+    IdentityResolver.normalizeText(u.name) === IdentityResolver.normalizeText(raw)
+    || IdentityResolver.normalizeText(u.nickname) === IdentityResolver.normalizeText(raw)
+  ));
+  return found ? getUserDisplayName(found) : raw;
 }
 
 function getUserVerifiedEmails(u) {
@@ -5117,7 +5151,16 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const u = auth.user;
       if (typeof body.name === "string" && body.name.trim()) u.name = body.name.trim().slice(0, 80);
-      if (body.nickname !== undefined) u.nickname = String(body.nickname ?? "").trim().slice(0, 40);
+      if (body.nickname !== undefined) {
+        // Conta unificada: o apelido é compartilhado — alterar em uma conta
+        // atualiza TODAS as contas vinculadas (vínculo simétrico).
+        const nick = String(body.nickname ?? "").trim().slice(0, 40);
+        const members = identity().membersOf(u.id);
+        Identity.applyGroupNickname(members.length ? members : [u], nick, Date.now());
+        u.nickname = nick;
+        u.nicknameUpdatedAt = Date.now();
+        invalidateIdentityCache();
+      }
       if (typeof body.email === "string") {
         const nextEmail = body.email.trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
@@ -6712,7 +6755,30 @@ const server = http.createServer(async (req, res) => {
             verifiedAt: se?.verifiedAt || null
           })).filter(se => se.email)
         : [];
-      return sendJson(res, 200, { ok: true, primaryEmail: u.email, secondaryEmails: list });
+      // Conta unificada: lista SEMPRE todos os e-mails do grupo, inclusive os
+      // que pertencem a outras contas vinculadas por associação.
+      const id = identity();
+      const own = new Set([String(u.email || "").trim().toLowerCase(), ...list.map(x => x.email)]);
+      const linkedAccounts = id.membersOf(u.id)
+        .filter(m => m && m.id !== u.id)
+        .map(m => ({
+          userId: m.id,
+          email: String(m.email || "").trim().toLowerCase(),
+          name: m.name || "",
+          displayName: getUserDisplayName(m),
+          emails: Identity.userEmails(m)
+        }));
+      const groupEmails = id.emailsOf(u.id).filter(em => !own.has(em));
+      return sendJson(res, 200, {
+        ok: true,
+        primaryEmail: u.email,
+        secondaryEmails: list,
+        identityGroupId: id.groupIdOf(u.id),
+        groupNickname: id.nicknameOf(u.id),
+        displayName: getUserDisplayName(u),
+        linkedAccounts,
+        groupEmails
+      });
     }
 
     if (pathname === "/api/profile/secondary-emails" && req.method === "POST") {
@@ -8715,6 +8781,22 @@ process.on("beforeExit", () => {
 });
 
 ensureAllTripsInboundEmails();
+
+/* Migração de reparo (idempotente): grava identityGroupId em todas as contas e
+   propaga o apelido já existente para o grupo inteiro de e-mails vinculados. */
+(function repairIdentityGroups() {
+  try {
+    const r = Identity.syncIdentityGroups(db);
+    invalidateIdentityCache();
+    if (r.groupsChanged || r.nicknamesPropagated) {
+      saveDb();
+      console.log(`Conta unificada: ${r.groupsChanged} contas agrupadas, ${r.nicknamesPropagated} apelidos propagados.`);
+    }
+  } catch (err) {
+    console.warn("Conta unificada: falha na migração de reparo —", err.message);
+  }
+})();
+
 inboundSmtpServer = startInboundSmtpServer(INBOUND_SMTP_PORT);
 
 server.listen(PORT, HOST, () => {
