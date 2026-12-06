@@ -1,6 +1,6 @@
 /* ===== Service Worker PWA — My Plan (Network-First Shell + Leituras Offline) ===== */
-const CACHE = "my-plan-v105";
-const DATA_CACHE = "my-plan-data-v105";
+const CACHE = "my-plan-v106";
+const DATA_CACHE = "my-plan-data-v106";
 const SHELL = [
   "/",
   "/index.html",

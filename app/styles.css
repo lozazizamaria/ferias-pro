@@ -12317,13 +12317,10 @@ body.gantt-fullscreen-active .context-bar {
   transform: translateY(-50%);
 }
 
-/* Menu de três pontinhos flutuante posicionado via JS no modo Sidebar */
-.menu.is-fixed-menu {
-  position: fixed !important;
-  z-index: var(--z-modal-dropdown) !important;
-  right: auto;
-  top: auto;
-}
+/* O menu de três pontinhos é posicionado pela camada global de portais
+   (app/portal-layer.js). Nenhuma regra de posição extra aqui: qualquer
+   `position: fixed` no próprio menu o soltaria do wrapper portado e o faria
+   esticar por toda a viewport (menu "desconfigurado"). */
 
 /* =====================================================================
    DENSIDADE VISUAL (Compacto vs. Confortável)
@@ -18686,8 +18683,11 @@ td, th, .kpi, .kpi-val, .qtp-kpi-val, .money, .num, .stat-val, .pill, .chip, .ga
   isolation: isolate;
 }
 .myplan-portal-item.in-modal { z-index: var(--z-modal-dropdown); }
-/* O menu portado perde o posicionamento relativo ao antigo pai */
-.myplan-portal-item > * {
+/* O menu portado perde o posicionamento relativo ao antigo pai.
+   Seletor duplicado de propósito (especificidade 0,2,0) para vencer qualquer
+   regra legada do tipo `.menu.is-fixed-menu { position: fixed !important }`:
+   um filho posicionado escaparia do wrapper e ocuparia 100% da viewport. */
+.myplan-portal-item.myplan-portal-item > * {
   position: static !important;
   inset: auto !important;
   margin: 0 !important;

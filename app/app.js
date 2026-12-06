@@ -2930,7 +2930,7 @@ function initCommandPaletteAndShortcuts() {
     const anyOpenDialog = document.querySelector("dialog[open]");
 
     if (e.key === "Escape") {
-      $("#menu")?.classList.remove("open", "is-fixed-menu");
+      $("#menu")?.classList.remove("open");
       $("#btnMenu")?.setAttribute("aria-expanded", "false");
       if ($("#ctxProjectMenu")) {
         $("#ctxProjectMenu").hidden = true;
@@ -12238,7 +12238,7 @@ function closeAllNonDialogOverlays() {
   }
   const topMenu = $("#menu");
   if (topMenu && topMenu.classList.contains("open")) {
-    topMenu.classList.remove("open", "is-fixed-menu");
+    topMenu.classList.remove("open");
     $("#btnMenu")?.setAttribute("aria-expanded", "false");
     closed = true;
   }
@@ -12332,7 +12332,7 @@ function initGlobalOutsideDismiss() {
     }
     const topMenu = $("#menu");
     if (topMenu && topMenu.classList.contains("open") && !topMenu.contains(t) && !t.closest("#btnMenu")) {
-      topMenu.classList.remove("open", "is-fixed-menu");
+      topMenu.classList.remove("open");
       $("#btnMenu")?.setAttribute("aria-expanded", "false");
       dismissedAny = true;
     }
@@ -14954,43 +14954,18 @@ $("#btnCheckDelete").onclick = () => {
   save("Item removido");
 };
 
+/* O posicionamento (flutuante, com flip/shift e abertura lateral quando o
+   gatilho vive numa sidebar vertical) é 100% responsabilidade da camada global
+   de portais (app/portal-layer.js). Aqui só alternamos o estado de abertura. */
 $("#btnMenu").onclick = e => {
   e.stopPropagation();
   const menu = $("#menu");
-  const btn = $("#btnMenu");
   const open = menu.classList.toggle("open");
-  btn.setAttribute("aria-expanded", String(open));
-  if (open) {
-    const navPos = document.documentElement.getAttribute("data-nav-pos") || "left";
-    const isSidebar = window.innerWidth >= 1024 && navPos !== "top";
-    if (isSidebar) {
-      menu.classList.add("is-fixed-menu");
-      const r = btn.getBoundingClientRect();
-      const mw = Math.max(255, menu.offsetWidth || 255);
-      const mh = Math.min(window.innerHeight - 24, menu.scrollHeight || 420);
-      let left = navPos === "right" ? (r.left - mw - 8) : (r.right + 8);
-      if (left + mw > window.innerWidth - 10) left = Math.max(10, window.innerWidth - mw - 10);
-      if (left < 10) left = 10;
-      let top = r.top;
-      if (top + mh > window.innerHeight - 12) top = Math.max(12, window.innerHeight - mh - 12);
-      menu.style.left = `${Math.round(left)}px`;
-      menu.style.top = `${Math.round(top)}px`;
-    } else {
-      menu.classList.remove("is-fixed-menu");
-      menu.style.left = "";
-      menu.style.top = "";
-    }
-  } else {
-    menu.classList.remove("is-fixed-menu");
-    menu.style.left = "";
-    menu.style.top = "";
-  }
+  $("#btnMenu").setAttribute("aria-expanded", String(open));
 };
 document.addEventListener("click", () => {
   const menu = $("#menu");
-  menu.classList.remove("open", "is-fixed-menu");
-  menu.style.left = "";
-  menu.style.top = "";
+  menu.classList.remove("open");
   $("#btnMenu").setAttribute("aria-expanded", "false");
 });
 

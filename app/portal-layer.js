@@ -50,6 +50,19 @@
   }
 
   const isVisible = (el, cfg) => (cfg && cfg.mode === "class" ? el.classList.contains(cfg.openClass || "open") : !el.hidden);
+
+  /* O gatilho está dentro de uma barra vertical (sidebar esquerda/direita)?
+     Medido pela geometria real — alta e estreita — e não por breakpoint ou
+     atributo, para valer em qualquer tela, zoom ou densidade de pixels. */
+  const VERTICAL_BAR_SEL = ".topbar, .sidebar, .app-sidebar, [data-portal-side]";
+  function isVerticalBarTrigger(trigger, vw, vh) {
+    if (!trigger || !trigger.closest) return false;
+    const host = trigger.closest(VERTICAL_BAR_SEL);
+    if (!host) return false;
+    const hr = host.getBoundingClientRect();
+    if (!hr.width || !hr.height) return false;
+    return hr.height >= vh * 0.6 && hr.width <= vw * 0.42;
+  }
   const matchCfg = el => REGISTRY.find(c => { try { return el.matches(c.sel); } catch { return false; } }) || null;
 
   function findTrigger(menu, cfg, explicit) {
@@ -142,18 +155,35 @@
       wrapper.style.width = "";
       const w = wrapper.offsetWidth;
       const h = wrapper.offsetHeight;
-      const align = cfg?.align === "right" ? "right" : (cfg?.align === "auto" ? (r.left + w > vw - EDGE ? "right" : "left") : "left");
-      let left = align === "right" ? Math.round(r.right - w) : Math.round(r.left);
-      left = Math.max(EDGE, Math.min(left, vw - w - EDGE));
-      let top = Math.round(r.bottom + GAP);
-      if (top + h > vh - EDGE) {
-        const above = Math.round(r.top - GAP - h);
-        if (above >= EDGE) top = above;
-        else {
-          top = Math.max(EDGE, Math.round(r.bottom + GAP));
-          menu.style.maxHeight = `${Math.max(160, vh - top - EDGE)}px`;
+      const fitsBelow = r.bottom + GAP + h <= vh - EDGE;
+      const fitsAbove = r.top - GAP - h >= EDGE;
+      const roomRight = vw - EDGE - (r.right + GAP);
+      const roomLeft = (r.left - GAP) - EDGE;
+      const canSide = w <= roomRight || w <= roomLeft;
+      let left;
+      let top;
+
+      /* Abertura lateral: obrigatória quando o gatilho vive numa barra
+         vertical (sidebar esquerda/direita) e usada como salvaguarda quando o
+         menu não cabe nem abaixo nem acima — assim ele nunca é cortado,
+         qualquer que seja o tamanho da tela. */
+      if (canSide && (isVerticalBarTrigger(trigger, vw, vh) || (!fitsBelow && !fitsAbove))) {
+        const toRight = w <= roomRight && (roomRight >= roomLeft || w > roomLeft);
+        left = toRight ? Math.round(r.right + GAP) : Math.round(r.left - GAP - w);
+        const maxH = vh - EDGE * 2;
+        if (h > maxH) menu.style.maxHeight = `${maxH}px`;
+        top = Math.round(Math.min(Math.max(EDGE, r.top), vh - EDGE - Math.min(h, maxH)));
+      } else {
+        const align = cfg?.align === "right" ? "right" : (cfg?.align === "auto" ? (r.left + w > vw - EDGE ? "right" : "left") : "left");
+        left = align === "right" ? Math.round(r.right - w) : Math.round(r.left);
+        top = Math.round(r.bottom + GAP);
+        if (!fitsBelow) {
+          if (fitsAbove) top = Math.round(r.top - GAP - h);
+          else menu.style.maxHeight = `${Math.max(160, vh - top - EDGE)}px`;
         }
       }
+      left = Math.max(EDGE, Math.min(left, vw - w - EDGE));
+      top = Math.max(EDGE, top);
       wrapper.style.left = `${left}px`;
       wrapper.style.top = `${top}px`;
     }
