@@ -1448,7 +1448,8 @@
       "refresh": "Refresh",
       "remove": "Remove",
       "save": "Save",
-      "edit": "Edit"
+      "edit": "Edit",
+      "close": "Close"
     },
     "deps": {
       "button": "Dependencies",
@@ -1572,7 +1573,21 @@
     },
     "trash": {
       "confirmMove": "Move \"{name}\" to the Trash? It can be restored for 30 days.",
-      "moved": "Card moved to the Trash (restorable for 30 days)"
+      "moved": "Card moved to the Trash (restorable for 30 days)",
+      "title": "Trash",
+      "lead": "Deleted cards stay here for 30 days with attachments and dependencies, then are removed for good.",
+      "empty": "The trash is empty.",
+      "emptyNow": "Empty trash",
+      "attN": "{n} attachments",
+      "subN": "{n} items",
+      "deletedBy": "Deleted by {who} on {when}",
+      "daysLeft": "{n} days left",
+      "restore": "Restore",
+      "restored": "Card restored",
+      "purge": "Delete permanently",
+      "purged": "Card permanently deleted",
+      "confirmPurge": "Delete this card permanently? This cannot be undone.",
+      "confirmEmpty": "Permanently delete {n} card(s)? This cannot be undone."
     },
     "auto": {
       "title": "Automations",
@@ -1697,6 +1712,95 @@
       "askTitle": "Ask the Project",
       "askPh": "E.g. what is late and who owns it?",
       "ask": "Ask"
+    },
+    "raid": {
+      "title": "Risks, Assumptions, Issues and Dependencies",
+      "summary": "{open} open · {critical} critical",
+      "new": "New item",
+      "edit": "Edit item",
+      "probability": "Probability",
+      "impact": "Impact",
+      "matrix": "Probability and impact matrix",
+      "cellAria": "Probability {p}, impact {i}: {n} items",
+      "clearCell": "Clear matrix filter",
+      "filter": "Filter by type",
+      "all": "All",
+      "showClosed": "Show closed",
+      "empty": "No items in this filter.",
+      "mitigation": "Mitigation",
+      "description": "Description",
+      "owner": "Owner",
+      "due": "Review by",
+      "linkCard": "Related card",
+      "kindLbl": "Type",
+      "statusLbl": "Status",
+      "titleLbl": "Title",
+      "saved": "Item saved",
+      "deleted": "Item deleted",
+      "confirmDel": "Delete this item?",
+      "kind": {
+        "risk": "Risk",
+        "assumption": "Assumption",
+        "issue": "Issue",
+        "dependency": "Dependency"
+      },
+      "status": {
+        "open": "Open",
+        "mitigating": "Mitigating",
+        "closed": "Closed"
+      },
+      "level": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "critical": "Critical"
+      },
+      "scale": {
+        "1": "very low",
+        "2": "low",
+        "3": "medium",
+        "4": "high",
+        "5": "very high"
+      }
+    },
+    "dec": {
+      "title": "Decision log",
+      "lead": "Who decided what, when and why — an auditable project history.",
+      "new": "New decision",
+      "edit": "Edit decision",
+      "date": "Date",
+      "decision": "Decision",
+      "owner": "Owner",
+      "statusCol": "Status",
+      "rationale": "Rationale",
+      "empty": "No decisions recorded.",
+      "saved": "Decision recorded",
+      "confirmDel": "Delete this decision?",
+      "status": {
+        "proposed": "Proposed",
+        "approved": "Approved",
+        "superseded": "Superseded"
+      }
+    },
+    "audit": {
+      "title": "Change history",
+      "loading": "Loading…",
+      "failed": "Could not load the history.",
+      "empty": "No changes recorded yet.",
+      "created": "Card created",
+      "trashed": "Moved to trash",
+      "deleted": "Card deleted",
+      "changed": "{field}: {from} → {to}",
+      "blank": "(empty)",
+      "yes": "yes",
+      "no": "no",
+      "type": "Type",
+      "progress": "Progress",
+      "completed": "Completed",
+      "location": "Location",
+      "tags": "Tags",
+      "checklist": "Checklist",
+      "attachments": "Attachments"
     }
   }
 }

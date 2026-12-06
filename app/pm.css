@@ -285,3 +285,17 @@ body.mb-shell .pm-offline-banner { bottom: calc(76px + env(safe-area-inset-botto
 @media (max-width: 640px) {
   :is(.pm-hub, .pm-card-box, .pm-portal-box) :is(input, select, textarea) { font-size: 16px; }
 }
+
+/* ---------- v104: RAID ---------- */
+.pm-matrix-wrap { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 4px; align-items: center; max-width: 340px; }
+.pm-matrix-ylabel-wrap { display: grid; place-items: center; height: 100%; }
+.pm-matrix { grid-template-rows: repeat(5, 44px) 18px; }
+.pm-raid-legend { margin-top: 8px; }
+.pm-legend-dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.pm-raid-main { display: grid; gap: 2px; min-width: 0; }
+.pm-raid-main strong { overflow-wrap: anywhere; }
+.pm-raid-item.is-closed { opacity: 0.7; }
+.pm-raid-item.is-closed strong { text-decoration: line-through; }
+.pm-dec-table td { vertical-align: top; }
+.pm-dlg-form .modal-head h2 { font-size: 1.1rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

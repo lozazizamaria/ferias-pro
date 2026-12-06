@@ -1448,7 +1448,8 @@
       "refresh": "Actualizar",
       "remove": "Quitar",
       "save": "Guardar",
-      "edit": "Editar"
+      "edit": "Editar",
+      "close": "Cerrar"
     },
     "deps": {
       "button": "Dependencias",
@@ -1572,7 +1573,21 @@
     },
     "trash": {
       "confirmMove": "¿Mover \"{name}\" a la Papelera? Se puede restaurar durante 30 días.",
-      "moved": "Tarjeta movida a la Papelera (restaurable 30 días)"
+      "moved": "Tarjeta movida a la Papelera (restaurable 30 días)",
+      "title": "Papelera",
+      "lead": "Las tarjetas eliminadas permanecen aquí 30 días con adjuntos y dependencias; después se borran definitivamente.",
+      "empty": "La papelera está vacía.",
+      "emptyNow": "Vaciar papelera",
+      "attN": "{n} adjuntos",
+      "subN": "{n} elementos",
+      "deletedBy": "Eliminado por {who} el {when}",
+      "daysLeft": "{n} días restantes",
+      "restore": "Restaurar",
+      "restored": "Tarjeta restaurada",
+      "purge": "Eliminar definitivamente",
+      "purged": "Tarjeta eliminada definitivamente",
+      "confirmPurge": "¿Eliminar esta tarjeta definitivamente? No se puede deshacer.",
+      "confirmEmpty": "¿Eliminar definitivamente {n} tarjeta(s)? No se puede deshacer."
     },
     "auto": {
       "title": "Automatizaciones",
@@ -1697,6 +1712,95 @@
       "askTitle": "Pregunta al proyecto",
       "askPh": "Ej.: ¿qué está atrasado y quién es responsable?",
       "ask": "Preguntar"
+    },
+    "raid": {
+      "title": "Riesgos, supuestos, problemas y dependencias",
+      "summary": "{open} abiertos · {critical} críticos",
+      "new": "Nuevo elemento",
+      "edit": "Editar elemento",
+      "probability": "Probabilidad",
+      "impact": "Impacto",
+      "matrix": "Matriz de probabilidad e impacto",
+      "cellAria": "Probabilidad {p}, impacto {i}: {n} elementos",
+      "clearCell": "Quitar filtro de la matriz",
+      "filter": "Filtrar por tipo",
+      "all": "Todos",
+      "showClosed": "Mostrar cerrados",
+      "empty": "Ningún elemento en este filtro.",
+      "mitigation": "Mitigación",
+      "description": "Descripción",
+      "owner": "Responsable",
+      "due": "Revisar antes de",
+      "linkCard": "Tarjeta relacionada",
+      "kindLbl": "Tipo",
+      "statusLbl": "Estado",
+      "titleLbl": "Título",
+      "saved": "Elemento guardado",
+      "deleted": "Elemento eliminado",
+      "confirmDel": "¿Eliminar este elemento?",
+      "kind": {
+        "risk": "Riesgo",
+        "assumption": "Supuesto",
+        "issue": "Problema",
+        "dependency": "Dependencia"
+      },
+      "status": {
+        "open": "Abierto",
+        "mitigating": "En mitigación",
+        "closed": "Cerrado"
+      },
+      "level": {
+        "low": "Bajo",
+        "medium": "Medio",
+        "high": "Alto",
+        "critical": "Crítico"
+      },
+      "scale": {
+        "1": "muy baja",
+        "2": "baja",
+        "3": "media",
+        "4": "alta",
+        "5": "muy alta"
+      }
+    },
+    "dec": {
+      "title": "Registro de decisiones",
+      "lead": "Quién decidió qué, cuándo y por qué: historial auditable del proyecto.",
+      "new": "Nueva decisión",
+      "edit": "Editar decisión",
+      "date": "Fecha",
+      "decision": "Decisión",
+      "owner": "Responsable",
+      "statusCol": "Estado",
+      "rationale": "Justificación",
+      "empty": "No hay decisiones registradas.",
+      "saved": "Decisión registrada",
+      "confirmDel": "¿Eliminar esta decisión?",
+      "status": {
+        "proposed": "Propuesta",
+        "approved": "Aprobada",
+        "superseded": "Sustituida"
+      }
+    },
+    "audit": {
+      "title": "Historial de cambios",
+      "loading": "Cargando…",
+      "failed": "No se pudo cargar el historial.",
+      "empty": "Aún no hay cambios registrados.",
+      "created": "Tarjeta creada",
+      "trashed": "Movida a la papelera",
+      "deleted": "Tarjeta eliminada",
+      "changed": "{field}: {from} → {to}",
+      "blank": "(vacío)",
+      "yes": "sí",
+      "no": "no",
+      "type": "Tipo",
+      "progress": "Progreso",
+      "completed": "Completada",
+      "location": "Lugar",
+      "tags": "Etiquetas",
+      "checklist": "Checklist",
+      "attachments": "Adjuntos"
     }
   }
 }

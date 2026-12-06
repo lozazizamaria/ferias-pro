@@ -1448,7 +1448,8 @@
       "refresh": "Atualizar",
       "remove": "Remover",
       "save": "Salvar",
-      "edit": "Editar"
+      "edit": "Editar",
+      "close": "Fechar"
     },
     "deps": {
       "button": "Dependências",
@@ -1572,7 +1573,21 @@
     },
     "trash": {
       "confirmMove": "Mover \"{name}\" para a Lixeira? Pode ser restaurado por 30 dias.",
-      "moved": "Cartão movido para a Lixeira (restaurável por 30 dias)"
+      "moved": "Cartão movido para a Lixeira (restaurável por 30 dias)",
+      "title": "Lixeira",
+      "lead": "Cartões excluídos ficam aqui por 30 dias com anexos e dependências. Depois disso são removidos definitivamente.",
+      "empty": "A lixeira está vazia.",
+      "emptyNow": "Esvaziar lixeira",
+      "attN": "{n} anexos",
+      "subN": "{n} itens",
+      "deletedBy": "Excluído por {who} em {when}",
+      "daysLeft": "{n} dias restantes",
+      "restore": "Restaurar",
+      "restored": "Cartão restaurado",
+      "purge": "Excluir definitivamente",
+      "purged": "Cartão excluído definitivamente",
+      "confirmPurge": "Excluir este cartão definitivamente? Esta ação não pode ser desfeita.",
+      "confirmEmpty": "Excluir definitivamente {n} cartão(ões)? Esta ação não pode ser desfeita."
     },
     "auto": {
       "title": "Automações",
@@ -1697,6 +1712,95 @@
       "askTitle": "Pergunte ao Projeto",
       "askPh": "Ex.: o que está atrasado e quem é o responsável?",
       "ask": "Perguntar"
+    },
+    "raid": {
+      "title": "Riscos, Premissas, Problemas e Dependências",
+      "summary": "{open} abertos · {critical} críticos",
+      "new": "Novo item",
+      "edit": "Editar item",
+      "probability": "Probabilidade",
+      "impact": "Impacto",
+      "matrix": "Matriz de probabilidade e impacto",
+      "cellAria": "Probabilidade {p}, impacto {i}: {n} itens",
+      "clearCell": "Limpar filtro da matriz",
+      "filter": "Filtrar por tipo",
+      "all": "Todos",
+      "showClosed": "Mostrar encerrados",
+      "empty": "Nenhum item neste filtro.",
+      "mitigation": "Mitigação",
+      "description": "Descrição",
+      "owner": "Dono",
+      "due": "Revisar até",
+      "linkCard": "Cartão relacionado",
+      "kindLbl": "Tipo",
+      "statusLbl": "Situação",
+      "titleLbl": "Título",
+      "saved": "Item salvo",
+      "deleted": "Item excluído",
+      "confirmDel": "Excluir este item?",
+      "kind": {
+        "risk": "Risco",
+        "assumption": "Premissa",
+        "issue": "Problema",
+        "dependency": "Dependência"
+      },
+      "status": {
+        "open": "Aberto",
+        "mitigating": "Em mitigação",
+        "closed": "Encerrado"
+      },
+      "level": {
+        "low": "Baixo",
+        "medium": "Médio",
+        "high": "Alto",
+        "critical": "Crítico"
+      },
+      "scale": {
+        "1": "muito baixa",
+        "2": "baixa",
+        "3": "média",
+        "4": "alta",
+        "5": "muito alta"
+      }
+    },
+    "dec": {
+      "title": "Registro de Decisões",
+      "lead": "Quem decidiu o quê, quando e por quê — histórico auditável do projeto.",
+      "new": "Nova decisão",
+      "edit": "Editar decisão",
+      "date": "Data",
+      "decision": "Decisão",
+      "owner": "Responsável",
+      "statusCol": "Situação",
+      "rationale": "Justificativa",
+      "empty": "Nenhuma decisão registrada.",
+      "saved": "Decisão registrada",
+      "confirmDel": "Excluir esta decisão?",
+      "status": {
+        "proposed": "Proposta",
+        "approved": "Aprovada",
+        "superseded": "Substituída"
+      }
+    },
+    "audit": {
+      "title": "Histórico de alterações",
+      "loading": "Carregando…",
+      "failed": "Não foi possível carregar o histórico.",
+      "empty": "Nenhuma alteração registrada ainda.",
+      "created": "Cartão criado",
+      "trashed": "Movido para a lixeira",
+      "deleted": "Cartão excluído",
+      "changed": "{field}: {from} → {to}",
+      "blank": "(vazio)",
+      "yes": "sim",
+      "no": "não",
+      "type": "Tipo",
+      "progress": "Progresso",
+      "completed": "Concluído",
+      "location": "Local",
+      "tags": "Tags",
+      "checklist": "Checklist",
+      "attachments": "Anexos"
     }
   }
 }

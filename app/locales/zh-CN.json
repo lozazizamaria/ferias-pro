@@ -1448,7 +1448,8 @@
       "refresh": "刷新",
       "remove": "移除",
       "save": "保存",
-      "edit": "编辑"
+      "edit": "编辑",
+      "close": "关闭"
     },
     "deps": {
       "button": "依赖",
@@ -1572,7 +1573,21 @@
     },
     "trash": {
       "confirmMove": "将“{name}”移到回收站？30 天内可恢复。",
-      "moved": "卡片已移到回收站（30 天内可恢复）"
+      "moved": "卡片已移到回收站（30 天内可恢复）",
+      "title": "回收站",
+      "lead": "已删除的卡片在此保留 30 天（含附件与依赖），之后将被永久删除。",
+      "empty": "回收站为空。",
+      "emptyNow": "清空回收站",
+      "attN": "{n} 个附件",
+      "subN": "{n} 项",
+      "deletedBy": "由 {who} 于 {when} 删除",
+      "daysLeft": "剩余 {n} 天",
+      "restore": "恢复",
+      "restored": "已恢复卡片",
+      "purge": "永久删除",
+      "purged": "卡片已永久删除",
+      "confirmPurge": "永久删除此卡片？此操作无法撤销。",
+      "confirmEmpty": "永久删除 {n} 张卡片？此操作无法撤销。"
     },
     "auto": {
       "title": "自动化",
@@ -1697,6 +1712,95 @@
       "askTitle": "向项目提问",
       "askPh": "例如：哪些任务延期了，负责人是谁？",
       "ask": "提问"
+    },
+    "raid": {
+      "title": "风险、假设、问题与依赖",
+      "summary": "{open} 项未结 · {critical} 项严重",
+      "new": "新建条目",
+      "edit": "编辑条目",
+      "probability": "可能性",
+      "impact": "影响",
+      "matrix": "可能性与影响矩阵",
+      "cellAria": "可能性 {p}，影响 {i}：{n} 项",
+      "clearCell": "清除矩阵筛选",
+      "filter": "按类型筛选",
+      "all": "全部",
+      "showClosed": "显示已关闭",
+      "empty": "此筛选下暂无条目。",
+      "mitigation": "缓解措施",
+      "description": "描述",
+      "owner": "负责人",
+      "due": "复查期限",
+      "linkCard": "关联卡片",
+      "kindLbl": "类型",
+      "statusLbl": "状态",
+      "titleLbl": "标题",
+      "saved": "已保存条目",
+      "deleted": "已删除条目",
+      "confirmDel": "删除此条目？",
+      "kind": {
+        "risk": "风险",
+        "assumption": "假设",
+        "issue": "问题",
+        "dependency": "依赖"
+      },
+      "status": {
+        "open": "未结",
+        "mitigating": "缓解中",
+        "closed": "已关闭"
+      },
+      "level": {
+        "low": "低",
+        "medium": "中",
+        "high": "高",
+        "critical": "严重"
+      },
+      "scale": {
+        "1": "很低",
+        "2": "低",
+        "3": "中",
+        "4": "高",
+        "5": "很高"
+      }
+    },
+    "dec": {
+      "title": "决策记录",
+      "lead": "谁在何时因何做出决定——可审计的项目历史。",
+      "new": "新建决策",
+      "edit": "编辑决策",
+      "date": "日期",
+      "decision": "决策",
+      "owner": "负责人",
+      "statusCol": "状态",
+      "rationale": "理由",
+      "empty": "暂无决策记录。",
+      "saved": "已记录决策",
+      "confirmDel": "删除此决策？",
+      "status": {
+        "proposed": "已提出",
+        "approved": "已批准",
+        "superseded": "已被取代"
+      }
+    },
+    "audit": {
+      "title": "变更历史",
+      "loading": "加载中…",
+      "failed": "无法加载历史记录。",
+      "empty": "尚无变更记录。",
+      "created": "卡片已创建",
+      "trashed": "已移入回收站",
+      "deleted": "卡片已删除",
+      "changed": "{field}：{from} → {to}",
+      "blank": "（空）",
+      "yes": "是",
+      "no": "否",
+      "type": "类型",
+      "progress": "进度",
+      "completed": "已完成",
+      "location": "地点",
+      "tags": "标签",
+      "checklist": "清单",
+      "attachments": "附件"
     }
   }
 }

@@ -1448,7 +1448,8 @@
       "refresh": "Actualiser",
       "remove": "Retirer",
       "save": "Enregistrer",
-      "edit": "Modifier"
+      "edit": "Modifier",
+      "close": "Fermer"
     },
     "deps": {
       "button": "Dépendances",
@@ -1572,7 +1573,21 @@
     },
     "trash": {
       "confirmMove": "Placer « {name} » dans la Corbeille ? Restauration possible pendant 30 jours.",
-      "moved": "Carte placée dans la Corbeille (restaurable 30 jours)"
+      "moved": "Carte placée dans la Corbeille (restaurable 30 jours)",
+      "title": "Corbeille",
+      "lead": "Les cartes supprimées restent ici 30 jours avec pièces jointes et dépendances, puis sont effacées définitivement.",
+      "empty": "La corbeille est vide.",
+      "emptyNow": "Vider la corbeille",
+      "attN": "{n} pièces jointes",
+      "subN": "{n} éléments",
+      "deletedBy": "Supprimé par {who} le {when}",
+      "daysLeft": "{n} jours restants",
+      "restore": "Restaurer",
+      "restored": "Carte restaurée",
+      "purge": "Supprimer définitivement",
+      "purged": "Carte supprimée définitivement",
+      "confirmPurge": "Supprimer définitivement cette carte ? Action irréversible.",
+      "confirmEmpty": "Supprimer définitivement {n} carte(s) ? Action irréversible."
     },
     "auto": {
       "title": "Automatisations",
@@ -1697,6 +1712,95 @@
       "askTitle": "Interrogez le projet",
       "askPh": "Ex. : qu’est-ce qui est en retard et qui en est responsable ?",
       "ask": "Demander"
+    },
+    "raid": {
+      "title": "Risques, hypothèses, problèmes et dépendances",
+      "summary": "{open} ouverts · {critical} critiques",
+      "new": "Nouvel élément",
+      "edit": "Modifier l’élément",
+      "probability": "Probabilité",
+      "impact": "Impact",
+      "matrix": "Matrice probabilité/impact",
+      "cellAria": "Probabilité {p}, impact {i} : {n} éléments",
+      "clearCell": "Effacer le filtre de la matrice",
+      "filter": "Filtrer par type",
+      "all": "Tous",
+      "showClosed": "Afficher les clos",
+      "empty": "Aucun élément dans ce filtre.",
+      "mitigation": "Atténuation",
+      "description": "Description",
+      "owner": "Responsable",
+      "due": "Revoir avant le",
+      "linkCard": "Carte liée",
+      "kindLbl": "Type",
+      "statusLbl": "Statut",
+      "titleLbl": "Titre",
+      "saved": "Élément enregistré",
+      "deleted": "Élément supprimé",
+      "confirmDel": "Supprimer cet élément ?",
+      "kind": {
+        "risk": "Risque",
+        "assumption": "Hypothèse",
+        "issue": "Problème",
+        "dependency": "Dépendance"
+      },
+      "status": {
+        "open": "Ouvert",
+        "mitigating": "En atténuation",
+        "closed": "Clos"
+      },
+      "level": {
+        "low": "Faible",
+        "medium": "Moyen",
+        "high": "Élevé",
+        "critical": "Critique"
+      },
+      "scale": {
+        "1": "très faible",
+        "2": "faible",
+        "3": "moyenne",
+        "4": "élevée",
+        "5": "très élevée"
+      }
+    },
+    "dec": {
+      "title": "Journal des décisions",
+      "lead": "Qui a décidé quoi, quand et pourquoi — historique auditable du projet.",
+      "new": "Nouvelle décision",
+      "edit": "Modifier la décision",
+      "date": "Date",
+      "decision": "Décision",
+      "owner": "Responsable",
+      "statusCol": "Statut",
+      "rationale": "Justification",
+      "empty": "Aucune décision enregistrée.",
+      "saved": "Décision enregistrée",
+      "confirmDel": "Supprimer cette décision ?",
+      "status": {
+        "proposed": "Proposée",
+        "approved": "Approuvée",
+        "superseded": "Remplacée"
+      }
+    },
+    "audit": {
+      "title": "Historique des modifications",
+      "loading": "Chargement…",
+      "failed": "Impossible de charger l’historique.",
+      "empty": "Aucune modification enregistrée.",
+      "created": "Carte créée",
+      "trashed": "Déplacée vers la corbeille",
+      "deleted": "Carte supprimée",
+      "changed": "{field} : {from} → {to}",
+      "blank": "(vide)",
+      "yes": "oui",
+      "no": "non",
+      "type": "Type",
+      "progress": "Progression",
+      "completed": "Terminée",
+      "location": "Lieu",
+      "tags": "Étiquettes",
+      "checklist": "Checklist",
+      "attachments": "Pièces jointes"
     }
   }
 }

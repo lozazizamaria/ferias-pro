@@ -1448,7 +1448,8 @@
       "refresh": "Aggiorna",
       "remove": "Rimuovi",
       "save": "Salva",
-      "edit": "Modifica"
+      "edit": "Modifica",
+      "close": "Chiudi"
     },
     "deps": {
       "button": "Dipendenze",
@@ -1572,7 +1573,21 @@
     },
     "trash": {
       "confirmMove": "Spostare \"{name}\" nel Cestino? Ripristinabile per 30 giorni.",
-      "moved": "Scheda spostata nel Cestino (ripristinabile per 30 giorni)"
+      "moved": "Scheda spostata nel Cestino (ripristinabile per 30 giorni)",
+      "title": "Cestino",
+      "lead": "Le schede eliminate restano qui 30 giorni con allegati e dipendenze, poi vengono rimosse definitivamente.",
+      "empty": "Il cestino è vuoto.",
+      "emptyNow": "Svuota cestino",
+      "attN": "{n} allegati",
+      "subN": "{n} voci",
+      "deletedBy": "Eliminato da {who} il {when}",
+      "daysLeft": "{n} giorni rimasti",
+      "restore": "Ripristina",
+      "restored": "Scheda ripristinata",
+      "purge": "Elimina definitivamente",
+      "purged": "Scheda eliminata definitivamente",
+      "confirmPurge": "Eliminare definitivamente questa scheda? L’azione è irreversibile.",
+      "confirmEmpty": "Eliminare definitivamente {n} scheda/e? L’azione è irreversibile."
     },
     "auto": {
       "title": "Automazioni",
@@ -1697,6 +1712,95 @@
       "askTitle": "Chiedi al progetto",
       "askPh": "Es.: cosa è in ritardo e chi è il responsabile?",
       "ask": "Chiedi"
+    },
+    "raid": {
+      "title": "Rischi, assunzioni, problemi e dipendenze",
+      "summary": "{open} aperti · {critical} critici",
+      "new": "Nuovo elemento",
+      "edit": "Modifica elemento",
+      "probability": "Probabilità",
+      "impact": "Impatto",
+      "matrix": "Matrice probabilità e impatto",
+      "cellAria": "Probabilità {p}, impatto {i}: {n} elementi",
+      "clearCell": "Rimuovi filtro matrice",
+      "filter": "Filtra per tipo",
+      "all": "Tutti",
+      "showClosed": "Mostra chiusi",
+      "empty": "Nessun elemento con questo filtro.",
+      "mitigation": "Mitigazione",
+      "description": "Descrizione",
+      "owner": "Responsabile",
+      "due": "Rivedere entro",
+      "linkCard": "Scheda collegata",
+      "kindLbl": "Tipo",
+      "statusLbl": "Stato",
+      "titleLbl": "Titolo",
+      "saved": "Elemento salvato",
+      "deleted": "Elemento eliminato",
+      "confirmDel": "Eliminare questo elemento?",
+      "kind": {
+        "risk": "Rischio",
+        "assumption": "Assunzione",
+        "issue": "Problema",
+        "dependency": "Dipendenza"
+      },
+      "status": {
+        "open": "Aperto",
+        "mitigating": "In mitigazione",
+        "closed": "Chiuso"
+      },
+      "level": {
+        "low": "Basso",
+        "medium": "Medio",
+        "high": "Alto",
+        "critical": "Critico"
+      },
+      "scale": {
+        "1": "molto bassa",
+        "2": "bassa",
+        "3": "media",
+        "4": "alta",
+        "5": "molto alta"
+      }
+    },
+    "dec": {
+      "title": "Registro delle decisioni",
+      "lead": "Chi ha deciso cosa, quando e perché — storico verificabile del progetto.",
+      "new": "Nuova decisione",
+      "edit": "Modifica decisione",
+      "date": "Data",
+      "decision": "Decisione",
+      "owner": "Responsabile",
+      "statusCol": "Stato",
+      "rationale": "Motivazione",
+      "empty": "Nessuna decisione registrata.",
+      "saved": "Decisione registrata",
+      "confirmDel": "Eliminare questa decisione?",
+      "status": {
+        "proposed": "Proposta",
+        "approved": "Approvata",
+        "superseded": "Sostituita"
+      }
+    },
+    "audit": {
+      "title": "Cronologia delle modifiche",
+      "loading": "Caricamento…",
+      "failed": "Impossibile caricare la cronologia.",
+      "empty": "Nessuna modifica registrata.",
+      "created": "Scheda creata",
+      "trashed": "Spostata nel cestino",
+      "deleted": "Scheda eliminata",
+      "changed": "{field}: {from} → {to}",
+      "blank": "(vuoto)",
+      "yes": "sì",
+      "no": "no",
+      "type": "Tipo",
+      "progress": "Avanzamento",
+      "completed": "Completata",
+      "location": "Luogo",
+      "tags": "Tag",
+      "checklist": "Checklist",
+      "attachments": "Allegati"
     }
   }
 }

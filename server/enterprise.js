@@ -123,6 +123,100 @@ function sanitizeAiCard(raw, opts = {}) {
 }
 
 /* ======================================================================
+   Trilha de auditoria por cartão (append-only, calculada no servidor)
+   ====================================================================== */
+const AUDIT_FIELDS = [
+  { key: "name", label: "name" },
+  { key: "columnId", label: "columnId" },
+  { key: "start", label: "start" },
+  { key: "end", label: "end" },
+  { key: "deadline", label: "deadline" },
+  { key: "priority", label: "priority" },
+  { key: "type", label: "type" },
+  { key: "progress", label: "progress", num: true },
+  { key: "completed", label: "completed", bool: true },
+  { key: "location", label: "location" }
+];
+const AUDIT_CAP_PER_CARD = 120;
+const AUDIT_CAP_TOTAL = 4000;
+
+function auditValue(card, f) {
+  const v = card ? card[f.key] : undefined;
+  if (f.bool) return v === true ? "1" : "0";
+  if (f.num) return String(Math.round(Number(v) || 0));
+  return clip(v, 160);
+}
+function listNames(card) {
+  return (Array.isArray(card?.assigneesList) ? card.assigneesList : []).map(a => clip(a?.name || a, 80)).filter(Boolean).sort();
+}
+function tagList(card) {
+  return (Array.isArray(card?.tags) ? card.tags : []).map(x => clip(x, 40)).filter(Boolean).sort();
+}
+function subCount(card) {
+  const subs = Array.isArray(card?.subtasks) ? card.subtasks : [];
+  return `${subs.filter(s => s && s.done).length}/${subs.length}`;
+}
+
+/**
+ * Compara dois estados do projeto e devolve as entradas de auditoria novas.
+ * Nunca registra valores financeiros, notas privadas ou anexos.
+ */
+function diffCardAudit(prevData, nextData, actor, at) {
+  const prev = new Map((Array.isArray(prevData?.activities) ? prevData.activities : []).map(c => [String(c?.id), c]));
+  const next = new Map((Array.isArray(nextData?.activities) ? nextData.activities : []).map(c => [String(c?.id), c]));
+  const who = { by: clip(actor?.name || actor?.email, 120), byId: String(actor?.id || "") };
+  const out = [];
+  const push = (cardId, action, extra) => out.push({ at, cardId, action, ...who, ...extra });
+  next.forEach((card, id) => {
+    const old = prev.get(id);
+    if (!old) { push(id, "created", { to: clip(card?.name, 160) }); return; }
+    AUDIT_FIELDS.forEach(f => {
+      const a = auditValue(old, f);
+      const b = auditValue(card, f);
+      if (a !== b) push(id, "changed", { field: f.label, from: a, to: b });
+    });
+    const oa = listNames(old).join("|"), na = listNames(card).join("|");
+    if (oa !== na) push(id, "changed", { field: "assignees", from: oa, to: na });
+    const ot = tagList(old).join("|"), nt = tagList(card).join("|");
+    if (ot !== nt) push(id, "changed", { field: "tags", from: ot, to: nt });
+    const os = subCount(old), ns = subCount(card);
+    if (os !== ns) push(id, "changed", { field: "checklist", from: os, to: ns });
+    if ((Array.isArray(old?.attachments) ? old.attachments.length : 0) !== (Array.isArray(card?.attachments) ? card.attachments.length : 0)) {
+      push(id, "changed", { field: "attachments", from: String(old?.attachments?.length || 0), to: String(card?.attachments?.length || 0) });
+    }
+  });
+  const trashedIds = new Set((Array.isArray(nextData?.trash) ? nextData.trash : []).map(e => String(e?.card?.id || "")));
+  prev.forEach((card, id) => {
+    if (next.has(id)) return;
+    push(id, trashedIds.has(id) ? "trashed" : "deleted", { from: clip(card?.name, 160) });
+  });
+  return out;
+}
+
+/** Acrescenta entradas ao log do projeto respeitando os limites por cartão e total. */
+function appendCardAudit(trip, entries) {
+  if (!trip || !entries || !entries.length) return 0;
+  if (!Array.isArray(trip.cardAudit)) trip.cardAudit = [];
+  trip.cardAudit.push(...entries);
+  const perCard = new Map();
+  for (let i = trip.cardAudit.length - 1; i >= 0; i--) {
+    const e = trip.cardAudit[i];
+    const n = (perCard.get(e.cardId) || 0) + 1;
+    perCard.set(e.cardId, n);
+    if (n > AUDIT_CAP_PER_CARD) trip.cardAudit.splice(i, 1);
+  }
+  if (trip.cardAudit.length > AUDIT_CAP_TOTAL) trip.cardAudit = trip.cardAudit.slice(-AUDIT_CAP_TOTAL);
+  return entries.length;
+}
+
+/** Registra as alterações de um salvamento. Chamado pelo handler PUT /api/trips/:id. */
+function recordTripAudit(trip, prevData, actor, now = Date.now()) {
+  try {
+    return appendCardAudit(trip, diffCardAudit(prevData, trip.data || {}, actor, new Date(now).toISOString()));
+  } catch { return 0; }
+}
+
+/* ======================================================================
    Rotas
    ====================================================================== */
 function install(ctx) {
@@ -149,7 +243,21 @@ function install(ctx) {
     return true;
   };
 
-  async function handle(req, res, pathname) {
+  async function handle(req, res, pathname, url) {
+    /* ---------- Trilha de auditoria de um cartão ---------- */
+    const auditMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/audit$/);
+    if (auditMatch && req.method === "GET") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." }), true;
+      const trip = loadTripFor(res, auth, auditMatch[1]);
+      if (!trip) return true;
+      const cardId = String(url?.searchParams?.get("cardId") || "").trim();
+      const limit = Math.min(200, Math.max(1, parseInt(url?.searchParams?.get("limit") || "60", 10) || 60));
+      const all = Array.isArray(trip.cardAudit) ? trip.cardAudit : [];
+      const rows = (cardId ? all.filter(e => e && String(e.cardId) === cardId) : all).slice(-limit).reverse();
+      return sendJson(res, 200, { ok: true, entries: rows }), true;
+    }
+
     /* ---------- E-mail / voz → Cartão ---------- */
     if (pathname === "/api/ai/email-to-card" && req.method === "POST") {
       const auth = getAuthUser(req);
@@ -247,6 +355,9 @@ Retorne EXCLUSIVAMENTE JSON: {"answer":"texto com citações [id]","citations":[
 }
 
 module.exports = {
+  diffCardAudit,
+  appendCardAudit,
+  recordTripAudit,
   buildProjectContext,
   validateCitations,
   scrubCitationMarkers,

@@ -100,7 +100,7 @@
       const done = cards.filter(c => isDone(c, p.data)).length;
       const overdue = dated.filter(c => !isDone(c, p.data) && (dIdx(c.end) ?? dIdx(c.start)) < today).length;
       const progress = cards.length ? Math.round(cards.reduce((s, c) => s + (isDone(c, p.data) ? 100 : (Number(c.progress) || 0)), 0) / cards.length) : 0;
-      const openRisks = (p.data?.raid || []).filter(r => r && r.kind === "risk" && r.status !== "closed" && (Number(r.prob) || 0) * (Number(r.impact) || 0) >= 15).length;
+      const openRisks = (p.data?.raid || []).filter(r => r && r.kind === "risk" && r.status !== "closed" && (Number(r.probability ?? r.prob) || 0) * (Number(r.impact) || 0) >= 15).length;
       const ratio = dated.length ? overdue / dated.length : 0;
       const health = (ratio > 0.2 || openRisks > 1) ? "red" : ((ratio > 0 || openRisks) ? "amber" : "green");
       const next = dated.filter(c => !isDone(c, p.data) && (dIdx(c.start) >= today) && (c.type === "Marco" || c.priority === "Crítica"))

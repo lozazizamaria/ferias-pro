@@ -2320,7 +2320,7 @@ function collectReferencedAttachmentIds(data, out = new Set()) {
 }
 
 // Carência longa: rascunhos de ata ainda não vinculados (localStorage) podem segurar imagens por alguns dias
-const ORPHAN_ATTACHMENT_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+const ORPHAN_ATTACHMENT_GRACE_MS = Number.isFinite(Number(process.env.MYPLAN_ORPHAN_GRACE_MS)) && process.env.MYPLAN_ORPHAN_GRACE_MS !== "" ? Number(process.env.MYPLAN_ORPHAN_GRACE_MS) : 7 * 24 * 60 * 60 * 1000;
 function attachmentUploadedMs(meta) {
   const raw = meta?.uploadedAt;
   if (typeof raw === "number") return raw;
@@ -6164,6 +6164,8 @@ const server = http.createServer(async (req, res) => {
         } catch {}
         // C4: cartões movidos de outro projeto trazem seus anexos junto
         try { reconcileTripAttachments(trip, auth.user); } catch {}
+        // v104: trilha de auditoria por cartão (append-only, sem dados financeiros)
+        Enterprise.recordTripAudit(trip, prevDataSnapshot, auth.user);
         saveDb();
         return sendJson(res, 200, { ok: true, revision: trip.revision, updatedAt: trip.updatedAt });
       }

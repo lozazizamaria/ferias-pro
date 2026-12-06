@@ -1448,7 +1448,8 @@
       "refresh": "Aktualisieren",
       "remove": "Entfernen",
       "save": "Speichern",
-      "edit": "Bearbeiten"
+      "edit": "Bearbeiten",
+      "close": "Schließen"
     },
     "deps": {
       "button": "Abhängigkeiten",
@@ -1572,7 +1573,21 @@
     },
     "trash": {
       "confirmMove": "„{name}“ in den Papierkorb verschieben? 30 Tage lang wiederherstellbar.",
-      "moved": "Karte in den Papierkorb verschoben (30 Tage wiederherstellbar)"
+      "moved": "Karte in den Papierkorb verschoben (30 Tage wiederherstellbar)",
+      "title": "Papierkorb",
+      "lead": "Gelöschte Karten bleiben 30 Tage mit Anhängen und Abhängigkeiten hier und werden danach endgültig entfernt.",
+      "empty": "Der Papierkorb ist leer.",
+      "emptyNow": "Papierkorb leeren",
+      "attN": "{n} Anhänge",
+      "subN": "{n} Punkte",
+      "deletedBy": "Gelöscht von {who} am {when}",
+      "daysLeft": "noch {n} Tage",
+      "restore": "Wiederherstellen",
+      "restored": "Karte wiederhergestellt",
+      "purge": "Endgültig löschen",
+      "purged": "Karte endgültig gelöscht",
+      "confirmPurge": "Diese Karte endgültig löschen? Das lässt sich nicht rückgängig machen.",
+      "confirmEmpty": "{n} Karte(n) endgültig löschen? Das lässt sich nicht rückgängig machen."
     },
     "auto": {
       "title": "Automatisierungen",
@@ -1697,6 +1712,95 @@
       "askTitle": "Fragen Sie das Projekt",
       "askPh": "Z. B.: Was ist verspätet und wer ist verantwortlich?",
       "ask": "Fragen"
+    },
+    "raid": {
+      "title": "Risiken, Annahmen, Probleme und Abhängigkeiten",
+      "summary": "{open} offen · {critical} kritisch",
+      "new": "Neuer Eintrag",
+      "edit": "Eintrag bearbeiten",
+      "probability": "Wahrscheinlichkeit",
+      "impact": "Auswirkung",
+      "matrix": "Wahrscheinlichkeits-/Auswirkungsmatrix",
+      "cellAria": "Wahrscheinlichkeit {p}, Auswirkung {i}: {n} Einträge",
+      "clearCell": "Matrixfilter entfernen",
+      "filter": "Nach Typ filtern",
+      "all": "Alle",
+      "showClosed": "Geschlossene anzeigen",
+      "empty": "Keine Einträge in diesem Filter.",
+      "mitigation": "Gegenmaßnahme",
+      "description": "Beschreibung",
+      "owner": "Verantwortlich",
+      "due": "Prüfen bis",
+      "linkCard": "Zugehörige Karte",
+      "kindLbl": "Typ",
+      "statusLbl": "Status",
+      "titleLbl": "Titel",
+      "saved": "Eintrag gespeichert",
+      "deleted": "Eintrag gelöscht",
+      "confirmDel": "Diesen Eintrag löschen?",
+      "kind": {
+        "risk": "Risiko",
+        "assumption": "Annahme",
+        "issue": "Problem",
+        "dependency": "Abhängigkeit"
+      },
+      "status": {
+        "open": "Offen",
+        "mitigating": "In Bearbeitung",
+        "closed": "Geschlossen"
+      },
+      "level": {
+        "low": "Niedrig",
+        "medium": "Mittel",
+        "high": "Hoch",
+        "critical": "Kritisch"
+      },
+      "scale": {
+        "1": "sehr gering",
+        "2": "gering",
+        "3": "mittel",
+        "4": "hoch",
+        "5": "sehr hoch"
+      }
+    },
+    "dec": {
+      "title": "Entscheidungsprotokoll",
+      "lead": "Wer hat was, wann und warum entschieden – nachvollziehbare Projekthistorie.",
+      "new": "Neue Entscheidung",
+      "edit": "Entscheidung bearbeiten",
+      "date": "Datum",
+      "decision": "Entscheidung",
+      "owner": "Verantwortlich",
+      "statusCol": "Status",
+      "rationale": "Begründung",
+      "empty": "Keine Entscheidungen erfasst.",
+      "saved": "Entscheidung erfasst",
+      "confirmDel": "Diese Entscheidung löschen?",
+      "status": {
+        "proposed": "Vorgeschlagen",
+        "approved": "Genehmigt",
+        "superseded": "Ersetzt"
+      }
+    },
+    "audit": {
+      "title": "Änderungsverlauf",
+      "loading": "Lädt…",
+      "failed": "Verlauf konnte nicht geladen werden.",
+      "empty": "Noch keine Änderungen erfasst.",
+      "created": "Karte erstellt",
+      "trashed": "In den Papierkorb verschoben",
+      "deleted": "Karte gelöscht",
+      "changed": "{field}: {from} → {to}",
+      "blank": "(leer)",
+      "yes": "ja",
+      "no": "nein",
+      "type": "Typ",
+      "progress": "Fortschritt",
+      "completed": "Abgeschlossen",
+      "location": "Ort",
+      "tags": "Tags",
+      "checklist": "Checkliste",
+      "attachments": "Anhänge"
     }
   }
 }
