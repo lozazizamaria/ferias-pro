@@ -357,7 +357,7 @@
     "cardPlural": "cartões",
     "locSingular": "local",
     "locPlural": "locais",
-    "explodeMap": "Explodir mapa",
+    "explodeMap": "Expandir mapa",
     "collapseMap": "Agrupar mapa",
     "explodeTitle": "Expandir e mostrar todas as missões separadas no mapa de uma só vez",
     "noLocationTitle": "Nenhum cartão com local para exibir neste filtro",
@@ -1449,7 +1449,8 @@
       "remove": "Remover",
       "save": "Salvar",
       "edit": "Editar",
-      "close": "Fechar"
+      "close": "Fechar",
+      "done": "Pronto"
     },
     "deps": {
       "button": "Dependências",
@@ -1587,7 +1588,8 @@
       "purge": "Excluir definitivamente",
       "purged": "Cartão excluído definitivamente",
       "confirmPurge": "Excluir este cartão definitivamente? Esta ação não pode ser desfeita.",
-      "confirmEmpty": "Excluir definitivamente {n} cartão(ões)? Esta ação não pode ser desfeita."
+      "confirmEmpty": "Excluir definitivamente {n} cartão(ões)? Esta ação não pode ser desfeita.",
+      "purgeNow": "Excluir agora"
     },
     "auto": {
       "title": "Automações",
@@ -1761,6 +1763,32 @@
         "3": "média",
         "4": "alta",
         "5": "muito alta"
+      },
+      "aiBtn": "Sugerir com IA",
+      "ai": {
+        "title": "Sugerir riscos e decisões com IA",
+        "lead": "A IA analisa o projeto e propõe itens novos. Nada do que já está registrado é alterado ou substituído — você escolhe o que entra.",
+        "scope": "Base da análise",
+        "scopeProject": "Todo o projeto",
+        "scopeCard": "Um cartão específico",
+        "scopeTopic": "Um assunto / palavra-chave",
+        "topic": "Assunto",
+        "topicPh": "ex.: logística, contrato, manutenção",
+        "kinds": "Tipos a sugerir (vazio = todos)",
+        "withDecisions": "Sugerir também decisões a registrar",
+        "instructions": "Orientação adicional (opcional)",
+        "instructionsPh": "ex.: foque em riscos de prazo e de fornecedor",
+        "run": "Analisar",
+        "again": "Analisar de novo",
+        "found": "{n} sugestões a partir de {cards} cartões",
+        "selectAll": "Marcar todas",
+        "add": "Adicionar {n} selecionados",
+        "added": "{n} sugestões adicionadas",
+        "none": "A IA não encontrou nada novo a propor neste escopo.",
+        "dup": "parecido com um item já registrado",
+        "needCard": "Escolha o cartão.",
+        "needTopic": "Informe o assunto.",
+        "fail": "Falha ao consultar a IA."
       }
     },
     "dec": {
@@ -1801,6 +1829,38 @@
       "tags": "Tags",
       "checklist": "Checklist",
       "attachments": "Anexos"
+    },
+    "hf": {
+      "btn": "Filtros",
+      "title": "Filtros da Gestão",
+      "lead": "Valem para todas as abas desta central.",
+      "btnTitle": "Filtrar todas as abas da Gestão por responsável, projeto, situação, prioridade, prazo e etiquetas",
+      "btnOnTitle": "{n} filtro(s) ativo(s) — clique para ajustar",
+      "scope": {
+        "title": "Responsável",
+        "all": "Todos os usuários",
+        "me": "Somente meus cartões",
+        "person": "Uma pessoa específica",
+        "unassigned": "Sem responsável"
+      },
+      "person": "Pessoa",
+      "noPeople": "Nenhum responsável",
+      "project": "Projeto",
+      "allProjects": "Todos os projetos",
+      "status": "Situação",
+      "statusAll": "Tudo",
+      "statusOpen": "Em aberto",
+      "statusDone": "Concluídos",
+      "priority": "Prioridade",
+      "any": "Qualquer",
+      "type": "Tipo",
+      "due": "Prazo",
+      "dueOverdue": "Atrasados",
+      "due7": "Próximos 7 dias",
+      "due30": "Próximos 30 dias",
+      "dueNone": "Sem data",
+      "tag": "Etiqueta",
+      "clear": "Limpar filtros"
     }
   }
 }

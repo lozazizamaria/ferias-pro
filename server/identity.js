@@ -1,0 +1,156 @@
+/* ==========================================================================
+   My Plan — Conta Unificada Simétrica (v105)
+   Dois ou mais e-mails vinculados formam um único `identityGroupId`:
+   · tudo se soma (projetos, cartões, permissões) e qualquer login do grupo
+     administra o perfil unificado;
+   · o Nickname/Apelido é compartilhado — alterar em uma conta atualiza todas;
+   · o rótulo exibido nunca é o e-mail cru quando há apelido no grupo.
+   Funções puras (sem I/O) para permitir testes diretos.
+   ========================================================================== */
+"use strict";
+
+const lower = v => String(v == null ? "" : v).trim().toLowerCase();
+const clean = v => String(v == null ? "" : v).trim();
+
+/** E-mails verificados de uma conta (principal + secundários confirmados). */
+function userEmails(u) {
+  const out = [];
+  const pri = lower(u?.email);
+  if (pri) out.push(pri);
+  (Array.isArray(u?.secondaryEmails) ? u.secondaryEmails : []).forEach(se => {
+    const em = lower(typeof se === "object" ? (se && se.verified ? se.email : "") : se);
+    if (em && !out.includes(em)) out.push(em);
+  });
+  return out;
+}
+
+/* ---------------- Union-find sobre contas ---------------- */
+function makeUnion() {
+  const parent = new Map();
+  const find = x => {
+    if (!parent.has(x)) parent.set(x, x);
+    let r = x;
+    while (parent.get(r) !== r) r = parent.get(r);
+    let c = x;
+    while (parent.get(c) !== c) { const n = parent.get(c); parent.set(c, r); c = n; }
+    return r;
+  };
+  const union = (a, b) => {
+    if (!a || !b) return;
+    const ra = find(a), rb = find(b);
+    if (ra !== rb) parent.set(rb, ra);
+  };
+  return { find, union, keys: () => [...parent.keys()] };
+}
+
+/**
+ * Agrupa contas que representam a MESMA pessoa.
+ * O vínculo é sempre bidirecional: a direção em que a associação foi criada
+ * (quem é "primary" e quem é "linked") não altera o resultado.
+ * @param users Map/objeto de usuários por id
+ * @param associations lista de associações (globais e de projeto)
+ * @returns { groupIdByUserId: Map, groups: Map<groupId, userId[]>, groupIdByEmail: Map }
+ */
+function buildIdentityGroups(users, associations = []) {
+  const list = Array.isArray(users) ? users : Object.values(users || {});
+  const byEmail = new Map();
+  list.forEach(u => { if (u && u.id) userEmails(u).forEach(em => { if (!byEmail.has(em)) byEmail.set(em, u.id); }); });
+
+  const uf = makeUnion();
+  list.forEach(u => { if (u && u.id) uf.find(u.id); });
+
+  const idOf = (rawId, rawEmail) => {
+    const id = clean(rawId);
+    if (id && list.some(u => u && u.id === id)) return id;
+    const em = lower(rawEmail);
+    return em && byEmail.has(em) ? byEmail.get(em) : "";
+  };
+
+  (Array.isArray(associations) ? associations : []).forEach(a => {
+    if (!a || a.linkedType !== "account") return;
+    const p = idOf(a.primaryUserId, a.primaryEmail);
+    const l = idOf(a.linkedUserIdOrLocalId, a.linkedEmail);
+    if (p && l && p !== l) uf.union(p, l);
+  });
+
+  const groups = new Map();
+  const groupIdByUserId = new Map();
+  list.forEach(u => {
+    if (!u || !u.id) return;
+    const root = uf.find(u.id);
+    if (!groups.has(root)) groups.set(root, []);
+    groups.get(root).push(u.id);
+    groupIdByUserId.set(u.id, root);
+  });
+  const groupIdByEmail = new Map();
+  byEmail.forEach((uid, em) => groupIdByEmail.set(em, groupIdByUserId.get(uid) || uid));
+  return { groupIdByUserId, groups, groupIdByEmail };
+}
+
+/** Apelido vigente do grupo: o mais recente entre os apelidos preenchidos. */
+function resolveGroupNickname(groupUsers) {
+  const withNick = (groupUsers || []).filter(u => u && clean(u.nickname));
+  if (!withNick.length) return "";
+  withNick.sort((a, b) => Number(b.nicknameUpdatedAt || 0) - Number(a.nicknameUpdatedAt || 0));
+  return clean(withNick[0].nickname);
+}
+
+/**
+ * Nome exibido: groupNickname || nickname próprio || nome completo || e-mail.
+ * Nunca devolve o e-mail cru quando existe apelido em qualquer conta do grupo.
+ */
+function resolveDisplayNameFor(user, groupUsers) {
+  const groupNick = resolveGroupNickname(groupUsers && groupUsers.length ? groupUsers : (user ? [user] : []));
+  return groupNick || clean(user?.nickname) || clean(user?.name) || clean(user?.email);
+}
+
+/** Propaga o apelido para todas as contas do grupo. Devolve os ids alterados. */
+function applyGroupNickname(groupUsers, nickname, now = Date.now()) {
+  const nick = clean(nickname).slice(0, 40);
+  const changed = [];
+  (groupUsers || []).forEach(u => {
+    if (!u) return;
+    if (clean(u.nickname) === nick && u.nicknameUpdatedAt) return;
+    u.nickname = nick;
+    u.nicknameUpdatedAt = now;
+    changed.push(u.id);
+  });
+  return changed;
+}
+
+/**
+ * Migração de reparo: grava identityGroupId em todas as contas e propaga o
+ * apelido já preenchido para o grupo inteiro. Idempotente.
+ * @returns { groupsChanged, nicknamesPropagated }
+ */
+function syncIdentityGroups(db, now = Date.now()) {
+  if (!db || !db.users) return { groupsChanged: 0, nicknamesPropagated: 0 };
+  const assocs = [
+    ...(Array.isArray(db.globalAssociations) ? db.globalAssociations : []),
+    ...Object.values(db.trips || {}).flatMap(t => (Array.isArray(t?.data?.userAssociations) ? t.data.userAssociations : []))
+  ];
+  const { groups, groupIdByUserId } = buildIdentityGroups(db.users, assocs);
+  let groupsChanged = 0;
+  let nicknamesPropagated = 0;
+  groupIdByUserId.forEach((gid, uid) => {
+    const u = db.users[uid];
+    if (u && u.identityGroupId !== gid) { u.identityGroupId = gid; groupsChanged++; }
+  });
+  groups.forEach(ids => {
+    if (ids.length < 2) return;
+    const members = ids.map(id => db.users[id]).filter(Boolean);
+    const nick = resolveGroupNickname(members);
+    if (!nick) return;
+    nicknamesPropagated += applyGroupNickname(members, nick, now).length;
+  });
+  return { groupsChanged, nicknamesPropagated };
+}
+
+module.exports = {
+  userEmails,
+  buildIdentityGroups,
+  resolveGroupNickname,
+  resolveDisplayNameFor,
+  applyGroupNickname,
+  syncIdentityGroups
+};

@@ -25,6 +25,46 @@
   let active = "myday";
   let renderSeq = 0;
 
+  /* ---------- Filtros compartilhados por todas as abas da Gestão ---------- */
+  const FILTER_KEY = "myplan.hub.filters.v1";
+  const F = () => root.MyPlanHubFilters || null;
+  let filters = null;
+  let filterUi = null;
+
+  function loadFilters() {
+    const base = F() ? F().defaults() : {};
+    try {
+      const raw = localStorage.getItem(FILTER_KEY);
+      if (raw) return Object.assign(base, JSON.parse(raw) || {});
+    } catch {}
+    return base;
+  }
+  function getFilters() {
+    if (!filters) filters = loadFilters();
+    return filters;
+  }
+  function setFilters(patch) {
+    filters = Object.assign(getFilters(), patch || {});
+    try { localStorage.setItem(FILTER_KEY, JSON.stringify(filters)); } catch {}
+    renderActive(document.getElementById("view-pro-hub"));
+  }
+  function resetFilters() {
+    filters = F() ? F().defaults() : {};
+    try { localStorage.removeItem(FILTER_KEY); } catch {}
+    renderActive(document.getElementById("view-pro-hub"));
+  }
+  /** Cartões de todos os projetos selecionados, com o id do projeto anotado. */
+  function rawCards(opts = {}) {
+    const trips = C().getSelectedTrips?.() || [];
+    const out = [];
+    trips.forEach(tr => (tr?.data?.activities || []).forEach(a => {
+      if (!a || (!opts.includeArchived && a.archived)) return;
+      if (!a.__tripId) { try { Object.defineProperty(a, "__tripId", { value: tr.id, enumerable: false, configurable: true }); } catch { a.__tripId = tr.id; } }
+      out.push(a);
+    }));
+    return out;
+  }
+
   function emptyState(icon, text) {
     return `<div class="empty-state">${ico(icon, 28)}<p>${esc(text)}</p></div>`;
   }
@@ -36,12 +76,21 @@
       const tr = C().getActiveTrip?.();
       return tr ? (tr.data || C().getState?.()) : (C().getState?.() || null);
     },
+    /** Cartões já filtrados pelos Filtros da Gestão (passe {raw:true} para ignorá-los). */
     getCards: (opts = {}) => {
-      const trips = C().getSelectedTrips?.() || [];
-      const out = [];
-      trips.forEach(tr => (tr?.data?.activities || []).forEach(a => { if (a && (opts.includeArchived || !a.archived)) out.push(a); }));
-      return out;
+      const list = rawCards(opts);
+      const mod = F();
+      if (opts.raw || !mod) return list;
+      return mod.filterCards(list, getFilters(), {
+        user: root.FeriasApi?.getUser?.() || null,
+        ctx: C().identityContext?.() || null,
+        today: root.MyPlanUtils.todayIso(),
+        isDone: c => (C().isCardDone ? C().isCardDone(c) : Boolean(c?.completed)),
+        tripIdOf: c => c?.__tripId || ""
+      });
     },
+    getFilters: () => Object.assign({}, getFilters()),
+    setFilters,
     getSelectedTrips: () => C().getSelectedTrips?.() || [],
     save: (msg) => C().save?.(msg || null),
     saveTrip: (trip, msg) => C().saveTripRecord?.(trip, msg || null),
@@ -58,6 +107,7 @@
     emptyState,
     loadAllProProjects: async () => {
       const api = root.FeriasApi;
+      const only = getFilters().project;
       const selected = C().getSelectedTrips?.() || [];
       const byId = new Map(selected.map(tr => [tr.id, tr]));
       try {
@@ -66,9 +116,10 @@
         const missing = all.filter(x => !byId.has(x.id));
         const results = await Promise.all(missing.map(x => api.getTrip(x.id).then(r => r?.trip || null).catch(() => null)));
         results.forEach(tr => { if (tr) byId.set(tr.id, tr); });
-        return all.map(x => byId.get(x.id)).filter(Boolean);
+        const out = all.map(x => byId.get(x.id)).filter(Boolean);
+        return (only && only !== "all") ? out.filter(tr => tr.id === only) : out;
       } catch {
-        return selected;
+        return (only && only !== "all") ? selected.filter(tr => tr.id === only) : selected;
       }
     }
   };
@@ -100,6 +151,7 @@
         <div class="card pm-hub">
           <div class="card-head pm-hub-head">
             <h2>${ico("compass", 17)} <span>${esc(t("pm.hub.title", null, "Central de Gestão"))}</span></h2>
+            <div class="pm-hub-head-actions" id="pmHubFilterHost"></div>
           </div>
           <div class="pm-hub-tabs" role="tablist" aria-label="${esc(t("pm.hub.title", null, "Central de Gestão"))}"></div>
           <div class="pm-hub-panel" id="pmHubPanel" role="tabpanel" tabindex="0"></div>
@@ -118,7 +170,26 @@
         view.querySelector(`#pmHubTab-${active}`)?.focus();
       };
     });
+    mountFilters(view);
     renderActive(view);
+  }
+
+  /** Botão "Filtros" no cabeçalho da Gestão (carregado sob demanda). */
+  function mountFilters(view) {
+    const host = view.querySelector("#pmHubFilterHost");
+    if (!host) return;
+    const paint = () => {
+      const mod = F();
+      if (!mod || typeof mod.mountButton !== "function") return;
+      filterUi = mod.mountButton(host, {
+        get: getFilters,
+        set: setFilters,
+        reset: resetFilters,
+        options: () => mod.buildOptions(rawCards({ includeArchived: true }), C().getSelectedTrips?.() || [], C().identityContext?.() || null)
+      });
+    };
+    if (F()) paint();
+    else U().loadLazyModule("hubFilters").then(() => paint()).catch(() => {});
   }
 
   function open(tabId) {

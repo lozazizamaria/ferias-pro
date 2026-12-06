@@ -1449,7 +1449,8 @@
       "remove": "移除",
       "save": "保存",
       "edit": "编辑",
-      "close": "关闭"
+      "close": "关闭",
+      "done": "完成"
     },
     "deps": {
       "button": "依赖",
@@ -1587,7 +1588,8 @@
       "purge": "永久删除",
       "purged": "卡片已永久删除",
       "confirmPurge": "永久删除此卡片？此操作无法撤销。",
-      "confirmEmpty": "永久删除 {n} 张卡片？此操作无法撤销。"
+      "confirmEmpty": "永久删除 {n} 张卡片？此操作无法撤销。",
+      "purgeNow": "立即删除"
     },
     "auto": {
       "title": "自动化",
@@ -1761,6 +1763,32 @@
         "3": "中",
         "4": "高",
         "5": "很高"
+      },
+      "aiBtn": "用 AI 建议",
+      "ai": {
+        "title": "用 AI 建议风险与决策",
+        "lead": "AI 会分析项目并提出新条目。已记录的内容不会被修改或替换 — 由你决定添加哪些。",
+        "scope": "分析范围",
+        "scopeProject": "整个项目",
+        "scopeCard": "指定某张卡片",
+        "scopeTopic": "某个主题／关键词",
+        "topic": "主题",
+        "topicPh": "例如：物流、合同、维护",
+        "kinds": "要建议的类型（留空＝全部）",
+        "withDecisions": "同时建议需要记录的决策",
+        "instructions": "附加说明（可选）",
+        "instructionsPh": "例如：聚焦工期与供应商风险",
+        "run": "分析",
+        "again": "重新分析",
+        "found": "来自 {cards} 张卡片的 {n} 条建议",
+        "selectAll": "全选",
+        "add": "添加所选 {n} 项",
+        "added": "已添加 {n} 条建议",
+        "none": "AI 在此范围内没有发现新的建议。",
+        "dup": "与已记录的条目相似",
+        "needCard": "请选择卡片。",
+        "needTopic": "请填写主题。",
+        "fail": "调用 AI 失败。"
       }
     },
     "dec": {
@@ -1801,6 +1829,38 @@
       "tags": "标签",
       "checklist": "清单",
       "attachments": "附件"
+    },
+    "hf": {
+      "btn": "筛选",
+      "title": "管理筛选",
+      "lead": "适用于此中心的所有标签页。",
+      "btnTitle": "按负责人、项目、状态、优先级、截止日期和标签筛选所有管理标签页",
+      "btnOnTitle": "{n} 个筛选条件生效 — 点击调整",
+      "scope": {
+        "title": "负责人",
+        "all": "所有用户",
+        "me": "仅我的卡片",
+        "person": "指定某个人",
+        "unassigned": "无负责人"
+      },
+      "person": "人员",
+      "noPeople": "没有负责人",
+      "project": "项目",
+      "allProjects": "所有项目",
+      "status": "状态",
+      "statusAll": "全部",
+      "statusOpen": "未完成",
+      "statusDone": "已完成",
+      "priority": "优先级",
+      "any": "任意",
+      "type": "类型",
+      "due": "截止日期",
+      "dueOverdue": "已逾期",
+      "due7": "未来 7 天",
+      "due30": "未来 30 天",
+      "dueNone": "无日期",
+      "tag": "标签",
+      "clear": "清除筛选"
     }
   }
 }

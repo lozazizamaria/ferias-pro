@@ -357,7 +357,7 @@
     "cardPlural": "cards",
     "locSingular": "location",
     "locPlural": "locations",
-    "explodeMap": "Explode map",
+    "explodeMap": "Expand map",
     "collapseMap": "Group map",
     "explodeTitle": "Expand and show all separated pins on the map at once",
     "noLocationTitle": "No cards with a location to display for this filter",
@@ -1449,7 +1449,8 @@
       "remove": "Remove",
       "save": "Save",
       "edit": "Edit",
-      "close": "Close"
+      "close": "Close",
+      "done": "Done"
     },
     "deps": {
       "button": "Dependencies",
@@ -1587,7 +1588,8 @@
       "purge": "Delete permanently",
       "purged": "Card permanently deleted",
       "confirmPurge": "Delete this card permanently? This cannot be undone.",
-      "confirmEmpty": "Permanently delete {n} card(s)? This cannot be undone."
+      "confirmEmpty": "Permanently delete {n} card(s)? This cannot be undone.",
+      "purgeNow": "Delete now"
     },
     "auto": {
       "title": "Automations",
@@ -1761,6 +1763,32 @@
         "3": "medium",
         "4": "high",
         "5": "very high"
+      },
+      "aiBtn": "Suggest with AI",
+      "ai": {
+        "title": "Suggest risks and decisions with AI",
+        "lead": "The AI analyses the project and proposes new items. Nothing already recorded is changed or replaced — you choose what gets added.",
+        "scope": "Analysis scope",
+        "scopeProject": "The whole project",
+        "scopeCard": "A specific card",
+        "scopeTopic": "A topic / keyword",
+        "topic": "Topic",
+        "topicPh": "e.g. logistics, contract, maintenance",
+        "kinds": "Types to suggest (empty = all)",
+        "withDecisions": "Also suggest decisions to record",
+        "instructions": "Extra guidance (optional)",
+        "instructionsPh": "e.g. focus on schedule and supplier risks",
+        "run": "Analyse",
+        "again": "Analyse again",
+        "found": "{n} suggestions from {cards} cards",
+        "selectAll": "Select all",
+        "add": "Add {n} selected",
+        "added": "{n} suggestions added",
+        "none": "The AI found nothing new to propose in this scope.",
+        "dup": "similar to an item already recorded",
+        "needCard": "Choose the card.",
+        "needTopic": "Enter the topic.",
+        "fail": "Could not reach the AI."
       }
     },
     "dec": {
@@ -1801,6 +1829,38 @@
       "tags": "Tags",
       "checklist": "Checklist",
       "attachments": "Attachments"
+    },
+    "hf": {
+      "btn": "Filters",
+      "title": "Management filters",
+      "lead": "They apply to every tab in this hub.",
+      "btnTitle": "Filter every Management tab by assignee, project, status, priority, due date and tags",
+      "btnOnTitle": "{n} active filter(s) — click to adjust",
+      "scope": {
+        "title": "Assignee",
+        "all": "All users",
+        "me": "Only my cards",
+        "person": "A specific person",
+        "unassigned": "Unassigned"
+      },
+      "person": "Person",
+      "noPeople": "No assignees",
+      "project": "Project",
+      "allProjects": "All projects",
+      "status": "Status",
+      "statusAll": "Everything",
+      "statusOpen": "Open",
+      "statusDone": "Completed",
+      "priority": "Priority",
+      "any": "Any",
+      "type": "Type",
+      "due": "Due date",
+      "dueOverdue": "Overdue",
+      "due7": "Next 7 days",
+      "due30": "Next 30 days",
+      "dueNone": "No date",
+      "tag": "Tag",
+      "clear": "Clear filters"
     }
   }
 }

@@ -1449,7 +1449,8 @@
       "remove": "Quitar",
       "save": "Guardar",
       "edit": "Editar",
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "done": "Listo"
     },
     "deps": {
       "button": "Dependencias",
@@ -1587,7 +1588,8 @@
       "purge": "Eliminar definitivamente",
       "purged": "Tarjeta eliminada definitivamente",
       "confirmPurge": "¿Eliminar esta tarjeta definitivamente? No se puede deshacer.",
-      "confirmEmpty": "¿Eliminar definitivamente {n} tarjeta(s)? No se puede deshacer."
+      "confirmEmpty": "¿Eliminar definitivamente {n} tarjeta(s)? No se puede deshacer.",
+      "purgeNow": "Eliminar ahora"
     },
     "auto": {
       "title": "Automatizaciones",
@@ -1761,6 +1763,32 @@
         "3": "media",
         "4": "alta",
         "5": "muy alta"
+      },
+      "aiBtn": "Sugerir con IA",
+      "ai": {
+        "title": "Sugerir riesgos y decisiones con IA",
+        "lead": "La IA analiza el proyecto y propone elementos nuevos. Nada de lo ya registrado se altera ni se sustituye: usted elige qué entra.",
+        "scope": "Base del análisis",
+        "scopeProject": "Todo el proyecto",
+        "scopeCard": "Una tarjeta específica",
+        "scopeTopic": "Un asunto / palabra clave",
+        "topic": "Asunto",
+        "topicPh": "ej.: logística, contrato, mantenimiento",
+        "kinds": "Tipos a sugerir (vacío = todos)",
+        "withDecisions": "Sugerir también decisiones a registrar",
+        "instructions": "Orientación adicional (opcional)",
+        "instructionsPh": "ej.: céntrese en riesgos de plazo y de proveedor",
+        "run": "Analizar",
+        "again": "Analizar de nuevo",
+        "found": "{n} sugerencias a partir de {cards} tarjetas",
+        "selectAll": "Marcar todas",
+        "add": "Añadir {n} seleccionados",
+        "added": "{n} sugerencias añadidas",
+        "none": "La IA no encontró nada nuevo que proponer en este alcance.",
+        "dup": "parecido con un elemento ya registrado",
+        "needCard": "Elija la tarjeta.",
+        "needTopic": "Indique el asunto.",
+        "fail": "Error al consultar la IA."
       }
     },
     "dec": {
@@ -1801,6 +1829,38 @@
       "tags": "Etiquetas",
       "checklist": "Checklist",
       "attachments": "Adjuntos"
+    },
+    "hf": {
+      "btn": "Filtros",
+      "title": "Filtros de Gestión",
+      "lead": "Se aplican a todas las pestañas de esta central.",
+      "btnTitle": "Filtrar todas las pestañas de Gestión por responsable, proyecto, situación, prioridad, plazo y etiquetas",
+      "btnOnTitle": "{n} filtro(s) activo(s) — haga clic para ajustar",
+      "scope": {
+        "title": "Responsable",
+        "all": "Todos los usuarios",
+        "me": "Solo mis tarjetas",
+        "person": "Una persona específica",
+        "unassigned": "Sin responsable"
+      },
+      "person": "Persona",
+      "noPeople": "Ningún responsable",
+      "project": "Proyecto",
+      "allProjects": "Todos los proyectos",
+      "status": "Situación",
+      "statusAll": "Todo",
+      "statusOpen": "Abiertos",
+      "statusDone": "Concluidos",
+      "priority": "Prioridad",
+      "any": "Cualquiera",
+      "type": "Tipo",
+      "due": "Plazo",
+      "dueOverdue": "Atrasados",
+      "due7": "Próximos 7 días",
+      "due30": "Próximos 30 días",
+      "dueNone": "Sin fecha",
+      "tag": "Etiqueta",
+      "clear": "Limpiar filtros"
     }
   }
 }

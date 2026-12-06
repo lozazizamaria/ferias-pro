@@ -357,7 +357,7 @@
     "cardPlural": "cartes",
     "locSingular": "lieu",
     "locPlural": "lieux",
-    "explodeMap": "Éclater la carte",
+    "explodeMap": "Déplier la carte",
     "collapseMap": "Regrouper la carte",
     "explodeTitle": "Déplier et afficher tous les marqueurs séparément",
     "noLocationTitle": "Aucune carte avec lieu à afficher pour ce filtre",
@@ -1449,7 +1449,8 @@
       "remove": "Retirer",
       "save": "Enregistrer",
       "edit": "Modifier",
-      "close": "Fermer"
+      "close": "Fermer",
+      "done": "Terminé"
     },
     "deps": {
       "button": "Dépendances",
@@ -1587,7 +1588,8 @@
       "purge": "Supprimer définitivement",
       "purged": "Carte supprimée définitivement",
       "confirmPurge": "Supprimer définitivement cette carte ? Action irréversible.",
-      "confirmEmpty": "Supprimer définitivement {n} carte(s) ? Action irréversible."
+      "confirmEmpty": "Supprimer définitivement {n} carte(s) ? Action irréversible.",
+      "purgeNow": "Supprimer maintenant"
     },
     "auto": {
       "title": "Automatisations",
@@ -1761,6 +1763,32 @@
         "3": "moyenne",
         "4": "élevée",
         "5": "très élevée"
+      },
+      "aiBtn": "Suggérer avec l'IA",
+      "ai": {
+        "title": "Suggérer risques et décisions avec l'IA",
+        "lead": "L'IA analyse le projet et propose de nouveaux éléments. Rien de ce qui est déjà enregistré n'est modifié ou remplacé — vous choisissez ce qui est ajouté.",
+        "scope": "Base de l'analyse",
+        "scopeProject": "Tout le projet",
+        "scopeCard": "Une carte précise",
+        "scopeTopic": "Un sujet / mot-clé",
+        "topic": "Sujet",
+        "topicPh": "ex. : logistique, contrat, maintenance",
+        "kinds": "Types à suggérer (vide = tous)",
+        "withDecisions": "Suggérer aussi des décisions à consigner",
+        "instructions": "Consigne supplémentaire (facultatif)",
+        "instructionsPh": "ex. : concentrez-vous sur les risques de délai et de fournisseur",
+        "run": "Analyser",
+        "again": "Analyser à nouveau",
+        "found": "{n} suggestions à partir de {cards} cartes",
+        "selectAll": "Tout sélectionner",
+        "add": "Ajouter les {n} sélectionnés",
+        "added": "{n} suggestions ajoutées",
+        "none": "L'IA n'a rien de nouveau à proposer dans ce périmètre.",
+        "dup": "semblable à un élément déjà consigné",
+        "needCard": "Choisissez la carte.",
+        "needTopic": "Indiquez le sujet.",
+        "fail": "Échec de la consultation de l'IA."
       }
     },
     "dec": {
@@ -1801,6 +1829,38 @@
       "tags": "Étiquettes",
       "checklist": "Checklist",
       "attachments": "Pièces jointes"
+    },
+    "hf": {
+      "btn": "Filtres",
+      "title": "Filtres de gestion",
+      "lead": "Ils s'appliquent à tous les onglets de ce centre.",
+      "btnTitle": "Filtrer tous les onglets de Gestion par responsable, projet, statut, priorité, échéance et étiquettes",
+      "btnOnTitle": "{n} filtre(s) actif(s) — cliquez pour ajuster",
+      "scope": {
+        "title": "Responsable",
+        "all": "Tous les utilisateurs",
+        "me": "Seulement mes cartes",
+        "person": "Une personne précise",
+        "unassigned": "Sans responsable"
+      },
+      "person": "Personne",
+      "noPeople": "Aucun responsable",
+      "project": "Projet",
+      "allProjects": "Tous les projets",
+      "status": "Statut",
+      "statusAll": "Tout",
+      "statusOpen": "Ouverts",
+      "statusDone": "Terminés",
+      "priority": "Priorité",
+      "any": "Toutes",
+      "type": "Type",
+      "due": "Échéance",
+      "dueOverdue": "En retard",
+      "due7": "7 prochains jours",
+      "due30": "30 prochains jours",
+      "dueNone": "Sans date",
+      "tag": "Étiquette",
+      "clear": "Effacer les filtres"
     }
   }
 }

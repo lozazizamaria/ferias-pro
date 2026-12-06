@@ -5,7 +5,7 @@
    Regional Business Rules (BR Military Module & Pix vs. Global Payments)
    ========================================================================== */
 (() => {
-  const ASSET_VER = "104";
+  const ASSET_VER = "105";
   const STORAGE_LANG_KEY = "myplan-lang";
   const STORAGE_FIRST_DAY_KEY = "myplan-first-day"; // "auto" | "0" | "1"
   const STORAGE_MILITARY_KEY = "myplan-br-military"; // "true" | "false"

@@ -38,7 +38,7 @@
           </div>
           ${viewer ? "<span></span>" : `<div class="pm-row">
             <button type="button" class="btn primary small" data-restore="${esc(e.id)}">${ico("rotateCcw")} ${esc(t("pm.trash.restore", null, "Restaurar"))}</button>
-            <button type="button" class="btn ghost small" data-purge="${esc(e.id)}" aria-label="${esc(t("pm.trash.purge", null, "Excluir definitivamente"))}">${ico("x")}</button>
+            <button type="button" class="btn ghost small is-danger" data-purge="${esc(e.id)}" title="${esc(t("pm.trash.purge", null, "Excluir definitivamente"))}">${ico("trash")} ${esc(t("pm.trash.purgeNow", null, "Excluir agora"))}</button>
           </div>`}
         </div>`;
       }).join("")}</div>` : hub.emptyState("trash", t("pm.trash.empty", null, "A lixeira está vazia."))}`;

@@ -3081,7 +3081,7 @@
     if (ico) ico.textContent = proMapExploded ? "" : "";
     if (lbl) lbl.textContent = proMapExploded
       ? tPro("map.collapseMap", null, "Agrupar locais")
-      : tPro("map.explodeMap", null, "Explodir mapa");
+      : tPro("map.explodeMap", null, "Expandir mapa");
     btn.title = proMapExploded
       ? tPro("map.collapseMap", null, "Voltar ao modo agrupado por localidade")
       : tPro("map.explodeTitle", null, "Expandir e mostrar todas as missões separadas no mapa de uma só vez");
@@ -3143,7 +3143,7 @@
     };
   }
 
-  function layoutExplodedPointsPx(groups, toAnchorPx, boundsBox = null, isMobile = false) {
+  function layoutExplodedPointsPx(groups, toAnchorPx, boundsBox = null, isMobile = false, maxColW = 0) {
     const anchors = [];
     const items = [];
     const columns = [];
@@ -3183,7 +3183,10 @@
           : Math.min(232, Math.max(150, Math.ceil(meta.shortName.length * 7.5 + 48 + (meta.hasDt ? 52 : 0))));
         return { card, meta, estW };
       });
-      const colW = metas.reduce((m, x) => Math.max(m, x.estW), isMobile ? 140 : 162);
+      let colW = metas.reduce((m, x) => Math.max(m, x.estW), isMobile ? 140 : 162);
+      // Nunca mais larga que a área visível do mapa (evita caixa saindo da imagem)
+      if (maxColW > 0) colW = Math.min(colW, maxColW);
+      metas.forEach(m => { m.estW = Math.min(m.estW, colW); });
       const colH = n * cardH + Math.max(0, n - 1) * gapY;
 
       // Escolhe lado equilibrado para a coluna da cidade (evita empilhar tudo à direita no celular)
@@ -3220,14 +3223,29 @@
     const colPadX = isMobile ? 12 : 16;
     const colPadY = isMobile ? 12 : 16;
 
+    // Só prende dentro da moldura as colunas cuja cidade está visível: cidades
+    // fora da área exibida mantêm suas pílulas fora dela (sem amontoar nas bordas).
+    const anchorVisible = col => {
+      if (!boundsBox) return false;
+      const slackX = Math.max(40, col.w * 0.6 + stemGapX);
+      const slackY = Math.max(40, col.h * 0.6);
+      return col.ax >= boundsBox.minX - slackX && col.ax <= boundsBox.maxX + slackX
+        && col.ay >= boundsBox.minY - slackY && col.ay <= boundsBox.maxY + slackY;
+    };
+
     const clampCol = col => {
-      if (!boundsBox) return;
+      if (!boundsBox || !anchorVisible(col)) return;
       const loX = boundsBox.minX + col.w / 2;
       const hiX = boundsBox.maxX - col.w / 2;
       const loY = boundsBox.minY + col.h / 2;
       const hiY = boundsBox.maxY - col.h / 2;
-      if (hiX >= loX) col.cx = Math.max(loX, Math.min(hiX, col.cx));
-      if (hiY >= loY) col.cy = Math.max(loY, Math.min(hiY, col.cy));
+      col.cx = hiX >= loX
+        ? Math.max(loX, Math.min(hiX, col.cx))
+        : (boundsBox.minX + boundsBox.maxX) / 2;
+      // Coluna mais alta que a moldura: alinha o topo à borda superior visível
+      col.cy = hiY >= loY
+        ? Math.max(loY, Math.min(hiY, col.cy))
+        : boundsBox.minY + col.h / 2;
     };
 
     const colOverlapArea = (A, B) => {
@@ -4250,11 +4268,34 @@
     }
 
     const zoom = Number(map.getZoom?.()) || (groups.length === 1 ? 10 : 5);
+    // Caixa visível do mapa convertida para o espaço de pixels-mundo: garante que
+    // nenhuma pílula/coluna seja posicionada fora da imagem (desktop e celular).
+    const viewBox = (() => {
+      try {
+        const div = map.getDiv?.();
+        const center = map.getCenter?.();
+        const vw = div ? div.clientWidth : 0;
+        const vh = div ? div.clientHeight : 0;
+        if (!center || vw < 120 || vh < 120) return null;
+        const cpx = latLngToWorldPx(center.lat(), center.lng(), zoom);
+        const padX = isMobile ? 8 : 14;
+        const padY = isMobile ? 10 : 16;
+        return {
+          minX: cpx.x - vw / 2 + padX,
+          maxX: cpx.x + vw / 2 - padX,
+          minY: cpx.y - vh / 2 + padY,
+          maxY: cpx.y + vh / 2 - padY,
+          vw,
+          vh
+        };
+      } catch { return null; }
+    })();
     const { anchors, items } = layoutExplodedPointsPx(
       groups,
       g => latLngToWorldPx(g.lat, g.lng, zoom),
-      null,
-      isMobile
+      viewBox,
+      isMobile,
+      viewBox ? Math.max(120, Math.floor(viewBox.vw - (isMobile ? 24 : 40))) : 0
     );
 
     // 1. Nós centrais (Hubs) nos pontos reais das localidades com múltiplas missões ou deslocadas
@@ -6353,7 +6394,7 @@
             <td colspan="5"><strong>${core.esc(trT("ctrlFootTitle", null, "TOTAIS EFETIVAMENTE RECEBIDOS"))}</strong> <span class="muted small">${core.esc(trT("ctrlFootSub", null, "(dias únicos por pessoa · zero cobrança dobrada em interseções)"))}</span></td>
             <td class="num"><strong>${sumDiasFora}d</strong></td>
             <td class="num"><strong style="color:var(--ok)">${core.money(sumDiariasVal)}</strong><small class="muted" style="display:block">${core.num(sumDiariasQty, 1)} diár.</small></td>
-            <td class="num"><strong style="color:#c084fc">${core.money(sumGratLiq)}</strong><small class="muted" style="display:block">Bruto: ${core.money(sumGratBruta)}</small></td>
+            <td class="num"><strong class="pro-grat-val">${core.money(sumGratLiq)}</strong><small class="muted" style="display:block">Bruto: ${core.money(sumGratBruta)}</small></td>
             <td class="num"><div class="pro-ctrl-grand-total"><small>TOTAL</small><strong>${core.money(sumTotalGeral)}</strong></div></td>
           </tr>
         </tfoot>` : ""}`;
@@ -6415,7 +6456,7 @@
         <div class="pro-ctrl-mob-total-card">
           <div class="pro-ctrl-mob-total-row"><span>${core.esc(trT("ctrlKpiDays", null, "Dias Reais Fora"))}</span><b>${sumDiasFora}d</b></div>
           <div class="pro-ctrl-mob-total-row"><span>Diárias (${core.num(sumDiariasQty, 1)})</span><b style="color:var(--ok)">${core.money(sumDiariasVal)}</b></div>
-          <div class="pro-ctrl-mob-total-row"><span>GratRep Líq.</span><b style="color:#c084fc">${core.money(sumGratLiq)}</b></div>
+          <div class="pro-ctrl-mob-total-row"><span>GratRep Líq.</span><b class="pro-grat-val">${core.money(sumGratLiq)}</b></div>
           <div class="pro-ctrl-mob-total-row is-grand"><span>TOTAL</span><strong>${core.money(sumTotalGeral)}</strong></div>
         </div>` : "";
       mobEl.innerHTML = (cardsHtml || `<p class="muted small" style="text-align:center;padding:14px">${core.esc(trT("ctrlEmptyTitle", null, "Nenhuma viagem encontrada para o controle"))}</p>`) + mobTotalFooter;
@@ -10484,7 +10525,7 @@
       if (f.activeMode === "diaria") {
         valHtml = `<strong style="color:var(--ok)">${core.money(f.diariaTotal)}</strong> <small class="muted">(${core.num(f.diariasQty, 1)} diár.${f.freeLodging ? " · 50%" : ""})</small>`;
       } else if (f.activeMode === "grat_rep") {
-        valHtml = `<strong style="color:#c084fc">${core.money(f.gratLiquida)}</strong> <small class="muted">(Líq. · Bruto ${core.money(f.gratBruta)} · ${f.diasFora}d)</small>`;
+        valHtml = `<strong class="pro-grat-val">${core.money(f.gratLiquida)}</strong> <small class="muted">(Líq. · Bruto ${core.money(f.gratBruta)} · ${f.diasFora}d)</small>`;
       } else {
         valHtml = `<strong class="muted">R$ 0,00</strong> <small class="muted">(Comissionamento)</small>`;
       }
@@ -13635,6 +13676,9 @@
   }
 
   window.MyPlanPro = {
+    /* Exposto para verificação automatizada do layout do mapa expandido
+       (nenhuma pílula pode ser posicionada fora da moldura visível). */
+    _layoutExplodedPointsPx: layoutExplodedPointsPx,
     init(c) {
       core = c;
       // v102: ponte mínima para os módulos de gestão carregados sob demanda

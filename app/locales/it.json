@@ -1449,7 +1449,8 @@
       "remove": "Rimuovi",
       "save": "Salva",
       "edit": "Modifica",
-      "close": "Chiudi"
+      "close": "Chiudi",
+      "done": "Fatto"
     },
     "deps": {
       "button": "Dipendenze",
@@ -1587,7 +1588,8 @@
       "purge": "Elimina definitivamente",
       "purged": "Scheda eliminata definitivamente",
       "confirmPurge": "Eliminare definitivamente questa scheda? L’azione è irreversibile.",
-      "confirmEmpty": "Eliminare definitivamente {n} scheda/e? L’azione è irreversibile."
+      "confirmEmpty": "Eliminare definitivamente {n} scheda/e? L’azione è irreversibile.",
+      "purgeNow": "Elimina ora"
     },
     "auto": {
       "title": "Automazioni",
@@ -1761,6 +1763,32 @@
         "3": "media",
         "4": "alta",
         "5": "molto alta"
+      },
+      "aiBtn": "Suggerisci con l'IA",
+      "ai": {
+        "title": "Suggerisci rischi e decisioni con l'IA",
+        "lead": "L'IA analizza il progetto e propone elementi nuovi. Nulla di già registrato viene modificato o sostituito: scegli tu cosa inserire.",
+        "scope": "Base dell'analisi",
+        "scopeProject": "Tutto il progetto",
+        "scopeCard": "Una scheda specifica",
+        "scopeTopic": "Un argomento / parola chiave",
+        "topic": "Argomento",
+        "topicPh": "es.: logistica, contratto, manutenzione",
+        "kinds": "Tipi da suggerire (vuoto = tutti)",
+        "withDecisions": "Suggerisci anche decisioni da registrare",
+        "instructions": "Indicazione aggiuntiva (opzionale)",
+        "instructionsPh": "es.: concentrati su rischi di tempistica e fornitori",
+        "run": "Analizza",
+        "again": "Analizza di nuovo",
+        "found": "{n} suggerimenti da {cards} schede",
+        "selectAll": "Seleziona tutte",
+        "add": "Aggiungi {n} selezionati",
+        "added": "{n} suggerimenti aggiunti",
+        "none": "L'IA non ha trovato nulla di nuovo da proporre in questo ambito.",
+        "dup": "simile a un elemento già registrato",
+        "needCard": "Scegli la scheda.",
+        "needTopic": "Indica l'argomento.",
+        "fail": "Impossibile contattare l'IA."
       }
     },
     "dec": {
@@ -1801,6 +1829,38 @@
       "tags": "Tag",
       "checklist": "Checklist",
       "attachments": "Allegati"
+    },
+    "hf": {
+      "btn": "Filtri",
+      "title": "Filtri della gestione",
+      "lead": "Valgono per tutte le schede di questo centro.",
+      "btnTitle": "Filtra tutte le schede della Gestione per responsabile, progetto, stato, priorità, scadenza ed etichette",
+      "btnOnTitle": "{n} filtro/i attivo/i — clicca per modificare",
+      "scope": {
+        "title": "Responsabile",
+        "all": "Tutti gli utenti",
+        "me": "Solo le mie schede",
+        "person": "Una persona specifica",
+        "unassigned": "Senza responsabile"
+      },
+      "person": "Persona",
+      "noPeople": "Nessun responsabile",
+      "project": "Progetto",
+      "allProjects": "Tutti i progetti",
+      "status": "Stato",
+      "statusAll": "Tutto",
+      "statusOpen": "Aperti",
+      "statusDone": "Completati",
+      "priority": "Priorità",
+      "any": "Qualsiasi",
+      "type": "Tipo",
+      "due": "Scadenza",
+      "dueOverdue": "In ritardo",
+      "due7": "Prossimi 7 giorni",
+      "due30": "Prossimi 30 giorni",
+      "dueNone": "Senza data",
+      "tag": "Etichetta",
+      "clear": "Azzera i filtri"
     }
   }
 }

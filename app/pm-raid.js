@@ -134,7 +134,10 @@
       <div class="pm-sec-head">
         <div><h3>${ico("shield", 16)} ${esc(t("pm.raid.title", null, "Riscos, Premissas, Problemas e Dependências"))}</h3>
         <p class="muted small pm-tabnum">${esc(t("pm.raid.summary", { open: sum.open, critical: sum.critical }, `${sum.open} abertos · ${sum.critical} críticos`))}</p></div>
-        ${viewer ? "" : `<button type="button" class="btn primary small" data-raid-new>${ico("plus")} ${esc(t("pm.raid.new", null, "Novo item"))}</button>`}
+        ${viewer ? "" : `<div class="pm-row">
+          <button type="button" class="btn ghost small" data-raid-ai>${ico("sparkles")} ${esc(t("pm.raid.aiBtn", null, "Sugerir com IA"))}</button>
+          <button type="button" class="btn primary small" data-raid-new>${ico("plus")} ${esc(t("pm.raid.new", null, "Novo item"))}</button>
+        </div>`}
       </div>
       <div class="pm-raid-layout">
         <div>
@@ -190,6 +193,7 @@
       persist(msg);
     };
     host.querySelector("[data-raid-new]")?.addEventListener("click", () => openRaidDialog(hub, null, cards, it => upsert("raid", normalizeRaid, it, t("pm.raid.saved", null, "Item salvo"))));
+    host.querySelector("[data-raid-ai]")?.addEventListener("click", () => openAiSuggestDialog(hub, data, cards, rerender));
     host.querySelectorAll("[data-raid-edit]").forEach(b => {
       b.onclick = () => openRaidDialog(hub, items.find(x => x.id === b.dataset.raidEdit), cards, it => upsert("raid", normalizeRaid, it, t("pm.raid.saved", null, "Item salvo")));
     });
@@ -281,6 +285,178 @@
       <label>${esc(t("pm.raid.linkCard", null, "Cartão relacionado"))}<select name="cardId">${cardOptions(cards, d.cardId)}</select></label>
       <label class="span2">${esc(t("pm.dec.rationale", null, "Justificativa"))}<textarea name="rationale" rows="4" maxlength="4000">${esc(d.rationale)}</textarea></label>`,
     obj => onSave({ ...d, ...obj }));
+  }
+
+  /* ---------- Sugestão por IA (projeto inteiro, cartão ou assunto) ----------
+     Flexível e sempre aditiva: nada do que já existe é sobreposto. O usuário
+     escolhe item por item o que entra no registro. */
+  const aiState = { scope: "project", cardId: "", topic: "", kinds: [], decisions: true, instructions: "" };
+
+  function openAiSuggestDialog(hub, data, cards, onDone) {
+    const dlg = ensureDialog("pmRaidAiDialog");
+    let result = null;
+    let busy = false;
+    const chosen = new Set();
+
+    const scopeFields = () => `
+      <label class="span2">${esc(t("pm.raid.ai.scope", null, "Base da análise"))}
+        <select name="scope">
+          <option value="project" ${aiState.scope === "project" ? "selected" : ""}>${esc(t("pm.raid.ai.scopeProject", null, "Todo o projeto"))}</option>
+          <option value="card" ${aiState.scope === "card" ? "selected" : ""}>${esc(t("pm.raid.ai.scopeCard", null, "Um cartão específico"))}</option>
+          <option value="topic" ${aiState.scope === "topic" ? "selected" : ""}>${esc(t("pm.raid.ai.scopeTopic", null, "Um assunto / palavra-chave"))}</option>
+        </select>
+      </label>
+      <label class="span2" data-when="card"${aiState.scope === "card" ? "" : " hidden"}>${esc(t("pm.raid.linkCard", null, "Cartão relacionado"))}
+        <select name="cardId">${cardOptions(cards, aiState.cardId)}</select></label>
+      <label class="span2" data-when="topic"${aiState.scope === "topic" ? "" : " hidden"}>${esc(t("pm.raid.ai.topic", null, "Assunto"))}
+        <input type="text" name="topic" value="${esc(aiState.topic)}" maxlength="300" placeholder="${esc(t("pm.raid.ai.topicPh", null, "ex.: logística, contrato, manutenção"))}"></label>
+      <fieldset class="span2 pm-raid-ai-kinds">
+        <legend>${esc(t("pm.raid.ai.kinds", null, "Tipos a sugerir (vazio = todos)"))}</legend>
+        ${KINDS.map(k => `<label class="pm-check"><input type="checkbox" name="kind" value="${k}" ${aiState.kinds.includes(k) ? "checked" : ""}> ${esc(kindLabel(k))}</label>`).join("")}
+      </fieldset>
+      <label class="span2 pm-check"><input type="checkbox" name="decisions" ${aiState.decisions ? "checked" : ""}> ${esc(t("pm.raid.ai.withDecisions", null, "Sugerir também decisões a registrar"))}</label>
+      <label class="span2">${esc(t("pm.raid.ai.instructions", null, "Orientação adicional (opcional)"))}
+        <textarea name="instructions" rows="2" maxlength="600" placeholder="${esc(t("pm.raid.ai.instructionsPh", null, "ex.: foque em riscos de prazo e de fornecedor"))}">${esc(aiState.instructions)}</textarea></label>`;
+
+    const sugRow = (x, kind, idx) => {
+      const id = `${kind}:${idx}`;
+      const sc = kind === "item" ? clamp15(x.probability) * clamp15(x.impact) : 0;
+      return `<label class="pm-raid-sug${x.duplicate ? " is-dup" : ""}">
+        <input type="checkbox" data-sug="${esc(id)}" ${chosen.has(id) ? "checked" : ""}>
+        <span class="pm-raid-sug-main">
+          <strong>${esc(x.title)}</strong>
+          <span class="muted small">${kind === "item"
+            ? `${esc(kindLabel(x.kind))} · ${esc(t("pm.raid.probability", null, "Probabilidade"))} ${x.probability} × ${esc(t("pm.raid.impact", null, "Impacto"))} ${x.impact} = <span class="pm-tabnum">${sc}</span>`
+            : esc(t(`pm.dec.status.${x.status}`, null, x.status))}${x.duplicate ? ` · ${esc(t("pm.raid.ai.dup", null, "parecido com um item já registrado"))}` : ""}</span>
+          ${x.description || x.rationale ? `<span class="small">${esc(String(x.description || x.rationale).slice(0, 220))}</span>` : ""}
+          ${x.mitigation ? `<span class="small">${esc(t("pm.raid.mitigation", null, "Mitigação"))}: ${esc(x.mitigation.slice(0, 180))}</span>` : ""}
+        </span>
+      </label>`;
+    };
+
+    const paint = () => {
+      const total = result ? result.items.length + result.decisions.length : 0;
+      dlg.innerHTML = `
+        <div class="pm-dlg-form">
+          <div class="modal-head"><h2>${ico("sparkles", 16)} ${esc(t("pm.raid.ai.title", null, "Sugerir riscos e decisões com IA"))}</h2>
+            <button type="button" class="icon-btn modal-close" data-close aria-label="${esc(t("pm.common.close", null, "Fechar"))}">${ico("x", 14)}</button></div>
+          <p class="muted small">${esc(t("pm.raid.ai.lead", null, "A IA analisa o projeto e propõe itens novos. Nada do que já está registrado é alterado ou substituído — você escolhe o que entra."))}</p>
+          <div class="pm-form-grid" data-ai-form>${scopeFields()}</div>
+          ${busy ? `<div class="skeleton" style="height:14px;margin:10px 0"></div><div class="skeleton" style="height:14px;margin:0 0 10px;width:70%"></div>` : ""}
+          ${result ? (total ? `
+            <div class="pm-raid-sug-head">
+              <strong>${esc(t("pm.raid.ai.found", { n: total, cards: result.cardsAnalyzed }, `${total} sugestões a partir de ${result.cardsAnalyzed} cartões`))}</strong>
+              <button type="button" class="btn ghost small" data-sug-all>${esc(t("pm.raid.ai.selectAll", null, "Marcar todas"))}</button>
+            </div>
+            <div class="pm-raid-sug-list">
+              ${result.items.map((x, i) => sugRow(x, "item", i)).join("")}
+              ${result.decisions.length ? `<p class="pm-dd-sec-title">${esc(t("pm.dec.title", null, "Registro de Decisões"))}</p>` : ""}
+              ${result.decisions.map((x, i) => sugRow(x, "dec", i)).join("")}
+            </div>` : `<p class="muted small">${esc(t("pm.raid.ai.none", null, "A IA não encontrou nada novo a propor neste escopo."))}</p>`) : ""}
+          <div class="modal-actions"><span style="flex:1"></span>
+            <button type="button" class="btn ghost small" data-close>${esc(t("pm.common.cancel", null, "Cancelar"))}</button>
+            <button type="button" class="btn ghost small" data-ai-run ${busy ? "disabled" : ""}>${ico("sparkles", 14)} ${esc(result ? t("pm.raid.ai.again", null, "Analisar de novo") : t("pm.raid.ai.run", null, "Analisar"))}</button>
+            ${result && total ? `<button type="button" class="btn primary small" data-ai-add ${chosen.size ? "" : "disabled"}>${ico("plus", 14)} ${esc(t("pm.raid.ai.add", { n: chosen.size }, `Adicionar ${chosen.size} selecionados`))}</button>` : ""}
+          </div>
+        </div>`;
+      wire();
+    };
+
+    const readForm = () => {
+      const f = dlg.querySelector("[data-ai-form]");
+      if (!f) return;
+      aiState.scope = f.querySelector('[name="scope"]').value;
+      aiState.cardId = f.querySelector('[name="cardId"]')?.value || "";
+      aiState.topic = f.querySelector('[name="topic"]')?.value || "";
+      aiState.kinds = [...f.querySelectorAll('[name="kind"]:checked')].map(x => x.value);
+      aiState.decisions = Boolean(f.querySelector('[name="decisions"]')?.checked);
+      aiState.instructions = f.querySelector('[name="instructions"]')?.value || "";
+    };
+
+    const run = async () => {
+      readForm();
+      const trip = hub.getTrip();
+      if (!trip) { hub.toast(t("pm.common.noProject", null, "Abra um projeto profissional para usar este recurso.")); return; }
+      if (aiState.scope === "card" && !aiState.cardId) { hub.toast(t("pm.raid.ai.needCard", null, "Escolha o cartão.")); return; }
+      if (aiState.scope === "topic" && aiState.topic.trim().length < 2) { hub.toast(t("pm.raid.ai.needTopic", null, "Informe o assunto.")); return; }
+      busy = true; result = null; chosen.clear(); paint();
+      try {
+        const out = await root.FeriasApi.aiRaidSuggest({
+          tripId: trip.id,
+          scope: aiState.scope,
+          cardId: aiState.cardId,
+          topic: aiState.topic,
+          kinds: aiState.kinds,
+          decisions: aiState.decisions,
+          instructions: aiState.instructions,
+          today: U().todayIso ? U().todayIso() : undefined
+        });
+        result = {
+          items: Array.isArray(out.items) ? out.items : [],
+          decisions: Array.isArray(out.decisions) ? out.decisions : [],
+          cardsAnalyzed: Number(out.cardsAnalyzed) || 0
+        };
+        result.items.forEach((x, i) => { if (!x.duplicate) chosen.add(`item:${i}`); });
+        result.decisions.forEach((x, i) => { if (!x.duplicate) chosen.add(`dec:${i}`); });
+      } catch (err) {
+        hub.toast(err?.message || t("pm.raid.ai.fail", null, "Falha ao consultar a IA."));
+      } finally {
+        busy = false; paint();
+      }
+    };
+
+    const add = () => {
+      const now = new Date().toISOString();
+      if (!Array.isArray(data.raid)) data.raid = [];
+      if (!Array.isArray(data.decisions)) data.decisions = [];
+      let n = 0;
+      result.items.forEach((x, i) => {
+        if (!chosen.has(`item:${i}`)) return;
+        data.raid.push(normalizeRaid({ ...x, id: "", createdAt: now, updatedAt: now, aiSuggested: true }));
+        n++;
+      });
+      result.decisions.forEach((x, i) => {
+        if (!chosen.has(`dec:${i}`)) return;
+        data.decisions.push(normalizeDecision({ ...x, id: "", createdAt: now, date: x.date || (U().todayIso ? U().todayIso() : "") }));
+        n++;
+      });
+      dlg.close();
+      hub.save(t("pm.raid.ai.added", { n }, `${n} sugestões adicionadas`));
+      onDone?.();
+    };
+
+    const wire = () => {
+      dlg.querySelectorAll("[data-close]").forEach(b => { b.onclick = () => dlg.close(); });
+      const f = dlg.querySelector("[data-ai-form]");
+      f.querySelector('[name="scope"]').onchange = e => {
+        aiState.scope = e.target.value;
+        f.querySelectorAll("[data-when]").forEach(el => { el.hidden = el.dataset.when !== aiState.scope; });
+      };
+      dlg.querySelector("[data-ai-run]").onclick = run;
+      dlg.querySelector("[data-ai-add]")?.addEventListener("click", add);
+      dlg.querySelector("[data-sug-all]")?.addEventListener("click", () => {
+        const all = result.items.length + result.decisions.length;
+        if (chosen.size >= all) chosen.clear();
+        else {
+          result.items.forEach((x, i) => chosen.add(`item:${i}`));
+          result.decisions.forEach((x, i) => chosen.add(`dec:${i}`));
+        }
+        paint();
+      });
+      dlg.querySelectorAll("[data-sug]").forEach(cb => {
+        cb.onchange = () => {
+          if (cb.checked) chosen.add(cb.dataset.sug); else chosen.delete(cb.dataset.sug);
+          const addBtn = dlg.querySelector("[data-ai-add]");
+          if (addBtn) {
+            addBtn.disabled = !chosen.size;
+            addBtn.innerHTML = `${ico("plus", 14)} ${esc(t("pm.raid.ai.add", { n: chosen.size }, `Adicionar ${chosen.size} selecionados`))}`;
+          }
+        };
+      });
+    };
+
+    paint();
+    dlg.showModal();
   }
 
   return { KINDS, STATUSES, raidScore, raidLevel, normalizeRaid, normalizeDecision, matrixCounts, summarizeRaid, render };

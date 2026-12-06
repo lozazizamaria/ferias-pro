@@ -2972,7 +2972,14 @@ function applyTheme(theme) {
   applyProMinimalIcons();
   if ($("#view-params")?.classList.contains("active")) renderAppearancePanel($("#personalAppearanceHost"), "personal");
   if ($("#view-pro-params")?.classList.contains("active")) renderAppearancePanel($("#proAppearanceHost"), "professional");
+  // v105: cores embutidas no HTML (badges de responsável, chips de tipo) são
+  // escolhidas por tema. Sem redesenhar, o Modo Dia ficava com tons do Noite e
+  // o contraste caía para ~1,3:1. O applyTheme do boot é ignorado.
+  if (themeRenderReady) {
+    try { renderAll(); } catch (err) { console.warn("applyTheme/renderAll", err); }
+  }
 }
+let themeRenderReady = false;
 function isDarkTheme() { return document.documentElement.getAttribute("data-theme") !== "light"; }
 function initTheme() {
   loadAppearanceFromLocal();
@@ -6796,6 +6803,12 @@ function renderStartupSettingsPanel(hostEl, mode) {
 }
 
 function renderParams() {
+  // Modo Profissional (ou estado recém-migrado) não tem veículo/custos pessoais:
+  // sem esta proteção, salvar o Perfil quebrava com "reading 'name'" (v105).
+  if (!state || typeof state !== "object") return;
+  if (!state.vehicle || typeof state.vehicle !== "object") state.vehicle = {};
+  if (!state.params || typeof state.params !== "object") state.params = {};
+  if (!Array.isArray(state.scenarios)) state.scenarios = [];
   renderRegionSettingsPanel($("#personalRegionHost"), "personal");
   renderAppearancePanel($("#personalAppearanceHost"), "personal");
   renderPersonalVisibleMenusManager();
@@ -6825,7 +6838,7 @@ function renderParams() {
     </label>`).join("");
 
   $("#costParamsList").innerHTML = COST_PARAM_DEFS.map(d => {
-    const val = state[d.group][d.key];
+    const val = (state[d.group] || {})[d.key];
     if (d.type === "select") {
       return `<label class="param-row"><span>${d.label}</span>
         <select data-grp="${d.group}" data-k="${d.key}">
@@ -9978,7 +9991,10 @@ async function boot() {
 }
 
 /* ---------- EVENTOS ---------- */
-$("#authThemeBtn").onclick = $("#btnTheme").onclick = () => applyTheme(isDarkTheme() ? "light" : "dark");
+$("#authThemeBtn").onclick = $("#btnTheme").onclick = () => {
+  themeRenderReady = true;
+  applyTheme(isDarkTheme() ? "light" : "dark");
+};
 
 $("#authModeTabs").querySelectorAll("button").forEach(b => {
   b.onclick = () => {
@@ -14738,8 +14754,10 @@ async function saveProfileAndCredentials() {
   if (gk) {
     await window.FeriasApi.saveIntegrations({ geminiKey: gk });
   }
-  updateUserMenu();
-  renderParams();
+  // O perfil já está salvo no servidor: uma falha ao redesenhar a tela nunca
+  // pode se transformar em "erro ao salvar" e descartar o que foi preenchido.
+  try { updateUserMenu(); } catch (err) { console.warn("updateUserMenu", err); }
+  try { renderParams(); } catch (err) { console.warn("renderParams", err); }
   return true;
 }
 

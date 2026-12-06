@@ -871,6 +871,7 @@
   const aiEmailToCard = payload => enterpriseCall("POST", "/api/ai/email-to-card", payload);
   const aiProjectBriefing = payload => enterpriseCall("POST", "/api/ai/project-briefing", payload);
   const aiAskProject = payload => enterpriseCall("POST", "/api/ai/ask-project", payload);
+  const aiRaidSuggest = payload => enterpriseCall("POST", "/api/ai/raid-suggest", payload);
 
   async function createPkpassUrl(activity, tripName) {
     if (!serverAvailable) throw new Error("Servidor offline.");
@@ -1062,6 +1063,7 @@
     aiEmailToCard,
     aiProjectBriefing,
     aiAskProject,
+    aiRaidSuggest,
     aiImportCalendar,
     aiVehicleSpecs,
     aiAnalyzeActivity,

@@ -30,7 +30,10 @@ function isCardDone(card, data) {
 function buildProjectContext(data, opts = {}) {
   const today = opts.today || todayIsoUtc();
   const cols = new Map((Array.isArray(data?.columns) ? data.columns : []).map(c => [c.id, c.title]));
-  const all = (Array.isArray(data?.activities) ? data.activities : []).filter(c => c && c.id && !c.archived);
+  const pick = typeof opts.filterCards === "function" ? opts.filterCards : null;
+  const all = (Array.isArray(data?.activities) ? data.activities : [])
+    .filter(c => c && c.id && !c.archived)
+    .filter(c => (pick ? Boolean(pick(c)) : true));
   const cards = all.slice(0, MAX_CONTEXT_CARDS);
   const ids = new Set();
   const lines = [];
@@ -97,6 +100,69 @@ function validateCitations(list, ids) {
 /** Remove marcadores [id] inventados do texto; mantém os válidos. */
 function scrubCitationMarkers(text, ids) {
   return String(text || "").replace(/\[([A-Za-z0-9_:.-]{2,80})\]/g, (m, id) => (ids.has(id) ? m : "")).replace(/[ \t]{2,}/g, " ").trim();
+}
+
+/* ---------------- Sugestões de RAID / Decisões pela IA ---------------- */
+const RAID_KINDS = ["risk", "assumption", "issue", "dependency"];
+const RAID_STATUSES = ["open", "mitigating", "closed"];
+const DEC_STATUSES = ["proposed", "approved", "superseded"];
+const clamp15 = v => Math.max(1, Math.min(5, Math.round(Number(v) || 3)));
+const titleKey = s => clip(s, 200).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, "").trim();
+
+/**
+ * Normaliza o que a IA sugeriu. NUNCA sobrepuja itens existentes: toda
+ * sugestão vem sem id definitivo e as que repetem um título já registrado
+ * são marcadas como duplicadas para o usuário decidir.
+ * @returns { items: [], decisions: [], skipped: number }
+ */
+function sanitizeRaidSuggestions(raw, opts = {}) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const ids = opts.ids instanceof Set ? opts.ids : new Set();
+  const existing = new Set((Array.isArray(opts.existingRaid) ? opts.existingRaid : []).map(r => titleKey(r?.title)).filter(Boolean));
+  const existingDec = new Set((Array.isArray(opts.existingDecisions) ? opts.existingDecisions : []).map(d => titleKey(d?.title)).filter(Boolean));
+  const seen = new Set();
+  let skipped = 0;
+
+  const items = (Array.isArray(src.items) ? src.items : []).slice(0, 24).map(x => {
+    const o = x && typeof x === "object" ? x : { title: x };
+    const title = clip(o.title, 200);
+    if (!title) return null;
+    const key = titleKey(title);
+    if (seen.has(key)) { skipped++; return null; }
+    seen.add(key);
+    return {
+      kind: RAID_KINDS.includes(o.kind) ? o.kind : "risk",
+      title,
+      description: clip(o.description, 1200),
+      probability: clamp15(o.probability),
+      impact: clamp15(o.impact),
+      status: RAID_STATUSES.includes(o.status) ? o.status : "open",
+      owner: clip(o.owner, 120),
+      mitigation: clip(o.mitigation, 1200),
+      cardId: ids.has(String(o.cardId || "")) ? String(o.cardId) : "",
+      citations: validateCitations(o.citations, ids),
+      duplicate: existing.has(key)
+    };
+  }).filter(Boolean);
+
+  const decisions = (Array.isArray(src.decisions) ? src.decisions : []).slice(0, 12).map(x => {
+    const o = x && typeof x === "object" ? x : { title: x };
+    const title = clip(o.title, 200);
+    if (!title) return null;
+    const key = titleKey(title);
+    return {
+      title,
+      status: DEC_STATUSES.includes(o.status) ? o.status : "proposed",
+      owner: clip(o.owner, 120),
+      rationale: clip(o.rationale, 1200),
+      date: isIso(o.date) ? o.date : "",
+      cardId: ids.has(String(o.cardId || "")) ? String(o.cardId) : "",
+      citations: validateCitations(o.citations, ids),
+      duplicate: existingDec.has(key)
+    };
+  }).filter(Boolean);
+
+  return { items, decisions, skipped };
 }
 
 /** Normaliza o cartão sugerido pela IA a partir de e-mail/voz. */
@@ -321,6 +387,81 @@ Retorne EXCLUSIVAMENTE JSON:
       }
     }
 
+    /* ---------- Sugerir Riscos & Decisões (projeto inteiro, cartão ou assunto) ---------- */
+    if (pathname === "/api/ai/raid-suggest" && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." }), true;
+      const body = await readBody(req);
+      const trip = loadTripFor(res, auth, body.tripId);
+      if (!trip) return true;
+      const creds = getEffectiveCredentials(auth.user);
+      if (needGemini(res, creds) || aiLimited(res, auth)) return true;
+
+      const data = trip.data || {};
+      const scope = ["project", "card", "topic"].includes(body.scope) ? body.scope : "project";
+      const cardId = String(body.cardId || "").trim();
+      const topic = clip(body.topic, 300);
+      const kinds = (Array.isArray(body.kinds) ? body.kinds : []).filter(k => RAID_KINDS.includes(k));
+      const wantDecisions = body.decisions !== false;
+      const extra = clip(body.instructions, 600);
+
+      let filterCards = null;
+      let scopeLine = "Escopo: TODO o projeto.";
+      if (scope === "card") {
+        if (!cardId) return sendJson(res, 400, { ok: false, error: "Informe o cartão." }), true;
+        filterCards = c => String(c.id) === cardId || (Array.isArray(c.deps) && c.deps.some(d => String(d?.id) === cardId));
+        scopeLine = `Escopo: APENAS o cartão [${cardId}] e seus dependentes diretos.`;
+      } else if (scope === "topic") {
+        if (topic.length < 2) return sendJson(res, 400, { ok: false, error: "Informe o assunto." }), true;
+        const needle = topic.toLowerCase();
+        const hay = c => [c.name, c.type, c.location, c.notes, c.description, ...(Array.isArray(c.tags) ? c.tags : [])]
+          .map(v => String(v == null ? "" : (v && v.name) || v).toLowerCase()).join(" ");
+        filterCards = c => hay(c).includes(needle);
+        scopeLine = `Escopo: apenas o assunto "${topic}" (cartões relacionados listados abaixo).`;
+      }
+
+      const ctxData = buildProjectContext(data, {
+        title: trip.name,
+        today: isIso(body.today) ? body.today : undefined,
+        filterCards
+      });
+      if (!ctxData.cards && scope !== "project") {
+        return sendJson(res, 200, { ok: true, items: [], decisions: [], cardsAnalyzed: 0, empty: true }), true;
+      }
+
+      const lang = resolveRequestLang(req, body, auth.user);
+      const sys = `Você é o gestor de riscos (PMO) do projeto. Proponha itens NOVOS de RAID — e, quando fizer sentido, decisões a registrar — com base SOMENTE no contexto fornecido.
+${scopeLine}
+${kinds.length ? `Gere apenas itens destes tipos: ${kinds.join(", ")}.` : "Tipos permitidos: risk (risco), assumption (premissa), issue (problema já ocorrido), dependency (dependência)."}
+${wantDecisions ? "" : "NÃO proponha decisões."}
+${extra ? `Orientação adicional do usuário: ${extra}` : ""}
+REGRAS:
+· O projeto já possui itens de RAID e decisões listados no contexto. NÃO repita, NÃO reescreva e NÃO substitua nenhum deles; proponha apenas o que está faltando.
+· Probabilidade e impacto são inteiros de 1 a 5 e devem ser justificados pelos dados (prazos, dependências, carga, atrasos).
+· Toda mitigação deve ser uma ação concreta e verificável.
+· Vincule cada item ao cartão de origem no campo cardId usando o ID exato do contexto; use "" quando não houver.
+· Cite as fontes em "citations" com os IDs exatos entre os do contexto. Nunca invente IDs, datas ou nomes.
+Retorne EXCLUSIVAMENTE JSON:
+{"items":[{"kind":"risk","title":"","description":"","probability":3,"impact":3,"status":"open","owner":"","mitigation":"","cardId":"","citations":[]}],"decisions":[{"title":"","status":"proposed","owner":"","rationale":"","date":"","cardId":"","citations":[]}]}`;
+      try {
+        const out = await callGeminiJSON(creds.geminiKey, [{ text: ctxData.text }], withAiLanguageDirective(sys, lang));
+        const sug = sanitizeRaidSuggestions(out, {
+          ids: ctxData.ids,
+          existingRaid: Array.isArray(data.raid) ? data.raid : [],
+          existingDecisions: Array.isArray(data.decisions) ? data.decisions : []
+        });
+        return sendJson(res, 200, {
+          ok: true,
+          items: sug.items,
+          decisions: wantDecisions ? sug.decisions : [],
+          cardsAnalyzed: ctxData.cards,
+          scope
+        }), true;
+      } catch (err) {
+        return sendJson(res, 502, { ok: false, error: err.message || "Falha na IA." }), true;
+      }
+    }
+
     /* ---------- Pergunte ao Projeto ---------- */
     if (pathname === "/api/ai/ask-project" && req.method === "POST") {
       const auth = getAuthUser(req);
@@ -362,6 +503,7 @@ module.exports = {
   validateCitations,
   scrubCitationMarkers,
   sanitizeAiCard,
+  sanitizeRaidSuggestions,
   isCardDone,
   install
 };

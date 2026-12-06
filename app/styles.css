@@ -1,5 +1,17 @@
 /* ===== My Plan — Temas Pessoal & Profissional (Azul Marinho Executivo) + Responsivo Mobile & Desktop ===== */
 :root {
+  /* ---------- ESCALA ÚNICA E RÍGIDA DE CAMADAS (v105) ----------
+     Nenhum cabeçalho sticky, coluna fixa, tabela ou card pode passar de 30.
+     Todo menu suspenso é portado para #myplan-portal-root (--z-dropdown). */
+  --z-sticky-col: 15;
+  --z-sticky-header: 20;
+  --z-sticky-corner: 30;
+  --z-app-chrome: 100;
+  --z-dropdown: 5000;
+  --z-modal: 6000;
+  --z-modal-dropdown: 7000;
+  --z-toast: 8000;
+
   --bg: #0b0f1a;
   --bg2: #12192b;
   --bg3: #182238;
@@ -59,14 +71,14 @@ html[data-theme="light"] {
   --text-strong: #020617;
   --muted: #475569;
   --accent: #5b45e8;
-  --accent2: #0369a1; /* v101: AA 5,9:1 sobre branco (antes #0284c7, 4,1:1) */
-  --trip: #0284c7;
+  --accent2: #075985; /* v105: AA 6,2:1 inclusive sobre cards tingidos (antes #0369a1, 4,4:1) */
+  --trip: #075985; /* v105: AA 6,2:1 (antes #0284c7, 4,0:1) */
   --trip-bg: rgba(2, 132, 199, 0.12);
   --event: #b45309;
   --event-bg: rgba(217, 119, 6, 0.14);
   --period: #6d28d9;
   --period-bg: rgba(109, 40, 217, 0.13);
-  --ok: #059669;
+  --ok: #065f46; /* v105: AA 6,1:1 inclusive sobre cards tingidos (antes #059669, 3,4:1) */
   --danger: #dc2626;
   --edit: rgba(37, 99, 235, 0.08);
   --edit-focus: rgba(37, 99, 235, 0.16);
@@ -123,8 +135,8 @@ html[data-mode="professional"][data-theme="light"] {
   --text-strong: #061024;
   --muted: #4b6182;
   --accent: #1d4ed8;
-  --accent2: #0369a1;
-  --ok: #059669;
+  --accent2: #075985;
+  --ok: #065f46; /* v105: AA 6,1:1 inclusive sobre cards tingidos (antes #059669, 3,4:1) */
   --danger: #dc2626;
   --grid-line: rgba(15, 36, 71, 0.07);
   --weekend-bg: rgba(15, 36, 71, 0.03);
@@ -199,7 +211,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 120;
+  z-index: var(--z-app-chrome);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -634,7 +646,7 @@ main { padding: 14px 26px 40px; max-width: 1580px; margin: auto; min-width: 0; m
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  z-index: 115;
+  z-index: var(--z-dropdown);
   min-width: 280px;
   max-width: min(360px, calc(100vw - 24px));
   max-height: min(74vh, 640px);
@@ -1185,7 +1197,7 @@ main { padding: 14px 26px 40px; max-width: 1580px; margin: auto; min-width: 0; m
 
 .drag-tip {
   position: fixed;
-  z-index: 210;
+  z-index: var(--z-toast);
   background: var(--bg2);
   color: var(--text-strong);
   border: 1px solid var(--accent2);
@@ -1803,7 +1815,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(5px); }
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
 }
 
-.gantt-header { position: relative; z-index: 15; }
+.gantt-header { position: relative; z-index: var(--z-sticky-col); }
 .gantt-filter-sel {
   background: var(--bg2);
   border: 1px solid var(--border);
@@ -1817,7 +1829,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(5px); }
 /* MULTI-SELECT CHECKBOX DROPDOWN (TIPOS & VIAGENS) */
 .msel-host { display: inline-flex; position: relative; min-width: 0; }
 .msel { position: relative; display: inline-flex; width: 100%; min-width: 0; }
-.msel.open { z-index: 75; }
+.msel.open { z-index: var(--z-sticky-corner); }
 .msel-trigger {
   display: inline-flex;
   align-items: center;
@@ -1854,7 +1866,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(5px); }
   border-radius: 13px;
   padding: 6px;
   box-shadow: var(--shadow);
-  z-index: 80;
+  z-index: var(--z-dropdown);
   display: grid;
   gap: 3px;
   animation: pop 0.14s ease;
@@ -3464,9 +3476,9 @@ dialog.admin-user-dialog {
 }
 
 /* ===== MY PLAN: ALTERNADOR DE MODO, GANTT TELA CHEIA/ZOOM, TRELLO KANBAN & MODO PROFISSIONAL ===== */
-.toast { z-index: 220; }
-.msel.open { z-index: 115; }
-.msel-menu { z-index: 120; }
+.toast { z-index: var(--z-toast); }
+.msel.open { z-index: var(--z-sticky-corner); }
+.msel-menu { z-index: var(--z-dropdown); }
 
 .brand-mode-tag {
   display: inline-flex;
@@ -4131,9 +4143,9 @@ dialog.import-cal-dialog {
 }
 
 /* QUADRO KANBAN ESTILO TRELLO (MODO PROFISSIONAL) */
-.pro-board-toolbar-card { padding: 8px 12px; margin-bottom: 10px; position: relative; z-index: 60; }
-.pro-compact-filter-bar { padding: 6px 10px; margin-bottom: 10px; flex-wrap: nowrap; position: relative; z-index: 35; }
-.pro-table-head { margin-bottom: 8px; position: relative; z-index: 35; }
+.pro-board-toolbar-card { padding: 8px 12px; margin-bottom: 10px; position: relative; z-index: var(--z-sticky-corner); }
+.pro-compact-filter-bar { padding: 6px 10px; margin-bottom: 10px; flex-wrap: nowrap; position: relative; z-index: var(--z-sticky-corner); }
+.pro-table-head { margin-bottom: 8px; position: relative; z-index: var(--z-sticky-corner); }
 .pro-board-toolbar {
   display: flex;
   justify-content: space-between;
@@ -4913,7 +4925,7 @@ dialog.pro-minute-dialog.is-focus-mode .pm-header-box { display: none; }
 }
 .pm-dd-host { position: relative; }
 .pm-dd-menu {
-  position: absolute; top: calc(100% + 6px); right: 0; min-width: 260px; z-index: 160;
+  position: absolute; top: calc(100% + 6px); right: 0; min-width: 260px; z-index: var(--z-dropdown);
   background: var(--bg2); border: 1px solid var(--border-strong); border-radius: 12px;
   padding: 6px; box-shadow: var(--shadow); display: grid; gap: 3px;
 }
@@ -4925,6 +4937,53 @@ dialog.pro-minute-dialog.is-focus-mode .pm-header-box { display: none; }
 .pm-dd-menu button:hover { background: var(--surface-hover); }
 .pm-dd-menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
 .pm-dd-sec-title { font-size: 0.7rem; font-weight: 800; color: var(--muted); padding: 4px 10px 2px; text-transform: uppercase; letter-spacing: 0.03em; }
+
+/* ---------- Lixeira: exclusão imediata ---------- */
+.btn.ghost.is-danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
+.btn.ghost.is-danger:hover { background: color-mix(in srgb, var(--danger) 14%, transparent); border-color: var(--danger); }
+
+/* ---------- Sugestões de RAID pela IA ---------- */
+.pm-raid-ai-kinds {
+  border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin: 0; min-width: 0;
+  display: flex; flex-wrap: wrap; gap: 6px 14px;
+}
+.pm-raid-ai-kinds legend { font-size: 0.7rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; padding: 0 4px; }
+.pm-raid-sug-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 12px 0 6px; font-size: 0.84rem; }
+.pm-raid-sug-list { display: grid; gap: 6px; max-height: 42dvh; overflow-y: auto; overflow-x: hidden; padding-right: 2px; }
+.pm-raid-sug {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px; align-items: start;
+  border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; background: var(--bg);
+  cursor: pointer; min-width: 0;
+}
+.pm-raid-sug:hover { border-color: var(--border-strong); }
+.pm-raid-sug.is-dup { border-style: dashed; opacity: 0.86; }
+.pm-raid-sug-main { display: grid; gap: 2px; min-width: 0; }
+.pm-raid-sug-main strong { font-size: 0.86rem; color: var(--text-strong); }
+.pm-raid-sug input[type="checkbox"] { margin-top: 3px; }
+
+/* ---------- Filtros da Central de Gestão ---------- */
+.pm-hub-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.pm-hf { position: relative; }
+.pm-hf-trigger.is-on {
+  border-color: var(--accent); color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.pm-hf-badge { margin-left: 2px; }
+.pm-hf-menu { padding: 12px; min-width: 272px; gap: 8px; }
+.pm-hf-head { display: flex; align-items: center; gap: 7px; font-size: 0.86rem; color: var(--text-strong); }
+.pm-hf-lead { margin: 0; }
+.pm-hf-grid { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.pm-hf-row { display: grid; gap: 3px; min-width: 0; }
+.pm-hf-lbl { font-size: 0.7rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.pm-hf-row select { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.pm-hf-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; border-top: 1px solid var(--border); }
+.pm-hf-menu .pm-hf-foot button { padding: 6px 12px; text-align: center; }
+.pm-hf-menu .pm-hf-foot .btn:not(.ghost) { background: var(--accent); color: #fff; border: 1px solid var(--accent); }
+.pm-hf-menu .pm-hf-foot .btn.ghost { background: transparent; border: 1px solid var(--border); }
+@media (min-width: 560px) {
+  .pm-hf-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pm-hf-menu { min-width: 376px; }
+}
 
 .pm-header-box { padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--bg); }
 .pm-header-sum {
@@ -5514,6 +5573,13 @@ html[data-theme="light"] .pro-map-tag {
 }
 .pro-map-tag-group--exploded {
   transform: translateY(50%);
+  /* Trava final: nenhuma pílula pode estourar a largura visível do mapa */
+  max-width: min(92vw, 300px);
+  min-width: 0;
+}
+.pro-map-tag-group--exploded .pro-map-marker-pill--mission {
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .pro-map-marker-pill--mission {
   padding: 4px 10px;
@@ -8648,7 +8714,7 @@ dialog.drive-picker-dialog {
   border: 1px solid var(--border-strong, var(--border));
   border-radius: 14px;
   box-shadow: 0 18px 42px rgba(15, 23, 42, 0.28);
-  z-index: 2500;
+  z-index: var(--z-dropdown);
   padding: 6px;
 }
 :root[data-theme="dark"] .global-search-dd,
@@ -9028,7 +9094,7 @@ dialog.pro-unsaved-dialog {
   right: 0;
   left: auto;
   min-width: 280px;
-  z-index: 1500;
+  z-index: var(--z-dropdown);
 }
 
 .pmap-hero-grid {
@@ -9389,7 +9455,7 @@ dialog.pro-unsaved-dialog {
   border: 1px solid var(--border-strong, var(--border));
   border-radius: 16px;
   box-shadow: 0 22px 54px rgba(15, 23, 42, 0.3);
-  z-index: 2600;
+  z-index: var(--z-modal);
   overflow: hidden;
 }
 :root[data-theme="dark"] .puf-panel,
@@ -11680,7 +11746,7 @@ body.gantt-fullscreen-active .context-bar {
   background: var(--bg2);
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow);
-  z-index: 600;
+  z-index: var(--z-dropdown);
 }
 .ctx-project-menu button {
   display: flex;
@@ -12237,7 +12303,7 @@ body.gantt-fullscreen-active .context-bar {
 /* Tooltip flutuante elegante para Sidebar recolhida (zero clipping) */
 .sb-floating-tooltip {
   position: fixed;
-  z-index: 4500;
+  z-index: var(--z-toast);
   pointer-events: none;
   padding: 5px 10px;
   border-radius: 8px;
@@ -12254,7 +12320,7 @@ body.gantt-fullscreen-active .context-bar {
 /* Menu de três pontinhos flutuante posicionado via JS no modo Sidebar */
 .menu.is-fixed-menu {
   position: fixed !important;
-  z-index: 3600 !important;
+  z-index: var(--z-modal-dropdown) !important;
   right: auto;
   top: auto;
 }
@@ -12780,7 +12846,7 @@ dialog.logo-search-dialog::backdrop {
   position: fixed;
   inset: 0;
   background: rgba(2, 6, 23, 0.22);
-  z-index: 2590;
+  z-index: var(--z-modal);
 }
 .puf-backdrop[hidden] { display: none !important; }
 .puf-sheet-handle {
@@ -13277,7 +13343,7 @@ html[data-br-military="false"] .pro-asg-mode-sel {
 /* 5. Popover Flutuante de Idiomas (Tema Escuro & Claro) */
 .i18n-lang-popover {
   position: fixed;
-  z-index: 10050;
+  z-index: var(--z-dropdown);
   min-inline-size: 214px;
   padding: 6px;
   border-radius: 14px;
@@ -15267,7 +15333,7 @@ h4 .mp-ico {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.25);
-  z-index: 1200;
+  z-index: var(--z-modal);
 }
 
 .notif-panel {
@@ -15280,7 +15346,7 @@ h4 .mp-ico {
   border: 1px solid var(--border, #e2e8f0);
   border-radius: 14px;
   box-shadow: 0 18px 42px rgba(15, 23, 42, 0.18);
-  z-index: 1210;
+  z-index: var(--z-modal);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -15498,7 +15564,7 @@ button.notif-item:hover {
 
 .tc-picker-pop {
   position: fixed;
-  z-index: 1300;
+  z-index: var(--z-dropdown);
   min-width: 240px;
   max-width: min(340px, calc(100vw - 24px));
   background: var(--panel, #ffffff);
@@ -18281,9 +18347,9 @@ dialog::backdrop {
   overflow: auto;
   overscroll-behavior: contain;
 }
-.g-month-head, .g-week-head, .g-head, .g-city-span { z-index: 30; background-color: var(--bg2); }
-.g-corner, .g-city-corner { z-index: 40; background-color: var(--bg2); }
-.g-name, .g-group-corner { z-index: 20; }
+.g-month-head, .g-week-head, .g-head, .g-city-span { z-index: var(--z-sticky-header); background-color: var(--bg2); }
+.g-corner, .g-city-corner { z-index: var(--z-sticky-corner); background-color: var(--bg2); }
+.g-name, .g-group-corner { z-index: var(--z-sticky-col); }
 /* Fundos semitransparentes viram camadas sobre base opaca (barras não aparecem por baixo) */
 .g-month-head.m-even { background: linear-gradient(rgba(37, 99, 235, 0.14), rgba(37, 99, 235, 0.14)), var(--bg2); }
 .g-month-head.m-odd { background: linear-gradient(rgba(15, 23, 42, 0.42), rgba(15, 23, 42, 0.42)), var(--bg2); }
@@ -18338,8 +18404,8 @@ dialog::backdrop {
     z-index: 30;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
   }
-  .pa-swimlane > .pa-rail { position: sticky; left: -14px; z-index: 20; }
-  .pa-header-box > .pa-rail { position: sticky; left: -14px; z-index: 40; }
+  .pa-swimlane > .pa-rail { position: sticky; left: -14px; z-index: var(--z-sticky-col); }
+  .pa-header-box > .pa-rail { position: sticky; left: -14px; z-index: var(--z-sticky-corner); }
 }
 
 /* ===== v100 — Redesign Mobile-First (360–768px) =====
@@ -18598,3 +18664,96 @@ td, th, .kpi, .kpi-val, .qtp-kpi-val, .money, .num, .stat-val, .pill, .chip, .ga
   .skeleton::after { animation: none; }
   .btn, .tab, .chip, .mb-tab, .mb-fab { transition: none; }
 }
+
+/* ==========================================================================
+   CAMADA GLOBAL DE PORTAIS (v105) — todo menu suspenso é movido para cá
+   enquanto está aberto, acima de cabeçalhos fixos, colunas fixas e chrome.
+   ========================================================================== */
+#myplan-portal-root {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dropdown);
+  pointer-events: none;
+}
+#myplan-portal-root:empty { display: none; }
+.myplan-portal-item {
+  position: fixed;
+  pointer-events: auto;
+  z-index: var(--z-dropdown);
+  width: max-content;
+  min-width: 240px;
+  max-width: min(92vw, 420px);
+  isolation: isolate;
+}
+.myplan-portal-item.in-modal { z-index: var(--z-modal-dropdown); }
+/* O menu portado perde o posicionamento relativo ao antigo pai */
+.myplan-portal-item > * {
+  position: static !important;
+  inset: auto !important;
+  margin: 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  max-height: 75dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.myplan-portal-item.is-mobile > * { max-height: 70dvh; }
+/* Sem barra de rolagem horizontal: as linhas quebram em vez de espremer */
+.myplan-portal-item .gantt-pop-grid,
+.myplan-portal-item .gantt-pop-row,
+.myplan-portal-item .pm-row { flex-wrap: wrap; min-width: 0; }
+
+/* ==========================================================================
+   v105 — Auditoria de contraste (WCAG AA): chips de tipo, prioridade e prazo
+   usavam tons 400 (dark) também no Modo Dia, caindo para ~1,6:1 sobre fundo
+   claro. No Dia passam a tons 700/800; no Noite os tons 400 são mantidos.
+   ========================================================================== */
+html[data-theme="light"] .chip.pro-dev { background: rgba(37, 99, 235, 0.12); color: #1d4ed8; }
+html[data-theme="light"] .chip.pro-meet { background: rgba(2, 132, 199, 0.12); color: #0369a1; }
+html[data-theme="light"] .chip.pro-marco { background: rgba(2, 132, 199, 0.14); color: #075985; }
+html[data-theme="light"] .chip.pro-travel { background: rgba(180, 83, 9, 0.12); color: #9a3412; }
+html[data-theme="light"] .chip.pro-income { background: rgba(5, 150, 105, 0.12); color: #047857; }
+html[data-theme="light"] .chip.pro-expense { background: rgba(220, 38, 38, 0.11); color: #b91c1c; }
+html[data-theme="light"] .chip.pro-deliver { background: rgba(79, 70, 229, 0.12); color: #4338ca; }
+html[data-theme="light"] .chip.pro-followup { background: rgba(124, 58, 237, 0.12); color: #6d28d9; }
+html[data-theme="light"] .chip.pro-outro { color: #475569; }
+html[data-theme="light"] .pro-due-chip.due-ok { background: rgba(5, 150, 105, 0.12); color: #047857; border-color: rgba(5, 150, 105, 0.38); }
+html[data-theme="light"] .pro-due-chip.due-soon { background: rgba(180, 83, 9, 0.12); color: #9a3412; border-color: rgba(180, 83, 9, 0.38); }
+html[data-theme="light"] .pro-due-chip.due-late { background: rgba(220, 38, 38, 0.11); color: #b91c1c; border-color: rgba(220, 38, 38, 0.42); }
+html[data-theme="light"] .pro-prio-chip.p-crit { color: #b91c1c; border-color: rgba(185, 28, 28, 0.45); }
+html[data-theme="light"] .pro-prio-chip.p-alta { color: #9a3412; border-color: rgba(154, 52, 18, 0.45); }
+html[data-theme="light"] .ctx-caret, html[data-theme="light"] .msel-caret { color: #475569; opacity: 1; }
+
+/* --- v105: badges do Gantt, viagens e pílulas no Modo Dia (tons 700/800) --- */
+html[data-theme="light"] .g-summary.pro-dev .g-summary-badge { background: rgba(37, 99, 235, 0.12); color: #1d4ed8; }
+html[data-theme="light"] .g-summary.pro-meet .g-summary-badge,
+html[data-theme="light"] .g-summary.pro-marco .g-summary-badge { background: rgba(2, 132, 199, 0.12); color: #075985; }
+html[data-theme="light"] .g-summary.pro-travel .g-summary-badge { background: rgba(180, 83, 9, 0.12); color: #9a3412; }
+html[data-theme="light"] .g-summary.pro-income .g-summary-badge { background: rgba(5, 150, 105, 0.12); color: #065f46; }
+html[data-theme="light"] .g-summary.pro-expense .g-summary-badge { background: rgba(220, 38, 38, 0.11); color: #b91c1c; }
+html[data-theme="light"] .g-summary.pro-deliver .g-summary-badge { background: rgba(79, 70, 229, 0.12); color: #4338ca; }
+html[data-theme="light"] .g-summary.Voo .g-summary-badge { background: rgba(2, 132, 199, 0.12); color: #075985; }
+html[data-theme="light"] .g-summary.Hospedagem .g-summary-badge { background: rgba(5, 150, 105, 0.12); color: #065f46; }
+html[data-theme="light"] .g-summary.Passeio .g-summary-badge { background: rgba(219, 39, 119, 0.11); color: #9d174d; }
+html[data-theme="light"] .g-summary.Restaurante .g-summary-badge { background: rgba(234, 88, 12, 0.12); color: #9a3412; }
+html[data-theme="light"] .g-summary.Ingresso .g-summary-badge { background: rgba(147, 51, 234, 0.12); color: #6b21a8; }
+html[data-theme="light"] .g-summary.Trem .g-summary-badge { background: rgba(13, 148, 136, 0.12); color: #115e59; }
+html[data-theme="light"] .g-summary.Onibus .g-summary-badge { background: rgba(217, 119, 6, 0.13); color: #92400e; }
+html[data-theme="light"] .g-summary.Navio .g-summary-badge { background: rgba(8, 145, 178, 0.12); color: #155e75; }
+html[data-theme="light"] .trv-trip-days { color: #065f46; }
+html[data-theme="light"] .trv-status.is-travel { color: #075985; border-color: color-mix(in srgb, #075985 40%, transparent); }
+html[data-theme="light"] .pill { background: rgba(5, 150, 105, 0.13); }
+/* Avatares e pílulas com texto branco: fundo escurecido para ≥4,5:1 */
+.trv-avatar { background: #1d4ed8; }
+.trv-avatar-loc { background: linear-gradient(135deg, #075985, #1e3a8a); }
+html[data-theme="dark"] .pro-map-dur-pill { color: #7dd3fc; }
+
+/* GratRep: a cor roxa vinha embutida no HTML (2,1:1 no Modo Dia) — agora é
+   um token por tema com ≥4,5:1 em ambos. */
+.pro-grat-val { color: #c084fc; }
+html[data-theme="light"] .pro-grat-val { color: #6b21a8; }
+/* Rótulos da barra lateral no Modo Noite: --muted próprio com AA garantido */
+html[data-theme="dark"] .sb-cmdk-label,
+html[data-theme="dark"] .sb-foot-lbl { color: #9db3d1; }

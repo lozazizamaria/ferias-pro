@@ -507,20 +507,30 @@
         ${!cycles.length && !viol.deps.length && !proj.length ? `<p class="muted small">${ico("checkCircle")} ${esc(t("pm.deps.allGood", null, "Nenhuma violação de dependência ou prazo."))}</p>` : ""}
         <button type="button" class="btn primary small" data-pm-autosched ${viol.deps.length ? "" : "disabled"}>${ico("refresh")} ${esc(t("pm.deps.runAutoSchedule", null, "Corrigir datas (autoagendar)"))}</button>
       </div>`;
-    // Camada fixa no <body>: fica acima do cabeçalho fixo do Gantt (outro contexto de empilhamento)
-    document.body.appendChild(pop);
-    const place = () => {
-      if (root.matchMedia("(max-width: 768px)").matches) { pop.style.top = ""; pop.style.left = ""; return; }
-      const r = anchor.getBoundingClientRect();
-      const w = pop.offsetWidth || 380;
-      pop.style.top = `${Math.round(r.bottom + 6)}px`;
-      pop.style.left = `${Math.round(Math.max(12, Math.min(r.left, root.innerWidth - w - 12)))}px`;
-    };
-    place();
-    root.addEventListener("resize", place, { passive: true });
-    const close = () => { pop.remove(); root.removeEventListener("resize", place); document.removeEventListener("pointerdown", outside, true); };
-    const outside = ev => { if (!pop.contains(ev.target) && ev.target !== anchor && !anchor.contains(ev.target)) close(); };
-    setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
+    // Camada global de portais: o menu sobe para #myplan-portal-root, acima do
+    // cabeçalho temporal fixo, da coluna "Cartões" e de qualquer overflow.
+    const portal = root.MyPlanPortalLayer;
+    let close;
+    if (portal) {
+      document.body.appendChild(pop);
+      pop.hidden = true;
+      const dispose = portal.openFloatingMenu(anchor, pop, { hostClass: "gantt-pop-host" });
+      close = () => { dispose(); pop.remove(); };
+    } else {
+      document.body.appendChild(pop);
+      const place = () => {
+        const r = anchor.getBoundingClientRect();
+        const w = pop.offsetWidth || 380;
+        pop.style.position = "fixed";
+        pop.style.top = `${Math.round(r.bottom + 6)}px`;
+        pop.style.left = `${Math.round(Math.max(12, Math.min(r.left, root.innerWidth - w - 12)))}px`;
+      };
+      place();
+      root.addEventListener("resize", place, { passive: true });
+      const outside = ev => { if (!pop.contains(ev.target) && ev.target !== anchor && !anchor.contains(ev.target)) close(); };
+      close = () => { pop.remove(); root.removeEventListener("resize", place); document.removeEventListener("pointerdown", outside, true); };
+      setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
+    }
     pop.querySelector("[data-pm-close]").onclick = close;
     pop.querySelectorAll("[data-pm-opt]").forEach(inp => {
       inp.onchange = () => { setPmParam(data, inp.dataset.pmOpt, inp.checked); save(); rerender(); };

@@ -672,7 +672,7 @@
   }
 
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "104";
+  const APP_ASSET_VER = "105";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);
@@ -695,6 +695,7 @@
     qtExport: ["qt-planning-export.js", "MyPlanQtPlanningExport"],
     mobileShell: ["mobile-shell.js", "MyPlanMobileShell"],
     hub: ["pm-hub.js", "MyPlanHub"],
+    hubFilters: ["pm-hub-filters.js", "MyPlanHubFilters"],
     deps: ["pm-deps.js", "MyPlanDeps"],
     templates: ["pm-templates.js", "MyPlanTemplates"],
     capacity: ["pm-capacity.js", "MyPlanCapacity"],

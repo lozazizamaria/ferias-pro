@@ -357,7 +357,7 @@
     "cardPlural": "Karten",
     "locSingular": "Ort",
     "locPlural": "Orten",
-    "explodeMap": "Karte auffächern",
+    "explodeMap": "Karte aufklappen",
     "collapseMap": "Karte gruppieren",
     "explodeTitle": "Alle Pins getrennt auf der Karte anzeigen",
     "noLocationTitle": "Keine Karten mit Ort für diesen Filter",
@@ -1449,7 +1449,8 @@
       "remove": "Entfernen",
       "save": "Speichern",
       "edit": "Bearbeiten",
-      "close": "Schließen"
+      "close": "Schließen",
+      "done": "Fertig"
     },
     "deps": {
       "button": "Abhängigkeiten",
@@ -1587,7 +1588,8 @@
       "purge": "Endgültig löschen",
       "purged": "Karte endgültig gelöscht",
       "confirmPurge": "Diese Karte endgültig löschen? Das lässt sich nicht rückgängig machen.",
-      "confirmEmpty": "{n} Karte(n) endgültig löschen? Das lässt sich nicht rückgängig machen."
+      "confirmEmpty": "{n} Karte(n) endgültig löschen? Das lässt sich nicht rückgängig machen.",
+      "purgeNow": "Jetzt löschen"
     },
     "auto": {
       "title": "Automatisierungen",
@@ -1761,6 +1763,32 @@
         "3": "mittel",
         "4": "hoch",
         "5": "sehr hoch"
+      },
+      "aiBtn": "Mit KI vorschlagen",
+      "ai": {
+        "title": "Risiken und Entscheidungen mit KI vorschlagen",
+        "lead": "Die KI analysiert das Projekt und schlägt neue Einträge vor. Bereits erfasste Einträge werden nicht geändert oder ersetzt — Sie wählen, was aufgenommen wird.",
+        "scope": "Analysegrundlage",
+        "scopeProject": "Das gesamte Projekt",
+        "scopeCard": "Eine bestimmte Karte",
+        "scopeTopic": "Ein Thema / Stichwort",
+        "topic": "Thema",
+        "topicPh": "z. B. Logistik, Vertrag, Wartung",
+        "kinds": "Vorzuschlagende Typen (leer = alle)",
+        "withDecisions": "Auch zu erfassende Entscheidungen vorschlagen",
+        "instructions": "Zusätzliche Hinweise (optional)",
+        "instructionsPh": "z. B. auf Termin- und Lieferantenrisiken konzentrieren",
+        "run": "Analysieren",
+        "again": "Erneut analysieren",
+        "found": "{n} Vorschläge aus {cards} Karten",
+        "selectAll": "Alle auswählen",
+        "add": "{n} ausgewählte hinzufügen",
+        "added": "{n} Vorschläge hinzugefügt",
+        "none": "Die KI hat in diesem Bereich nichts Neues vorzuschlagen.",
+        "dup": "ähnlich einem bereits erfassten Eintrag",
+        "needCard": "Wählen Sie die Karte.",
+        "needTopic": "Geben Sie das Thema an.",
+        "fail": "KI-Abfrage fehlgeschlagen."
       }
     },
     "dec": {
@@ -1801,6 +1829,38 @@
       "tags": "Tags",
       "checklist": "Checkliste",
       "attachments": "Anhänge"
+    },
+    "hf": {
+      "btn": "Filter",
+      "title": "Filter der Verwaltung",
+      "lead": "Gelten für alle Registerkarten dieser Zentrale.",
+      "btnTitle": "Alle Verwaltungs-Registerkarten nach Verantwortlichem, Projekt, Status, Priorität, Frist und Etiketten filtern",
+      "btnOnTitle": "{n} aktive(r) Filter — zum Anpassen klicken",
+      "scope": {
+        "title": "Verantwortlich",
+        "all": "Alle Benutzer",
+        "me": "Nur meine Karten",
+        "person": "Eine bestimmte Person",
+        "unassigned": "Ohne Verantwortlichen"
+      },
+      "person": "Person",
+      "noPeople": "Keine Verantwortlichen",
+      "project": "Projekt",
+      "allProjects": "Alle Projekte",
+      "status": "Status",
+      "statusAll": "Alles",
+      "statusOpen": "Offen",
+      "statusDone": "Abgeschlossen",
+      "priority": "Priorität",
+      "any": "Beliebig",
+      "type": "Typ",
+      "due": "Frist",
+      "dueOverdue": "Überfällig",
+      "due7": "Nächste 7 Tage",
+      "due30": "Nächste 30 Tage",
+      "dueNone": "Ohne Datum",
+      "tag": "Etikett",
+      "clear": "Filter löschen"
     }
   }
 }
