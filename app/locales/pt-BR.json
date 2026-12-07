@@ -1419,7 +1419,9 @@
     "pfosSuggested": "PFOs Sugeridos",
     "qtTargetF5": "QT Alvo F-5",
     "reportTitle": "Estúdio de Relatórios — Word (.docx) do cenário vivo",
-    "reportHint": "O estúdio abre já carregado com este cenário, o horizonte selecionado e o filtro de séries dos gráficos. Monte as seções, escolha os visuais e baixe um .docx institucional 100% editável."
+    "reportHint": "O estúdio abre já carregado com este cenário, o horizonte selecionado e o filtro de séries dos gráficos. Monte as seções, escolha os visuais e baixe um .docx institucional 100% editável.",
+    "originA1M": "Origem A-1M",
+    "originOutro": "Origem Outro"
   },
   "mshell": {
     "more": "Mais",

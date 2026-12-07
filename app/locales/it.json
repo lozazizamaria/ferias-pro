@@ -1419,7 +1419,9 @@
     "pfosSuggested": "PFO suggeriti",
     "qtTargetF5": "Quadro obiettivo F-5",
     "reportTitle": "Studio Report — Word (.docx) dello scenario attivo",
-    "reportHint": "Lo studio si apre già caricato con questo scenario, l'orizzonte selezionato e il filtro delle serie dei grafici. Componi le sezioni, scegli i visual e scarica un .docx istituzionale completamente modificabile."
+    "reportHint": "Lo studio si apre già caricato con questo scenario, l'orizzonte selezionato e il filtro delle serie dei grafici. Componi le sezioni, scegli i visual e scarica un .docx istituzionale completamente modificabile.",
+    "originA1M": "Origine A-1M",
+    "originOutro": "Altra origine"
   },
   "mshell": {
     "more": "Altro",

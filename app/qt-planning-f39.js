@@ -36,6 +36,17 @@
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
   };
 
+  /** Opções de origem do piloto: F-5M, A-29, A-1M e Outro. */
+  function originOptionsHtml(current) {
+    const E = getEng();
+    const opts = (E && E.ORIGIN_OPTIONS) || ["F-5", "A-29", "A-1M", "OUTRO"];
+    const labels = (E && E.ORIGIN_LABELS) || {};
+    const cur = E && E.normalizeOrigin ? E.normalizeOrigin(current) : String(current || "F-5");
+    return opts
+      .map(o => `<option value="${esc(o)}"${cur === o ? " selected" : ""}>${esc(labels[o] || o)}</option>`)
+      .join("");
+  }
+
   function ico(name, sz = 15) {
     const inner = ICON_SVG[name] || ICON_SVG.gauge;
     return `<svg class="mp-ico" viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
@@ -440,7 +451,9 @@
   function buildChart2Series() {
     return [
       { key: "origin:F-5", label: tq("originF5", null, "Origem F-5"), color: "#2563EB", kind: "stack", get: r => Number(r.byOrigin["F-5"]) || 0 },
-      { key: "origin:A-29", label: tq("originA29", null, "Origem A-29"), color: "#0D9488", kind: "stack", get: r => Number(r.byOrigin["A-29"]) || 0 }
+      { key: "origin:A-29", label: tq("originA29", null, "Origem A-29"), color: "#0D9488", kind: "stack", get: r => Number(r.byOrigin["A-29"]) || 0 },
+      { key: "origin:A-1M", label: tq("originA1M", null, "Origem A-1M"), color: "#D97706", kind: "stack", get: r => Number(r.byOrigin["A-1M"]) || 0 },
+      { key: "origin:OUTRO", label: tq("originOutro", null, "Origem Outro"), color: "#7C3AED", kind: "stack", get: r => Number(r.byOrigin.OUTRO) || 0 }
     ];
   }
 
@@ -1615,9 +1628,8 @@
                     </select>
                   </td>
                   <td>
-                    <select class="qtp-select" style="width:82px;padding:4px 6px" data-qtp-f39row="${esc(p.id)}:origin">
-                      <option value="F-5"${p.origin === "F-5" ? " selected" : ""}>F-5</option>
-                      <option value="A-29"${p.origin === "A-29" ? " selected" : ""}>A-29</option>
+                    <select class="qtp-select" style="width:92px;padding:4px 6px" data-qtp-f39row="${esc(p.id)}:origin">
+                      ${originOptionsHtml(p.origin)}
                     </select>
                   </td>
                   <td><input type="number" min="2015" max="2035" class="qtp-input-sm" data-qtp-f39row="${esc(p.id)}:entryYear" value="${p.entryYear}"></td>
@@ -1668,9 +1680,8 @@
                   const isBlockedA29 = blk.origin === "A-29" && preBip && !blk.allowPreBiposto;
                   return `
                     <div class="qtp-intake-block">
-                      <select class="qtp-select" style="width:95px" data-qtp-in="${esc(blk.id)}:origin">
-                        <option value="F-5"${blk.origin === "F-5" ? " selected" : ""}>F-5</option>
-                        <option value="A-29"${blk.origin === "A-29" ? " selected" : ""}>A-29</option>
+                      <select class="qtp-select" style="width:105px" data-qtp-in="${esc(blk.id)}:origin">
+                        ${originOptionsHtml(blk.origin)}
                       </select>
                       <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem">
                         Turma AFA:
@@ -2076,7 +2087,7 @@
     "f5row:expectedExitYear": { label: "Ano de Saída Prevista (Pilotos F-5)", type: "number", min: 2026, max: 2045, nullable: true, defaultVal: "", filterableF5: true },
     "f39row:turmaAfa": { label: "Turma AFA (1º GDA)", type: "number", min: 1995, max: 2038, defaultVal: 2014 },
     "f39row:manualRankOverride": { label: "Posto 2026 (1º GDA)", type: "select", options: [{ v: "", l: "Automático (TMPP)" }, { v: "2T", l: "2T" }, { v: "1T", l: "1T" }, { v: "CP", l: "CP" }, { v: "MJ", l: "MJ" }, { v: "TC", l: "TC" }, { v: "CL", l: "CL" }] },
-    "f39row:origin": { label: "Origem (1º GDA)", type: "select", options: [{ v: "F-5", l: "F-5" }, { v: "A-29", l: "A-29" }] },
+    "f39row:origin": { label: "Origem (1º GDA)", type: "select", options: [{ v: "F-5", l: "F-5M" }, { v: "A-29", l: "A-29" }, { v: "A-1M", l: "A-1M" }, { v: "OUTRO", l: "Outro" }] },
     "f39row:entryYear": { label: "Ano de Entrada (1º GDA)", type: "number", min: 2015, max: 2035, defaultVal: 2024 },
     "f39row:expectedExitYear": { label: "Saída Prevista (1º GDA)", type: "number", min: 2026, max: 2045, defaultVal: 2030 },
     "f39row:priorF39Hours": { label: "Horas Anteriores no F-39 (1º GDA)", type: "number", min: 0, max: 3000, defaultVal: 150 },

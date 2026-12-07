@@ -1419,7 +1419,9 @@
     "pfosSuggested": "PFO sugeridos",
     "qtTargetF5": "Cuadro objetivo F-5",
     "reportTitle": "Estudio de Informes — Word (.docx) del escenario vivo",
-    "reportHint": "El estudio se abre ya cargado con este escenario, el horizonte seleccionado y el filtro de series de los gráficos. Arme las secciones, elija los visuales y descargue un .docx institucional 100 % editable."
+    "reportHint": "El estudio se abre ya cargado con este escenario, el horizonte seleccionado y el filtro de series de los gráficos. Arme las secciones, elija los visuales y descargue un .docx institucional 100 % editable.",
+    "originA1M": "Origen A-1M",
+    "originOutro": "Origen Otro"
   },
   "mshell": {
     "more": "Más",

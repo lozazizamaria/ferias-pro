@@ -19,6 +19,28 @@
   const TENENTE_RANK_KEYS = new Set(["2T", "1T", "TEN"]);
   const RANK_ORDER_GROUPED = ["TEN", "CP", "MJ", "TC", "CL"];
 
+  /**
+   * Origens possíveis de um piloto que ingressa no F-39.
+   * Só a A-29 é esteira de formação própria; F-5M, A-1M e OUTRO são
+   * transferências de pilotos já formados e operacionais, e seguem a mesma
+   * regra de posto e de permanência.
+   */
+  const ORIGIN_OPTIONS = ["F-5", "A-29", "A-1M", "OUTRO"];
+  const ORIGIN_LABELS = { "F-5": "F-5M", "A-29": "A-29", "A-1M": "A-1M", OUTRO: "Outro" };
+
+  function normalizeOrigin(origin) {
+    const o = String(origin || "").trim().toUpperCase();
+    if (o === "A-29" || o === "A29") return "A-29";
+    if (o === "A-1M" || o === "A1M" || o === "A-1") return "A-1M";
+    if (o === "OUTRO" || o === "OUTROS" || o === "OTHER") return "OUTRO";
+    return "F-5";
+  }
+
+  /** Apenas a A-29 depende do Biposto e forma Tenentes. */
+  function isA29Pipeline(origin) {
+    return normalizeOrigin(origin) === "A-29";
+  }
+
   const RANK_LABELS = {
     "2T": "2º Ten",
     "1T": "1º Ten",
@@ -895,7 +917,7 @@
       return {
         ...deepClone(p),
         id: p.id || `f39_b_${idx + 1}`,
-        origin: p.origin === "A-29" ? "A-29" : "F-5",
+        origin: normalizeOrigin(p.origin),
         entryYear,
         exitYear: naturalExit,
         priorF39Hours: Math.max(0, Number(p.priorF39Hours) || 0),
@@ -929,12 +951,12 @@
 
       if (y > BASE_YEAR) {
         for (const blk of rawBlocks) {
-          let effOrigin = blk.origin === "A-29" ? "A-29" : "F-5";
+          let effOrigin = normalizeOrigin(blk.origin);
           const turmaAfa = Number(blk.turmaAfa);
           let count = Math.max(0, Math.round(Number(blk.count) || 0));
           let reroutedFromA29 = false;
 
-          if (effOrigin === "A-29" && y < effectivePfoYear) {
+          if (isA29Pipeline(effOrigin) && y < effectivePfoYear) {
             if (blk.allowPreBiposto) {
               warnings.push({
                 year: y,
@@ -1062,6 +1084,32 @@
                   : `Gargalo em ${y}: F-39 solicitou ${count} piloto(s) da Turma ${turmaAfa} via F-5, mas há apenas ${drainedCount} disponível(is) (${unitText}) — déficit de ${deficit}.`
               });
             }
+          } else if (effOrigin === "A-1M" || effOrigin === "OUTRO") {
+            /* Transferência externa de piloto já formado: não drena a relação
+               de F-5 e não depende do Biposto. Entra com a regra de posto da
+               própria turma, como qualquer piloto operacional transferido. */
+            for (let i = 0; i < count; i++) {
+              f39Pilots.push({
+                id: `f39_ext_${effOrigin}_${y}_${turmaAfa}_${i}_${f39Pilots.length}`,
+                warName: `${effOrigin}-T${String(turmaAfa).slice(-2)}-${i + 1}`,
+                turmaAfa,
+                origin: effOrigin,
+                entryYear: y,
+                exitYear: y + f39Stay,
+                isComandante: false,
+                isOperacoes: false,
+                isPfo: false,
+                isNaoOrganico: false,
+                priorF39Hours: 0,
+                accumulatedHours: 0,
+                rankShiftYears: 0,
+                manualRankOverride: "",
+                isBase2026: false
+              });
+            }
+            intakeF5 += count;
+            headroom = Math.max(0, headroom - count);
+            intakeTurmas.push({ turmaAfa, origin: effOrigin, count });
           } else {
             // Origem A-29
             for (let i = 0; i < count; i++) {
@@ -1220,7 +1268,8 @@
 
       const byRank = {};
       orderedRanks.forEach(r => { byRank[r] = 0; });
-      const byOrigin = { "F-5": 0, "A-29": 0 };
+      const byOrigin = {};
+      ORIGIN_OPTIONS.forEach(o => { byOrigin[o] = 0; });
       let cmtCount = 0;
       let opCount = 0;
       let pfoCountF39 = 0;
@@ -1234,7 +1283,7 @@
         });
         const disp = mapDisplayRank(rkObj.rank, groupTenentes);
         byRank[disp] = (byRank[disp] || 0) + 1;
-        byOrigin[p.origin === "A-29" ? "A-29" : "F-5"] += 1;
+        byOrigin[normalizeOrigin(p.origin)] += 1;
         if (p.isComandante) cmtCount += 1;
         if (p.isOperacoes) opCount += 1;
         if (p.isPfo && p.entryYear === y) pfoCountF39 += 1;
@@ -1629,8 +1678,9 @@
           }
           void rem;
 
-          const b1F5 = Math.ceil((r.byOrigin["F-5"] || 0) / 2);
-          const b2F5 = (r.byOrigin["F-5"] || 0) - b1F5;
+          const transferidos = (r.byOrigin["F-5"] || 0) + (r.byOrigin["A-1M"] || 0) + (r.byOrigin["OUTRO"] || 0);
+          const b1F5 = Math.ceil(transferidos / 2);
+          const b2F5 = transferidos - b1F5;
           const b1A29 = Math.max(0, b1Pilots - b1F5);
           const b2A29 = Math.max(0, b2Pilots - b2F5);
 
@@ -2204,6 +2254,10 @@
     END_YEAR,
     YEARS,
     RANK_LABELS,
+    ORIGIN_OPTIONS,
+    ORIGIN_LABELS,
+    normalizeOrigin,
+    isA29Pipeline,
     RANK_ORDER_SEPARATED,
     RANK_ORDER_GROUPED,
     EXP_BANDS,

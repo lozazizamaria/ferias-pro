@@ -1419,7 +1419,9 @@
     "pfosSuggested": "Empfohlene PFO",
     "qtTargetF5": "Zielbestand F-5",
     "reportTitle": "Berichtsstudio — Word (.docx) des aktiven Szenarios",
-    "reportHint": "Das Studio öffnet bereits mit diesem Szenario, dem gewählten Horizont und dem Serienfilter der Diagramme. Abschnitte zusammenstellen, Visuals auswählen und eine vollständig bearbeitbare institutionelle .docx herunterladen."
+    "reportHint": "Das Studio öffnet bereits mit diesem Szenario, dem gewählten Horizont und dem Serienfilter der Diagramme. Abschnitte zusammenstellen, Visuals auswählen und eine vollständig bearbeitbare institutionelle .docx herunterladen.",
+    "originA1M": "Herkunft A-1M",
+    "originOutro": "Andere Herkunft"
   },
   "mshell": {
     "more": "Mehr",

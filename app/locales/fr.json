@@ -1419,7 +1419,9 @@
     "pfosSuggested": "PFO suggérés",
     "qtTargetF5": "Effectif cible F-5",
     "reportTitle": "Studio de Rapports — Word (.docx) du scénario en cours",
-    "reportHint": "Le studio s'ouvre déjà chargé avec ce scénario, l'horizon choisi et le filtre de séries des graphiques. Composez les sections, choisissez les visuels et téléchargez un .docx institutionnel 100 % modifiable."
+    "reportHint": "Le studio s'ouvre déjà chargé avec ce scénario, l'horizon choisi et le filtre de séries des graphiques. Composez les sections, choisissez les visuels et téléchargez un .docx institutionnel 100 % modifiable.",
+    "originA1M": "Origine A-1M",
+    "originOutro": "Autre origine"
   },
   "mshell": {
     "more": "Plus",

@@ -1419,7 +1419,9 @@
     "pfosSuggested": "建议 PFO 数",
     "qtTargetF5": "F-5 目标编制",
     "reportTitle": "报告工作室 — 由当前方案生成 Word (.docx)",
-    "reportHint": "工作室会直接载入该方案、所选时间范围以及图表系列筛选。编排章节、选择图表，即可下载完全可编辑的机构版 .docx。"
+    "reportHint": "工作室会直接载入该方案、所选时间范围以及图表系列筛选。编排章节、选择图表，即可下载完全可编辑的机构版 .docx。",
+    "originA1M": "来自 A-1M",
+    "originOutro": "其他来源"
   },
   "mshell": {
     "more": "更多",

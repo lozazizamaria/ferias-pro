@@ -1419,7 +1419,9 @@
     "pfosSuggested": "Suggested PFOs",
     "qtTargetF5": "F-5 target roster",
     "reportTitle": "Report Studio — Word (.docx) from the live scenario",
-    "reportHint": "The studio opens preloaded with this scenario, the selected horizon and the chart series filter. Build the sections, pick the visuals and download a fully editable institutional .docx."
+    "reportHint": "The studio opens preloaded with this scenario, the selected horizon and the chart series filter. Build the sections, pick the visuals and download a fully editable institutional .docx.",
+    "originA1M": "A-1M origin",
+    "originOutro": "Other origin"
   },
   "mshell": {
     "more": "More",
