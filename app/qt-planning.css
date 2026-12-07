@@ -925,3 +925,86 @@ html[data-theme="light"] .qts-delta.bad b { color: #b91c1c; }
   .qtp-subtabs::-webkit-scrollbar { display: none; }
   .qtp-subtab { flex: 0 0 auto; min-height: 44px; scroll-snap-align: start; white-space: nowrap; }
 }
+
+/* ==========================================================================
+   v107 — Banner de Escalonamento Corrigido (Tenentes / 1T) e Filtro de Séries
+   ========================================================================== */
+.qtp-upgrade-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  padding: 13px 15px;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  border-left: 4px solid #F59E0B;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--text-strong);
+  min-width: 0;
+}
+.qtp-upgrade-ico { color: #B45309; display: inline-flex; flex: 0 0 auto; margin-top: 1px; }
+.qtp-upgrade-txt { display: flex; flex-direction: column; gap: 3px; flex: 1 1 320px; min-width: 0; }
+.qtp-upgrade-txt strong { font-size: 0.88rem; line-height: 1.35; }
+.qtp-upgrade-txt span { font-size: 0.78rem; color: var(--muted); line-height: 1.45; }
+.qtp-upgrade-banner .btn { flex: 0 0 auto; }
+
+.qtp-series-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 9px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.09));
+  min-width: 0;
+}
+.qtp-series-filter-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-right: 2px;
+}
+.qtp-series-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: opacity 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.qtp-series-chip:hover { border-color: #60A5FA; }
+.qtp-series-chip:focus-visible { outline: 2px solid #2563EB; outline-offset: 1px; }
+.qtp-series-chip .mp-ico { opacity: 0.6; flex: 0 0 auto; }
+.qtp-series-chip.off { opacity: 0.5; background: transparent; text-decoration: line-through; }
+.qtp-series-chip.off .qtp-series-chip-dot { background: transparent !important; }
+.qtp-series-chip-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 2px solid currentColor;
+  flex: 0 0 auto;
+}
+.qtp-series-filter-acts { display: inline-flex; gap: 6px; margin-left: auto; flex: 0 0 auto; }
+
+@media (max-width: 760px) {
+  .qtp-series-filter { gap: 6px; padding: 7px 8px; }
+  .qtp-series-chip { font-size: 0.71rem; padding: 3px 8px; }
+  .qtp-series-filter-acts { margin-left: 0; width: 100%; }
+  .qtp-upgrade-banner .btn { width: 100%; justify-content: center; }
+}

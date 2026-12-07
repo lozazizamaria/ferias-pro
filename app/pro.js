@@ -2977,7 +2977,8 @@
     { id: "pro-finance",   tabId: "tab-pro-finance",   label: "Financeiro" },
     { id: "pro-table",     tabId: "tab-pro-table",     label: "Tabela" },
     { id: "pro-checklist", tabId: "tab-pro-checklist", label: "Checklist" },
-    { id: "pro-hub",       tabId: "tab-pro-hub",       label: "Gestão" }
+    { id: "pro-hub",       tabId: "tab-pro-hub",       label: "Gestão" },
+    { id: "pro-reports",   tabId: "tab-pro-reports",   label: "Relatórios" }
   ];
 
   const PRO_DASH_WIDGETS = [

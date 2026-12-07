@@ -299,78 +299,113 @@
     return cv.toDataURL("image/png");
   }
 
+  /**
+   * Respeita o Filtro de Series do Grafico 3 salvo no cenario
+   * (`scenario.chartSeriesHidden.chart3`), para que a exportacao e o Estudio de
+   * Relatorios mostrem exatamente as barras que o usuario deixou visiveis.
+   */
+  function chart3Visible(sim, key) {
+    const Eng = getEng();
+    if (!Eng || typeof Eng.getHiddenChartSeries !== "function") return true;
+    return !Eng.getHiddenChartSeries(sim.scenario, "chart3").includes(String(key));
+  }
+
+  /** O efetivo ativo so e plotado se ao menos uma serie de composicao estiver visivel. */
+  function chart3ActiveVisible(sim) {
+    const Eng = getEng();
+    if (!Eng || typeof Eng.getHiddenChartSeries !== "function") return true;
+    const hidden = Eng.getHiddenChartSeries(sim.scenario, "chart3");
+    const groups = ["role:operational", "role:pfo", "role:op", "role:cmt"];
+    return groups.some(k => !hidden.includes(k));
+  }
+
   function renderF5ImpactChartPng(sim, years) {
     const { cv, ctx, w, h } = createChartCanvas(1600, 720);
     const padL = 86, padR = 40, padT = 84, padB = 82;
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
     const rows = sim.f5Yearly.filter(r => years.includes(r.year));
-    const maxY = Math.max(10, ...rows.map(r => Math.max(r.activeCount, r.qtTarget, r.suggestedPfos + r.drainedToF39)));
+
+    const showActive = chart3ActiveVisible(sim);
+    const showDrain = chart3Visible(sim, "drainedToF39");
+    const showExits = chart3Visible(sim, "naturalExits");
+    const showPfo = chart3Visible(sim, "suggestedPfos");
+    const showTarget = chart3Visible(sim, "qtTarget");
+
+    /* Eixo Y reescalado apenas com as series visiveis. */
+    const maxY = Math.max(5, ...rows.map(r => Math.max(
+      showActive ? r.activeCount : 0,
+      showTarget ? r.qtTarget : 0,
+      showDrain ? r.drainedToF39 : 0,
+      showExits ? r.naturalExits : 0,
+      showPfo ? r.suggestedPfos : 0
+    )));
     const niceMax = Math.ceil(maxY / 5) * 5;
     const slotW = drawAxesAndGrid(ctx, { padL, padT, plotW, plotH, maxVal: niceMax, years: rows.map(r => r.year) });
-    const barW = Math.min(26, slotW * 0.25);
+    const barW = Math.min(22, slotW * 0.2);
+
+    const series = [
+      { on: showActive, color: "#1D4ED8", label: "Efetivo Ativo F-5", get: r => r.activeCount },
+      { on: showExits, color: "#475569", label: "Saida Natural (5o ano)", get: r => r.naturalExits },
+      { on: showDrain, color: "#DC2626", label: "Drenados p/ F-39", get: r => r.drainedToF39 },
+      { on: showPfo, color: "#D97706", label: "PFOs Sugeridos F-5", get: r => r.suggestedPfos }
+    ].filter(sr => sr.on);
 
     rows.forEach((r, idx) => {
       const cx = padL + idx * slotW + slotW / 2;
-      // Barra 1: Efetivo Ativo F-5
-      const hAct = (r.activeCount / niceMax) * plotH;
-      ctx.fillStyle = "#1D4ED8";
-      ctx.fillRect(cx - barW * 1.4, padT + plotH - hAct, barW, hAct);
-      // Barra 2: Drenado F-39
-      const hDrain = (r.drainedToF39 / niceMax) * plotH;
-      ctx.fillStyle = "#DC2626";
-      ctx.fillRect(cx - barW * 0.3, padT + plotH - hDrain, barW, hDrain);
-      // Barra 3: PFOs Sugeridos
-      const hPfo = (r.suggestedPfos / niceMax) * plotH;
-      ctx.fillStyle = "#D97706";
-      ctx.fillRect(cx + barW * 0.8, padT + plotH - hPfo, barW, hPfo);
-
-      ctx.fillStyle = "#111827";
-      ctx.font = "700 15px 'Outfit', Arial, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "bottom";
-      ctx.fillText(String(r.activeCount), cx - barW * 0.9, padT + plotH - hAct - 4);
-      if (r.drainedToF39 > 0) ctx.fillText(String(r.drainedToF39), cx + barW * 0.2, padT + plotH - hDrain - 4);
-      if (r.suggestedPfos > 0) ctx.fillText(String(r.suggestedPfos), cx + barW * 1.3, padT + plotH - hPfo - 4);
+      const groupW = series.length * barW;
+      let bx = cx - groupW / 2;
+      series.forEach(sr => {
+        const val = Number(sr.get(r)) || 0;
+        const bh = (val / niceMax) * plotH;
+        if (bh > 0) {
+          ctx.fillStyle = sr.color;
+          ctx.fillRect(bx, padT + plotH - bh, barW, bh);
+          ctx.fillStyle = "#111827";
+          ctx.font = "700 14px 'Outfit', Arial, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          ctx.fillText(String(val), bx + barW / 2, padT + plotH - bh - 4);
+        }
+        bx += barW;
+      });
     });
 
-    // Linha QT Alvo F-5
-    ctx.strokeStyle = "#059669";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    rows.forEach((r, idx) => {
-      const cx = padL + idx * slotW + slotW / 2;
-      const cy = padT + plotH - (r.qtTarget / niceMax) * plotH;
-      if (idx === 0) ctx.moveTo(cx, cy);
-      else ctx.lineTo(cx, cy);
-    });
-    ctx.stroke();
+    if (showTarget) {
+      ctx.strokeStyle = "#059669";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      rows.forEach((r, idx) => {
+        const cx = padL + idx * slotW + slotW / 2;
+        const cy = padT + plotH - (r.qtTarget / niceMax) * plotH;
+        if (idx === 0) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+      });
+      ctx.stroke();
+    }
 
     let lx = padL;
-    [
-      { color: "#1D4ED8", label: "Efetivo Ativo F-5" },
-      { color: "#DC2626", label: "Drenados p/ F-39" },
-      { color: "#D97706", label: "PFOs Sugeridos F-5" },
-      { color: "#059669", label: "QT Alvo F-5 (Linha)", line: true }
-    ].forEach(it => {
-      if (it.line) {
-        ctx.strokeStyle = it.color;
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.moveTo(lx, 23);
-        ctx.lineTo(lx + 24, 23);
-        ctx.stroke();
-      } else {
-        ctx.fillStyle = it.color;
-        ctx.fillRect(lx, 14, 18, 18);
-      }
-      ctx.fillStyle = "#111827";
-      ctx.font = "700 18px 'Outfit', Arial, sans-serif";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.fillText(it.label, lx + 28, 23);
-      lx += 58 + ctx.measureText(it.label).width;
-    });
+    series.map(sr => ({ color: sr.color, label: sr.label }))
+      .concat(showTarget ? [{ color: "#059669", label: "QT Alvo F-5 (Linha)", line: true }] : [])
+      .forEach(it => {
+        if (it.line) {
+          ctx.strokeStyle = it.color;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(lx, 23);
+          ctx.lineTo(lx + 24, 23);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = it.color;
+          ctx.fillRect(lx, 14, 18, 18);
+        }
+        ctx.fillStyle = "#111827";
+        ctx.font = "700 17px 'Outfit', Arial, sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(it.label, lx + 28, 23);
+        lx += 54 + ctx.measureText(it.label).width;
+      });
 
     return cv.toDataURL("image/png");
   }
@@ -934,8 +969,30 @@
     return slides.length;
   }
 
+  /* ---------- Galeria de visuais reutilizada pelo Estudio de Relatorios ----------
+     Renderiza em canvas de 1600 px de largura, fundo branco #FFFFFF e tipografia
+     escura de alto contraste; o PNG resultante e embutido no .docx a 16 cm.      */
+  const REPORT_VISUALS = [
+    { id: "chartRank", label: "Gráfico 1 — F-39: pilotos por posto × ano", caption: "Evolução do QT do F-39 por posto, com marcos do A-29 e da 2ª Base", render: (sim, years) => renderF39RankChartPng(sim, years) },
+    { id: "chartOrigin", label: "Gráfico 2 — Origem dos pilotos (F-5 vs. A-29)", caption: "Transição de origem dos pilotos e marco de entrada do Biposto", render: (sim, years) => renderOriginChartPng(sim, years) },
+    { id: "chartF5", label: "Gráfico 3 — Impacto no F-5: efetivo, drenagem e PFOs", caption: "Impacto das transferências ao F-39 sobre o efetivo de F-5 e a necessidade de PFOs", render: (sim, years) => renderF5ImpactChartPng(sim, years) },
+    { id: "chartExp", label: "Curva de experiência acumulada", caption: "Distribuição do efetivo do F-39 por faixa de horas de voo", render: (sim, years) => renderExpCurveChartPng(sim, years) }
+  ];
+
+  function renderReportVisual(id, sim, years) {
+    const found = REPORT_VISUALS.find(v => v.id === id);
+    if (!found) return null;
+    try {
+      return found.render(sim, years);
+    } catch {
+      return null;
+    }
+  }
+
   window.MyPlanQtPlanningExport = {
     EXPORT_SECTIONS,
+    REPORT_VISUALS,
+    renderReportVisual,
     buildSlideDeck,
     exportPptx,
     exportPdf16x9

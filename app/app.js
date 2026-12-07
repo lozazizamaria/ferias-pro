@@ -10615,6 +10615,7 @@ function switchProView(viewId) {
   }
   else if (viewId === "pro-map" && !renderedDirty && window.MyPlanPro?.renderProMap) window.MyPlanPro.renderProMap();
   else if (viewId === "pro-qt-f39" && isSuperAdminProMode()) window.MyPlanQtF39?.mountAndRender?.();
+  else if (viewId === "pro-reports") window.MyPlanReportStudio?.mountAndRender?.({ host: "view-pro-reports" });
   closeAllGanttPopovers();
   closeAllUnifiedCalMenus();
   $("#appMainScroll")?.scrollTo?.(0, 0);

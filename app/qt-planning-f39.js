@@ -28,6 +28,11 @@
     refresh: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
     check: '<polyline points="20 6 9 17 4 12"/>',
+    filter: '<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>',
+    file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+    up: '<polyline points="18 15 12 9 6 15"/>',
+    down: '<polyline points="6 9 12 15 18 9"/>',
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
   };
 
@@ -378,15 +383,122 @@
   }
 
   /* ---------- Renderização dos Gráficos SVG Interativos ---------- */
+  /* ==========================================================================
+     FILTRO DE SERIES DOS GRAFICOS — chips persistidos junto com o cenario
+     ========================================================================== */
+  function visibleSeries(sc, chartId, defs) {
+    return getEng().filterVisibleSeries(sc, chartId, defs);
+  }
+
+  function renderSeriesFilter(sc, chartId, defs, label) {
+    const Eng = getEng();
+    const hidden = new Set(Eng.getHiddenChartSeries(sc, chartId));
+    const allOn = defs.every(d => !hidden.has(String(d.key)));
+    const allOff = defs.every(d => hidden.has(String(d.key)));
+    return `
+      <div class="qtp-series-filter" role="group" aria-label="${esc(label || tq("seriesFilter", null, "Filtrar series do grafico"))}">
+        <span class="qtp-series-filter-lbl">${ico("filter", 13)} ${esc(label || tq("seriesFilter", null, "Series exibidas"))}</span>
+        ${defs.map(d => {
+          const off = hidden.has(String(d.key));
+          return `<button type="button" class="qtp-series-chip${off ? " off" : ""}" data-qtp-series="${esc(d.key)}" data-qtp-series-chart="${esc(chartId)}" aria-pressed="${off ? "false" : "true"}" title="${esc(off ? tq("seriesShow", null, "Exibir") : tq("seriesHide", null, "Ocultar"))}: ${esc(d.label)}">
+            <span class="qtp-series-chip-dot" style="background:${d.kind === "line" ? "transparent" : d.color};${d.kind === "line" ? `border-color:${d.color}` : ""}"></span>
+            <span>${esc(d.label)}</span>
+            ${off ? ico("x", 11) : ico("check", 11)}
+          </button>`;
+        }).join("")}
+        <span class="qtp-series-filter-acts">
+          <button type="button" class="btn ghost small" data-qtp-series-all="on" data-qtp-series-chart="${esc(chartId)}"${allOn ? " disabled" : ""}>${esc(tq("seriesAll", null, "Todos"))}</button>
+          <button type="button" class="btn ghost small" data-qtp-series-all="off" data-qtp-series-chart="${esc(chartId)}"${allOff ? " disabled" : ""}>${esc(tq("seriesNone", null, "Nenhum"))}</button>
+        </span>
+      </div>
+    `;
+  }
+
+  /** Series do Grafico 1 (F-39 por posto) + linha de teto logistico. */
+  function buildChart1Series(sim, rows) {
+    const Eng = getEng();
+    const activeRanks = Eng.filterNonZeroRanks(rows, sim.groupTenentes);
+    const defs = activeRanks.map(rk => ({
+      key: `rank:${rk}`,
+      rank: rk,
+      label: Eng.RANK_LABELS[rk] || rk,
+      color: RANK_HEX[rk] || "#2563EB",
+      kind: "stack",
+      get: r => Number(r.byRank[rk]) || 0
+    }));
+    defs.push({
+      key: "targetLine",
+      label: tq("capLine", null, "Capacidade Logistica (QT Max)"),
+      color: "#F59E0B",
+      kind: "line",
+      get: r => Number(r.fleet.qtMaxSupported) || 0
+    });
+    return defs;
+  }
+
+  /** Series do Grafico 2 (origem dos pilotos). */
+  function buildChart2Series() {
+    return [
+      { key: "origin:F-5", label: tq("originF5", null, "Origem F-5"), color: "#2563EB", kind: "stack", get: r => Number(r.byOrigin["F-5"]) || 0 },
+      { key: "origin:A-29", label: tq("originA29", null, "Origem A-29"), color: "#0D9488", kind: "stack", get: r => Number(r.byOrigin["A-29"]) || 0 }
+    ];
+  }
+
+  /** Series do Grafico 3 (impacto no F-5): pilha + barras satelite + linha alvo. */
+  function buildChart3Series(sim, rows, mode) {
+    const Eng = getEng();
+    let stacks = [];
+    if (mode === "unit") {
+      stacks = [
+        { key: "unit:1° GAVCA", label: "1° GAVCA", color: "#2563EB", kind: "stack", get: r => Number(r.byUnit["1° GAVCA"]) || 0 },
+        { key: "unit:1°/14° GAV", label: "1°/14° GAV", color: "#0EA5E9", kind: "stack", get: r => Number(r.byUnit["1°/14° GAV"]) || 0 }
+      ];
+    } else if (mode === "rank") {
+      stacks = Eng.filterNonZeroRanks(rows, sim.groupTenentes).map(rk => ({
+        key: `rank:${rk}`,
+        label: Eng.RANK_LABELS[rk] || rk,
+        color: RANK_HEX[rk] || "#2563EB",
+        kind: "stack",
+        get: r => Number(r.byRank[rk]) || 0
+      }));
+    } else {
+      stacks = [
+        { key: "role:operational", label: tq("roleOperational", null, "Operacionais"), color: "#2563EB", kind: "stack", get: r => Number(r.byRole.operational) || 0 },
+        { key: "role:pfo", label: tq("rolePfo", null, "PFOs (1o ano)"), color: "#F59E0B", kind: "stack", get: r => Number(r.byRole.pfo) || 0 },
+        { key: "role:op", label: tq("roleOp", null, "Operacoes"), color: "#0EA5E9", kind: "stack", get: r => Number(r.byRole.op) || 0 },
+        { key: "role:cmt", label: tq("roleCmt", null, "Comandantes"), color: "#7C3AED", kind: "stack", get: r => Number(r.byRole.cmt) || 0 }
+      ];
+    }
+    return stacks.concat([
+      { key: "naturalExits", label: tq("naturalExits", null, "Saida Natural"), color: "#64748B", kind: "sat", get: r => Number(r.naturalExits) || 0 },
+      { key: "drainedToF39", label: tq("drained", null, "Drenado p/ F-39"), color: "#EF4444", kind: "sat", get: r => Number(r.drainedToF39) || 0 },
+      { key: "suggestedPfos", label: tq("pfosSuggested", null, "PFOs Sugeridos"), color: "#F59E0B", kind: "bar", get: r => Number(r.suggestedPfos) || 0 },
+      { key: "qtTarget", label: tq("qtTargetF5", null, "QT Alvo F-5"), color: "#10B981", kind: "line", get: r => Number(r.qtTarget) || 0 }
+    ]);
+  }
+
   function renderSvgRankChart(sim, years) {
     const Eng = getEng();
+    const sc = sim.scenario;
     const rows = sim.f39Yearly.filter(r => years.includes(r.year));
-    const activeRanks = Eng.filterNonZeroRanks(rows, sim.groupTenentes);
+    const allDefs = buildChart1Series(sim, rows);
+    const vis = visibleSeries(sc, "chart1", allDefs);
+    const rankDefs = vis.filter(d => d.kind === "stack");
+    const showTarget = ui.showTargetLine && vis.some(d => d.key === "targetLine");
     const W = 940, H = 330, padL = 44, padR = 20, padT = 36, padB = 38;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
-    const maxY = Math.max(10, ...rows.map(r => Math.max(r.totalPilots, ui.showTargetLine ? r.fleet.qtMaxSupported : 0)));
-    const niceMax = Math.ceil(maxY / 10) * 10;
+    /* Eixo Y reescalado apenas com as séries visíveis. */
+    const maxY = Math.max(
+      1,
+      ...rows.map(r => {
+        const stackSum = rankDefs.reduce((acc, d) => acc + d.get(r), 0);
+        const stackMax = rankDefs.reduce((acc, d) => Math.max(acc, d.get(r)), 0);
+        const base = ui.rankChartMode === "grouped" ? stackMax : stackSum;
+        return Math.max(base, showTarget ? Number(r.fleet.qtMaxSupported) || 0 : 0);
+      })
+    );
+    const niceMax = Math.max(5, Math.ceil(maxY / 10) * 10);
     const slotW = plotW / Math.max(1, rows.length);
 
     let gridSvg = "";
@@ -400,46 +512,49 @@
     let barsSvg = "";
     rows.forEach((r, idx) => {
       const xCenter = padL + idx * slotW + slotW / 2;
+      const visibleTotal = rankDefs.reduce((acc, d) => acc + d.get(r), 0);
       const tipHtml = `<strong>${r.year} · Total: ${r.totalPilots} pil</strong><br>`
-        + `Postos: ${activeRanks.map(rk => `${Eng.RANK_LABELS[rk] || rk}: ${r.byRank[rk] || 0}`).join(" | ")}<br>`
+        + `Postos: ${rankDefs.map(d => `${d.label}: ${d.get(r)}`).join(" | ")}<br>`
         + `CMT: ${r.roles.cmt} · OP: ${r.roles.op} · Bases: ${r.leadership?.bases || 1}<br>`
         + `ANV: ${r.fleet.totalAnv} (${r.fleet.mono}M+${r.fleet.bi}B) · ${r.realHoursPerPilot}h/pil`;
 
       if (ui.rankChartMode === "grouped") {
-        const subCount = Math.max(1, activeRanks.length);
+        const subCount = Math.max(1, rankDefs.length);
         const bw = Math.max(6, Math.min(18, (slotW * 0.72) / subCount));
         const startX = xCenter - (bw * subCount) / 2;
-        activeRanks.forEach((rk, ri) => {
-          const val = r.byRank[rk] || 0;
+        rankDefs.forEach((d, ri) => {
+          const val = d.get(r);
           if (val <= 0) return;
           const bh = (val / niceMax) * plotH;
           const bx = startX + ri * bw;
           const by = padT + plotH - bh;
-          barsSvg += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${RANK_HEX[rk] || "#2563EB"}" data-qtp-tip="${esc(tipHtml)}"/>`;
+          barsSvg += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${d.color}" data-qtp-tip="${esc(tipHtml)}"/>`;
           barsSvg += `<text x="${(bx + bw / 2).toFixed(1)}" y="${(by - 3).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor">${val}</text>`;
         });
       } else {
         const bw = Math.min(34, slotW * 0.58);
         const bx = xCenter - bw / 2;
         let acc = 0;
-        activeRanks.forEach(rk => {
-          const val = r.byRank[rk] || 0;
+        rankDefs.forEach(d => {
+          const val = d.get(r);
           if (val <= 0) return;
           const bh = (val / niceMax) * plotH;
           const by = padT + plotH - acc - bh;
-          barsSvg += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${RANK_HEX[rk] || "#2563EB"}" data-qtp-tip="${esc(tipHtml)}"/>`;
+          barsSvg += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${d.color}" data-qtp-tip="${esc(tipHtml)}"/>`;
           if (bh >= 14) {
             barsSvg += `<text x="${xCenter.toFixed(1)}" y="${(by + bh / 2 + 3).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff" pointer-events="none">${val}</text>`;
           }
           acc += bh;
         });
-        barsSvg += `<text x="${xCenter.toFixed(1)}" y="${(padT + plotH - acc - 6).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="currentColor">${r.totalPilots}</text>`;
+        if (rankDefs.length) {
+          barsSvg += `<text x="${xCenter.toFixed(1)}" y="${(padT + plotH - acc - 6).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="currentColor">${visibleTotal}</text>`;
+        }
       }
       barsSvg += `<text x="${xCenter.toFixed(1)}" y="${padT + plotH + 18}" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">${r.year}</text>`;
     });
 
     let lineSvg = "";
-    if (ui.showTargetLine) {
+    if (showTarget) {
       const pts = rows.map((r, idx) => {
         const cx = padL + idx * slotW + slotW / 2;
         const cy = padT + plotH - (r.fleet.qtMaxSupported / niceMax) * plotH;
@@ -469,23 +584,23 @@
       markersSvg += `<text x="${bx}" y="${padT - 5}" text-anchor="middle" font-size="10" font-weight="700" fill="#10B981">2ª Base (${b2Yr})</text>`;
     }
 
-    const legendHtml = `
-      <div class="qtp-legend">
-        ${activeRanks.map(rk => `<span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:${RANK_HEX[rk] || "#2563EB"}"></span>${esc(Eng.RANK_LABELS[rk] || rk)}</span>`).join("")}
-        ${ui.showTargetLine ? `<span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:#F59E0B"></span>Capacidade Logística (QT Máx)</span>` : ""}
-      </div>
-    `;
+    const emptyMsg = rankDefs.length || showTarget
+      ? ""
+      : `<div class="qtp-alert info">${ico("filter", 15)}<span>${esc(tq("seriesEmpty", null, "Todas as séries foram ocultadas. Use \"Todos\" para exibi-las novamente."))}</span></div>`;
 
-    return `${legendHtml}<div class="qtp-chart-wrap"><svg class="qtp-chart-svg" viewBox="0 0 ${W} ${H}">${gridSvg}${barsSvg}${lineSvg}${markersSvg}</svg></div>`;
+    return `${renderSeriesFilter(sc, "chart1", allDefs)}${emptyMsg}<div class="qtp-chart-wrap"><svg class="qtp-chart-svg" viewBox="0 0 ${W} ${H}">${gridSvg}${barsSvg}${lineSvg}${markersSvg}</svg></div>`;
   }
 
   function renderSvgOriginChart(sim, years) {
+    const sc = sim.scenario;
     const rows = sim.f39Yearly.filter(r => years.includes(r.year));
+    const allDefs = buildChart2Series();
+    const vis = visibleSeries(sc, "chart2", allDefs);
     const W = 940, H = 300, padL = 44, padR = 20, padT = 32, padB = 38;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
-    const maxY = Math.max(10, ...rows.map(r => r.totalPilots));
-    const niceMax = Math.ceil(maxY / 10) * 10;
+    const maxY = Math.max(1, ...rows.map(r => vis.reduce((acc, d) => acc + d.get(r), 0)));
+    const niceMax = Math.max(5, Math.ceil(maxY / 10) * 10);
     const slotW = plotW / Math.max(1, rows.length);
 
     let gridSvg = "";
@@ -501,23 +616,23 @@
       const cx = padL + idx * slotW + slotW / 2;
       const bw = Math.min(34, slotW * 0.58);
       const bx = cx - bw / 2;
-      const vF5 = r.byOrigin["F-5"] || 0;
-      const vA29 = r.byOrigin["A-29"] || 0;
-      const hF5 = (vF5 / niceMax) * plotH;
-      const hA29 = (vA29 / niceMax) * plotH;
       const turmasStr = r.intakeTurmas.map(it => `${it.count}× ${it.origin} T${it.turmaAfa}`).join("<br>");
-      const tip = `<strong>${r.year} · Total: ${r.totalPilots} pil</strong><br>Efetivo F-5: ${vF5} · Efetivo A-29: ${vA29}<br>Ingressos no ano: +${r.intakeF5} F-5 / +${r.intakeA29} A-29${turmasStr ? `<br>${turmasStr}` : ""}`;
-
-      if (vF5 > 0) {
-        barsSvg += `<rect x="${bx}" y="${padT + plotH - hF5}" width="${bw}" height="${hF5}" fill="#2563EB" data-qtp-tip="${esc(tip)}"/>`;
-        if (hF5 >= 14) barsSvg += `<text x="${cx}" y="${padT + plotH - hF5 / 2 + 3}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">${vF5}</text>`;
-      }
-      if (vA29 > 0) {
-        barsSvg += `<rect x="${bx}" y="${padT + plotH - hF5 - hA29}" width="${bw}" height="${hA29}" fill="#0D9488" data-qtp-tip="${esc(tip)}"/>`;
-        if (hA29 >= 14) barsSvg += `<text x="${cx}" y="${padT + plotH - hF5 - hA29 / 2 + 3}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">${vA29}</text>`;
-      }
+      const visTotal = vis.reduce((acc, d) => acc + d.get(r), 0);
+      const tip = `<strong>${r.year} · Total: ${r.totalPilots} pil</strong><br>Efetivo F-5: ${r.byOrigin["F-5"] || 0} · Efetivo A-29: ${r.byOrigin["A-29"] || 0}<br>Ingressos no ano: +${r.intakeF5} F-5 / +${r.intakeA29} A-29${turmasStr ? `<br>${turmasStr}` : ""}`;
+      let acc = 0;
+      vis.forEach(d => {
+        const val = d.get(r);
+        if (val <= 0) return;
+        const bh = (val / niceMax) * plotH;
+        const by = padT + plotH - acc - bh;
+        barsSvg += `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="${d.color}" data-qtp-tip="${esc(tip)}"/>`;
+        if (bh >= 14) barsSvg += `<text x="${cx}" y="${by + bh / 2 + 3}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">${val}</text>`;
+        acc += bh;
+      });
       const inLbl = (r.intakeF5 || r.intakeA29) ? `+${r.intakeF5}/${r.intakeA29}` : "";
-      barsSvg += `<text x="${cx}" y="${padT + plotH - hF5 - hA29 - 6}" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">${r.totalPilots}${inLbl ? ` (${inLbl})` : ""}</text>`;
+      if (vis.length) {
+        barsSvg += `<text x="${cx}" y="${padT + plotH - acc - 6}" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">${visTotal}${inLbl ? ` (${inLbl})` : ""}</text>`;
+      }
       barsSvg += `<text x="${cx}" y="${padT + plotH + 18}" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">${r.year}</text>`;
     });
 
@@ -531,23 +646,36 @@
     }
 
     return `
-      <div class="qtp-legend">
-        <span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:#2563EB"></span>Origem F-5</span>
-        <span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:#0D9488"></span>Origem A-29</span>
-        <span class="qtp-badge info">Marco Efetivo A-29: ${a29Yr}</span>
-      </div>
+      ${renderSeriesFilter(sc, "chart2", allDefs)}
+      <div class="qtp-legend"><span class="qtp-badge info">Marco Efetivo A-29: ${a29Yr}</span></div>
       <div class="qtp-chart-wrap"><svg class="qtp-chart-svg" viewBox="0 0 ${W} ${H}">${gridSvg}${barsSvg}${mk}</svg></div>
     `;
   }
 
   function renderSvgF5ImpactChart(sim, years) {
-    const Eng = getEng();
+    const sc = sim.scenario;
     const rows = sim.f5Yearly.filter(r => years.includes(r.year));
+    const allDefs = buildChart3Series(sim, rows, ui.f5ChartMode);
+    const vis = visibleSeries(sc, "chart3", allDefs);
+    const stacks = vis.filter(d => d.kind === "stack");
+    const sats = vis.filter(d => d.kind === "sat");
+    const bars = vis.filter(d => d.kind === "bar");
+    const lines = vis.filter(d => d.kind === "line");
+
     const W = 940, H = 315, padL = 44, padR = 20, padT = 32, padB = 38;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
-    const maxY = Math.max(10, ...rows.map(r => Math.max(r.activeCount, r.qtTarget, r.drainedToF39 + r.naturalExits, r.suggestedPfos)));
-    const niceMax = Math.ceil(maxY / 5) * 5;
+    /* Reescala do eixo Y considerando SOMENTE as séries visíveis. */
+    const maxY = Math.max(
+      1,
+      ...rows.map(r => Math.max(
+        stacks.reduce((acc, d) => acc + d.get(r), 0),
+        sats.reduce((acc, d) => acc + d.get(r), 0),
+        bars.reduce((acc, d) => Math.max(acc, d.get(r)), 0),
+        lines.reduce((acc, d) => Math.max(acc, d.get(r)), 0)
+      ))
+    );
+    const niceMax = Math.max(5, Math.ceil(maxY / 5) * 5);
     const slotW = plotW / Math.max(1, rows.length);
 
     let gridSvg = "";
@@ -556,29 +684,6 @@
       const y = padT + plotH - (plotH * i) / 5;
       gridSvg += `<line x1="${padL}" y1="${y}" x2="${padL + plotW}" y2="${y}" stroke="currentColor" stroke-opacity="0.1"/>`;
       gridSvg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="currentColor" opacity="0.65">${v}</text>`;
-    }
-
-    let stacks = [];
-    if (ui.f5ChartMode === "unit") {
-      stacks = [
-        { key: "1° GAVCA", label: "1° GAVCA", color: "#2563EB", get: r => r.byUnit["1° GAVCA"] || 0 },
-        { key: "1°/14° GAV", label: "1°/14° GAV", color: "#0EA5E9", get: r => r.byUnit["1°/14° GAV"] || 0 }
-      ];
-    } else if (ui.f5ChartMode === "rank") {
-      const activeF5Ranks = Eng.filterNonZeroRanks(rows, sim.groupTenentes);
-      stacks = activeF5Ranks.map(rk => ({
-        key: rk,
-        label: Eng.RANK_LABELS[rk] || rk,
-        color: RANK_HEX[rk] || "#2563EB",
-        get: r => r.byRank[rk] || 0
-      }));
-    } else {
-      stacks = [
-        { key: "operational", label: "Operacionais", color: "#2563EB", get: r => r.byRole.operational },
-        { key: "pfo", label: "PFOs (1º ano)", color: "#F59E0B", get: r => r.byRole.pfo },
-        { key: "op", label: "Operações", color: "#0EA5E9", get: r => r.byRole.op },
-        { key: "cmt", label: "Comandantes", color: "#7C3AED", get: r => r.byRole.cmt }
-      ];
     }
 
     let barsSvg = "";
@@ -595,49 +700,57 @@
         + `PFOs Sugeridos: ${r.suggestedPfos} · Planejados: ${r.plannedPfos}`;
 
       let acc = 0;
-      stacks.forEach(st => {
-        const val = st.get(r);
+      stacks.forEach(d => {
+        const val = d.get(r);
         if (val <= 0) return;
         const bh = (val / niceMax) * plotH;
         const by = padT + plotH - acc - bh;
-        barsSvg += `<rect x="${bxMain.toFixed(1)}" y="${by.toFixed(1)}" width="${bwMain.toFixed(1)}" height="${bh.toFixed(1)}" fill="${st.color}" data-qtp-tip="${esc(tip)}"/>`;
+        barsSvg += `<rect x="${bxMain.toFixed(1)}" y="${by.toFixed(1)}" width="${bwMain.toFixed(1)}" height="${bh.toFixed(1)}" fill="${d.color}" data-qtp-tip="${esc(tip)}"/>`;
         acc += bh;
       });
-      barsSvg += `<text x="${(bxMain + bwMain / 2).toFixed(1)}" y="${(padT + plotH - acc - 5).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="currentColor">${r.activeCount}</text>`;
-
-      const hNat = (r.naturalExits / niceMax) * plotH;
-      const hDrn = (r.drainedToF39 / niceMax) * plotH;
-      const bxExit = cx + 1;
-      if (hNat > 0) barsSvg += `<rect x="${bxExit}" y="${padT + plotH - hNat}" width="${bwSub}" height="${hNat}" fill="#64748B" data-qtp-tip="${esc(tip)}"/>`;
-      if (hDrn > 0) barsSvg += `<rect x="${bxExit}" y="${padT + plotH - hNat - hDrn}" width="${bwSub}" height="${hDrn}" fill="#EF4444" data-qtp-tip="${esc(tip)}"/>`;
-
-      const hSug = (r.suggestedPfos / niceMax) * plotH;
-      const bxPfo = bxExit + bwSub + 2;
-      if (hSug > 0) {
-        barsSvg += `<rect x="${bxPfo}" y="${padT + plotH - hSug}" width="${bwSub}" height="${hSug}" fill="#F59E0B" opacity="0.88" data-qtp-tip="${esc(tip)}"/>`;
+      if (stacks.length) {
+        const stackSum = stacks.reduce((a2, d) => a2 + d.get(r), 0);
+        barsSvg += `<text x="${(bxMain + bwMain / 2).toFixed(1)}" y="${(padT + plotH - acc - 5).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="800" fill="currentColor">${stackSum}</text>`;
       }
+
+      /* Barra satélite empilhada: saída natural + drenagem (só o que estiver visível). */
+      const bxExit = cx + 1;
+      let accSat = 0;
+      sats.forEach(d => {
+        const val = d.get(r);
+        if (val <= 0) return;
+        const bh = (val / niceMax) * plotH;
+        barsSvg += `<rect x="${bxExit}" y="${padT + plotH - accSat - bh}" width="${bwSub}" height="${bh}" fill="${d.color}" data-qtp-tip="${esc(tip)}"/>`;
+        accSat += bh;
+      });
+
+      let bxBar = bxExit + (sats.length ? bwSub + 2 : 0);
+      bars.forEach(d => {
+        const val = d.get(r);
+        if (val > 0) {
+          const bh = (val / niceMax) * plotH;
+          barsSvg += `<rect x="${bxBar}" y="${padT + plotH - bh}" width="${bwSub}" height="${bh}" fill="${d.color}" opacity="0.88" data-qtp-tip="${esc(tip)}"/>`;
+        }
+        bxBar += bwSub + 2;
+      });
 
       barsSvg += `<text x="${cx}" y="${padT + plotH + 18}" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">${r.year}</text>`;
     });
 
-    const targetPts = rows.map((r, idx) => {
-      const cx = padL + idx * slotW + slotW / 2;
-      const cy = padT + plotH - (r.qtTarget / niceMax) * plotH;
-      return `${cx.toFixed(1)},${cy.toFixed(1)}`;
-    }).join(" ");
-    const lineSvg = `<polyline fill="none" stroke="#10B981" stroke-width="2.5" points="${targetPts}"/>`;
+    const lineSvg = lines.map(d => {
+      const pts = rows.map((r, idx) => {
+        const cx = padL + idx * slotW + slotW / 2;
+        const cy = padT + plotH - (d.get(r) / niceMax) * plotH;
+        return `${cx.toFixed(1)},${cy.toFixed(1)}`;
+      }).join(" ");
+      return `<polyline fill="none" stroke="${d.color}" stroke-width="2.5" points="${pts}"/>`;
+    }).join("");
 
-    const legend = `
-      <div class="qtp-legend">
-        ${stacks.map(s => `<span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:${s.color}"></span>${esc(s.label)}</span>`).join("")}
-        <span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:#64748B"></span>Saída Natural</span>
-        <span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:#EF4444"></span>Drenado p/ F-39</span>
-        <span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:#F59E0B"></span>PFOs Sugeridos</span>
-        <span class="qtp-legend-item"><span class="qtp-legend-dot" style="background:#10B981"></span>QT Alvo F-5</span>
-      </div>
-    `;
+    const emptyMsg = vis.length
+      ? ""
+      : `<div class="qtp-alert info">${ico("filter", 15)}<span>${esc(tq("seriesEmpty", null, "Todas as séries foram ocultadas. Use \"Todos\" para exibi-las novamente."))}</span></div>`;
 
-    return `${legend}<div class="qtp-chart-wrap"><svg class="qtp-chart-svg" viewBox="0 0 ${W} ${H}">${gridSvg}${barsSvg}${lineSvg}</svg></div>`;
+    return `${renderSeriesFilter(sc, "chart3", allDefs)}${emptyMsg}<div class="qtp-chart-wrap"><svg class="qtp-chart-svg" viewBox="0 0 ${W} ${H}">${gridSvg}${barsSvg}${lineSvg}</svg></div>`;
   }
 
   /* ---------- Renderização Principal ---------- */
@@ -661,7 +774,8 @@
       { id: "f5", label: "Pilotos de F-5", icon: "users" },
       { id: "f39", label: "Espelho F-39 & Escalonamento", icon: "layers" },
       { id: "dashboard", label: "Dashboard & Cronograma", icon: "chart" },
-      { id: "base2", label: "2ª Base de F-39", icon: "building" }
+      { id: "base2", label: "2ª Base de F-39", icon: "building" },
+      { id: "report", label: tq("tabReport", null, "Relatório"), icon: "file" }
     ];
 
     const topBarHtml = `
@@ -700,6 +814,20 @@
       </header>
     `;
 
+    const diag = Eng.diagnoseScenarioSchedule(sc);
+    const scheduleBannerHtml = diag.needsUpgrade ? `
+      <div class="qtp-upgrade-banner" role="alert">
+        <span class="qtp-upgrade-ico">${ico("alert", 18)}</span>
+        <div class="qtp-upgrade-txt">
+          <strong>${esc(tq("upgradeTitle", null, "Escalonamento antigo detectado: nenhum Tenente (1T) no QT de 2026 a 2040."))}</strong>
+          <span>${esc(diag.reason)}</span>
+        </div>
+        <button type="button" class="btn primary small" id="qtpBtnUpgradeSchedule">
+          ${ico("refresh", 14)} ${esc(tq("upgradeBtn", null, "Atualizar para Escalonamento Corrigido (com 1T / A-29)"))}
+        </button>
+      </div>
+    ` : "";
+
     let bodyHtml = "";
     if (ui.activeSubTab === "simple") bodyHtml = renderTabSimple(sc, sim, years);
     else if (ui.activeSubTab === "premises") bodyHtml = renderTabPremises(sc, sim);
@@ -707,8 +835,9 @@
     else if (ui.activeSubTab === "f39") bodyHtml = renderTabF39(sc, sim);
     else if (ui.activeSubTab === "dashboard") bodyHtml = renderTabDashboard(sc, sim, years);
     else if (ui.activeSubTab === "base2") bodyHtml = renderTabSecondBase(sc, sim);
+    else if (ui.activeSubTab === "report") bodyHtml = renderTabReport(sc);
 
-    root.innerHTML = `<div class="qtp-shell">${topBarHtml}${bodyHtml}</div>`;
+    root.innerHTML = `<div class="qtp-shell">${topBarHtml}${scheduleBannerHtml}${bodyHtml}</div>`;
     bindEvents(sc, sim, years);
     bindChartTooltips(root);
   }
@@ -2232,6 +2361,42 @@
     `);
   }
 
+  /* ---------- Aba 6: Estudio de Relatorios (.docx) ----------
+     Mesma blindagem Super Admin do modulo: o host so e montado por
+     render(), que ja aborta quando isAuthorized() e falso.             */
+  function renderTabReport(sc) {
+    return `
+      <div class="qtp-card qtp-seg-indigo">
+        <div class="qtp-card-head">
+          <h3>${ico("file", 16)} ${esc(tq("reportTitle", null, "Estúdio de Relatórios — Word (.docx) do cenário vivo"))}</h3>
+          <span class="qtp-badge info">${esc(sc.name)}</span>
+        </div>
+        <p style="margin:0;font-size:0.79rem;color:var(--muted);line-height:1.5">
+          ${esc(tq("reportHint", null, "O estúdio abre já carregado com este cenário, o horizonte selecionado e o filtro de séries dos gráficos. Monte as seções, escolha os visuais e baixe um .docx institucional 100% editável."))}
+        </p>
+      </div>
+      <div id="qtpReportHost"></div>
+    `;
+  }
+
+  /** Cenários expostos ao Estúdio de Relatórios (somente leitura). */
+  function getScenariosForReport() {
+    return store.scenarios.map(s => JSON.parse(JSON.stringify(s)));
+  }
+
+  function mountReportStudio(sc) {
+    const Studio = window.MyPlanReportStudio;
+    if (!Studio || !isAuthorized()) return;
+    Studio.mountAndRender({
+      host: "qtpReportHost",
+      source: "qt",
+      lockSource: true,
+      scenarioId: sc.id,
+      horizon: ui.horizonEnd,
+      scenarioProvider: getScenariosForReport
+    });
+  }
+
   /* ---------- Reiniciar Padrão de Referência ---------- */
   function resetScenarioToStandard(sc) {
     const Eng = getEng();
@@ -2278,6 +2443,30 @@
       b.onclick = () => { ui.activeSubTab = b.dataset.qtpSubtab; render(); };
     });
     if (ui.activeSubTab === "simple") bindSimpleView(root, sc);
+    if (ui.activeSubTab === "report") mountReportStudio(sc);
+
+    /* Filtro de series dos graficos: chips + Todos / Nenhum (persistido no cenario) */
+    root.querySelectorAll("[data-qtp-series]").forEach(btn => {
+      btn.onclick = () => {
+        Eng.toggleChartSeries(sc, btn.dataset.qtpSeriesChart, btn.dataset.qtpSeries);
+        markDirtyAndScheduleSave();
+        render();
+      };
+    });
+    root.querySelectorAll("[data-qtp-series-all]").forEach(btn => {
+      btn.onclick = () => {
+        const chartId = btn.dataset.qtpSeriesChart;
+        if (btn.dataset.qtpSeriesAll === "on") {
+          Eng.setHiddenChartSeries(sc, chartId, []);
+        } else {
+          const keys = [...root.querySelectorAll(`[data-qtp-series][data-qtp-series-chart="${chartId}"]`)]
+            .map(b => b.dataset.qtpSeries);
+          Eng.setHiddenChartSeries(sc, chartId, keys);
+        }
+        markDirtyAndScheduleSave();
+        render();
+      };
+    });
 
     // Botões de IA (qualquer clique limpa o slot anterior e gera o novo)
     root.querySelectorAll("[data-qtp-ai-btn]").forEach(btn => {
@@ -2325,6 +2514,7 @@
 
     $("#qtpBtnResetStd", root)?.addEventListener("click", () => resetScenarioToStandard(sc));
     $("#qtpBtnRecalcBase", root)?.addEventListener("click", () => recalcScenarioBase(sc));
+    $("#qtpBtnUpgradeSchedule", root)?.addEventListener("click", () => recalcScenarioBase(sc));
     $("#qtpBtnResetStdCard", root)?.addEventListener("click", () => resetScenarioToStandard(sc));
 
     $("#qtpBtnNewScn", root)?.addEventListener("click", async () => {
@@ -2667,6 +2857,7 @@
     mountAndRender,
     render,
     isAuthorized,
+    getScenariosForReport,
     getStore: () => store
   };
 })();

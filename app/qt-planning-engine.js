@@ -2010,6 +2010,190 @@
     );
   }
 
+  /* ==========================================================================
+     AUDITORIA DO ESCALONAMENTO DE TENENTES (1T) NO QT DO F-39
+     --------------------------------------------------------------------------
+     Diagnostica cenarios salvos antigos cujo plano de ingressos avanca apenas
+     1 turma AFA por ano. Nesses cenarios, `ano - turma` fica travado em 11
+     (Capitao) para sempre e o posto de 1o Tenente nunca aparece no QT - mesmo
+     com o motor e a regra de posto corretos. O cenario-base atual absorve de
+     2 a 4 turmas por ano entre 2030 e 2032 ate atingir a idade-alvo de
+     ingresso vinda do A-29 (`ano - turma = a29PipelineYears`).
+     ========================================================================== */
+
+  /** Soma de Tenentes de um registro anual, qualquer que seja a chave em uso. */
+  function countTenentesInRecord(record) {
+    const b = (record && record.byRank) || {};
+    return (Number(b["1T"]) || 0) + (Number(b["2T"]) || 0) + (Number(b.TEN) || 0);
+  }
+
+  /**
+   * Tupla auditavel por ano: (Ano, Turmas Entrando, 1T, CP, MJ, TC, Total).
+   * Sempre devolvida com as chaves SEPARADAS (2T/1T/CP/MJ/TC/CL), para que o
+   * teste e o relatorio nao dependam do modo agrupado da interface.
+   */
+  function auditTenenteSchedule(scenario, opts = {}) {
+    const scn = { ...scenario, groupTenentes: false };
+    const sim = simulateScenario(scn);
+    const fromYear = Number(opts.fromYear) || BASE_YEAR;
+    const toYear = Number(opts.toYear) || END_YEAR;
+
+    const rows = sim.f39Yearly
+      .filter(r => r.year >= fromYear && r.year <= toYear)
+      .map(r => ({
+        year: r.year,
+        intakeTurmas: (r.intakeTurmas || []).map(it => ({
+          turmaAfa: Number(it.turmaAfa) || 0,
+          origin: String(it.origin || ""),
+          count: Number(it.count) || 0
+        })),
+        intakeTotal: Number(r.intakeTotal) || 0,
+        turmasLabel: (r.intakeTurmas || [])
+          .map(it => `${it.count}x ${it.origin} T${it.turmaAfa}`)
+          .join(" + "),
+        "2T": Number(r.byRank["2T"]) || 0,
+        "1T": Number(r.byRank["1T"]) || 0,
+        CP: Number(r.byRank.CP) || 0,
+        MJ: Number(r.byRank.MJ) || 0,
+        TC: Number(r.byRank.TC) || 0,
+        CL: Number(r.byRank.CL) || 0,
+        total: Number(r.totalPilots) || 0,
+        /* Defasagem (ano - turma) do ingresso mais novo do ano: 11 travado = armadilha. */
+        youngestOffset: (r.intakeTurmas || []).length
+          ? r.year - Math.max(...r.intakeTurmas.map(it => Number(it.turmaAfa) || 0))
+          : null
+      }));
+
+    const tenenteYears = rows.filter(r => (r["1T"] + r["2T"]) > 0).map(r => r.year);
+    const pipeline = getA29PipelineYears(scenario);
+
+    /* Anos consecutivos em que a defasagem do ingresso mais novo nao cai:
+       assinatura da armadilha do "+1 turma por ano". */
+    let frozenRun = 0;
+    let frozenMax = 0;
+    let prevOffset = null;
+    rows.forEach(r => {
+      if (r.youngestOffset === null) return;
+      if (prevOffset !== null && r.youngestOffset >= prevOffset && r.youngestOffset > pipeline + 2) {
+        frozenRun += 1;
+        frozenMax = Math.max(frozenMax, frozenRun);
+      } else {
+        frozenRun = 0;
+      }
+      prevOffset = r.youngestOffset;
+    });
+
+    return {
+      rows,
+      header: ["Ano", "Turmas Entrando", "1T", "CP", "MJ", "TC", "Total"],
+      a29PipelineYears: pipeline,
+      firstTenenteYear: tenenteYears.length ? tenenteYears[0] : null,
+      lastTenenteYear: tenenteYears.length ? tenenteYears[tenenteYears.length - 1] : null,
+      tenenteYearsCount: tenenteYears.length,
+      frozenOffsetRun: frozenMax,
+      effectiveA29Year: sim.actualFirstA29Year || sim.effectivePfoYear
+    };
+  }
+
+  /**
+   * Detecta o cenario salvo obsoleto que precisa do botao
+   * "Atualizar para Escalonamento Corrigido (com 1T / A-29)".
+   * Criterio: nenhum Tenente em TODO o horizonte 2026-2040, sem que isso possa
+   * ser explicado por um atraso de Biposto deliberado.
+   */
+  function diagnoseScenarioSchedule(scenario) {
+    const audit = auditTenenteSchedule(scenario, { fromYear: BASE_YEAR, toYear: END_YEAR });
+    const delay = Math.max(0, Math.round(Number(scenario && scenario.bipostoDelayYears) || 0));
+    const noTenentes = audit.tenenteYearsCount === 0;
+    const needsUpgrade = noTenentes && delay === 0;
+
+    let reason = "";
+    if (needsUpgrade) {
+      reason = audit.frozenOffsetRun >= 3
+        ? `O plano de ingressos deste cenario avanca apenas 1 turma AFA por ano: a defasagem (ano - turma) fica travada acima de ${audit.a29PipelineYears + 2} anos por ${audit.frozenOffsetRun} anos seguidos, de modo que todo ingresso chega ja Capitao e nenhum 1o Tenente aparece no QT.`
+        : "Este cenario nao produz nenhum 1o Tenente entre 2026 e 2040, embora nao haja atraso de Biposto configurado.";
+    } else if (noTenentes && delay > 0) {
+      reason = `Sem Tenentes no horizonte, porem ha ${delay} ano(s) de atraso de Biposto configurados - comportamento esperado para este cenario.`;
+    }
+
+    return {
+      needsUpgrade,
+      reason,
+      bipostoDelayYears: delay,
+      firstTenenteYear: audit.firstTenenteYear,
+      lastTenenteYear: audit.lastTenenteYear,
+      tenenteYearsCount: audit.tenenteYearsCount,
+      frozenOffsetRun: audit.frozenOffsetRun,
+      a29PipelineYears: audit.a29PipelineYears,
+      audit
+    };
+  }
+
+  /**
+   * Aplica o Escalonamento Corrigido num cenario salvo, preservando frota,
+   * parametros, metas hierarquicas e efetivos iniciais: so o plano de ingressos
+   * (e os parametros do pipeline AFA->F-39) e regenerado.
+   */
+  function upgradeScenarioSchedule(scenario) {
+    const scn = scenario && typeof scenario === "object" ? scenario : {};
+    const before = Array.isArray(scn.f39Intakes) ? scn.f39Intakes.length : 0;
+    scn.a29PipelineYears = getA29PipelineYears(scn);
+    scn.noSkipTurmas = scn.noSkipTurmas !== false;
+    scn.autoAdaptToBipostoDelay = true;
+    scn.f39Intakes = generateSuggestedIntakes(scn);
+    const after = diagnoseScenarioSchedule(scn);
+    return {
+      intakesBefore: before,
+      intakesAfter: scn.f39Intakes.length,
+      firstTenenteYear: after.firstTenenteYear,
+      lastTenenteYear: after.lastTenenteYear,
+      stillNeedsUpgrade: after.needsUpgrade
+    };
+  }
+
+  /* ==========================================================================
+     FILTRO DE SERIES DOS GRAFICOS (persistido junto com o cenario)
+     --------------------------------------------------------------------------
+     Guarda em `scenario.chartSeriesHidden[chartId]` as chaves de serie que o
+     usuario retirou do grafico. O eixo Y e reescalado somente com as series
+     visiveis, e a exportacao / o Estudio de Relatorios leem o mesmo estado.
+     ========================================================================== */
+  const CHART_IDS = ["chart1", "chart2", "chart3", "chart_seniority"];
+
+  function getHiddenChartSeries(scenario, chartId) {
+    const map = scenario && typeof scenario.chartSeriesHidden === "object" && scenario.chartSeriesHidden
+      ? scenario.chartSeriesHidden
+      : null;
+    const arr = map && Array.isArray(map[chartId]) ? map[chartId] : [];
+    return arr.map(k => String(k));
+  }
+
+  function setHiddenChartSeries(scenario, chartId, keys) {
+    if (!scenario || typeof scenario !== "object") return;
+    if (!scenario.chartSeriesHidden || typeof scenario.chartSeriesHidden !== "object") {
+      scenario.chartSeriesHidden = {};
+    }
+    scenario.chartSeriesHidden[chartId] = [...new Set((keys || []).map(k => String(k)))];
+  }
+
+  function isChartSeriesVisible(scenario, chartId, key) {
+    return !getHiddenChartSeries(scenario, chartId).includes(String(key));
+  }
+
+  function filterVisibleSeries(scenario, chartId, defs) {
+    const hidden = new Set(getHiddenChartSeries(scenario, chartId));
+    return (defs || []).filter(d => !hidden.has(String(d && d.key)));
+  }
+
+  function toggleChartSeries(scenario, chartId, key) {
+    const hidden = new Set(getHiddenChartSeries(scenario, chartId));
+    const k = String(key);
+    if (hidden.has(k)) hidden.delete(k);
+    else hidden.add(k);
+    setHiddenChartSeries(scenario, chartId, [...hidden]);
+    return !hidden.has(k);
+  }
+
   /* ---------- Controle Estrito de Acesso (Modo Pro + Super Admin) ---------- */
   function canAccessQtModule(user, appMode) {
     return Boolean(user && user.isSuperAdmin === true && appMode === "professional");
@@ -2050,6 +2234,16 @@
     simulateScenario,
     compareScenarios,
     buildDeterministicAiAnalysis,
+    CHART_IDS,
+    getHiddenChartSeries,
+    setHiddenChartSeries,
+    isChartSeriesVisible,
+    filterVisibleSeries,
+    toggleChartSeries,
+    countTenentesInRecord,
+    auditTenenteSchedule,
+    diagnoseScenarioSchedule,
+    upgradeScenarioSchedule,
     canAccessQtModule
   };
 });

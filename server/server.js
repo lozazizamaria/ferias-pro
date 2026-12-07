@@ -9,6 +9,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { execFile } = require("node:child_process");
 const { buildDocxBuffer, buildPptxBuffer } = require("./ooxml");
+const { buildReportDocx, extractAcronyms } = require("./docx-builder");
 const { createStorage } = require("./storage");
 const IdentityResolver = require("../app/user-identity-resolver.js");
 const Enterprise = require("./enterprise");
@@ -8210,6 +8211,176 @@ REGRAS INVIOLÁVEIS:
       } catch (err) {
         return sendJson(res, 200, { ok: true, usedFallback: true, reason: err.message || "ai_error" });
       }
+    }
+
+    /* ======================================================================
+       ESTÚDIO DE RELATÓRIOS — Word (.docx) nativo e rascunho assistido por IA
+       ---------------------------------------------------------------------
+       Blindagem: a fonte "Planejamento QT F-39 & F-5" (source "qt") exige
+       Super Admin; as demais fontes exigem apenas autenticação.
+       ====================================================================== */
+    if (pathname === "/api/reports/generate-docx" && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const body = await readBody(req);
+      const source = String(body?.source || "free").slice(0, 24);
+      if (source === "qt" && !isSuperAdminEmail(auth.user.email)) {
+        return sendJson(res, 403, { ok: false, error: "Acesso exclusivo ao Super Admin principal." });
+      }
+      if (!Array.isArray(body?.blocks) || !body.blocks.length) {
+        return sendJson(res, 400, { ok: false, error: "Nenhuma seção selecionada para o relatório." });
+      }
+      try {
+        const { buffer, title, figures, tables } = buildReportDocx(body);
+        const safeName = exportFileName(body.fileName || title, "Relatorio", ".docx");
+        auditLog("reports.generate_docx", {
+          userId: auth.user.id,
+          email: auth.user.email,
+          ip: getClientIp(req),
+          detail: `fonte=${source} · ${figures} figura(s) · ${tables} tabela(s) · ${(buffer.length / 1024).toFixed(0)} KB`
+        });
+        res.writeHead(200, applySecurityHeaders(res, {
+          "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "Content-Disposition": buildContentDisposition("attachment", safeName),
+          "Content-Length": buffer.length,
+          "Cache-Control": "no-store"
+        }));
+        return res.end(buffer);
+      } catch (err) {
+        return sendJson(res, 500, { ok: false, error: err.message || "Falha ao gerar o relatório Word (.docx)." });
+      }
+    }
+
+    if (pathname === "/api/reports/draft-ai" && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const body = await readBody(req);
+      const source = String(body?.source || "free").slice(0, 24);
+      if (source === "qt" && !isSuperAdminEmail(auth.user.email)) {
+        return sendJson(res, 403, { ok: false, error: "Acesso exclusivo ao Super Admin principal." });
+      }
+      const rlReports = checkRateLimit(`reportsAi:${auth.user.id}`, 30, 10 * 60 * 1000);
+      if (!rlReports.allowed) {
+        return sendJson(res, 429, {
+          ok: false,
+          error: "Muitas gerações seguidas. Aguarde alguns minutos.",
+          retryAfterSec: rlReports.retryAfterSec
+        });
+      }
+      const creds = getEffectiveCredentials(auth.user);
+      if (!creds.geminiKey) {
+        return sendJson(res, 200, { ok: true, usedFallback: true, reason: "no_gemini_key", sections: [] });
+      }
+
+      const TONES = {
+        formal: "Formal Institucional (Estado-Maior): impessoal, terceira pessoa, períodos curtos, sem adjetivação.",
+        executive: "Executivo Direto: objetivo, orientado a decisão, uma ideia por parágrafo.",
+        technical: "Técnico Analítico: preciso, quantitativo, justifica cada afirmação com os dados."
+      };
+      const DEPTHS = {
+        objective: "Objetivo: 1 a 2 parágrafos por seção (relatório de 3 a 5 páginas).",
+        complete: "Completo: 2 a 4 parágrafos por seção (relatório de 6 a 12 páginas).",
+        exhaustive: "Exaustivo: 4 ou mais parágrafos por seção, com desdobramentos."
+      };
+      const tone = TONES[String(body?.tone || "formal")] || TONES.formal;
+      const depth = DEPTHS[String(body?.depth || "complete")] || DEPTHS.complete;
+      const guidelines = String(body?.guidelines || "").slice(0, 2000);
+      const sections = (Array.isArray(body?.sections) ? body.sections : [])
+        .slice(0, 20)
+        .map(sec => ({
+          id: String(sec?.id || "").slice(0, 40),
+          title: String(sec?.title || "").slice(0, 120),
+          hint: String(sec?.hint || "").slice(0, 600)
+        }))
+        .filter(sec => sec.id && sec.title);
+      if (!sections.length) {
+        return sendJson(res, 400, { ok: false, error: "Nenhuma seção informada para o rascunho." });
+      }
+      /* Figuras e tabelas que a IA DEVE citar explicitamente no texto. */
+      const visuals = (Array.isArray(body?.visuals) ? body.visuals : []).slice(0, 24).map(v => ({
+        label: String(v?.label || "").slice(0, 60),
+        caption: String(v?.caption || "").slice(0, 200),
+        section: String(v?.section || "").slice(0, 40)
+      })).filter(v => v.label);
+      const dataContext = JSON.stringify(body?.data || {}).slice(0, 26000);
+      const attachments = (Array.isArray(body?.attachments) ? body.attachments : [])
+        .slice(0, 6)
+        .map(a => parseGeminiMediaPart(a))
+        .filter(Boolean);
+
+      const sysPrompt = [
+        "Você redige documentos oficiais em português do Brasil para o aplicativo My Plan.",
+        `Tom de voz exigido: ${tone}`,
+        `Profundidade exigida: ${depth}`,
+        "REGRAS INVIOLÁVEIS:",
+        "1. Nunca invente números, datas, nomes, normas, ofícios ou siglas: use SOMENTE o que estiver no contexto enviado.",
+        "2. Para cada figura e tabela listada em \"visuals\", redija ao menos um parágrafo analítico que a cite explicitamente pelo rótulo exato (ex.: \"conforme demonstrado na Figura 1 e na Tabela 2\").",
+        "3. Não copie trechos de documentos de terceiros; redija texto original a partir dos dados.",
+        "4. Não use emojis, markdown, listas com marcadores nem títulos dentro do corpo: devolva apenas parágrafos corridos.",
+        "5. Separe parágrafos com uma única quebra de linha (\\n).",
+        "Responda EXCLUSIVAMENTE JSON válido no formato:",
+        '{ "sections": [ { "id": "id recebido", "paragraphs": ["parágrafo 1", "parágrafo 2"], "alineas": ["item sem numeração e sem pontuação final"] } ] }',
+        "O campo alineas é opcional e só deve ser preenchido em seções de parecer, recomendações ou conclusão."
+      ].join("\n");
+
+      const userPrompt = [
+        `Título do documento: ${String(body?.title || "").slice(0, 200)}`,
+        `Tipo de documento: ${String(body?.docType || "").slice(0, 120)}`,
+        `Assunto / tema: ${String(body?.subject || "").slice(0, 600)}`,
+        guidelines ? `Diretrizes do usuário (obrigatórias): ${guidelines}` : "",
+        `Seções a redigir (devolva uma entrada para cada id):\n${JSON.stringify(sections)}`,
+        visuals.length ? `Figuras e tabelas que DEVEM ser citadas pelo rótulo exato:\n${JSON.stringify(visuals)}` : "",
+        `Dados numéricos e factuais disponíveis:\n${dataContext}`
+      ].filter(Boolean).join("\n\n");
+
+      try {
+        const out = await callGeminiJSON(
+          creds.geminiKey,
+          [{ text: userPrompt }, ...attachments],
+          withAiLanguageDirective(sysPrompt, resolveRequestLang(req, body, auth.user))
+        );
+        const drafted = (Array.isArray(out?.sections) ? out.sections : [])
+          .map(sec => ({
+            id: String(sec?.id || "").slice(0, 40),
+            paragraphs: (Array.isArray(sec?.paragraphs) ? sec.paragraphs : [])
+              .map(x => String(x).trim())
+              .filter(Boolean)
+              .slice(0, 12),
+            alineas: (Array.isArray(sec?.alineas) ? sec.alineas : [])
+              .map(x => String(x).trim())
+              .filter(Boolean)
+              .slice(0, 12)
+          }))
+          .filter(sec => sec.id && (sec.paragraphs.length || sec.alineas.length));
+        if (!drafted.length) {
+          return sendJson(res, 200, { ok: true, usedFallback: true, reason: "empty_ai", sections: [] });
+        }
+        return sendJson(res, 200, { ok: true, usedFallback: false, sections: drafted });
+      } catch (err) {
+        return sendJson(res, 200, { ok: true, usedFallback: true, reason: err.message || "ai_error", sections: [] });
+      }
+    }
+
+    /* Rascunhos / modelos salvos do Estúdio de Relatórios (reabrir e regerar v2). */
+    if (pathname === "/api/reports/drafts" && req.method === "GET") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const u = db.users[auth.user.id];
+      return sendJson(res, 200, { ok: true, drafts: Array.isArray(u?.reportDrafts) ? u.reportDrafts : [] });
+    }
+
+    if (pathname === "/api/reports/drafts" && req.method === "PUT") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const body = await readBody(req);
+      const drafts = Array.isArray(body?.drafts) ? body.drafts.slice(0, 40) : null;
+      if (!drafts) return sendJson(res, 400, { ok: false, error: "Lista de rascunhos inválida." });
+      const u = db.users[auth.user.id];
+      if (!u) return sendJson(res, 404, { ok: false, error: "Usuário não encontrado." });
+      u.reportDrafts = drafts;
+      u.updatedAt = Date.now();
+      saveDb();
+      return sendJson(res, 200, { ok: true, drafts: u.reportDrafts });
     }
 
     if (pathname === "/api/export/qt-planning-pptx" && req.method === "POST") {
