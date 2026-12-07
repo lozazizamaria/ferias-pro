@@ -8284,13 +8284,16 @@ REGRAS INVIOLÁVEIS:
       };
       const tone = TONES[String(body?.tone || "formal")] || TONES.formal;
       const depth = DEPTHS[String(body?.depth || "complete")] || DEPTHS.complete;
-      const guidelines = String(body?.guidelines || "").slice(0, 2000);
+      /* Diretrizes livres sem limite prático: o usuário pode digitar ou ditar
+         à vontade. O teto alto só existe como guarda contra abuso. */
+      const guidelines = String(body?.guidelines || "").slice(0, 120000);
+      /* Seções do documento + uma por gráfico a explicar (ids "figura:..."). */
       const sections = (Array.isArray(body?.sections) ? body.sections : [])
-        .slice(0, 20)
+        .slice(0, 48)
         .map(sec => ({
-          id: String(sec?.id || "").slice(0, 40),
-          title: String(sec?.title || "").slice(0, 120),
-          hint: String(sec?.hint || "").slice(0, 600)
+          id: String(sec?.id || "").slice(0, 60),
+          title: String(sec?.title || "").slice(0, 160),
+          hint: String(sec?.hint || "").slice(0, 900)
         }))
         .filter(sec => sec.id && sec.title);
       if (!sections.length) {
@@ -8314,12 +8317,17 @@ REGRAS INVIOLÁVEIS:
         `Profundidade exigida: ${depth}`,
         "REGRAS INVIOLÁVEIS:",
         "1. Nunca invente números, datas, nomes, normas, ofícios ou siglas: use SOMENTE o que estiver no contexto enviado.",
-        "2. Para cada figura e tabela listada em \"visuals\", redija ao menos um parágrafo analítico que a cite explicitamente pelo rótulo exato (ex.: \"conforme demonstrado na Figura 1 e na Tabela 2\").",
-        "3. Não copie trechos de documentos de terceiros; redija texto original a partir dos dados.",
-        "4. Não use emojis, markdown, listas com marcadores nem títulos dentro do corpo: devolva apenas parágrafos corridos.",
-        "5. Separe parágrafos com uma única quebra de linha (\\n).",
+        "2. CADA seção recebe texto EXCLUSIVO dela, escrito a partir do seu campo \"hint\". É proibido repetir, parafrasear ou reaproveitar em uma seção qualquer frase já usada em outra: se duas seções tratariam do mesmo ponto, mude o recorte — a primeira apresenta, a seguinte aprofunda, a última conclui. Antes de devolver, releia e reescreva qualquer trecho repetido.",
+        "3. Toda seção cujo id começa por \"figura:\" é a LEITURA ANALÍTICA de um único gráfico: descreva o que aquele gráfico mostra, cite-o pelo rótulo exato (\"Figura 1\", \"Figura 2\"), aponte tendência, ponto de inflexão e consequência prática. Jamais fale de outro gráfico nessa seção.",
+        "4. Para cada figura e tabela listada em \"visuals\", o documento final deve citá-la ao menos uma vez pelo rótulo exato (ex.: \"conforme demonstrado na Figura 1 e na Tabela 2\").",
+        "5. As \"Diretrizes do usuário\" são a instrução de maior peso depois destes limites: elas definem a ênfase, o recorte e o que precisa aparecer em destaque. Reflita-as ao longo do texto inteiro, não em um parágrafo isolado.",
+        "6. Seja completo: esgote o assunto dentro da profundidade pedida, explicando causa, consequência e o que decorre de cada dado — nada de parágrafo genérico que serviria a qualquer documento.",
+        "7. Não copie trechos de documentos de terceiros; redija texto original a partir dos dados.",
+        "8. Não use emojis, markdown, listas com marcadores nem títulos dentro do corpo: devolva apenas parágrafos corridos.",
+        "9. Separe parágrafos com uma única quebra de linha (\\n).",
         "Responda EXCLUSIVAMENTE JSON válido no formato:",
         '{ "sections": [ { "id": "id recebido", "paragraphs": ["parágrafo 1", "parágrafo 2"], "alineas": ["item sem numeração e sem pontuação final"] } ] }',
+        "Devolva uma entrada para CADA id recebido, sem omitir nenhum.",
         "O campo alineas é opcional e só deve ser preenchido em seções de parecer, recomendações ou conclusão."
       ].join("\n");
 
@@ -8327,8 +8335,10 @@ REGRAS INVIOLÁVEIS:
         `Título do documento: ${String(body?.title || "").slice(0, 200)}`,
         `Tipo de documento: ${String(body?.docType || "").slice(0, 120)}`,
         `Assunto / tema: ${String(body?.subject || "").slice(0, 600)}`,
-        guidelines ? `Diretrizes do usuário (obrigatórias): ${guidelines}` : "",
-        `Seções a redigir (devolva uma entrada para cada id):\n${JSON.stringify(sections)}`,
+        guidelines
+          ? `DIRETRIZES DO USUÁRIO — instrução de maior peso, a ser refletida em todas as seções:\n${guidelines}`
+          : "",
+        `Seções a redigir — uma entrada para cada id, com conteúdo exclusivo guiado pelo seu "hint":\n${JSON.stringify(sections)}`,
         visuals.length ? `Figuras e tabelas que DEVEM ser citadas pelo rótulo exato:\n${JSON.stringify(visuals)}` : "",
         `Dados numéricos e factuais disponíveis:\n${dataContext}`
       ].filter(Boolean).join("\n\n");
@@ -8341,7 +8351,7 @@ REGRAS INVIOLÁVEIS:
         );
         const drafted = (Array.isArray(out?.sections) ? out.sections : [])
           .map(sec => ({
-            id: String(sec?.id || "").slice(0, 40),
+            id: String(sec?.id || "").slice(0, 60),
             paragraphs: (Array.isArray(sec?.paragraphs) ? sec.paragraphs : [])
               .map(x => String(x).trim())
               .filter(Boolean)

@@ -37,8 +37,16 @@
     back: '<polyline points="15 18 9 12 15 6"/>',
     next: '<polyline points="9 18 15 12 9 6"/>',
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
-    building: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M8 10h.01M16 10h.01M8 14h.01M16 14h.01"/>'
+    building: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M16 6h.01M8 10h.01M16 10h.01M8 14h.01M16 14h.01"/>',
+    mic: '<rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>'
   };
+
+  /** m:ss para o cronômetro da gravação de voz. */
+  function fmtClock(totalSeconds) {
+    const n = Math.max(0, Number(totalSeconds) || 0);
+    return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+  }
 
   function ico(name, sz = 15) {
     const inner = ICON_SVG[name] || ICON_SVG.file;
@@ -178,6 +186,7 @@
       visualPreviews: {},   // id -> dataUrl
       customImages: [],     // { id, caption, dataUrl, section }
       ai: { tone: "formal", depth: "complete", guidelines: "", explainVisuals: true, loading: false, usedFallback: false, reason: "" },
+      voice: { recording: false, seconds: 0, status: "" },
       draft: {},            // sectionId -> { paragraphs: [], alineas: [] }
       busy: false,
       drafts: []
@@ -718,19 +727,37 @@
     });
   }
 
+  /** Origem dos dados — uma única linha "Fonte:" por figura ou tabela. */
+  function dataSourceLabel() {
+    if (rs.source === "qt") return t("srcEngine", "Motor de planejamento QT F-39 (My Plan)");
+    if (rs.source === "cards") return t("srcCards", "Painel de atividades do projeto");
+    if (rs.source === "portfolio") return t("srcPortfolio", "Painel do projeto");
+    return "";
+  }
+
   /** Figuras que entrarão no documento, com rótulo já numerado. */
   function collectFigures() {
     const out = [];
+    const src = dataSourceLabel();
     availableVisuals().forEach(v => {
       if (!rs.visuals[v.id]) return;
       const dataUrl = rs.visualPreviews[v.id] || renderVisual(v.id);
       if (!dataUrl) return;
       rs.visualPreviews[v.id] = dataUrl;
-      out.push({ section: "tecnica", caption: v.caption || v.label, dataUrl, source: v.label });
+      /* A legenda descreve o gráfico; a "Fonte:" traz a origem dos dados —
+         nunca o nome do próprio gráfico, que duplicaria a legenda. */
+      out.push({ id: v.id, section: "tecnica", caption: v.caption || v.label, chartName: v.label, dataUrl, source: src });
     });
     rs.customImages.forEach(img => {
       if (!img.dataUrl) return;
-      out.push({ section: img.section || "tecnica", caption: img.caption || t("ownImage", "Imagem fornecida pelo usuário"), dataUrl: img.dataUrl, source: "" });
+      out.push({
+        id: `own:${img.id}`,
+        section: img.section || "tecnica",
+        caption: img.caption || t("ownImage", "Imagem fornecida pelo usuário"),
+        chartName: img.caption || t("ownImage", "Imagem fornecida pelo usuário"),
+        dataUrl: img.dataUrl,
+        source: ""
+      });
     });
     return out;
   }
@@ -752,9 +779,57 @@
     const figures = collectFigures();
     const tables = collectTables();
     const labels = [];
-    figures.forEach((f, i) => labels.push({ label: `Figura ${i + 1}`, caption: f.caption, section: f.section }));
-    tables.forEach((tb, i) => labels.push({ label: `Tabela ${i + 1}`, caption: tb.spec.caption, section: tb.section }));
+    figures.forEach((f, i) => labels.push({
+      label: `Figura ${i + 1}`, caption: f.caption, section: f.section,
+      kind: "figure", visualId: f.id, chartName: f.chartName || f.caption
+    }));
+    tables.forEach((tb, i) => labels.push({
+      label: `Tabela ${i + 1}`, caption: tb.spec.caption, section: tb.section, kind: "table"
+    }));
     return labels;
+  }
+
+  /** Id do parágrafo de análise que acompanha cada figura. */
+  function figureDraftId(visualId) {
+    return `figura:${visualId}`;
+  }
+
+  /** Resumo numérico de uma figura, para a IA e para o rascunho determinístico. */
+  function figureFacts(visualId) {
+    const ctx = aiDataContext();
+    const f39 = Array.isArray(ctx.f39PorAno) ? ctx.f39PorAno : [];
+    const f5 = Array.isArray(ctx.f5PorAno) ? ctx.f5PorAno : [];
+    if (!f39.length && !f5.length) return null;
+    const first = f39[0], last = f39[f39.length - 1];
+    if (visualId === "chartRank" || visualId === "chart_rank") {
+      const tenFirst = last ? (Number(last.postos["1T"]) || 0) + (Number(last.postos["2T"]) || 0) + (Number(last.postos.TEN) || 0) : 0;
+      return {
+        tipo: "postos",
+        de: first ? first.total : 0, para: last ? last.total : 0,
+        anoIni: first ? first.ano : "", anoFim: last ? last.ano : "",
+        tenentesFim: tenFirst, tetoFim: last ? last.tetoLogistico : 0
+      };
+    }
+    if (visualId === "chartF5" || visualId === "chart_f5") {
+      const drenados = f5.reduce((s, r) => s + (Number(r.drenados) || 0), 0);
+      const pfos = f5.reduce((s, r) => s + (Number(r.pfosSugeridos) || 0), 0);
+      const saidas = f5.reduce((s, r) => s + (Number(r.saidasNaturais) || 0), 0);
+      const pior = f5.reduce((w, r) => ((r.ativos - r.qtAlvo) < (w ? w.ativos - w.qtAlvo : Infinity) ? r : w), null);
+      return {
+        tipo: "f5", drenados, pfos, saidas,
+        anoCritico: pior ? pior.ano : "", saldoCritico: pior ? pior.ativos - pior.qtAlvo : 0
+      };
+    }
+    if (visualId === "chartOrigin" || visualId === "chart_origin") {
+      return { tipo: "origem", entradaA29: ctx.entradaA29, horizonte: ctx.horizonte };
+    }
+    if (visualId === "timeline") {
+      return { tipo: "marcos", entradaA29: ctx.entradaA29, segundaBase: ctx.segundaBase, horizonte: ctx.horizonte };
+    }
+    if (visualId === "base2split") {
+      return { tipo: "base2", segundaBase: ctx.segundaBase, totalFim: last ? last.total : 0 };
+    }
+    return { tipo: "generico", horizonte: ctx.horizonte, totalFim: last ? last.total : 0 };
   }
 
   function draftFor(sectionId) {
@@ -822,6 +897,8 @@
         if (f.section === sectionKey && !usedFigures.has(i)) {
           usedFigures.add(i);
           blocks.push({ kind: "figure", caption: f.caption, dataUrl: f.dataUrl, source: f.source });
+          /* Logo abaixo da figura vem a sua leitura analítica, própria dela. */
+          draftFor(figureDraftId(f.id)).paragraphs.forEach(p => blocks.push({ kind: "paragraph", text: p }));
         }
       });
       tables.forEach((tb, i) => {
@@ -879,7 +956,10 @@
     if (leftoverFigures.length || leftoverTables.length) {
       const hasAnexos = activeSections().some(s => s.kind === "text" && s.id === "anexos");
       if (!hasAnexos) blocks.push({ kind: "heading", level: 1, text: t("secAttachments", "ANEXOS / APÊNDICES") });
-      leftoverFigures.forEach(f => blocks.push({ kind: "figure", caption: f.caption, dataUrl: f.dataUrl, source: f.source }));
+      leftoverFigures.forEach(f => {
+        blocks.push({ kind: "figure", caption: f.caption, dataUrl: f.dataUrl, source: f.source });
+        draftFor(figureDraftId(f.id)).paragraphs.forEach(p => blocks.push({ kind: "paragraph", text: p }));
+      });
       leftoverTables.forEach(tb => blocks.push({ kind: "table", ...tb.spec }));
     }
 
@@ -921,7 +1001,10 @@
       parts.push(tb.spec.caption, ...(tb.spec.header || []));
       (tb.spec.rows || []).forEach(r => parts.push(...r.map(String)));
     });
-    collectFigures().forEach(f => parts.push(f.caption, f.source));
+    collectFigures().forEach(f => {
+      parts.push(f.caption, f.source);
+      parts.push(...draftFor(figureDraftId(f.id)).paragraphs);
+    });
     rs.references.forEach(r => parts.push(r));
     return parts.filter(Boolean).join("\n");
   }
@@ -970,22 +1053,200 @@
   }
 
   /* ==========================================================================
-     7. IA
+     7. DITADO DE VOZ DAS DIRETRIZES
+     --------------------------------------------------------------------------
+     O campo "Diretrizes livres" não tem limite de caracteres: o usuário pode
+     digitar à vontade ou ditar, e a transcrição é ACRESCENTADA ao que já existe.
      ========================================================================== */
+
+  let voiceRecorder = null;
+  let voiceChunks = [];
+  let voiceStream = null;
+  let voiceTimer = null;
+
+  function voiceRowHtml() {
+    const rec = rs.voice.recording;
+    const label = rec
+      ? `${t("voiceStop", "Parar")} ${fmtClock(rs.voice.seconds)}`
+      : t("voiceRec", "Gravar diretrizes por voz");
+    return `
+      <button type="button" class="btn ghost small${rec ? " is-rec" : ""}" id="rsBtnVoice"
+        aria-pressed="${rec ? "true" : "false"}"
+        title="${esc(t("voiceHint", "Dite as diretrizes: a fala é transcrita e acrescentada ao campo acima."))}">
+        ${ico(rec ? "stop" : "mic", 14)} ${esc(label)}
+      </button>
+      <span class="rs-voice-count">${esc(t("voiceChars", "{n} caracteres · sem limite", { n: rs.ai.guidelines.length }))}</span>
+      ${rs.voice.status ? `<span class="rs-voice-status">${esc(rs.voice.status)}</span>` : ""}
+    `;
+  }
+
+  /** Redesenha só a barra de voz: um render() completo tiraria o foco do campo. */
+  function renderVoiceRow() {
+    const host = hostId ? document.getElementById(hostId) : document;
+    const row = host && host.querySelector ? host.querySelector("#rsVoiceRow") : null;
+    if (!row) return;
+    row.innerHTML = voiceRowHtml();
+    const btn = row.querySelector("#rsBtnVoice");
+    if (btn) btn.onclick = () => toggleVoiceRecording();
+  }
+
+  function pickVoiceMime() {
+    if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") return "";
+    return [
+      "audio/webm;codecs=opus", "audio/webm",
+      "audio/mp4;codecs=mp4a.40.2", "audio/mp4",
+      "audio/ogg;codecs=opus", "audio/ogg"
+    ].find(m => MediaRecorder.isTypeSupported(m)) || "";
+  }
+
+  function stopVoiceTimer() {
+    if (voiceTimer) { clearInterval(voiceTimer); voiceTimer = null; }
+  }
+
+  function releaseVoiceStream() {
+    try { if (voiceStream) voiceStream.getTracks().forEach(tr => tr.stop()); } catch { /* ignora */ }
+    voiceStream = null;
+  }
+
+  async function toggleVoiceRecording() {
+    if (rs.voice.recording) {
+      try { if (voiceRecorder && voiceRecorder.state === "recording") voiceRecorder.stop(); } catch { /* ignora */ }
+      return;
+    }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function" || typeof MediaRecorder === "undefined") {
+      rs.voice.status = t("voiceNoMic", "Microfone indisponível neste navegador. Digite as diretrizes no campo acima.");
+      renderVoiceRow();
+      return;
+    }
+    try {
+      voiceStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+    } catch (err) {
+      rs.voice.status = `${t("voiceDenied", "Permissão de microfone negada.")} ${err && err.message ? err.message : ""}`.trim();
+      renderVoiceRow();
+      return;
+    }
+    voiceChunks = [];
+    const mime = pickVoiceMime();
+    try {
+      voiceRecorder = mime ? new MediaRecorder(voiceStream, { mimeType: mime }) : new MediaRecorder(voiceStream);
+    } catch {
+      releaseVoiceStream();
+      rs.voice.status = t("voiceNoMic", "Microfone indisponível neste navegador. Digite as diretrizes no campo acima.");
+      renderVoiceRow();
+      return;
+    }
+    voiceRecorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) voiceChunks.push(ev.data); };
+    voiceRecorder.onstop = async () => {
+      stopVoiceTimer();
+      releaseVoiceStream();
+      rs.voice.recording = false;
+      const cleanMime = String((voiceRecorder && voiceRecorder.mimeType) || mime || "audio/webm").split(";")[0].trim() || "audio/webm";
+      const blob = new Blob(voiceChunks, { type: cleanMime });
+      voiceChunks = [];
+      if (!blob.size || blob.size < 400) {
+        rs.voice.status = t("voiceTooShort", "Áudio muito curto ou mudo. Verifique o microfone e grave de novo.");
+        renderVoiceRow();
+        return;
+      }
+      rs.voice.status = t("voiceTranscribing", "Transcrevendo...");
+      renderVoiceRow();
+      try {
+        const dataUrl = await blobToDataUrl(blob);
+        const resp = await fetch("/api/ai/transcribe", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ audio: dataUrl })
+        });
+        const out = await resp.json().catch(() => ({}));
+        if (resp.status === 412) throw new Error(t("voiceNoKey", "Configure a chave Gemini na Central de Integrações para transcrever voz."));
+        if (!resp.ok || !out.ok) throw new Error(out.message || out.error || t("voiceFail", "Não foi possível transcrever o áudio."));
+        const transcript = String(out.transcript || "").trim();
+        if (!transcript) throw new Error(out.warning || t("voiceTooShort", "Áudio muito curto ou mudo. Verifique o microfone e grave de novo."));
+        /* Acrescenta ao que já estava escrito, nunca sobrescreve. */
+        rs.ai.guidelines = rs.ai.guidelines ? `${rs.ai.guidelines.replace(/\s+$/, "")}\n${transcript}` : transcript;
+        const host = hostId ? document.getElementById(hostId) : document;
+        const ta = host && host.querySelector ? host.querySelector("#rsAiGuidelines") : null;
+        if (ta) { ta.value = rs.ai.guidelines; ta.scrollTop = ta.scrollHeight; }
+        rs.voice.status = t("voiceAdded", "Transcrição acrescentada às diretrizes.");
+      } catch (err) {
+        rs.voice.status = (err && err.message) || t("voiceFail", "Não foi possível transcrever o áudio.");
+      }
+      renderVoiceRow();
+    };
+    voiceRecorder.start(250);
+    rs.voice.recording = true;
+    rs.voice.seconds = 0;
+    rs.voice.status = t("voiceRecording", "Gravando... fale as diretrizes e toque em Parar.");
+    renderVoiceRow();
+    stopVoiceTimer();
+    voiceTimer = setInterval(() => {
+      rs.voice.seconds += 1;
+      renderVoiceRow();
+    }, 1000);
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result || ""));
+      fr.onerror = () => reject(new Error("read_error"));
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  /* ==========================================================================
+     8. IA
+     ========================================================================== */
+
+  /** O que a IA deve dizer em cada seção — nunca o mesmo texto duas vezes. */
+  const SECTION_BRIEF = {
+    objetivo: () => t("briefObjetivo", "Declare, em um único parágrafo e em uma só frase de abertura, a finalidade do documento e o que ele entrega ao destinatário. Não antecipe números nem conclusões."),
+    fato: () => t("briefFato", "Narre o que motivou o estudo: a demanda, a lacuna ou a decisão pendente, com a sua origem e o seu prazo. Não repita o objetivo nem apresente a análise."),
+    analise: () => t("briefAnalise", "Apenas apresente como a análise foi organizada e qual método foi usado. Uma ou duas frases: o conteúdo técnico fica nas subseções."),
+    parecer: () => t("briefParecer", "Emita o juízo técnico e liste as recomendações em alíneas acionáveis, cada uma com responsável ou prazo quando houver. Não reapresente dados já expostos."),
+    conclusao: () => t("briefConclusao", "Feche o documento ligando o objetivo ao resultado encontrado e ao encaminhamento proposto. Não introduza dado novo nem repita o parecer palavra por palavra."),
+    anexos: () => t("briefAnexos", "Liste e descreva brevemente o que está anexado e para que serve.")
+  };
+
+  const SUB_BRIEF = {
+    contexto: () => t("briefContexto", "Situe o leitor: cenário atual, atores envolvidos e o que já foi decidido antes deste documento."),
+    premissas: () => t("briefPremissas", "Explique cada premissa adotada e por que ela é razoável, citando a Tabela de premissas pelo rótulo exato."),
+    tecnica: () => t("briefTecnica", "Faça a leitura técnica dos números: comportamento das séries, pontos de inflexão e o que eles significam na prática."),
+    cronograma: () => t("briefCronograma", "Percorra os marcos no tempo, o encadeamento entre eles e os riscos de atraso."),
+    impacto: () => t("briefImpacto", "Quantifique as consequências e compare cenários alternativos, indicando o que muda em cada um.")
+  };
 
   function aiSectionList() {
     const out = [];
     activeSections().forEach(sec => {
       if (sec.kind === "acronyms" || sec.kind === "refs") return;
       if (sec.kind === "analysis") {
-        out.push({ id: sec.id, title: sec.title, hint: t("hintAnalysis", "Introdução breve da análise.") });
+        out.push({ id: sec.id, title: sec.title, hint: SECTION_BRIEF.analise() });
         activeAnalysisSubs().forEach(sub => {
-          out.push({ id: `analise:${sub.id}`, title: sub.title, hint: sub.title });
+          const brief = SUB_BRIEF[sub.id] ? SUB_BRIEF[sub.id]() : sub.title;
+          out.push({ id: `analise:${sub.id}`, title: sub.title, hint: brief });
         });
         return;
       }
-      out.push({ id: sec.id, title: sec.title, hint: sec.title });
+      const brief = SECTION_BRIEF[sec.id] ? SECTION_BRIEF[sec.id]() : sec.title;
+      out.push({ id: sec.id, title: sec.title, hint: brief });
     });
+
+    /* Um parágrafo de leitura para CADA gráfico, citando a sua Figura. */
+    if (rs.ai.explainVisuals) {
+      computeVisualLabels().filter(l => l.kind === "figure").forEach(l => {
+        out.push({
+          id: figureDraftId(l.visualId),
+          title: `${l.label} — ${l.chartName}`,
+          hint: t("briefFigura",
+            "Leia a {label} ({nome}): diga o que o gráfico mostra, cite a {label} pelo rótulo exato, aponte a tendência, o ponto de inflexão e o que isso exige de decisão. Exclusivo desta figura, sem repetir outra seção.",
+            { label: l.label, nome: l.chartName })
+        });
+      });
+    }
     return out;
   }
 
@@ -1025,8 +1286,9 @@
           alineas: Array.isArray(sec.alineas) ? sec.alineas : []
         };
       });
+      /* Seção que a IA não respondeu nunca fica vazia nem com texto de outra. */
+      applyDeterministicDraft(sections, { force: Boolean(data.usedFallback) && Boolean(onlySectionId) });
       if (data.usedFallback) {
-        applyDeterministicDraft(sections);
         toast(data.reason === "no_gemini_key"
           ? t("aiNoKey", "Gemini não configurado: rascunho determinístico aplicado. Configure a chave na Central de Integrações.")
           : t("aiFallback", "IA indisponível agora: rascunho determinístico aplicado."));
@@ -1036,7 +1298,7 @@
           : t("aiOk", "Rascunho gerado com IA."));
       }
     } catch (err) {
-      applyDeterministicDraft(sections);
+      applyDeterministicDraft(sections, { force: Boolean(onlySectionId) });
       toast(err.message || t("aiFail", "Falha ao gerar o rascunho com IA."));
     } finally {
       rs.ai.loading = false;
@@ -1045,43 +1307,227 @@
     }
   }
 
-  /** Rascunho determinístico (sem IA): texto factual a partir dos números. */
-  function applyDeterministicDraft(sections) {
+  /** Leitura determinística de UMA figura, citando o seu rótulo `Figura N`. */
+  function deterministicFigureText(label) {
+    const f = figureFacts(label.visualId) || {};
+    if (f.tipo === "postos") {
+      return t("detFigRank",
+        "A {label} mostra a composição do quadro por posto ao longo do horizonte: o efetivo sai de {de} e chega a {para} pilotos em {anoFim}, dos quais {ten} são Tenentes formados pela esteira do A-29. O teto logístico do mesmo ano é de {teto} pilotos, e a distância entre a curva de efetivo e esse teto é a margem disponível para absorver atrasos.",
+        { label: label.label, de: f.de, para: f.para, anoFim: f.anoFim, ten: f.tenentesFim, teto: f.tetoFim });
+    }
+    if (f.tipo === "f5") {
+      return t("detFigF5",
+        "A {label} isola o efeito da implantação sobre o F-5: no período, {dren} pilotos são transferidos ao F-39 e {said} deixam a frota por saída natural, exigindo {pfos} PFOs de reposição. O ponto mais crítico ocorre em {ano}, quando o saldo frente ao quadro-alvo chega a {saldo}, e é esse ano que dimensiona o esforço de formação.",
+        { label: label.label, dren: f.drenados, said: f.saidas, pfos: f.pfos, ano: f.anoCritico, saldo: f.saldoCritico });
+    }
+    if (f.tipo === "origem") {
+      return t("detFigOrigin",
+        "A {label} separa a origem dos pilotos que ingressam no F-39 em {h}. Até a entrada efetiva do A-29, em {y}, todo o ingresso vem da transferência de pilotos de F-5, já formados e no posto de Capitão; a partir daí a esteira própria passa a responder pela renovação, e é essa troca de origem que faz surgir o posto de Tenente na frota.",
+        { label: label.label, h: f.horizonte, y: f.entradaA29 });
+    }
+    if (f.tipo === "marcos") {
+      return t("detFigTimeline",
+        "A {label} encadeia os marcos do programa em {h}: a entrada efetiva do A-29 em {y} e a abertura da 2ª Base em {b}. Atraso em qualquer um deles desloca todos os marcos seguintes, porque a formação de pilotos é sequencial e não admite recuperação no mesmo ano.",
+        { label: label.label, h: f.horizonte, y: f.entradaA29, b: f.segundaBase || t("notReached", "não alcançada") });
+    }
+    if (f.tipo === "base2") {
+      return t("detFigBase2",
+        "A {label} reparte o efetivo entre as duas bases de F-39 a partir de {b}, premissa de divisão equilibrada. Com {tot} pilotos ao fim do horizonte, cada base opera com cerca de metade do quadro, o que condiciona infraestrutura, instrução e escala de serviço nas duas localidades.",
+        { label: label.label, b: f.segundaBase || t("notReached", "não alcançada"), tot: f.totalFim });
+    }
+    return t("detFigGeneric",
+      "A {label} apresenta os dados do período analisado e deve ser lida em conjunto com as tabelas desta seção.",
+      { label: label.label });
+  }
+
+  /**
+   * Rascunho determinístico (sem IA): cada seção recebe um texto PRÓPRIO,
+   * derivado do seu papel no documento e dos números do cenário. Nenhuma
+   * seção repete o conteúdo de outra.
+   */
+  function applyDeterministicDraft(sections, opts = {}) {
+    const force = Boolean(opts.force);
     const labels = computeVisualLabels();
-    const cite = labels.length
-      ? t("citeVisuals", "conforme demonstrado em {list}", { list: labels.map(l => l.label).join(", ") })
-      : "";
+    const figLabels = labels.filter(l => l.kind === "figure");
+    const tblLabels = labels.filter(l => l.kind === "table");
+    const listOf = (arr) => arr.map(l => l.label).join(", ");
     const ctx = aiDataContext();
-    sections.forEach(sec => {
-      if (rs.draft[sec.id] && rs.draft[sec.id].paragraphs.length) return;
-      const lines = [];
-      if (rs.source === "qt" && ctx.f39PorAno && ctx.f39PorAno.length) {
-        const first = ctx.f39PorAno[0];
-        const last = ctx.f39PorAno[ctx.f39PorAno.length - 1];
-        lines.push(t("detQt1",
-          "No horizonte de {h}, o efetivo do F-39 evolui de {a} para {b} pilotos, com entrada efetiva do A-29 em {y}{cite}.",
-          { h: ctx.horizonte, a: first.total, b: last.total, y: ctx.entradaA29, cite: cite ? `, ${cite}` : "" }));
-        if (ctx.f5PorAno && ctx.f5PorAno.length) {
-          const drained = ctx.f5PorAno.reduce((s, r) => s + r.drenados, 0);
-          const pfos = ctx.f5PorAno.reduce((s, r) => s + r.pfosSugeridos, 0);
-          lines.push(t("detQt2",
-            "A drenagem acumulada do F-5 para o F-39 soma {d} pilotos no período, exigindo {p} PFOs de reposição nas unidades aéreas de F-5.",
-            { d: drained, p: pfos }));
-        }
-      } else if (rs.source === "cards" || rs.source === "portfolio") {
-        const n = rs.source === "cards" ? selectedCards().length : getCardsPool().length;
-        lines.push(t("detCards",
-          "Foram consideradas {n} atividades no escopo deste documento{cite}.",
-          { n, cite: cite ? `, ${cite}` : "" }));
-      } else {
-        lines.push(rs.free.notes || t("detFree", "Seção a ser preenchida na etapa de revisão."));
+    const guide = String(rs.ai.guidelines || "").trim();
+    const deep = rs.ai.depth === "exhaustive" ? 3 : (rs.ai.depth === "complete" ? 2 : 1);
+
+    const qt = rs.source === "qt" && Array.isArray(ctx.f39PorAno) && ctx.f39PorAno.length;
+    const first = qt ? ctx.f39PorAno[0] : null;
+    const last = qt ? ctx.f39PorAno[ctx.f39PorAno.length - 1] : null;
+    const f5 = Array.isArray(ctx.f5PorAno) ? ctx.f5PorAno : [];
+    const drained = f5.reduce((s, r) => s + (Number(r.drenados) || 0), 0);
+    const pfos = f5.reduce((s, r) => s + (Number(r.pfosSugeridos) || 0), 0);
+    const nCards = rs.source === "cards" ? selectedCards().length : getCardsPool().length;
+    const assunto = rs.source === "free" ? (rs.free.subject || docTitle()) : docTitle();
+
+    /** Texto base de cada seção, por id. */
+    function textsFor(secId) {
+      const out = { paragraphs: [], alineas: [] };
+
+      if (secId.startsWith("figura:")) {
+        const lb = figLabels.find(l => figureDraftId(l.visualId) === secId);
+        if (lb) out.paragraphs.push(deterministicFigureText(lb));
+        return out;
       }
-      rs.draft[sec.id] = { paragraphs: lines.filter(Boolean), alineas: [] };
+
+      if (secId === "objetivo") {
+        out.paragraphs.push(t("detObjetivo",
+          "Este documento tem por objetivo apresentar {assunto} e subsidiar a decisão da autoridade competente sobre o tema.",
+          { assunto }));
+        if (deep > 1 && qt) {
+          out.paragraphs.push(t("detObjetivo2",
+            "O estudo abrange o horizonte de {h} e considera, de forma integrada, a formação de pilotos, a disponibilidade de aeronaves e o impacto da implantação sobre a frota legada.",
+            { h: ctx.horizonte }));
+        }
+        return out;
+      }
+
+      if (secId === "fato") {
+        if (qt) {
+          out.paragraphs.push(t("detFato",
+            "A implantação do F-39 exige quadro de tripulantes formado e estabilizado antes da chegada das aeronaves, e a entrada efetiva do A-29 está prevista para {y}. A ausência de um escalonamento explícito de ingressos torna impossível verificar se a formação acompanha o recebimento da frota, o que motivou a elaboração deste estudo.",
+            { y: ctx.entradaA29 }));
+        } else if (rs.source === "cards" || rs.source === "portfolio") {
+          out.paragraphs.push(t("detFatoCards",
+            "O acompanhamento das {n} atividades em curso passou a exigir consolidação formal da situação, dos prazos e dos responsáveis, de modo a permitir decisão tempestiva sobre prioridades e eventuais realocações.",
+            { n: nCards }));
+        } else {
+          out.paragraphs.push(guide || rs.free.notes || t("detFatoFree",
+            "O tema foi submetido a este setor para avaliação técnica, não havendo ainda manifestação formal a respeito."));
+        }
+        return out;
+      }
+
+      if (secId === "analise") {
+        out.paragraphs.push(t("detAnalise",
+          "A análise está organizada em subseções que percorrem o contexto, as premissas adotadas, a leitura técnica dos dados e os impactos decorrentes. Os números apresentados são determinísticos e reproduzíveis a partir das premissas da {tab}.",
+          { tab: tblLabels.length ? tblLabels[0].label : t("tblPremises", "Premissas logísticas e de carreira adotadas") }));
+        return out;
+      }
+
+      if (secId === "analise:contexto") {
+        if (qt) {
+          out.paragraphs.push(t("detContexto",
+            "No início do horizonte, em {ai}, o quadro conta com {a} pilotos, e a frota legada de F-5 permanece como única fonte de pilotos experientes até a maturação da esteira própria de formação. O cenário analisado é \"{c}\".",
+            { ai: first.ano, a: first.total, c: ctx.cenario || docTitle() }));
+        } else {
+          out.paragraphs.push(t("detContextoCards",
+            "O escopo considerado reúne {n} atividades distribuídas entre as listas do projeto, com responsáveis e prazos já atribuídos.",
+            { n: nCards }));
+        }
+        return out;
+      }
+
+      if (secId === "analise:premissas") {
+        out.paragraphs.push(t("detPremissas",
+          "As premissas adotadas estão consolidadas na {tab} e foram mantidas constantes em todo o horizonte, de modo que qualquer variação observada nos resultados decorre exclusivamente do escalonamento de ingressos e da disponibilidade de aeronaves, e não de mudança de critério.",
+          { tab: tblLabels.length ? tblLabels[0].label : "Tabela 1" }));
+        return out;
+      }
+
+      if (secId === "analise:tecnica") {
+        if (qt) {
+          out.paragraphs.push(t("detTecnica",
+            "O efetivo do F-39 evolui de {a} pilotos em {ai} para {b} em {af}, com entrada efetiva do A-29 em {y}. Até esse marco, o ingresso é integralmente suprido por pilotos transferidos do F-5; a partir dele, a esteira própria assume a renovação e o quadro passa a contar com Tenentes.",
+            { a: first.total, ai: first.ano, b: last.total, af: last.ano, y: ctx.entradaA29 }));
+          if (deep > 1 && figLabels.length) {
+            out.paragraphs.push(t("detTecnica2",
+              "A leitura detalhada de cada gráfico consta das análises que acompanham {list}.",
+              { list: listOf(figLabels) }));
+          }
+        } else {
+          out.paragraphs.push(t("detTecnicaCards",
+            "A distribuição das atividades por lista e por responsável está consolidada nas tabelas desta seção e permite identificar concentração de carga e riscos de prazo.",
+            {}));
+        }
+        return out;
+      }
+
+      if (secId === "analise:cronograma") {
+        out.paragraphs.push(qt
+          ? t("detCronograma",
+            "Os marcos do programa se encadeiam a partir da entrada efetiva do A-29 em {y}, seguida da abertura da 2ª Base em {b}. Por serem sequenciais, atraso em qualquer marco desloca integralmente os posteriores.",
+            { y: ctx.entradaA29, b: ctx.segundaBase || t("notReached", "não alcançada") })
+          : t("detCronogramaCards",
+            "A distribuição temporal das atividades evidencia os períodos de maior concentração de entregas e os intervalos disponíveis para absorção de atrasos.", {}));
+        return out;
+      }
+
+      if (secId === "analise:impacto") {
+        if (qt && f5.length) {
+          out.paragraphs.push(t("detImpacto",
+            "A transferência acumulada do F-5 para o F-39 soma {d} pilotos no período e exige {p} PFOs de reposição nas unidades aéreas de F-5. O impacto não se limita ao número: o piloto transferido é experiente, enquanto o reposto chega em primeiro ano operacional, o que desloca a curva de experiência da frota legada para baixo.",
+            { d: drained, p: pfos }));
+        } else {
+          out.paragraphs.push(t("detImpactoCards",
+            "O impacto consolidado das atividades sobre prazos e responsáveis está demonstrado nas tabelas desta seção.", {}));
+        }
+        return out;
+      }
+
+      if (secId === "parecer") {
+        out.paragraphs.push(t("detParecer",
+          "Do exposto, conclui-se que o estudo é tecnicamente consistente e que os dados reunidos sustentam as recomendações a seguir.", {}));
+        if (qt) {
+          out.alineas.push(t("detParecerA", "consolidar o escalonamento de ingressos ora apresentado como referência de planejamento"));
+          out.alineas.push(t("detParecerB", "acompanhar anualmente o saldo de pilotos do F-5 frente ao quadro-alvo, revisando o plano de formação de PFOs"));
+          out.alineas.push(t("detParecerC", "reavaliar o estudo a cada alteração de data de entrada do A-29 ou de recebimento de aeronaves"));
+        } else {
+          out.alineas.push(t("detParecerD", "manter o acompanhamento periódico das atividades e dos respectivos responsáveis"));
+          out.alineas.push(t("detParecerE", "revisar prazos e prioridades sempre que houver alteração de escopo"));
+        }
+        if (guide) out.alineas.push(t("detParecerGuide", "observar as diretrizes registradas pelo setor demandante para este documento"));
+        return out;
+      }
+
+      if (secId === "conclusao") {
+        out.paragraphs.push(qt
+          ? t("detConclusao",
+            "O objetivo do documento foi alcançado: o horizonte de {h} está integralmente coberto, o escalonamento de ingressos é verificável ano a ano e o impacto sobre o F-5 está quantificado. Recomenda-se o encaminhamento à autoridade competente para decisão.",
+            { h: ctx.horizonte })
+          : t("detConclusaoCards",
+            "O levantamento cobre integralmente o escopo definido e está apto a subsidiar a decisão sobre prioridades e prazos.", {}));
+        return out;
+      }
+
+      if (secId === "anexos") {
+        out.paragraphs.push(t("detAnexos",
+          "Integram este documento, como anexo, os elementos gráficos e as tabelas de apoio relacionados nesta seção.", {}));
+        return out;
+      }
+
+      /* Seção renomeada ou criada pelo usuário: nada de texto genérico repetido. */
+      out.paragraphs.push(t("pendingAi", "Conteúdo a ser gerado pela IA ou preenchido na revisão."));
+      return out;
+    }
+
+    sections.forEach(sec => {
+      const existing = rs.draft[sec.id];
+      if (!force && existing && Array.isArray(existing.paragraphs) && existing.paragraphs.length) return;
+      const made = textsFor(sec.id);
+      rs.draft[sec.id] = {
+        paragraphs: made.paragraphs.filter(Boolean),
+        alineas: made.alineas.filter(Boolean)
+      };
     });
+
+    /* As diretrizes livres do usuário entram como consideração final própria. */
+    if (guide) {
+      const alvo = sections.find(s => s.id === "parecer") || sections.find(s => s.id === "conclusao");
+      if (alvo && rs.draft[alvo.id] && (force || !rs.draft[alvo.id].guideApplied)) {
+        rs.draft[alvo.id].paragraphs.push(t("detGuide",
+          "Considerada ainda a seguinte orientação do setor demandante: {g}", { g: guide }));
+        rs.draft[alvo.id].guideApplied = true;
+      }
+    }
   }
 
   /* ==========================================================================
-     8. PERFIL PADRÃO E RASCUNHOS SALVOS
+     9. PERFIL PADRÃO E RASCUNHOS SALVOS
      ========================================================================== */
 
   function saveProfile() {
@@ -1561,7 +2007,8 @@
             <select id="rsAiDepth" class="rs-input">${DEPTHS.map(x => `<option value="${x.id}"${rs.ai.depth === x.id ? " selected" : ""}>${esc(x.label)}</option>`).join("")}</select></label>
         </div>
         <label class="rs-field"><span>${esc(t("aiGuidelines", "Diretrizes livres"))}</span>
-          <textarea id="rsAiGuidelines" class="rs-input" rows="3" maxlength="2000" placeholder="${esc(t("phGuidelines", "Ex.: enfatizar o risco de déficit de PFOs a partir de 2031."))}">${esc(rs.ai.guidelines)}</textarea></label>
+          <textarea id="rsAiGuidelines" class="rs-input rs-guidelines" rows="6" placeholder="${esc(t("phGuidelines", "Ex.: enfatizar o risco de déficit de PFOs a partir de 2031."))}">${esc(rs.ai.guidelines)}</textarea></label>
+        <div class="rs-voice-row" id="rsVoiceRow">${voiceRowHtml()}</div>
         <label class="rs-check"><input type="checkbox" id="rsAiExplain" ${rs.ai.explainVisuals ? "checked" : ""}>
           <span>${esc(t("aiExplain", "Explicações inteligentes: um parágrafo analítico por figura/tabela, citando-as explicitamente"))}</span></label>
       </section>
@@ -1986,7 +2433,14 @@
     const aiDepth = $("#rsAiDepth", root);
     if (aiDepth) aiDepth.onchange = () => { rs.ai.depth = aiDepth.value; };
     const aiGuide = $("#rsAiGuidelines", root);
-    if (aiGuide) aiGuide.oninput = () => { rs.ai.guidelines = aiGuide.value; };
+    if (aiGuide) {
+      /* Sem maxlength: o contador só é redesenhado ao sair do campo, para não
+         perder a posição do cursor enquanto o usuário digita um texto longo. */
+      aiGuide.oninput = () => { rs.ai.guidelines = aiGuide.value; };
+      aiGuide.onchange = () => { rs.ai.guidelines = aiGuide.value; renderVoiceRow(root); };
+    }
+    const btnVoice = $("#rsBtnVoice", root);
+    if (btnVoice) btnVoice.onclick = () => toggleVoiceRecording();
     const aiExp = $("#rsAiExplain", root);
     if (aiExp) aiExp.onchange = () => { rs.ai.explainVisuals = aiExp.checked; };
 

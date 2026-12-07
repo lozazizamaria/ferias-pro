@@ -137,6 +137,44 @@ textarea.rs-input { resize: vertical; line-height: 1.5; }
 .rs-inline { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .rs-inline .rs-input { flex: 1 1 auto; }
 
+/* ---------- Diretrizes livres (sem limite) e ditado de voz ---------- */
+.rs-guidelines {
+  min-height: 7.5rem;
+  resize: vertical;
+  line-height: 1.5;
+}
+.rs-voice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  min-width: 0;
+}
+.rs-voice-row .btn.is-rec {
+  border-color: #DC2626;
+  color: #DC2626;
+  animation: rs-rec-pulse 1.4s ease-in-out infinite;
+}
+@keyframes rs-rec-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-voice-row .btn.is-rec { animation: none; }
+}
+.rs-voice-count {
+  font-size: 0.72rem;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+.rs-voice-status {
+  font-size: 0.75rem;
+  opacity: 0.9;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
 .rs-check {
   display: flex;
   align-items: flex-start;

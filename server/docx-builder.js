@@ -594,11 +594,14 @@ function buildReportDocx(specRaw) {
         { align: "center", spacingBefore: 360, keepNext: true, line: 240 }
       ));
       bodyParts.push(buildTable(blk));
+      /* Uma única linha "Fonte:", e só quando há origem declarada: sem ela não
+         se insere parágrafo algum, para não deixar linha vazia sob a tabela. */
       const source = txt(blk.source, 400);
-      bodyParts.push(para(
-        source ? run(`Fonte: ${source}`, { sizePt: 10, italic: true }) : "",
-        { align: "center", spacingBefore: 80, line: 240 }
-      ));
+      if (source) {
+        bodyParts.push(para(run(`Fonte: ${source}`, { sizePt: 10, italic: true }), {
+          align: "center", spacingBefore: 80, line: 240
+        }));
+      }
       return;
     }
 
