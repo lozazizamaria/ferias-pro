@@ -223,6 +223,15 @@ textarea.rs-input { resize: vertical; line-height: 1.5; }
 .rs-seg button.active { background: #2563EB; border-color: #2563EB; color: #fff; }
 
 .rs-actions-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+/* Instrução rápida: sem limite de caracteres, cresce e rola dentro de si. */
+.rs-quick {
+  flex: 1 1 260px;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 2.6rem;
+  resize: vertical;
+  line-height: 1.45;
+}
 
 .rs-badge {
   display: inline-flex;

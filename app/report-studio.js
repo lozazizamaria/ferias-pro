@@ -1269,7 +1269,10 @@
           subject: rs.source === "free" ? `${rs.free.subject}\n${rs.free.notes}` : docTitle(),
           tone: rs.ai.tone,
           depth: rs.ai.depth,
-          guidelines: [rs.ai.guidelines, quickInstruction].filter(Boolean).join("\n"),
+          guidelines: rs.ai.guidelines,
+          /* Campo próprio: a instrução rápida nunca disputa espaço com as
+             diretrizes livres — cada uma tem o seu limite de 120.000. */
+          quickInstruction: String(quickInstruction || ""),
           sections,
           visuals: rs.ai.explainVisuals ? computeVisualLabels() : [],
           data: aiDataContext(),
@@ -2108,7 +2111,7 @@
           <select id="rsRegenSection" class="rs-input rs-input-inline">
             ${regenSections.map(s => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join("")}
           </select>
-          <input type="text" id="rsRegenHint" class="rs-input rs-input-inline" maxlength="300" placeholder="${esc(t("phQuick", "Instrução rápida (opcional)"))}">
+          <textarea id="rsRegenHint" class="rs-input rs-input-inline rs-quick" rows="2" placeholder="${esc(t("phQuick", "Instrução rápida (opcional)"))}"></textarea>
           <button type="button" class="btn ghost small" id="rsRegenBtn" ${rs.busy ? "disabled" : ""}>
             ${ico("refresh", 14)} ${esc(t("regenSection", "Regenerar esta seção com IA"))}
           </button>

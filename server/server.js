@@ -8284,9 +8284,11 @@ REGRAS INVIOLÁVEIS:
       };
       const tone = TONES[String(body?.tone || "formal")] || TONES.formal;
       const depth = DEPTHS[String(body?.depth || "complete")] || DEPTHS.complete;
-      /* Diretrizes livres sem limite prático: o usuário pode digitar ou ditar
-         à vontade. O teto alto só existe como guarda contra abuso. */
+      /* Diretrizes livres e instrução rápida sem limite prático: o usuário pode
+         digitar ou ditar à vontade, e cada campo tem o SEU teto de 120.000
+         caracteres, que só existe como guarda contra abuso. */
       const guidelines = String(body?.guidelines || "").slice(0, 120000);
+      const quickInstruction = String(body?.quickInstruction || "").slice(0, 120000);
       /* Seções do documento + uma por gráfico a explicar (ids "figura:..."). */
       const sections = (Array.isArray(body?.sections) ? body.sections : [])
         .slice(0, 48)
@@ -8337,6 +8339,9 @@ REGRAS INVIOLÁVEIS:
         `Assunto / tema: ${String(body?.subject || "").slice(0, 600)}`,
         guidelines
           ? `DIRETRIZES DO USUÁRIO — instrução de maior peso, a ser refletida em todas as seções:\n${guidelines}`
+          : "",
+        quickInstruction
+          ? `INSTRUÇÃO ESPECÍFICA PARA ESTA GERAÇÃO — prevalece sobre as diretrizes gerais no que houver conflito:\n${quickInstruction}`
           : "",
         `Seções a redigir — uma entrada para cada id, com conteúdo exclusivo guiado pelo seu "hint":\n${JSON.stringify(sections)}`,
         visuals.length ? `Figuras e tabelas que DEVEM ser citadas pelo rótulo exato:\n${JSON.stringify(visuals)}` : "",
