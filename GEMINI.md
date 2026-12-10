@@ -40,3 +40,4 @@
 - **Comandos Locais & Deploy VPS**:
   - Local: `npm run check`, `npm test`, `npm start`, `npm run dev`
   - Atualizar VPS (terminal SSH): `cd /var/www/MyPlan && git pull origin main && systemctl restart myplan`
+  - Atualizar VPS (automatizado, do PowerShell do PC): `.\scripts\deploy-vps.ps1 -VpsHost <ip-ou-dominio>` — valida o repositório local, faz push se faltar, roda `git pull --ff-only` + `systemctl restart` por SSH, confere o commit/versão/estado do serviço e o cache-busting `my-plan-vNN` no domínio público, e imprime o comando de rollback. Use `-DryRun` para simular e `-Yes` para não perguntar. O endereço da VPS nunca é versionado: passe em `-VpsHost` ou defina `MYPLAN_VPS_HOST`.
