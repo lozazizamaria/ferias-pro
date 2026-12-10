@@ -11,6 +11,21 @@
     window.MyPlanI18n.onChange(() => syncYear());
   }
 
+  // 0. Alternador Modo Dia / Noite (navbar + rodapé), persistido no navegador
+  const THEME_KEY = "myplan-landing-theme";
+  const themeBtns = () => [document.getElementById("lpThemeBtnNav"), document.getElementById("lpThemeBtnFooter")].filter(Boolean);
+  const currentTheme = () => (document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+  const applyTheme = (theme) => {
+    const next = theme === "dark" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", next);
+    const meta = document.getElementById("lpThemeColor");
+    if (meta) meta.setAttribute("content", next === "dark" ? "#0b0f1a" : "#ffffff");
+    themeBtns().forEach(b => b.setAttribute("aria-pressed", String(next === "dark")));
+    try { localStorage.setItem(THEME_KEY, next); } catch { /* storage bloqueado */ }
+  };
+  applyTheme(currentTheme());
+  themeBtns().forEach(btn => btn.addEventListener("click", () => applyTheme(currentTheme() === "dark" ? "light" : "dark")));
+
   // 1. Sombra sutil na navbar ao rolar
   const nav = document.getElementById("lpNav");
   if (nav) {

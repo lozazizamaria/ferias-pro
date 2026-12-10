@@ -46,14 +46,63 @@ html[data-theme="light"] .linklike { color: #4338ca; }
 
 /* ---------- Dependências no Gantt ---------- */
 #proGantt { position: relative; }
-.pm-dep-layer { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 6; overflow: visible; color: var(--muted); }
-.pm-dep-path { fill: none; stroke: currentColor; stroke-width: 1.6; opacity: 0.85; pointer-events: stroke; }
-.pm-dep-path.is-critical { stroke: #dc2626; stroke-width: 2.2; opacity: 1; }
-.pm-dep-path.is-late { stroke: #dc2626; stroke-dasharray: 5 3; opacity: 1; }
-.g-bar.pm-critical { box-shadow: 0 0 0 2px #dc2626, 0 2px 6px rgba(220, 38, 38, 0.35); }
+/* v111: caminho crítico em vermelho vivo + conectores ortogonais com halo.
+   O halo (traço claro mais largo desenhado por baixo) impede que a seta se
+   misture com as linhas de grade, tanto no Modo Dia quanto no Modo Noite. */
+.pm-dep-layer { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 6; overflow: visible; }
+.pm-dep-halo { fill: none; stroke: var(--bg2); stroke-width: 4.25; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; pointer-events: none; }
+[data-theme="light"] .pm-dep-halo { stroke: #ffffff; opacity: 0.95; }
+.pm-dep-layer-annual .pm-dep-halo { stroke: #ffffff; opacity: 0.95; }
+.pm-dep-path { fill: none; stroke: #2563eb; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; pointer-events: stroke; }
+[data-theme="dark"] .pm-dep-path { stroke: #60a5fa; }
+.pm-dep-layer-annual .pm-dep-path { stroke: #2563eb; }
+.pm-dep-path.is-critical { stroke: #dc2626 !important; stroke-width: 2.25; opacity: 1; }
+.pm-dep-path.is-late { stroke: #dc2626 !important; stroke-dasharray: 5 3; opacity: 1; }
+.pm-dep-path:hover { opacity: 1; stroke-width: 2.75; }
+.g-bar.pm-critical { box-shadow: 0 0 0 2px #dc2626, 0 2px 8px rgba(220, 38, 38, 0.4); }
 .g-bar.pm-dep-late { outline: 2px dashed #dc2626; outline-offset: 1px; }
+.g-name.pm-critical { box-shadow: inset 3px 0 0 #dc2626; }
+.tl-item.pm-critical { border-color: #dc2626; border-left-color: #dc2626; box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.35); }
+.pa-bar-item.pm-critical { outline: 2px solid #dc2626; outline-offset: 0; }
+/* Badge discreto "Crítico" nos cartões do caminho crítico */
+.pm-crit-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid #dc2626;
+  color: #dc2626;
+  background: color-mix(in srgb, #dc2626 12%, transparent);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.5;
+  white-space: nowrap;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+html[data-gantt-density="ultra"] .g-name .pm-crit-badge { display: none; }
+/* Linha do Tempo: canal esquerdo reservado para os conectores */
+.timeline-wrap { position: relative; }
+.timeline-wrap.pm-has-deps { padding-left: 26px; }
+.pro-annual-wrap .pa-sheet { position: relative; }
+/* Sub-opções do controle Dependências */
+.pm-check-master { font-size: 0.9rem; }
+.pm-menu-sub { display: grid; gap: 5px; padding: 4px 0 2px 16px; border-left: 2px solid var(--border); margin: 4px 0 2px 4px; }
+.pm-menu-sub.is-off { opacity: 0.5; }
+.pm-sub-hint { margin: 0; }
+.pm-newdep-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.pm-newdep-row select { flex: 1 1 140px; min-width: 0; }
 .pm-baseline-ghost { position: absolute; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 38%, transparent); z-index: 5; pointer-events: none; }
 .pm-deps-host { position: relative; }
+/* v111: botão Dependências dividido (switch master + caret de opções) */
+.pm-deps-split { display: inline-flex; align-items: stretch; gap: 0; }
+.pm-deps-split .pm-deps-main { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.pm-deps-split .pm-deps-caret { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; padding-left: 5px; padding-right: 6px; }
+.pm-deps-split .pm-deps-main[aria-pressed="false"] { opacity: 0.62; text-decoration: line-through; }
+.pm-deps-dot { width: 7px; height: 7px; border-radius: 50%; background: #dc2626; margin-left: 5px; flex-shrink: 0; box-shadow: 0 0 0 2px color-mix(in srgb, #dc2626 25%, transparent); }
 .gantt-pop-panel.pm-gantt-menu { position: fixed; z-index: 900; width: min(380px, calc(100vw - 24px)); max-height: min(70vh, 560px); overflow: auto; right: auto; bottom: auto; }
 .pm-menu-sec { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 8px; display: grid; gap: 6px; }
 .pm-menu-sec select { min-width: 0; flex: 1 1 160px; }

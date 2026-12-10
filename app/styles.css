@@ -18757,3 +18757,364 @@ html[data-theme="light"] .pro-grat-val { color: #6b21a8; }
 /* Rótulos da barra lateral no Modo Noite: --muted próprio com AA garantido */
 html[data-theme="dark"] .sb-cmdk-label,
 html[data-theme="dark"] .sb-foot-lbl { color: #9db3d1; }
+
+/* ==========================================================================
+   v111 — TIMELINE / GANTT / CALENDÁRIO ANUAL EM TELA CHEIA REAL
+   Ao entrar no submenu Timeline (Profissional e Pessoal), o cabeçalho
+   superior (breadcrumb + busca) é ocultado e o container da grade ocupa
+   100% da altura útil da viewport — zero faixa vazia no rodapé.
+   ========================================================================== */
+body.timeline-focus .context-bar { display: none !important; }
+body.timeline-focus .app-main-wrap > main {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+/* Banners e avisos acima da grade mantêm a altura natural */
+body.timeline-focus .app-main-wrap > main > *:not(.view) { flex: 0 0 auto; }
+body.timeline-focus .app-main-wrap > main > .view.active#view-gantt,
+body.timeline-focus .app-main-wrap > main > .view.active#view-pro-gantt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  animation: none;
+}
+body.timeline-focus #view-gantt > .gantt-card,
+body.timeline-focus #view-pro-gantt > .gantt-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+  padding: 8px 10px calc(2px + env(safe-area-inset-bottom));
+}
+body.timeline-focus #view-gantt > .gantt-card > .gantt-header,
+body.timeline-focus #view-pro-gantt > .gantt-card > .gantt-header {
+  flex: 0 0 auto;
+  margin-bottom: 6px;
+}
+body.timeline-focus #view-gantt > .gantt-card > .unified-status-bar,
+body.timeline-focus #view-pro-gantt > .gantt-card > .unified-status-bar {
+  flex: 0 0 auto;
+}
+/* Preenchimento vertical total: a grade e as linhas verticais chegam até a
+   borda inferior da janela (sem o espaço cinza abaixo da rolagem). */
+body.timeline-focus #view-gantt > .gantt-card > .gantt-wrap,
+body.timeline-focus #view-pro-gantt > .gantt-card > .gantt-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  height: auto;
+  border-radius: 10px 10px 0 0;
+  border-bottom: 0;
+}
+body.timeline-focus #view-gantt > .gantt-card > .timeline-wrap,
+body.timeline-focus #view-pro-gantt > .gantt-card > .timeline-wrap,
+body.timeline-focus #view-gantt > .gantt-card > .pro-annual-wrap,
+body.timeline-focus #view-pro-gantt > .gantt-card > .pro-annual-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  overflow-x: clip;
+}
+body.timeline-focus #view-gantt > .gantt-card > .pro-annual-wrap > .pa-sheet-scroll,
+body.timeline-focus #view-pro-gantt > .gantt-card > .pro-annual-wrap > .pa-sheet-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+/* A grade preenche a altura do container mesmo com poucas raias: as linhas
+   verticais do calendário continuam até a borda inferior da janela. */
+body.timeline-focus .gantt-wrap > .gantt {
+  min-height: 100%;
+  align-content: start;
+  isolation: isolate;
+}
+body.timeline-focus .gantt-wrap > .gantt::after {
+  content: "";
+  position: absolute;
+  left: var(--gantt-name-w, 0px);
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(to right,
+    transparent 0,
+    transparent calc(var(--gantt-col-w, 40px) - 1px),
+    rgba(148, 163, 184, 0.085) calc(var(--gantt-col-w, 40px) - 1px),
+    rgba(148, 163, 184, 0.085) var(--gantt-col-w, 40px));
+}
+[data-theme="light"] body.timeline-focus .gantt-wrap > .gantt::after {
+  background-image: repeating-linear-gradient(to right,
+    transparent 0,
+    transparent calc(var(--gantt-col-w, 40px) - 1px),
+    rgba(15, 23, 42, 0.065) calc(var(--gantt-col-w, 40px) - 1px),
+    rgba(15, 23, 42, 0.065) var(--gantt-col-w, 40px));
+}
+
+/* ==========================================================================
+   v111 — DENSIDADE DE LINHA DO GANTT / TIMELINE (Confortável · Compacto ·
+   Ultra-Clean). Calibrada para exibir 50%–65% mais eventos sem espremer.
+   ========================================================================== */
+html {
+  --gantt-row-height: 46px;
+  --gantt-name-min-height: 50px;
+  --gantt-cell-pad-y: 6px;
+  --gantt-bar-height: 30px;
+  --gantt-bar-radius: 9px;
+  --gantt-bar-font: 0.78rem;
+  --gantt-dot-size: 24px;
+  --gantt-title-font: 0.84rem;
+  --gantt-sub-font: 0.72rem;
+  --gantt-group-height: 30px;
+}
+html[data-gantt-density="compact"] {
+  --gantt-row-height: 31px;
+  --gantt-name-min-height: 31px;
+  --gantt-cell-pad-y: 3px;
+  --gantt-bar-height: 23px;
+  --gantt-bar-radius: 6px;
+  --gantt-bar-font: 0.75rem;
+  --gantt-dot-size: 24px;
+  --gantt-title-font: 0.79rem;
+  --gantt-sub-font: 0.68rem;
+  --gantt-group-height: 24px;
+}
+html[data-gantt-density="ultra"] {
+  --gantt-row-height: 25px;
+  --gantt-name-min-height: 25px;
+  --gantt-cell-pad-y: 2px;
+  --gantt-bar-height: 18px;
+  --gantt-bar-radius: 5px;
+  --gantt-bar-font: 0.71rem;
+  --gantt-dot-size: 19px;
+  --gantt-title-font: 0.75rem;
+  --gantt-sub-font: 0.64rem;
+  --gantt-group-height: 21px;
+}
+.g-cell { min-height: var(--gantt-row-height); }
+.g-name {
+  min-height: var(--gantt-name-min-height);
+  padding-top: var(--gantt-cell-pad-y);
+  padding-bottom: var(--gantt-cell-pad-y);
+}
+.g-type-dot { width: var(--gantt-dot-size); height: var(--gantt-dot-size); }
+.g-name-title { font-size: var(--gantt-title-font); }
+.g-name-sub { font-size: var(--gantt-sub-font); }
+.g-bar {
+  height: var(--gantt-bar-height);
+  border-radius: var(--gantt-bar-radius);
+  font-size: var(--gantt-bar-font);
+}
+.g-resize { border-radius: 0 var(--gantt-bar-radius) var(--gantt-bar-radius) 0; }
+/* Compacto/Ultra: tudo em 1 linha limpa (título + badges essenciais) */
+html[data-gantt-density="compact"] .g-name,
+html[data-gantt-density="ultra"] .g-name { gap: 7px; }
+html[data-gantt-density="compact"] .g-name-txt,
+html[data-gantt-density="ultra"] .g-name-txt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+html[data-gantt-density="compact"] .g-name-txt > .g-name-title,
+html[data-gantt-density="ultra"] .g-name-txt > .g-name-title { flex: 0 1 auto; min-width: 0; }
+html[data-gantt-density="compact"] .g-name-txt > .g-name-sub,
+html[data-gantt-density="ultra"] .g-name-txt > .g-name-sub { flex: 0 1 auto; min-width: 0; opacity: 0.92; }
+html[data-gantt-density="ultra"] .g-name-sub { display: none; }
+html[data-gantt-density="compact"] .g-group-corner,
+html[data-gantt-density="compact"] .g-group-band,
+html[data-gantt-density="ultra"] .g-group-corner,
+html[data-gantt-density="ultra"] .g-group-band { min-height: var(--gantt-group-height); }
+html[data-gantt-density="compact"] .g-summary,
+html[data-gantt-density="ultra"] .g-summary { padding: 2px 8px; font-size: 0.71rem; gap: 5px; }
+html[data-gantt-density="ultra"] .g-summary { display: none; }
+/* Linha do Tempo também fica mais densa */
+html[data-gantt-density="compact"] .tl-item { padding: 7px 10px; gap: 9px; }
+html[data-gantt-density="ultra"] .tl-item { padding: 5px 9px; gap: 8px; }
+html[data-gantt-density="ultra"] .tl-item .tl-meta:last-child { display: none; }
+
+/* Seletor de densidade na toolbar */
+.gantt-density-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 2px;
+}
+.gantt-density-group .btn {
+  border: 0;
+  background: transparent;
+  min-height: 26px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  font-weight: 700;
+}
+.gantt-density-group .btn:hover { background: var(--surface-hover); transform: none; }
+.gantt-density-group .btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #ffffff;
+}
+.gantt-density-group .btn[aria-pressed="true"] svg { color: #ffffff; }
+.gantt-density-lbl { font-size: 0.72rem; }
+@media (max-width: 900px) { .gantt-density-lbl { display: none; } }
+
+
+/* ==========================================================================
+   v111 — TELA DE ENTRADA / LOGIN SPLIT-SCREEN (Desktop) & MOBILE-FIRST
+   Painel esquerdo: proposta de valor, pilares e selo de segurança.
+   Painel direito: formulário de acesso limpo (já existente, sem perder nada).
+   ========================================================================== */
+.auth-split {
+  width: min(1040px, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 430px);
+  background: var(--bg2);
+  border: 1px solid var(--border-strong);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  min-width: 0;
+}
+.auth-split > .auth-card {
+  width: auto;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 28px 28px calc(28px + env(safe-area-inset-bottom));
+  align-content: start;
+}
+.auth-aside {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 34px 32px;
+  color: var(--text-strong);
+  background:
+    radial-gradient(1100px 420px at 0% 0%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 62%),
+    linear-gradient(150deg, color-mix(in srgb, var(--accent2) 16%, var(--bg)) 0%, var(--bg) 70%);
+  border-right: 1px solid var(--border);
+}
+.auth-aside-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.auth-aside-name {
+  font-size: 1.12rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--text-strong);
+}
+.auth-aside-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.1vw, 1.72rem);
+  line-height: 1.22;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--text-strong);
+  text-wrap: balance;
+}
+.auth-aside-sub {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--muted);
+  max-width: 46ch;
+}
+.auth-pillars {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.auth-pillars li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg2) 72%, transparent);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+.auth-pillar-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent2);
+}
+.auth-seal {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: auto 0 0;
+  padding-top: 4px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.auth-seal-ico { color: var(--ok, #10b981); flex-shrink: 0; margin-top: 1px; }
+@media (max-width: 900px) {
+  .auth-split {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(470px, 100%);
+  }
+  .auth-aside {
+    padding: 22px 20px 18px;
+    gap: 13px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .auth-aside-title { font-size: 1.16rem; }
+  .auth-aside-sub { font-size: 0.86rem; }
+  .auth-pillars { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .auth-pillars li { font-size: 0.78rem; padding: 7px 9px; gap: 7px; }
+  .auth-pillar-ico { width: 26px; height: 26px; }
+  .auth-seal { font-size: 0.72rem; }
+  .auth-split > .auth-card { padding: 20px 18px calc(22px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 420px) {
+  .auth-pillars { grid-template-columns: minmax(0, 1fr); }
+}
+/* Mobile-first: o formulario de acesso vem primeiro, a proposta de valor abaixo */
+@media (max-width: 900px) {
+  .auth-split > .auth-card { order: 1; }
+  .auth-split > .auth-aside { order: 2; border-right: 0; border-top: 1px solid var(--border); }
+}
+/* Sem barra de abas nem FAB por tras da tela de acesso */
+body:has(> #authView:not([hidden])) > .mb-tabbar,
+body:has(> #authView:not([hidden])) > .mb-fab { display: none !important; }
+/* Sem logo duplicada: no desktop a marca vive no painel esquerdo */
+@media (min-width: 901px) {
+  .auth-split > .auth-card > .auth-top > .brand { display: none; }
+  .auth-split > .auth-card > .auth-top { justify-content: flex-end; }
+}

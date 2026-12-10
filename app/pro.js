@@ -2475,6 +2475,7 @@
       $("#btnProGanttFitEvents").classList.toggle("is-active", Boolean(proGanttFitEvents));
     }
     if ($("#btnProPrintGantt")) $("#btnProPrintGantt").hidden = proGanttMode === "annual";
+    updateProDepsBtnState();
 
     const roleBadge = $("#proTripRoleBadge");
     if (roleBadge) {
@@ -2529,6 +2530,7 @@
           onSavePrefs: msg => core.save(msg),
           toast: core.toast
         });
+        decorateProDeps("annual", annualWrap, s);
       }
       return;
     }
@@ -2565,6 +2567,7 @@
     g.classList.toggle("zoom-year", Boolean(scale.isYearView));
     g.style.gridTemplateColumns = `${nameW}px repeat(${n}, ${DW}px)`;
     g.style.setProperty("--gantt-name-w", `${nameW}px`);
+  g.style.setProperty("--gantt-col-w", `${DW}px`);
     g.dataset.unitDays = scale.isWeekOnly ? "7" : "1";
     g.dataset.colW = String(DW);
 
@@ -2963,6 +2966,7 @@
         else openProCardModal(el.dataset.id);
       };
     });
+    decorateProDeps("timeline", tl, s);
   }
 
   /* ---------- 2B. MAPA DE EVENTOS & VIAGENS DOS RESPONSÁVEIS ---------- */
@@ -11733,9 +11737,28 @@
     if ($("#btnProGanttZoomIn")) $("#btnProGanttZoomIn").onclick = () => stepProGanttZoom(1);
     if ($("#btnProGanttZoomReset")) $("#btnProGanttZoomReset").onclick = () => { proGanttZoom = 50; updateProZoomReadout(); renderProGantt(); };
     if ($("#btnProGanttFit")) $("#btnProGanttFit").onclick = fitProGanttZoom;
+    if ($("#btnProGanttDensity")) $("#btnProGanttDensity").onclick = () => core.cycleGanttDensity?.();
+    core.refreshGanttDensityUI?.();
     if ($("#btnProGanttFitEvents")) $("#btnProGanttFitEvents").onclick = toggleProGanttFitEvents;
+    // v111: botão Dependências = switch master (clique) + popover de opções (caret)
     if ($("#btnProGanttDeps")) {
-      $("#btnProGanttDeps").onclick = ev => {
+      $("#btnProGanttDeps").onclick = () => {
+        const data = core.getActiveTrip()?.data || core.getState();
+        if (!data) return;
+        if (!data.params) data.params = {};
+        if (!data.params.pmGantt || typeof data.params.pmGantt !== "object") data.params.pmGantt = {};
+        const next = data.params.pmGantt.showDeps === false;
+        data.params.pmGantt.showDeps = next;
+        core.save(next
+          ? tPro("pm.deps.shownToast", null, "Dependências visíveis")
+          : tPro("pm.deps.hiddenToast", null, "Dependências ocultas"));
+        updateProDepsBtnState();
+        renderProGantt();
+        renderProTimeline();
+      };
+    }
+    if ($("#btnProGanttDepsMenu")) {
+      $("#btnProGanttDepsMenu").onclick = ev => {
         const btn = ev.currentTarget;
         window.MyPlanUtils?.loadLazyModule?.("deps").then(m => {
           if (!m) return;
@@ -11744,7 +11767,7 @@
             getData: () => core.getActiveTrip()?.data || core.getState(),
             getCards: () => ((core.getActiveTrip()?.data || core.getState())?.activities || []).filter(a => a && !a.archived),
             save: msg => core.save(msg || null),
-            rerender: () => renderProGantt(),
+            rerender: () => { renderProGantt(); renderProTimeline(); },
             openCard: id => openProCardModal(id)
           });
         });
@@ -13267,15 +13290,42 @@
     if (needAuto) U.loadLazyModule("automations").then(m => m?.tick?.());
   }
 
-  function decorateProGanttDeps(g, rows) {
+  /**
+   * v111 — camada de dependências e caminho crítico nas 3 visões da Timeline
+   * (Gantt, Linha do Tempo e Calendário Anual). As ligações são desenhadas
+   * independentemente de tipo, lista ou raia dos cartões.
+   */
+  function decorateProDeps(kind, host, rows) {
+    if (!host) return;
     const U = window.MyPlanUtils;
     const data = core.getActiveTrip()?.data || core.getState();
-    const needs = rows.some(a => Array.isArray(a.deps) && a.deps.length) || data?.params?.pmGantt?.showCritical || data?.params?.pmGantt?.baselineId;
+    const needs = (rows || []).some(a => Array.isArray(a.deps) && a.deps.length)
+      || data?.params?.pmGantt?.showCritical
+      || data?.params?.pmGantt?.baselineId;
     if (!needs && !window.MyPlanDeps) return;
     U?.loadLazyModule?.("deps").then(m => {
-      if (!m || !g.isConnected) return;
-      requestAnimationFrame(() => m.decorateGantt(g, rows, data));
+      if (!m || !host.isConnected) return;
+      requestAnimationFrame(() => {
+        if (!host.isConnected) return;
+        if (kind === "timeline") m.decorateTimeline?.(host, rows, data);
+        else if (kind === "annual") m.decorateAnnual?.(host, rows, data);
+        else m.decorateGantt(host, rows, data);
+      });
     });
+  }
+  function decorateProGanttDeps(g, rows) { decorateProDeps("gantt", g, rows); }
+
+  /** Reflete na toolbar se as dependências estão visíveis e se o caminho crítico está destacado. */
+  function updateProDepsBtnState() {
+    const prm = (core.getActiveTrip()?.data || core.getState())?.params?.pmGantt || {};
+    const on = prm.showDeps !== false;
+    const btn = $("#btnProGanttDeps");
+    if (btn) {
+      btn.setAttribute("aria-pressed", String(on));
+      btn.classList.toggle("has-active", on);
+    }
+    const dot = $("#proGanttDepsCritDot");
+    if (dot) dot.hidden = !(on && prm.showCritical);
   }
 
   function renderProViewIfDirty(viewId) {

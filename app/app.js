@@ -758,6 +758,14 @@ const UI_STYLE_PRESETS = [
 ];
 const ALLOWED_UI_STYLES = UI_STYLE_PRESETS.map(s => s.id);
 
+/* v111 — Densidade de linha do Gantt / Linha do Tempo (por modo, persistida) */
+const ALLOWED_GANTT_DENSITIES = ["comfortable", "compact", "ultra"];
+const GANTT_DENSITY_LABELS = {
+  comfortable: ["gantt.density.comfortable", "Confortável"],
+  compact: ["gantt.density.compact", "Compacto"],
+  ultra: ["gantt.density.ultra", "Ultra-Clean"]
+};
+
 function createEmptyAppearance() {
   return {
     personal: {
@@ -771,6 +779,7 @@ function createEmptyAppearance() {
       logoDataUrl: "",
       appName: "",
       density: "comfortable",
+      ganttDensity: "comfortable",
       uiStyle: "default",
       menuOrder: []
     },
@@ -785,6 +794,7 @@ function createEmptyAppearance() {
       logoDataUrl: "",
       appName: "",
       density: "comfortable",
+      ganttDensity: "comfortable",
       uiStyle: "default",
       menuOrder: []
     },
@@ -992,6 +1002,7 @@ function loadAppearanceFromLocal() {
             logoDataUrl: typeof raw[m].logoDataUrl === "string" ? raw[m].logoDataUrl : "",
             appName: typeof raw[m].appName === "string" ? raw[m].appName.trim().slice(0, 48) : "",
             density: raw[m].density === "compact" ? "compact" : "comfortable",
+            ganttDensity: ALLOWED_GANTT_DENSITIES.includes(raw[m].ganttDensity) ? raw[m].ganttDensity : "comfortable",
             uiStyle: ALLOWED_UI_STYLES.includes(raw[m].uiStyle) ? raw[m].uiStyle : "default",
             menuOrder: Array.isArray(raw[m].menuOrder) ? raw[m].menuOrder : []
           };
@@ -1065,6 +1076,7 @@ function hydrateAppearanceFromUser(user) {
     if (s.logoDataUrl) appearancePrefs[m].logoDataUrl = s.logoDataUrl;
     if (typeof s.appName === "string" && s.appName.trim()) appearancePrefs[m].appName = s.appName.trim().slice(0, 48);
     if (s.density === "compact" || s.density === "comfortable") appearancePrefs[m].density = s.density;
+    if (ALLOWED_GANTT_DENSITIES.includes(s.ganttDensity)) appearancePrefs[m].ganttDensity = s.ganttDensity;
     if (ALLOWED_UI_STYLES.includes(s.uiStyle)) appearancePrefs[m].uiStyle = s.uiStyle;
     if (Array.isArray(s.menuOrder) && s.menuOrder.length) appearancePrefs[m].menuOrder = [...s.menuOrder];
   });
@@ -1394,6 +1406,7 @@ function applyCurrentAppearance() {
 
   // Densidade Visual, Estilo de Bordas & UI Themes Engine (data-ui-style)
   root.setAttribute("data-density", cfg.density === "compact" ? "compact" : "comfortable");
+  root.setAttribute("data-gantt-density", ALLOWED_GANTT_DENSITIES.includes(cfg.ganttDensity) ? cfg.ganttDensity : "comfortable");
   const rad = ["sharp", "soft", "rounded"].includes(cfg.borderRadius) ? cfg.borderRadius : "rounded";
   root.setAttribute("data-radius", rad);
   const uiStyle = ALLOWED_UI_STYLES.includes(cfg.uiStyle) ? cfg.uiStyle : "default";
@@ -4831,6 +4844,7 @@ function renderGantt(allSorted) {
   g.classList.toggle("zoom-year", Boolean(scale.isYearView));
   g.style.gridTemplateColumns = `${nameW}px repeat(${n}, ${DW}px)`;
   g.style.setProperty("--gantt-name-w", `${nameW}px`);
+  g.style.setProperty("--gantt-col-w", `${DW}px`);
   g.dataset.unitDays = scale.isWeekOnly ? "7" : "1";
   g.dataset.colW = String(DW);
 
@@ -9895,6 +9909,9 @@ async function boot() {
       syncSingleActivityToCalendar,
       toast,
       toggleGanttFullscreen,
+      cycleGanttDensity,
+      getGanttDensity,
+      refreshGanttDensityUI,
       uid,
       unarchivePersonalCard,
       unifiedConflictMap,
@@ -10572,6 +10589,7 @@ function switchAppView(viewId) {
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + viewId));
   applyLayoutPrefs();
   updateContextBar();
+  applyTimelineFocusChrome();
   if (viewId === "admin") loadAndRenderAdmin();
   if (viewId === "params") { renderParams(); $("#appMainScroll")?.scrollTo?.(0, 0); }
   if ($("#personalMapNavFilterHost")) $("#personalMapNavFilterHost").hidden = (viewId === "admin" || viewId === "params");
@@ -10605,6 +10623,7 @@ function switchProView(viewId) {
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + viewId));
   applyLayoutPrefs();
   updateContextBar();
+  applyTimelineFocusChrome();
   const renderedDirty = Boolean(window.MyPlanPro?.renderProViewIfDirty?.(viewId));
   if (viewId === "admin") loadAndRenderAdmin();
   else if (viewId === "pro-params") {
@@ -12537,6 +12556,62 @@ document.addEventListener("click", ev => {
   if (!ev.target.closest(".unified-cal-host")) closeAllUnifiedCalMenus();
 });
 
+/* ===== v111: Densidade de linha do Gantt / Linha do Tempo ===== */
+function getGanttDensity(modeOpt) {
+  const m = (modeOpt || appMode) === "professional" ? "professional" : "personal";
+  const v = appearancePrefs[m]?.ganttDensity;
+  return ALLOWED_GANTT_DENSITIES.includes(v) ? v : "comfortable";
+}
+
+function refreshGanttDensityUI() {
+  const cur = getGanttDensity();
+  const [key, fb] = GANTT_DENSITY_LABELS[cur] || GANTT_DENSITY_LABELS.comfortable;
+  const label = window.MyPlanI18n ? window.MyPlanI18n.t(key, null, fb) : fb;
+  [["#btnGanttDensity", "#ganttDensityLabel"], ["#btnProGanttDensity", "#proGanttDensityLabel"]].forEach(([btnSel, lblSel]) => {
+    const btn = $(btnSel);
+    const lbl = $(lblSel);
+    if (lbl) {
+      lbl.textContent = label;
+      lbl.setAttribute("data-i18n", key);
+    }
+    if (btn) {
+      btn.setAttribute("aria-pressed", String(cur !== "comfortable"));
+      btn.classList.toggle("is-active", cur !== "comfortable");
+    }
+  });
+}
+
+/** Alterna Confortável → Compacto → Ultra-Clean (persistido nas preferências). */
+function cycleGanttDensity() {
+  const m = appMode === "professional" ? "professional" : "personal";
+  const cur = getGanttDensity(m);
+  const next = ALLOWED_GANTT_DENSITIES[(ALLOWED_GANTT_DENSITIES.indexOf(cur) + 1) % ALLOWED_GANTT_DENSITIES.length];
+  if (!appearancePrefs[m]) return;
+  appearancePrefs[m].ganttDensity = next;
+  const [key, fb] = GANTT_DENSITY_LABELS[next];
+  const name = window.MyPlanI18n ? window.MyPlanI18n.t(key, null, fb) : fb;
+  persistAppearance(window.MyPlanI18n
+    ? window.MyPlanI18n.t("gantt.density.applied", { name }, `Densidade do cronograma: ${name}`)
+    : `Densidade do cronograma: ${name}`);
+  refreshGanttDensityUI();
+  // Re-render: as setas de dependência e a linha de "Hoje" recalculam Y.
+  if (appMode === "professional" && window.MyPlanPro) {
+    window.MyPlanPro.renderProGantt();
+    window.MyPlanPro.renderProTimeline?.();
+  } else {
+    renderGantt(sorted());
+    if (typeof renderTimeline === "function") renderTimeline(sorted());
+  }
+}
+
+/* ===== v111: Timeline em tela cheia real (oculta o breadcrumb superior) ===== */
+const TIMELINE_FOCUS_VIEWS = new Set(["gantt", "pro-gantt"]);
+function applyTimelineFocusChrome() {
+  const on = TIMELINE_FOCUS_VIEWS.has(currentActiveViewId);
+  document.body.classList.toggle("timeline-focus", on);
+  if (on) refreshGanttDensityUI();
+}
+
 function setFullscreenBtnState(btnEl, active) {
   if (!btnEl) return;
   btnEl.setAttribute("aria-pressed", active ? "true" : "false");
@@ -12631,6 +12706,8 @@ attachGanttPinchZoom($("#ganttWrap"), {
 });
 if ($("#btnGanttFullscreen")) {
   $("#btnGanttFullscreen").onclick = () => toggleGanttFullscreen($("#view-gantt .gantt-card"), $("#btnGanttFullscreen"), () => renderGantt(sorted()));
+  if ($("#btnGanttDensity")) $("#btnGanttDensity").onclick = () => cycleGanttDensity();
+  refreshGanttDensityUI();
 }
 $("#btnGanttToday").onclick = () => {
   closeAllGanttPopovers();

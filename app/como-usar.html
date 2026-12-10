@@ -5,13 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title data-i18n-doc-title="landing.pageTitle">My Plan — Gestão Profissional &amp; Vida Pessoal em um Só Lugar</title>
 <meta name="description" content="Planeje projetos complexos, viagens e finanças com Gantt, Calendário Anual por Semanas, Mapas Inteligentes (Terra e Ar), Inteligência Artificial prática e Dividir Despesas.">
-<meta name="color-scheme" content="light">
-<meta name="theme-color" content="#ffffff">
-<link rel="icon" type="image/svg+xml" href="/icons/icon.svg?v=110">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" id="lpThemeColor">
+<script>
+  /* Modo Dia/Noite aplicado antes da primeira pintura (sem piscar). */
+  (function () {
+    try {
+      var t = localStorage.getItem("myplan-landing-theme");
+      if (t !== "dark" && t !== "light") {
+        t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    } catch (e) { /* storage bloqueado: segue no tema padrão */ }
+  })();
+</script>
+<link rel="icon" type="image/svg+xml" href="/icons/icon.svg?v=111">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="sobre.css?v=110">
+<link rel="stylesheet" href="sobre.css?v=111">
 </head>
 <body>
 
@@ -20,16 +32,16 @@
   <div class="lp-container lp-nav-inner">
     <a class="lp-brand" href="#topo" aria-label="My Plan">
       <span class="lp-brand-logo" aria-hidden="true">
-        <img src="/icons/icon.svg?v=110" alt="" width="34" height="34">
+        <img src="/icons/icon.svg?v=111" alt="" width="34" height="34">
       </span>
       <span class="lp-brand-name">My Plan</span>
     </a>
 
     <nav class="lp-nav-links" aria-label="Main navigation">
+      <a href="#ecossistema" data-i18n="landing.navEco">Ecossistema</a>
+      <a href="#modo-pessoal" data-i18n="landing.navPersonal">Modo Pessoal</a>
+      <a href="#boas-praticas" data-i18n="landing.navBestPractices">Boas Práticas</a>
       <a href="#funcionalidades" data-i18n="landing.navFeatures">Funcionalidades</a>
-      <a href="#modos" data-i18n="landing.navModes">Profissional vs. Pessoal</a>
-      <a href="#inteligencia-artificial" data-i18n="landing.navAi">Inteligência Artificial</a>
-      <a href="#dividir-custos" data-i18n="landing.navSplit">Dividir Custos</a>
     </nav>
 
     <div class="lp-nav-actions">
@@ -37,6 +49,9 @@
         <span aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> </span>
         <span class="lp-lang-code" data-lang-code>EN</span>
         <span class="lp-lang-caret" aria-hidden="true">▾</span>
+      </button>
+      <button type="button" class="lp-theme-btn is-icon" id="lpThemeBtnNav" data-i18n-title="landing.themeToggle" title="Alternar Modo Dia / Noite" aria-pressed="false" aria-label="Alternar Modo Dia / Noite">
+        <span class="lp-theme-ico" aria-hidden="true"></span>
       </button>
       <a class="lp-btn lp-btn-ghost lp-hide-xs" href="/" data-i18n="landing.navLogin">Entrar</a>
       <a class="lp-btn lp-btn-primary" href="/" data-i18n="landing.navStart">Começar Grátis</a>
@@ -48,10 +63,10 @@
 
   <div class="lp-mobile-drawer" id="lpMobileDrawer" hidden>
     <div class="lp-container lp-mobile-drawer-inner">
+      <a href="#ecossistema" data-i18n="landing.navEco">Ecossistema</a>
+      <a href="#modo-pessoal" data-i18n="landing.navPersonal">Modo Pessoal</a>
+      <a href="#boas-praticas" data-i18n="landing.navBestPractices">Boas Práticas</a>
       <a href="#funcionalidades" data-i18n="landing.navFeatures">Funcionalidades</a>
-      <a href="#modos" data-i18n="landing.navModes">Profissional vs. Pessoal</a>
-      <a href="#inteligencia-artificial" data-i18n="landing.navAi">Inteligência Artificial</a>
-      <a href="#dividir-custos" data-i18n="landing.navSplit">Dividir Custos</a>
       <div class="lp-mobile-drawer-ctas">
         <a class="lp-btn lp-btn-ghost" href="/" data-i18n="landing.navLogin">Entrar</a>
         <a class="lp-btn lp-btn-primary" href="/" data-i18n="landing.navTryNow">Testar Agora</a>
@@ -72,24 +87,25 @@
           <span data-i18n="landing.heroBadge">Gestão Profissional &amp; Vida Pessoal em um só lugar</span>
         </div>
 
-        <h1 data-i18n-html="landing.heroH1">Planeje seus projetos, viagens e finanças com a precisão de um executivo — <em>sem misturar trabalho e vida pessoal.</em></h1>
+        <h1 data-i18n-html="landing.heroH1">Do planejamento estratégico à execução em campo: <em>toda a sua operação, cronogramas, viagens e decisões em um só lugar.</em></h1>
 
         <p class="lp-hero-sub" data-i18n-html="landing.heroSub">
-          Reúna <strong>Gantt inteligente</strong>, <strong>Calendário Anual</strong>, <strong>Mapas Terra &amp; Ar</strong>,
-          <strong>IA que gera atas e cartões</strong> e <strong>Divisão de Custos (Splitwise + Pix)</strong> em uma única plataforma rápida,
-          limpa e pronta para o computador e para o celular.
+          Uma conta, <strong>dois modos isolados</strong>: gestão executiva robusta no <strong>Modo Profissional</strong>
+          (cronograma com caminho crítico, viagens, atas com IA, automações e BI) e organização completa da vida no
+          <strong>Modo Pessoal</strong> — sincronizados na mesma conta, com os dados sempre separados.
         </p>
 
         <div class="lp-hero-ctas">
           <a class="lp-btn lp-btn-primary lp-btn-lg" href="/">
-            <span data-i18n="landing.heroCtaPrimary">Experimentar Agora</span>
+            <span data-i18n="landing.heroCtaPrimary">Começar Agora</span>
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
           </a>
-          <a class="lp-btn lp-btn-secondary lp-btn-lg" href="#funcionalidades" data-i18n="landing.heroCtaSecondary">Ver Funcionalidades</a>
+          <a class="lp-btn lp-btn-secondary lp-btn-lg" href="/" data-i18n="landing.heroCtaSecondary">Acessar Minha Conta</a>
+          <a class="lp-btn lp-btn-ghost lp-btn-lg" href="#ecossistema" data-i18n="landing.heroCtaTertiary">Ver o ecossistema</a>
         </div>
 
         <p class="lp-hero-trust">
-          <span class="lp-trust-badge" data-i18n="landing.heroTrust1">✓ Projeto de exemplo pronto (Férias Europa 2027)</span>
+          <span class="lp-trust-badge"><svg class="lp-trust-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="landing.heroTrust1">Projeto de exemplo pronto (Férias Europa 2027)</span></span>
           <span aria-hidden="true">·</span>
           <span data-i18n="landing.heroTrust2">PWA Mobile-First</span>
           <span aria-hidden="true">·</span>
@@ -103,11 +119,11 @@
           <div class="lp-browser-bar" aria-hidden="true">
             <span class="lp-dots"><i></i><i></i><i></i></span>
             <span class="lp-url-pill">myplan.digitalinpulse.com.br</span>
-            <span class="lp-mode-chip" data-i18n="landing.heroModeChip">Modo Diurno</span>
+            <span class="lp-mode-chip" data-i18n="landing.heroModeChip">Quadro · Gantt com Caminho Crítico · Viagens · Dashboard BI</span>
           </div>
           <div class="lp-shot-box" data-shot-box>
             <img
-              src="/public/screenshots/hero-desktop.png?v=110"
+              src="/public/screenshots/hero-desktop.png?v=111"
               alt="My Plan Light Mode Desktop"
               width="1280"
               height="800"
@@ -134,7 +150,7 @@
           <div class="lp-phone-notch" aria-hidden="true"></div>
           <div class="lp-shot-box is-phone" data-shot-box>
             <img
-              src="/public/screenshots/mobile-cartao.png?v=110"
+              src="/public/screenshots/mobile-cartao.png?v=111"
               alt="My Plan Mobile-First Light Mode"
               width="390"
               height="844"
@@ -153,7 +169,118 @@
     </div>
   </section>
 
-  <!-- ==================== SEÇÃO 3: PROFISSIONAL VS. PESSOAL + CONFLITOS ==================== -->
+  <!-- ==================== SEÇÃO 1: ECOSSISTEMA COMPLETO DE GESTÃO ==================== -->
+  <section class="lp-section" id="ecossistema">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker" data-i18n="landing.ecoKicker">Modo Profissional · Ecossistema Completo</span>
+        <h2 data-i18n-html="landing.ecoH2">Tudo o que uma operação séria exige — <em>em um único lugar, sem planilhas soltas</em></h2>
+        <p data-i18n="landing.ecoSub">Cronograma, viagens, decisões, automações e indicadores alimentados pela mesma base de dados. Um cartão criado no Quadro já aparece no Gantt, no Mapa, no Financeiro e no relatório executivo.</p>
+      </div>
+
+      <div class="lp-custom-grid lp-reveal">
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="4" rx="1"/><rect x="10" y="10" width="9" height="4" rx="1"/><rect x="6" y="16" width="8" height="4" rx="1"/></svg></span>
+          <h3 data-i18n="landing.ecoC1T">Cronograma Avançado (Gantt, Linha do Tempo &amp; Calendário Anual)</h3>
+          <p data-i18n-html="landing.ecoC1D">Dependências <strong>cross-tipo e cross-lista</strong>, caminho crítico em vermelho vivo, linha de base (Baseline vs. Realizado) e visualização compacta para ver mais eventos por tela.</p>
+        </article>
+
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg></span>
+          <h3 data-i18n="landing.ecoC2T">Gestão Operacional de Viagens &amp; Controle Financeiro</h3>
+          <p data-i18n-html="landing.ecoC2D">Roteiros multi-trecho, consolidação inteligente <strong>sem duplicar dias sobrepostos</strong>, cálculo automático de Diárias e GratRep e mapa interativo de deslocamentos.</p>
+        </article>
+
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6"/><path d="M9 17h4"/></svg></span>
+          <h3 data-i18n="landing.ecoC3T">Atas Executivas &amp; Documentos Ricos com IA</h3>
+          <p data-i18n-html="landing.ecoC3D">Transcrição e estruturação inteligente de reuniões, <strong>geração automática de cartões a partir das decisões</strong> e exportação instantânea para Slides (.pptx) e PDF.</p>
+        </article>
+
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-amber" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 16 8-16 8V4z"/><path d="M20 4v16"/></svg></span>
+          <h3 data-i18n="landing.ecoC4T">Automação Sem Código &amp; Email-to-Card</h3>
+          <p data-i18n-html="landing.ecoC4D">Um endereço de e-mail exclusivo por projeto transforma mensagens externas em tarefas, e regras <strong>“Se → Então”</strong> movem, atribuem e notificam sozinhas.</p>
+        </article>
+
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></span>
+          <h3 data-i18n="landing.ecoC5T">Dashboard BI &amp; Governança</h3>
+          <p data-i18n-html="landing.ecoC5D">Indicadores em tempo real, <strong>matriz de riscos e decisões (RAID)</strong>, portal executivo somente-leitura e controle granular de acessos e identidades unificadas.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SEÇÃO 2: MODO PESSOAL INTEGRADO ==================== -->
+  <section class="lp-section lp-section-alt" id="modo-pessoal">
+    <div class="lp-container lp-feature-row lp-reveal">
+      <div class="lp-feature-copy">
+        <span class="lp-kicker is-emerald" data-i18n="landing.personalKicker">Modo Pessoal · Mesma conta, contextos separados</span>
+        <h2 data-i18n-html="landing.personalH2">Equilíbrio real: 1 clique troca de contexto — <em>sem misturar nada</em></h2>
+        <p data-i18n="landing.personalSub">O botão de modo alterna entre a operação da empresa e a sua vida pessoal. Os dados ficam 100% separados dos projetos profissionais, mas continuam na mesma conta, com o mesmo login e os mesmos atalhos.</p>
+        <ul class="lp-check-list">
+          <li data-i18n-html="landing.personalLi1"><strong>Viagens de férias e roteiros:</strong> voos, hospedagens, passeios e ingressos no mesmo cronograma visual.</li>
+          <li data-i18n-html="landing.personalLi2"><strong>Finanças pessoais:</strong> fluxo de caixa, recebimentos e despesas com previsto × liquidado.</li>
+          <li data-i18n-html="landing.personalLi3"><strong>Divisão de despesas entre amigos e família</strong> (estilo Splitwise, com Pix): quem pagou, quem deve e o acerto final.</li>
+          <li data-i18n-html="landing.personalLi4"><strong>Checklists e metas:</strong> listas de bagagem, documentos e objetivos pessoais com progresso.</li>
+          <li data-i18n-html="landing.personalLi5"><strong>Agenda Completa:</strong> quando quiser, veja Profissional + Pessoal lado a lado só para detectar conflitos de data.</li>
+        </ul>
+      </div>
+      <div class="lp-feature-media lp-modes-shell">
+        <div class="lp-mode-info">
+          <h3 data-i18n="landing.personalCardT">Isolamento de dados por padrão</h3>
+          <p data-i18n="landing.personalCardD">Cada modo tem seus próprios projetos, listas, tipos de cartão, filtros, relatórios e aparência. Nada do Modo Pessoal aparece em um relatório executivo — e vice-versa.</p>
+          <div class="lp-int-pills">
+            <span data-i18n="landing.personalPill1">Viagens &amp; Roteiros</span>
+            <span data-i18n="landing.personalPill2">Finanças Pessoais</span>
+            <span data-i18n="landing.personalPill3">Dividir Despesas</span>
+            <span data-i18n="landing.personalPill4">Checklists &amp; Metas</span>
+            <span data-i18n="landing.personalPill5">Mapa de Passeios</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SEÇÃO 3: BOAS PRÁTICAS DE GESTÃO NO FLUXO ==================== -->
+  <section class="lp-section" id="boas-praticas">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker is-indigo" data-i18n="landing.bpKicker">Metodologia embutida · PMBOK · Ágil · GTD · Lean</span>
+        <h2 data-i18n-html="landing.bpH2">Boas práticas de gestão <em>incorporadas ao fluxo de trabalho</em></h2>
+        <p data-i18n="landing.bpSub">Você não precisa decorar framework nenhum: o próprio aplicativo conduz a disciplina que separa um plano bonito de um plano que se cumpre.</p>
+      </div>
+
+      <div class="lp-custom-grid lp-reveal">
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 22 .01-10"/><path d="M4 7l8 5 8-5"/></svg></span>
+          <h3 data-i18n="landing.bp1T">1 · Planejamento por marcos e caminho crítico</h3>
+          <p data-i18n="landing.bp1D">As dependências mostram o que realmente trava a entrega. O caminho crítico em vermelho revela gargalos ocultos antes que eles virem atraso.</p>
+        </article>
+
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg></span>
+          <h3 data-i18n="landing.bp2T">2 · Rastreabilidade de decisões e ações adotadas</h3>
+          <p data-i18n="landing.bp2D">Cada ata vira cartão com responsável e prazo, e cada alteração fica registrada. Nada se perde entre uma reunião e a próxima.</p>
+        </article>
+
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-amber" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg></span>
+          <h3 data-i18n="landing.bp3T">3 · Gestão de capacidade e conflitos</h3>
+          <p data-i18n="landing.bp3D">Visibilidade real da disponibilidade da equipe: quem está alocado, quem viaja e onde duas demandas disputam a mesma pessoa na mesma data.</p>
+        </article>
+
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span>
+          <h3 data-i18n="landing.bp4T">4 · Single Source of Truth</h3>
+          <p data-i18n="landing.bp4D">Um dado é digitado uma única vez e alimenta quadro, cronograma, mapa, financeiro e relatórios executivos. Fim das versões divergentes da mesma planilha.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SEÇÃO 4: PROFISSIONAL VS. PESSOAL + CONFLITOS ==================== -->
   <section class="lp-section lp-section-alt" id="modos">
     <div class="lp-container">
       <div class="lp-section-head lp-reveal">
@@ -195,7 +322,7 @@
               </div>
               <div class="lp-shot-box" data-shot-box>
                 <img
-                  src="/public/screenshots/modo-profissional.png?v=110"
+                  src="/public/screenshots/modo-profissional.png?v=111"
                   alt="My Plan Professional Mode"
                   width="1280"
                   height="800"
@@ -232,7 +359,7 @@
               </div>
               <div class="lp-shot-box" data-shot-box>
                 <img
-                  src="/public/screenshots/modo-pessoal.png?v=110"
+                  src="/public/screenshots/modo-pessoal.png?v=111"
                   alt="My Plan Personal Mode"
                   width="1280"
                   height="800"
@@ -278,7 +405,7 @@
               </div>
               <div class="lp-shot-box" data-shot-box>
                 <img
-                  src="/public/screenshots/gantt-conflitos.png?v=110"
+                  src="/public/screenshots/gantt-conflitos.png?v=111"
                   alt="My Plan Unified Gantt Conflicts"
                   width="1280"
                   height="800"
@@ -326,7 +453,7 @@
           </div>
           <div class="lp-shot-box" data-shot-box>
             <img
-              src="/public/screenshots/calendario-anual.png?v=110"
+              src="/public/screenshots/calendario-anual.png?v=111"
               alt="My Plan Annual Weekly Calendar"
               width="1280"
               height="800"
@@ -366,7 +493,7 @@
           </div>
           <div class="lp-shot-box" data-shot-box>
             <img
-              src="/public/screenshots/mapa-viagem.png?v=110"
+              src="/public/screenshots/mapa-viagem.png?v=111"
               alt="My Plan Smart Travel Map"
               width="1280"
               height="800"
@@ -406,7 +533,7 @@
           </div>
           <div class="lp-shot-box" data-shot-box>
             <img
-              src="/public/screenshots/jornada-ia.png?v=110"
+              src="/public/screenshots/jornada-ia.png?v=111"
               alt="My Plan AI Trip Journey"
               width="1280"
               height="800"
@@ -442,7 +569,7 @@
           </div>
           <div class="lp-shot-box" data-shot-box>
             <img
-              src="/public/screenshots/splitwise-pix.png?v=110"
+              src="/public/screenshots/splitwise-pix.png?v=111"
               alt="My Plan Split Expenses"
               width="1280"
               height="800"
@@ -486,7 +613,7 @@
           </div>
           <div class="lp-shot-box" data-shot-box>
             <img
-              src="/public/screenshots/quadros-kanban.png?v=110"
+              src="/public/screenshots/quadros-kanban.png?v=111"
               alt="My Plan Kanban Boards"
               width="1280"
               height="800"
@@ -552,8 +679,9 @@
           totalmente isolado e editável — além do Modo Profissional pronto para seus projetos reais.
         </p>
         <div class="lp-cta-actions">
+          <a class="lp-btn lp-btn-secondary lp-btn-lg" href="/" data-i18n="landing.ctaBtnLogin">Acessar Minha Conta</a>
           <a class="lp-btn lp-btn-primary lp-btn-lg" href="/">
-            <span data-i18n="landing.ctaBtn">Criar Minha Conta / Acessar o My Plan</span>
+            <span data-i18n="landing.ctaBtn">Começar Agora — é grátis</span>
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
           </a>
         </div>
@@ -570,23 +698,34 @@
     <div class="lp-footer-left">
       <a class="lp-brand" href="#topo">
         <span class="lp-brand-logo is-sm" aria-hidden="true">
-          <img src="/icons/icon.svg?v=110" alt="" width="26" height="26" loading="lazy">
+          <img src="/icons/icon.svg?v=111" alt="" width="26" height="26" loading="lazy">
         </span>
         <span class="lp-brand-name">My Plan</span>
       </a>
       <p class="lp-footer-copy" data-i18n-html="landing.footerCopy"> <span id="lpYear">2026</span> My Plan · Planejador Inteligente Profissional &amp; Pessoal. Todos os direitos reservados.</p>
     </div>
+    <div class="lp-footer-prefs">
+      <button type="button" class="lp-lang-btn" id="lpFooterLangBtn" data-i18n-lang-btn title="Change Language" aria-label="Language">
+        <span aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> </span>
+        <span class="lp-lang-code" data-lang-code>EN</span>
+        <span class="lp-lang-caret" aria-hidden="true">▾</span>
+      </button>
+      <button type="button" class="lp-theme-btn" id="lpThemeBtnFooter" data-i18n-title="landing.themeToggle" title="Alternar Modo Dia / Noite" aria-pressed="false">
+        <span class="lp-theme-ico" aria-hidden="true"></span>
+        <span class="lp-theme-lbl" data-i18n="landing.themeToggle">Modo Dia / Noite</span>
+      </button>
+    </div>
     <nav class="lp-footer-links" aria-label="Footer navigation">
+      <a href="#ecossistema" data-i18n="landing.navEco">Ecossistema</a>
+      <a href="#modo-pessoal" data-i18n="landing.navPersonal">Modo Pessoal</a>
+      <a href="#boas-praticas" data-i18n="landing.navBestPractices">Boas Práticas</a>
       <a href="#funcionalidades" data-i18n="landing.navFeatures">Funcionalidades</a>
-      <a href="#modos" data-i18n="landing.navModes">Profissional vs. Pessoal</a>
-      <a href="#inteligencia-artificial" data-i18n="landing.navAi">Inteligência Artificial</a>
-      <a href="#dividir-custos" data-i18n="landing.navSplit">Dividir Custos</a>
       <a href="/" data-i18n="landing.footerOpenApp">Acessar Aplicativo</a>
     </nav>
   </div>
 </footer>
 
-<script src="i18n.js?v=110"></script>
-<script src="sobre.js?v=110" defer></script>
+<script src="i18n.js?v=111"></script>
+<script src="sobre.js?v=111" defer></script>
 </body>
 </html>

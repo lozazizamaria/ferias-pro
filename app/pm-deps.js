@@ -346,6 +346,7 @@
     return {
       showDeps: g.showDeps !== false,
       showCritical: Boolean(g.showCritical),
+      critOnly: Boolean(g.critOnly),
       baselineId: String(g.baselineId || ""),
       autoSchedule: g.autoSchedule !== false
     };
@@ -355,6 +356,112 @@
     if (!data.params) data.params = {};
     if (!data.params.pmGantt || typeof data.params.pmGantt !== "object") data.params.pmGantt = {};
     data.params.pmGantt[key] = val;
+  }
+
+  /* ---------- Geometria compartilhada: rotas ortogonais arredondadas ---------- */
+  const NS_SVG = "http://www.w3.org/2000/svg";
+  const CRIT_COLOR = "#dc2626";
+  const DEP_COLOR = "#2563eb";
+
+  /** Caminho SVG ortogonal com cantos arredondados (raio ~6px). */
+  function roundedOrthoPath(pts, r = 6) {
+    const p = [];
+    (pts || []).forEach(pt => {
+      const last = p[p.length - 1];
+      if (!last || Math.abs(pt[0] - last[0]) > 0.5 || Math.abs(pt[1] - last[1]) > 0.5) p.push(pt);
+    });
+    if (p.length < 2) return "";
+    const f = v => Math.round(v * 10) / 10;
+    let d = `M${f(p[0][0])} ${f(p[0][1])}`;
+    for (let i = 1; i < p.length - 1; i++) {
+      const prev = p[i - 1], cur = p[i], next = p[i + 1];
+      const d1 = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]);
+      const d2 = Math.hypot(next[0] - cur[0], next[1] - cur[1]);
+      if (!d1 || !d2) continue;
+      const rr = Math.max(1, Math.min(r, d1 / 2, d2 / 2));
+      const ax = cur[0] + ((prev[0] - cur[0]) / d1) * rr;
+      const ay = cur[1] + ((prev[1] - cur[1]) / d1) * rr;
+      const bx = cur[0] + ((next[0] - cur[0]) / d2) * rr;
+      const by = cur[1] + ((next[1] - cur[1]) / d2) * rr;
+      d += ` L${f(ax)} ${f(ay)} Q${f(cur[0])} ${f(cur[1])} ${f(bx)} ${f(by)}`;
+    }
+    const last = p[p.length - 1];
+    d += ` L${f(last[0])} ${f(last[1])}`;
+    return d;
+  }
+
+  /**
+   * Rota ortogonal entre duas barras horizontais (Gantt / Calendário Anual).
+   * Sai pela borda Fim (ou Início em SS) do predecessor e contorna pelo canal
+   * livre entre as linhas até a borda de entrada do sucessor — nunca por dentro
+   * das barras.
+   */
+  function orthoBarRoute(a, b, type) {
+    const STUB = 11, GAP = 7;
+    const sx = type === "SS" ? a.l : a.r;
+    const dirOut = type === "SS" ? -1 : 1;
+    const ex = type === "FF" ? b.r : b.l;
+    const dirIn = type === "FF" ? 1 : -1;
+    const x1 = sx + dirOut * STUB;
+    const x2 = ex + dirIn * STUB;
+    const forward = dirIn < 0 ? ex - sx : sx - ex;
+    if (forward > 2) {
+      // Há avanço real: desce no vão logo após a barra do predecessor (ou no
+      // meio do caminho, quando as barras estão quase coladas).
+      const vx = forward >= 2 * STUB ? x1 : (sx + ex) / 2;
+      return [[sx, a.y], [vx, a.y], [vx, b.y], [ex, b.y]];
+    }
+    // Ligação "para trás": contorna pelo canal horizontal entre as linhas.
+    const chY = b.y >= a.y ? a.y + a.h / 2 + GAP : a.y - a.h / 2 - GAP;
+    return [[sx, a.y], [x1, a.y], [x1, chY], [x2, chY], [x2, b.y], [ex, b.y]];
+  }
+
+  function depMarkerDefs() {
+    return `<marker id="pmArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.4" markerHeight="6.4" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="${DEP_COLOR}"/></marker>
+      <marker id="pmArrowCrit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="${CRIT_COLOR}"/></marker>
+      <marker id="pmArrowLate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="${CRIT_COLOR}"/></marker>`;
+  }
+
+  function depTooltip(predName, succName, type, lag, isCrit) {
+    const rel = t(`pm.deps.types.${type}`, null, type);
+    const lagTxt = lag ? ` ${lag > 0 ? "+" : ""}${lag}d` : "";
+    const critTxt = isCrit ? ` | ${t("pm.deps.criticalTag", null, "Caminho Crítico")}` : "";
+    return `${predName || "?"} → ${succName || "?"} (${rel}${lagTxt}${critTxt})`;
+  }
+
+  /** Desenha um conector (halo branco + traço colorido + ponta de seta). */
+  function appendDepPath(svg, pts, opts) {
+    const d = roundedOrthoPath(pts, 6);
+    if (!d) return;
+    const halo = document.createElementNS(NS_SVG, "path");
+    halo.setAttribute("d", d);
+    halo.setAttribute("class", "pm-dep-halo");
+    svg.appendChild(halo);
+    const path = document.createElementNS(NS_SVG, "path");
+    path.setAttribute("d", d);
+    path.setAttribute("class", `pm-dep-path${opts.late ? " is-late" : ""}${opts.crit ? " is-critical" : ""}`);
+    path.setAttribute("marker-end", opts.crit ? "url(#pmArrowCrit)" : (opts.late ? "url(#pmArrowLate)" : "url(#pmArrow)"));
+    const title = document.createElementNS(NS_SVG, "title");
+    title.textContent = opts.tip || "";
+    path.appendChild(title);
+    svg.appendChild(path);
+  }
+
+  /** Marca cartões do caminho crítico com anel vermelho + badge "Crítico". */
+  function markCriticalNodes(host, critIds, selector, badgeHost) {
+    critIds.forEach(id => {
+      const el = host.querySelector(`${selector}[data-id="${CSS.escape(id)}"], ${selector}[data-pa-card="${CSS.escape(id)}"]`);
+      if (!el) return;
+      el.classList.add("pm-critical");
+      if (!badgeHost) return;
+      const slot = el.querySelector(badgeHost) || el;
+      if (slot.querySelector(".pm-crit-badge")) return;
+      const badge = document.createElement("span");
+      badge.className = "pm-crit-badge";
+      badge.textContent = t("pm.deps.criticalBadge", null, "Crítico");
+      badge.title = t("pm.deps.criticalTag", null, "Caminho Crítico");
+      slot.appendChild(badge);
+    });
   }
 
   /* ---------- Gantt: setas, caminho crítico e linha de base ---------- */
@@ -379,18 +486,23 @@
     if (!g) return;
     g.querySelector(":scope > svg.pm-dep-layer")?.remove();
     g.querySelectorAll(".pm-baseline-ghost").forEach(n => n.remove());
-    g.querySelectorAll(".g-bar.pm-critical").forEach(n => n.classList.remove("pm-critical"));
+    g.querySelectorAll(".pm-crit-badge").forEach(n => n.remove());
+    g.querySelectorAll(".pm-critical").forEach(n => n.classList.remove("pm-critical"));
     g.querySelectorAll(".g-bar.pm-dep-late").forEach(n => n.classList.remove("pm-dep-late"));
     const prm = getPmParams(data);
     const list = (cards || []).filter(Boolean);
     const byId = indexCards(list);
     const hasDeps = list.some(c => Array.isArray(c.deps) && c.deps.length);
-    if (prm.showCritical) {
-      const cp = criticalPath(list);
-      cp.ids.forEach(id => g.querySelector(`.g-bar[data-id="${CSS.escape(id)}"]`)?.classList.add("pm-critical"));
+    const cp = prm.showCritical ? criticalPath(list) : { ids: [] };
+    const critSet = new Set(cp.ids.map(String));
+    if (prm.showDeps && prm.showCritical) {
+      markCriticalNodes(g, cp.ids, ".g-bar", null);
+      markCriticalNodes(g, cp.ids, ".g-name", ".g-name-title");
     }
     const viol = findViolations(list);
-    viol.deps.forEach(v => g.querySelector(`.g-bar[data-id="${CSS.escape(v.cardId)}"]`)?.classList.add("pm-dep-late"));
+    if (prm.showDeps) {
+      viol.deps.forEach(v => g.querySelector(`.g-bar[data-id="${CSS.escape(v.cardId)}"]`)?.classList.add("pm-dep-late"));
+    }
 
     const gRect = g.getBoundingClientRect();
     const rectOf = id => {
@@ -423,44 +535,155 @@
     }
 
     if (!prm.showDeps || !hasDeps) return;
-    const NS = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(NS, "svg");
+    const svg = document.createElementNS(NS_SVG, "svg");
     svg.setAttribute("class", "pm-dep-layer");
     svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("width", String(g.scrollWidth));
     svg.setAttribute("height", String(g.scrollHeight));
-    const defs = document.createElementNS(NS, "defs");
-    defs.innerHTML = `<marker id="pmArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="currentColor"/></marker>
-      <marker id="pmArrowLate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#dc2626"/></marker>`;
+    const defs = document.createElementNS(NS_SVG, "defs");
+    defs.innerHTML = depMarkerDefs();
     svg.appendChild(defs);
     const lateSet = new Set(viol.deps.map(v => `${v.predId}>${v.cardId}`));
-    const critSet = prm.showCritical ? new Set(criticalPath(list).ids) : new Set();
     list.forEach(c => {
       predsOf(c, byId).forEach(d => {
+        const crit = critSet.has(d.id) && critSet.has(String(c.id));
+        if (prm.critOnly && !crit) return;
         const a = rectOf(d.id), b = rectOf(String(c.id));
         if (!a || !b) return;
-        const fromX = d.type === "SS" ? a.l : a.r;
-        const toX = d.type === "FF" ? b.r : b.l;
-        const midX = d.type === "FF" ? Math.max(fromX, toX) + 12 : (d.type === "SS" ? Math.min(fromX, toX) - 12 : fromX + 10);
-        const path = document.createElementNS(NS, "path");
-        const dPath = d.type === "FS" && toX - 12 > fromX
-          ? `M${fromX} ${a.y} H${fromX + 8} V${b.y} H${toX - 1}`
-          : `M${fromX} ${a.y} H${midX} V${b.y} H${toX + (d.type === "FF" ? 1 : -1)}`;
-        path.setAttribute("d", dPath);
-        const late = lateSet.has(`${d.id}>${c.id}`);
-        const crit = critSet.has(d.id) && critSet.has(String(c.id));
-        path.setAttribute("class", `pm-dep-path${late ? " is-late" : ""}${crit ? " is-critical" : ""}`);
-        path.setAttribute("marker-end", late ? "url(#pmArrowLate)" : "url(#pmArrow)");
-        const title = document.createElementNS(NS, "title");
-        title.textContent = `${byId.get(d.id)?.name || ""} → ${c.name || ""} (${d.type}${d.lag ? (d.lag > 0 ? "+" : "") + d.lag + "d" : ""})`;
-        path.appendChild(title);
-        svg.appendChild(path);
+        appendDepPath(svg, orthoBarRoute(a, b, d.type), {
+          crit,
+          late: lateSet.has(`${d.id}>${c.id}`),
+          tip: depTooltip(byId.get(d.id)?.name, c.name, d.type, d.lag, crit)
+        });
       });
     });
     g.appendChild(svg);
   }
 
-  /* ---------- Gantt: menu de dependências/linha de base ---------- */
+  /* ---------- Linha do Tempo: conectores no canal esquerdo ---------- */
+  function decorateTimeline(host, cards, data) {
+    if (!host) return;
+    host.querySelector(":scope > svg.pm-dep-layer")?.remove();
+    host.querySelectorAll(".pm-crit-badge").forEach(n => n.remove());
+    host.querySelectorAll(".pm-critical").forEach(n => n.classList.remove("pm-critical"));
+    const prm = getPmParams(data);
+    const list = (cards || []).filter(Boolean);
+    const byId = indexCards(list);
+    const hasDeps = list.some(c => Array.isArray(c.deps) && c.deps.length);
+    host.classList.toggle("pm-has-deps", Boolean(prm.showDeps && hasDeps));
+    if (!prm.showDeps || !hasDeps) return;
+    const cp = prm.showCritical ? criticalPath(list) : { ids: [] };
+    const critSet = new Set(cp.ids.map(String));
+    if (prm.showCritical) markCriticalNodes(host, cp.ids, ".tl-item", ".tl-title");
+
+    const hRect = host.getBoundingClientRect();
+    const rectOf = id => {
+      const el = host.querySelector(`.tl-item[data-id="${CSS.escape(id)}"]`);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return {
+        l: r.left - hRect.left + host.scrollLeft,
+        r: r.right - hRect.left + host.scrollLeft,
+        y: r.top - hRect.top + host.scrollTop + r.height / 2,
+        h: r.height
+      };
+    };
+    const links = [];
+    list.forEach(c => {
+      predsOf(c, byId).forEach(d => {
+        const crit = critSet.has(d.id) && critSet.has(String(c.id));
+        if (prm.critOnly && !crit) return;
+        const a = rectOf(d.id), b = rectOf(String(c.id));
+        if (!a || !b) return;
+        links.push({ a, b, d, c, crit });
+      });
+    });
+    if (!links.length) return;
+    const svg = document.createElementNS(NS_SVG, "svg");
+    svg.setAttribute("class", "pm-dep-layer");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("width", String(host.scrollWidth));
+    svg.setAttribute("height", String(host.scrollHeight));
+    const defs = document.createElementNS(NS_SVG, "defs");
+    defs.innerHTML = depMarkerDefs();
+    svg.appendChild(defs);
+    links.sort((x, y) => Math.abs(x.a.y - x.b.y) - Math.abs(y.a.y - y.b.y));
+    const baseX = Math.max(4, (links[0].a.l || 0) + 5);
+    links.forEach((lk, i) => {
+      const chX = baseX + (i % 4) * 5;
+      appendDepPath(svg, [
+        [lk.a.l, lk.a.y],
+        [chX, lk.a.y],
+        [chX, lk.b.y],
+        [lk.b.l - 1, lk.b.y]
+      ], {
+        crit: lk.crit,
+        late: false,
+        tip: depTooltip(byId.get(lk.d.id)?.name, lk.c.name, lk.d.type, lk.d.lag, lk.crit)
+      });
+    });
+    host.appendChild(svg);
+  }
+
+  /* ---------- Calendário Anual: conectores cross-raia e cross-tipo ---------- */
+  function decorateAnnual(host, cards, data) {
+    if (!host) return;
+    const sheet = host.querySelector(".pa-sheet") || host;
+    sheet.querySelector(":scope > svg.pm-dep-layer")?.remove();
+    sheet.querySelectorAll(".pm-crit-badge").forEach(n => n.remove());
+    sheet.querySelectorAll(".pm-critical").forEach(n => n.classList.remove("pm-critical"));
+    const prm = getPmParams(data);
+    const list = (cards || []).filter(Boolean);
+    const byId = indexCards(list);
+    const hasDeps = list.some(c => Array.isArray(c.deps) && c.deps.length);
+    if (!prm.showDeps || !hasDeps) return;
+    const cp = prm.showCritical ? criticalPath(list) : { ids: [] };
+    const critSet = new Set(cp.ids.map(String));
+    if (prm.showCritical) markCriticalNodes(sheet, cp.ids, ".pa-bar-item", null);
+
+    const sRect = sheet.getBoundingClientRect();
+    const rectOf = id => {
+      const el = sheet.querySelector(`.pa-bar-item[data-pa-card="${CSS.escape(id)}"]`);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      if (!r.width && !r.height) return null;
+      return {
+        l: r.left - sRect.left,
+        r: r.right - sRect.left,
+        y: r.top - sRect.top + r.height / 2,
+        h: r.height
+      };
+    };
+    const links = [];
+    list.forEach(c => {
+      predsOf(c, byId).forEach(d => {
+        const crit = critSet.has(d.id) && critSet.has(String(c.id));
+        if (prm.critOnly && !crit) return;
+        const a = rectOf(d.id), b = rectOf(String(c.id));
+        if (!a || !b) return;
+        links.push({ a, b, d, c, crit });
+      });
+    });
+    if (!links.length) return;
+    const svg = document.createElementNS(NS_SVG, "svg");
+    svg.setAttribute("class", "pm-dep-layer pm-dep-layer-annual");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("width", String(sheet.scrollWidth || sheet.clientWidth));
+    svg.setAttribute("height", String(sheet.scrollHeight || sheet.clientHeight));
+    const defs = document.createElementNS(NS_SVG, "defs");
+    defs.innerHTML = depMarkerDefs();
+    svg.appendChild(defs);
+    links.forEach(lk => {
+      appendDepPath(svg, orthoBarRoute(lk.a, lk.b, lk.d.type), {
+        crit: lk.crit,
+        late: false,
+        tip: depTooltip(byId.get(lk.d.id)?.name, lk.c.name, lk.d.type, lk.d.lag, lk.crit)
+      });
+    });
+    sheet.appendChild(svg);
+  }
+
+  /* ---------- Gantt: controle unificado "Dependências" ---------- */
   function openGanttMenu(anchor, ctx) {
     const { getData, getCards, save, rerender, openCard } = ctx;
     document.getElementById("pmGanttMenu")?.remove();
@@ -476,18 +699,35 @@
     const bl = baselines.find(b => b.id === prm.baselineId);
     const dev = bl ? baselineDeviation(cards, bl) : null;
     const nameOf = id => esc(cards.find(c => String(c.id) === String(id))?.name || id);
+    const datedCards = cards
+      .filter(c => c && c.start)
+      .sort((a, b) => String(a.start).localeCompare(String(b.start)) || String(a.name || "").localeCompare(String(b.name || "")));
+    const cardOpts = datedCards.map(c => `<option value="${esc(c.id)}">${esc(c.name || "")} · ${esc(String(c.start).slice(0, 10))}</option>`).join("");
     const pop = document.createElement("div");
     pop.id = "pmGanttMenu";
     pop.className = "gantt-pop-panel pm-gantt-menu";
     pop.setAttribute("role", "dialog");
-    pop.setAttribute("aria-label", t("pm.deps.menuTitle", null, "Dependências e linha de base"));
+    pop.setAttribute("aria-label", t("pm.deps.menuTitle", null, "Dependências e caminho crítico"));
     pop.innerHTML = `
-      <div class="gantt-pop-head"><strong>${esc(t("pm.deps.menuTitle", null, "Dependências e linha de base"))}</strong>
+      <div class="gantt-pop-head"><strong>${esc(t("pm.deps.menuTitle", null, "Dependências e caminho crítico"))}</strong>
         <button type="button" class="icon-btn" data-pm-close aria-label="${esc(t("common.close", null, "Fechar"))}">${ico("x")}</button></div>
-      <label class="pm-check"><input type="checkbox" data-pm-opt="showDeps" ${prm.showDeps ? "checked" : ""}> ${esc(t("pm.deps.showArrows", null, "Mostrar setas de dependência"))}</label>
-      <label class="pm-check"><input type="checkbox" data-pm-opt="showCritical" ${prm.showCritical ? "checked" : ""}> ${esc(t("pm.deps.showCritical", null, "Destacar caminho crítico"))} <span class="pill">${cp.ids.length}</span></label>
-      <label class="pm-check"><input type="checkbox" data-pm-opt="autoSchedule" ${prm.autoSchedule ? "checked" : ""}> ${esc(t("pm.deps.autoScheduleOpt", null, "Autoagendar sucessores ao mover datas"))}</label>
+      <label class="pm-check pm-check-master"><input type="checkbox" data-pm-opt="showDeps" ${prm.showDeps ? "checked" : ""}> <b>${esc(t("pm.deps.masterSwitch", null, "Mostrar Dependências"))}</b></label>
+      <div class="pm-menu-sub${prm.showDeps ? "" : " is-off"}">
+        <label class="pm-check"><input type="checkbox" data-pm-opt="showCritical" ${prm.showCritical ? "checked" : ""} ${prm.showDeps ? "" : "disabled"}> ${esc(t("pm.deps.showCriticalRed", null, "Destacar Caminho Crítico em Vermelho"))} <span class="pill">${cp.ids.length}</span></label>
+        <label class="pm-check"><input type="checkbox" data-pm-opt-inv="critOnly" ${prm.critOnly ? "" : "checked"} ${prm.showDeps ? "" : "disabled"}> ${esc(t("pm.deps.showAllLinks", null, "Mostrar Todas as Dependências"))}</label>
+        <p class="muted small pm-sub-hint">${esc(prm.critOnly ? t("pm.deps.onlyCriticalOn", null, "Exibindo somente o caminho crítico.") : t("pm.deps.allLinksOn", null, "Exibindo todas as ligações, inclusive entre tipos e listas diferentes."))}</p>
+      </div>
       <div class="pm-menu-sec">
+        <span class="gantt-pop-lbl">${esc(t("pm.deps.newLink", null, "+ Nova Dependência"))}</span>
+        <div class="pm-row pm-newdep-row">
+          <select data-pm-new-pred aria-label="${esc(t("pm.deps.predecessor", null, "Predecessor"))}"><option value="">${esc(t("pm.deps.predecessor", null, "Predecessor"))}…</option>${cardOpts}</select>
+          <select data-pm-new-succ aria-label="${esc(t("pm.deps.successor", null, "Sucessor"))}"><option value="">${esc(t("pm.deps.successor", null, "Sucessor"))}…</option>${cardOpts}</select>
+          <select data-pm-new-type aria-label="${esc(t("pm.deps.type", null, "Tipo"))}">${DEP_TYPES.map(tp => `<option value="${tp}">${esc(t(`pm.deps.types.${tp}`, null, tp))}</option>`).join("")}</select>
+          <button type="button" class="btn primary small" data-pm-new-go>${ico("link")} ${esc(t("pm.deps.linkBtn", null, "Vincular"))}</button>
+        </div>
+      </div>
+      <div class="pm-menu-sec">
+        <label class="pm-check"><input type="checkbox" data-pm-opt="autoSchedule" ${prm.autoSchedule ? "checked" : ""}> ${esc(t("pm.deps.autoScheduleOpt", null, "Autoagendar sucessores ao mover datas"))}</label>
         <span class="gantt-pop-lbl">${esc(t("pm.deps.baseline", null, "Linha de base"))}</span>
         <div class="pm-row">
           <select data-pm-bl aria-label="${esc(t("pm.deps.baseline", null, "Linha de base"))}">
@@ -533,8 +773,32 @@
     }
     pop.querySelector("[data-pm-close]").onclick = close;
     pop.querySelectorAll("[data-pm-opt]").forEach(inp => {
-      inp.onchange = () => { setPmParam(data, inp.dataset.pmOpt, inp.checked); save(); rerender(); };
+      inp.onchange = () => { setPmParam(data, inp.dataset.pmOpt, inp.checked); save(); rerender(); close(); };
     });
+    pop.querySelectorAll("[data-pm-opt-inv]").forEach(inp => {
+      inp.onchange = () => { setPmParam(data, inp.dataset.pmOptInv, !inp.checked); save(); rerender(); close(); };
+    });
+    pop.querySelector("[data-pm-new-go]").onclick = () => {
+      const predId = pop.querySelector("[data-pm-new-pred]").value;
+      const succId = pop.querySelector("[data-pm-new-succ]").value;
+      const type = pop.querySelector("[data-pm-new-type]").value || "FS";
+      const toastFn = root.MyPlanHubCore?.toast;
+      if (!predId || !succId || predId === succId) {
+        toastFn?.(t("pm.deps.pickTwoCards", null, "Escolha dois cartões diferentes para vincular."));
+        return;
+      }
+      if (wouldCreateCycle(cards, succId, predId)) {
+        toastFn?.(t("pm.deps.cycleBlocked", null, "Bloqueado: essa dependência criaria um ciclo."));
+        return;
+      }
+      const succ = cards.find(c => String(c.id) === String(succId));
+      if (!succ) return;
+      succ.deps = normalizeDeps([...(Array.isArray(succ.deps) ? succ.deps : []), { id: predId, type, lag: 0 }], succ.id);
+      setPmParam(data, "showDeps", true);
+      save(t("pm.deps.linkCreated", null, "Dependência criada!"));
+      rerender();
+      close();
+    };
     pop.querySelector("[data-pm-bl]").onchange = e => { setPmParam(data, "baselineId", e.target.value); save(); rerender(); close(); };
     pop.querySelector("[data-pm-bl-save]").onclick = async () => {
       const ask = U().myplanPromptDialog;
@@ -655,6 +919,8 @@
 
   return Object.assign({}, engine, {
     decorateGantt,
+    decorateTimeline,
+    decorateAnnual,
     openGanttMenu,
     mountCardPanel,
     readModalExtras,
