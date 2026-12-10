@@ -10827,6 +10827,7 @@
       window._proActionsLogCtrl = window.MyPlanActionsLog.createController({
         hostId: "pc-actionsLogBox",
         getTripId: () => editingProTripRef?.id || core.getActiveTrip?.()?.id || "",
+        getCardId: () => editingProCardId || proModalDraftId || "",
         onChange: (nextEntries) => {
           if (editingProCardId) {
             const ctx = findProCardContext(editingProCardId);

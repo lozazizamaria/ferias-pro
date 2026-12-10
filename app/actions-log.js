@@ -55,7 +55,7 @@
     }
   }
 
-  function createController({ hostId, getTripId, onChange }) {
+  function createController({ hostId, getTripId, getCardId, onChange }) {
     let entries = [];
     let pendingAttachments = [];
     let uploading = false;
@@ -81,19 +81,22 @@
       const files = Array.from(fileList || []);
       if (!files.length) return;
       const tripId = typeof getTripId === "function" ? getTripId() : "";
+      // v114: o anexo pertence ao cartão aberto — antes o arquivo ia no lugar do
+      // ID do cartão e todo anexo das Ações Adotadas falhava.
+      const cardId = typeof getCardId === "function" ? String(getCardId() || "") : "";
       uploading = true;
       render();
       try {
         for (const f of files) {
           if (tripId && window.FeriasApi?.uploadAttachment) {
-            const up = await window.FeriasApi.uploadAttachment(tripId, f);
+            const up = await window.FeriasApi.uploadAttachment(tripId, cardId, f);
             if (up && up.id) {
               pendingAttachments.push({
                 id: up.id,
-                name: up.name || f.name,
-                mime: up.mime || f.type || "",
+                name: up.fileName || up.name || f.name,
+                mime: up.mimeType || up.mime || f.type || "",
                 size: up.size || f.size || 0,
-                url: `/api/attachments/${encodeURIComponent(up.id)}`
+                url: up.dataUrl || `/api/attachments/${encodeURIComponent(up.id)}`
               });
             }
           } else {

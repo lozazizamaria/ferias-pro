@@ -562,7 +562,12 @@
   }
 
   /* ---------- Anexos ---------- */
+  const ATTACH_MAX_BYTES = 10 * 1024 * 1024; // mesmo teto do servidor
   async function uploadAttachment(tripId, activityId, file) {
+    if (!file || typeof file.size !== "number") throw new Error("Arquivo inválido.");
+    if (file.size > ATTACH_MAX_BYTES) {
+      throw new Error(`"${file.name}" tem ${(file.size / 1048576).toFixed(1)} MB — o limite por arquivo é 10 MB.`);
+    }
     const base64Data = await new Promise((resolve, reject) => {
       const fr = new FileReader();
       fr.onload = () => resolve(fr.result);
@@ -582,7 +587,13 @@
       };
     }
 
-    const r = await req(`/api/trips/${encodeURIComponent(tripId)}/attachments`, {
+    // v114: o envio ganha prazo proporcional ao tamanho (antes eram 25 s fixos,
+    // que derrubavam PDFs de alguns MB em conexões de upload mais lentas).
+    const uploadTimeoutMs = Math.min(15 * 60000, 60000 + Math.ceil(file.size / (64 * 1024)) * 1000);
+    let r;
+    try {
+      r = await req(`/api/trips/${encodeURIComponent(tripId)}/attachments`, {
+      timeoutMs: uploadTimeoutMs,
       method: "POST",
       body: JSON.stringify({
         activityId,
@@ -591,7 +602,19 @@
         base64Data
       })
     });
-    if (!r.ok) throw new Error(r.data?.error || "Erro ao enviar documento.");
+    } catch (err) {
+      const msg = String(err?.message || err || "");
+      if (err?.name === "AbortError" || /tempo limite|abort/i.test(msg)) {
+        throw new Error(`O envio de "${file.name}" demorou demais e foi interrompido. Verifique a conexão e tente de novo.`);
+      }
+      throw new Error(`Não foi possível enviar "${file.name}": sem conexão com o servidor.`);
+    }
+    if (!r.ok) {
+      if (r.status === 413) throw new Error(`"${file.name}" excede o tamanho aceito pelo servidor (10 MB).`);
+      if (r.status === 401) throw new Error("Sua sessão expirou. Entre novamente para anexar arquivos.");
+      throw new Error(r.data?.error || `Erro ao enviar "${file.name}" (HTTP ${r.status}).`);
+    }
+    if (!r.data?.attachment) throw new Error(`Resposta inválida do servidor ao enviar "${file.name}".`);
     return r.data.attachment;
   }
 

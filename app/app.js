@@ -8234,6 +8234,7 @@ window.openModal = function (idOrOpts) {
     window._personalActionsLogCtrl = window.MyPlanActionsLog.createController({
       hostId: "f-actionsLogBox",
       getTripId: () => activeTrip?.id || "",
+      getCardId: () => editing || modalDraftId || "",
       onChange: (nextEntries) => {
         if (editing) {
           const curAct = (state.activities || []).find(x => x.id === editing);
