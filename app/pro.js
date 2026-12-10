@@ -13727,6 +13727,62 @@
     dlg.showModal();
   }
 
+  // v113: fatos de um cartão para o cartão flutuante (hover) do Gantt, Linha do
+  // Tempo e Calendário Anual — o módulo event-hovercard.js monta e traduz.
+  function describeCardForHover(id) {
+    const ctx = findProCardContext(String(id || ""));
+    if (!ctx || !ctx.activity) return null;
+    const a = ctx.activity;
+    const data = ctx.data || core.getState() || {};
+    const isPro = data.mode === "professional" || (!data.mode && core.getState()?.mode === "professional");
+    const info = isPro
+      ? getProTypeInfo(a.type, data)
+      : ((window.ACTIVITY_TYPES && window.ACTIVITY_TYPES[a.type]) || { label: a.type || "", short: a.type || "", icon: "" });
+    const cols = Array.isArray(data.columns) && data.columns.length ? data.columns : getMergedColumns();
+    const done = isPro ? isCardDone(a, cols, data.params) : Boolean(a.done);
+    const acts = Array.isArray(data.activities) ? data.activities : [];
+    const byId = new Map(acts.map(x => [x.id, x]));
+    const depApi = window.MyPlanDeps;
+    const norm = raw => (depApi && depApi.normalizeDeps) ? depApi.normalizeDeps(raw, a.id) : (Array.isArray(raw) ? raw : []);
+    const preds = norm(a.deps).map(d => byId.get(d.id)).filter(Boolean).map(x => x.name || "");
+    const succs = acts.filter(x => x.id !== a.id && norm(x.deps).some(d => d.id === a.id)).map(x => x.name || "");
+    const subs = Array.isArray(a.subtasks) ? a.subtasks : [];
+    const plainNotes = String(a.notes || a.description || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    const selected = typeof core.getSelectedTrips === "function" ? core.getSelectedTrips() : [];
+    const money = isPro
+      ? formatProFinShort(a)
+      : (Number(a.extraCost) > 0 ? core.money(Number(a.extraCost)) : "");
+    return {
+      id: a.id,
+      mode: isPro ? "professional" : "personal",
+      title: a.name || "",
+      typeLabel: String(info.short || info.label || a.type || "").trim(),
+      typeIcon: info.icon || "",
+      typeColor: info.color || "",
+      start: a.start || "",
+      end: a.end || a.start || "",
+      startTime: a.startTime || "",
+      endTime: a.endTime || "",
+      days: a.start ? core.days(a) : 0,
+      done,
+      column: isPro ? (a.columnTitle || cols.find(c => c.id === a.columnId)?.title || "") : "",
+      progress: isPro && Number(a.progress) > 0 ? Math.min(100, Math.round(Number(a.progress))) : null,
+      priority: isPro ? (a.priority || "") : "",
+      assignees: isPro ? getCardAssigneesList(a).map(e => ({ name: e.name, travels: Boolean(e.travels) })) : [],
+      client: isPro ? (a.client || "") : "",
+      location: a.location || a.city || "",
+      route: !isPro && (a.from || a.to) ? { from: a.from || "", to: a.to || "" } : null,
+      money,
+      tags: (Array.isArray(a.tags) ? a.tags : []).filter(Boolean).map(String),
+      subtasks: subs.length ? { done: subs.filter(s => s && s.done).length, total: subs.length } : null,
+      attachments: Array.isArray(a.attachments) ? a.attachments.length : 0,
+      preds,
+      succs,
+      project: selected.length > 1 ? (ctx.trip?.name || data.title || "") : "",
+      notes: plainNotes.length > 150 ? `${plainNotes.slice(0, 147).trimEnd()}…` : plainNotes
+    };
+  }
+
   window.MyPlanPro = {
     /* Exposto para verificação automatizada do layout do mapa expandido
        (nenhuma pílula pode ser posicionada fora da moldura visível). */
@@ -13774,6 +13830,7 @@
     migrateProState,
     getAllProTypes,
     getProTypeInfo,
+    describeCardForHover,
     toggleProCardDone,
     getProSortedActivities,
     computeProTotals,

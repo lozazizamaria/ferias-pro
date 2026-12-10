@@ -19118,3 +19118,126 @@ body:has(> #authView:not([hidden])) > .mb-fab { display: none !important; }
   .auth-split > .auth-card > .auth-top > .brand { display: none; }
   .auth-split > .auth-card > .auth-top { justify-content: flex-end; }
 }
+
+/* ============================================================
+   v113 — Cartão flutuante de resumo do evento (Gantt, Linha do
+   Tempo e Calendário Anual; modos Profissional e Pessoal)
+   ============================================================ */
+.event-hovercard {
+  position: fixed;
+  z-index: var(--z-toast, 8000);
+  width: min(312px, calc(100vw - 16px));
+  pointer-events: none;
+  background: var(--bg2, #12192b);
+  color: var(--text, #f1f5f9);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.2));
+  border-radius: 12px;
+  box-shadow: 0 18px 44px -12px rgba(2, 8, 23, 0.55), 0 4px 12px rgba(2, 8, 23, 0.22);
+  padding: 12px 14px 10px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(4px) scale(0.985);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+.event-hovercard[data-side="above"] { transform: translateY(-4px) scale(0.985); }
+.event-hovercard.is-in { opacity: 1; transform: none; }
+.event-hovercard[hidden] { display: none !important; }
+html[data-theme="light"] .event-hovercard {
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 18px 40px -14px rgba(15, 23, 42, 0.28), 0 3px 10px rgba(15, 23, 42, 0.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  .event-hovercard { transition: none; }
+}
+.event-hovercard .mp-ico { flex: 0 0 auto; }
+.ehc-accent {
+  position: absolute; inset: 0 0 auto 0; height: 3px;
+  background: var(--ehc-accent, var(--accent));
+}
+.ehc-head { display: flex; align-items: flex-start; gap: 10px; }
+.ehc-type-ico {
+  display: inline-grid; place-items: center;
+  width: 28px; height: 28px; flex: 0 0 auto;
+  border-radius: 8px;
+  color: var(--ehc-accent, var(--accent));
+  background: color-mix(in srgb, var(--ehc-accent, var(--accent)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ehc-accent, var(--accent)) 30%, transparent);
+}
+.ehc-type-ico svg { width: 15px; height: 15px; }
+.ehc-head-txt { min-width: 0; flex: 1 1 auto; }
+.ehc-kicker {
+  font-size: 0.66rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ehc-title {
+  font-size: 0.92rem; font-weight: 700; line-height: 1.3;
+  color: var(--text-strong, var(--text));
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  overflow-wrap: anywhere;
+}
+html[data-theme="light"] .ehc-title { color: var(--text); }
+.ehc-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+.ehc-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 999px;
+  font-size: 0.68rem; font-weight: 700; line-height: 1.5;
+  border: 1px solid transparent;
+}
+.ehc-pill.is-ok   { color: #059669; background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.28); }
+.ehc-pill.is-bad  { color: #dc2626; background: rgba(239, 68, 68, 0.1);  border-color: rgba(239, 68, 68, 0.3); }
+.ehc-pill.is-warn { color: #b45309; background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.3); }
+.ehc-pill.is-info { color: #2563eb; background: rgba(59, 130, 246, 0.1);  border-color: rgba(59, 130, 246, 0.28); }
+.ehc-pill.is-muted { color: var(--muted); background: var(--surface-hover); border-color: var(--border); }
+html[data-theme="dark"] .ehc-pill.is-ok, :root:not([data-theme="light"]) .ehc-pill.is-ok { color: #34d399; }
+html[data-theme="dark"] .ehc-pill.is-bad, :root:not([data-theme="light"]) .ehc-pill.is-bad { color: #f87171; }
+html[data-theme="dark"] .ehc-pill.is-warn, :root:not([data-theme="light"]) .ehc-pill.is-warn { color: #fbbf24; }
+html[data-theme="dark"] .ehc-pill.is-info, :root:not([data-theme="light"]) .ehc-pill.is-info { color: #60a5fa; }
+.ehc-dates {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  margin-top: 10px; padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.ehc-dates > .mp-ico { color: var(--muted); }
+.ehc-dates strong { font-weight: 700; }
+.ehc-arrow { display: inline-flex; vertical-align: -2px; color: var(--muted); }
+.ehc-dur { margin-left: auto; color: var(--muted); font-weight: 600; font-size: 0.7rem; white-space: nowrap; }
+.ehc-progress { margin-top: 9px; }
+.ehc-progress-top { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--muted); margin-bottom: 4px; }
+.ehc-progress-top strong { color: var(--text); }
+.ehc-bar { height: 5px; border-radius: 999px; background: var(--surface-hover); overflow: hidden; }
+.ehc-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--ehc-accent, var(--accent)); }
+.ehc-rows { display: grid; gap: 5px; margin-top: 10px; }
+.ehc-row {
+  display: grid; grid-template-columns: 16px minmax(76px, auto) minmax(0, 1fr);
+  align-items: baseline; gap: 7px;
+}
+.ehc-row-ico { color: var(--muted); display: inline-flex; transform: translateY(2px); }
+.ehc-row-lbl { color: var(--muted); font-size: 0.72rem; white-space: nowrap; }
+.ehc-row-val { min-width: 0; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.ehc-travel { display: inline-flex; vertical-align: -1px; color: var(--muted); }
+.ehc-more { color: var(--muted); font-weight: 600; font-size: 0.7rem; white-space: nowrap; }
+.ehc-notes {
+  margin: 9px 0 0; padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  color: var(--muted); font-size: 0.74rem;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.ehc-foot { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+.ehc-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 1px 7px; border-radius: 6px;
+  font-size: 0.68rem; font-weight: 600;
+  color: var(--muted); background: var(--surface-hover); border: 1px solid var(--border);
+}
+.ehc-chip.is-tag { color: var(--text); }
+.ehc-hint {
+  margin-top: 9px; padding-top: 7px;
+  border-top: 1px solid var(--border);
+  font-size: 0.66rem; color: var(--muted); letter-spacing: 0.01em;
+}
