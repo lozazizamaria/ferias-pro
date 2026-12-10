@@ -361,7 +361,7 @@
   /* ---------- Geometria compartilhada: rotas ortogonais arredondadas ---------- */
   const NS_SVG = "http://www.w3.org/2000/svg";
   const CRIT_COLOR = "#dc2626";
-  const DEP_COLOR = "#2563eb";
+  const DEP_COLOR = "#ef4444";
 
   /** Caminho SVG ortogonal com cantos arredondados (raio ~6px). */
   function roundedOrthoPath(pts, r = 6) {
@@ -416,10 +416,23 @@
     return [[sx, a.y], [x1, a.y], [x1, chY], [x2, chY], [x2, b.y], [ex, b.y]];
   }
 
-  function depMarkerDefs() {
-    return `<marker id="pmArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.4" markerHeight="6.4" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="${DEP_COLOR}"/></marker>
-      <marker id="pmArrowCrit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="${CRIT_COLOR}"/></marker>
-      <marker id="pmArrowLate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="${CRIT_COLOR}"/></marker>`;
+  let depLayerSeq = 0;
+  const ARROW = `viewBox="0 0 10 10" refX="9.4" refY="5" markerWidth="8.5" markerHeight="8.5" markerUnits="userSpaceOnUse" orient="auto-start-reverse"`;
+  /** Seta discreta no destino. Os IDs levam sufixo por camada porque Gantt,
+   *  Linha do Tempo e Calendário Anual convivem no mesmo documento — com IDs
+   *  repetidos, url(#pmArrow) resolvia sempre para a primeira camada. */
+  function depMarkerDefs(uid) {
+    return `<marker id="pmArrow-${uid}" ${ARROW}><path d="M0.6 1.4 9.4 5 0.6 8.6z" fill="${DEP_COLOR}"/></marker>
+      <marker id="pmArrowCrit-${uid}" ${ARROW}><path d="M0.6 1.4 9.4 5 0.6 8.6z" fill="${CRIT_COLOR}"/></marker>
+      <marker id="pmArrowLate-${uid}" ${ARROW}><path d="M0.6 1.4 9.4 5 0.6 8.6z" fill="${CRIT_COLOR}"/></marker>`;
+  }
+
+  /** Um "caminho crítico" de um cartão só não informa nada — o evento mais
+   *  tardio sempre tem folga zero — e aparece como um anel vermelho solto.
+   *  Só destacamos cadeias de verdade (2+ cartões). */
+  function critChain(cp) {
+    const ids = (cp && Array.isArray(cp.ids)) ? cp.ids : [];
+    return ids.length >= 2 ? ids : [];
   }
 
   function depTooltip(predName, succName, type, lag, isCrit) {
@@ -440,7 +453,9 @@
     const path = document.createElementNS(NS_SVG, "path");
     path.setAttribute("d", d);
     path.setAttribute("class", `pm-dep-path${opts.late ? " is-late" : ""}${opts.crit ? " is-critical" : ""}`);
-    path.setAttribute("marker-end", opts.crit ? "url(#pmArrowCrit)" : (opts.late ? "url(#pmArrowLate)" : "url(#pmArrow)"));
+    const uid = opts.uid || "0";
+    const mk = opts.crit ? "pmArrowCrit" : (opts.late ? "pmArrowLate" : "pmArrow");
+    path.setAttribute("marker-end", `url(#${mk}-${uid})`);
     const title = document.createElementNS(NS_SVG, "title");
     title.textContent = opts.tip || "";
     path.appendChild(title);
@@ -494,10 +509,11 @@
     const byId = indexCards(list);
     const hasDeps = list.some(c => Array.isArray(c.deps) && c.deps.length);
     const cp = prm.showCritical ? criticalPath(list) : { ids: [] };
-    const critSet = new Set(cp.ids.map(String));
+    const critIds = critChain(cp);
+    const critSet = new Set(critIds.map(String));
     if (prm.showDeps && prm.showCritical) {
-      markCriticalNodes(g, cp.ids, ".g-bar", null);
-      markCriticalNodes(g, cp.ids, ".g-name", ".g-name-title");
+      markCriticalNodes(g, critIds, ".g-bar", null);
+      markCriticalNodes(g, critIds, ".g-name", ".g-name-title");
     }
     const viol = findViolations(list);
     if (prm.showDeps) {
@@ -540,8 +556,9 @@
     svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("width", String(g.scrollWidth));
     svg.setAttribute("height", String(g.scrollHeight));
+    const uid = "g" + (++depLayerSeq);
     const defs = document.createElementNS(NS_SVG, "defs");
-    defs.innerHTML = depMarkerDefs();
+    defs.innerHTML = depMarkerDefs(uid);
     svg.appendChild(defs);
     const lateSet = new Set(viol.deps.map(v => `${v.predId}>${v.cardId}`));
     list.forEach(c => {
@@ -551,6 +568,7 @@
         const a = rectOf(d.id), b = rectOf(String(c.id));
         if (!a || !b) return;
         appendDepPath(svg, orthoBarRoute(a, b, d.type), {
+          uid,
           crit,
           late: lateSet.has(`${d.id}>${c.id}`),
           tip: depTooltip(byId.get(d.id)?.name, c.name, d.type, d.lag, crit)
@@ -573,8 +591,9 @@
     host.classList.toggle("pm-has-deps", Boolean(prm.showDeps && hasDeps));
     if (!prm.showDeps || !hasDeps) return;
     const cp = prm.showCritical ? criticalPath(list) : { ids: [] };
-    const critSet = new Set(cp.ids.map(String));
-    if (prm.showCritical) markCriticalNodes(host, cp.ids, ".tl-item", ".tl-title");
+    const critIds = critChain(cp);
+    const critSet = new Set(critIds.map(String));
+    if (prm.showCritical) markCriticalNodes(host, critIds, ".tl-item", ".tl-title");
 
     const hRect = host.getBoundingClientRect();
     const rectOf = id => {
@@ -604,8 +623,9 @@
     svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("width", String(host.scrollWidth));
     svg.setAttribute("height", String(host.scrollHeight));
+    const uid = "t" + (++depLayerSeq);
     const defs = document.createElementNS(NS_SVG, "defs");
-    defs.innerHTML = depMarkerDefs();
+    defs.innerHTML = depMarkerDefs(uid);
     svg.appendChild(defs);
     links.sort((x, y) => Math.abs(x.a.y - x.b.y) - Math.abs(y.a.y - y.b.y));
     const baseX = Math.max(4, (links[0].a.l || 0) + 5);
@@ -617,6 +637,7 @@
         [chX, lk.b.y],
         [lk.b.l - 1, lk.b.y]
       ], {
+        uid,
         crit: lk.crit,
         late: false,
         tip: depTooltip(byId.get(lk.d.id)?.name, lk.c.name, lk.d.type, lk.d.lag, lk.crit)
@@ -626,6 +647,108 @@
   }
 
   /* ---------- Calendário Anual: conectores cross-raia e cross-tipo ---------- */
+  /* ---------- Calendário Anual: roteamento que desvia de barras e rótulos ---------- */
+  const OBST_PAD = 2;
+
+  /** Retângulos a evitar: todas as barras e TODOS os rótulos, inclusive os
+   *  dos dois cartões ligados — passar por cima do próprio nome é o que mais
+   *  suja o desenho. Só as duas barras das pontas ficam de fora, porque a
+   *  seta precisa encostar nelas. */
+  function annualObstacles(sheet, sRect, skipBarIds) {
+    const out = [];
+    sheet.querySelectorAll(".pa-bar-item, .pa-bar-txt-out").forEach(el => {
+      const id = el.getAttribute("data-pa-card");
+      const isBar = el.classList.contains("pa-bar-item");
+      if (isBar && id && skipBarIds.has(String(id))) return;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      out.push({
+        l: r.left - sRect.left - OBST_PAD,
+        r: r.right - sRect.left + OBST_PAD,
+        t: r.top - sRect.top - OBST_PAD,
+        b: r.bottom - sRect.top + OBST_PAD
+      });
+    });
+    return out;
+  }
+
+  function segHitsRect(x1, y1, x2, y2, rc) {
+    return Math.max(x1, x2) >= rc.l && Math.min(x1, x2) <= rc.r
+      && Math.max(y1, y2) >= rc.t && Math.min(y1, y2) <= rc.b;
+  }
+
+  function routeClear(pts, obs) {
+    for (let i = 1; i < pts.length; i++) {
+      const [x1, y1] = pts[i - 1], [x2, y2] = pts[i];
+      for (let k = 0; k < obs.length; k++) {
+        if (segHitsRect(x1, y1, x2, y2, obs[k])) return false;
+      }
+    }
+    return true;
+  }
+
+  /** Faixas horizontais livres (os vãos entre as linhas de eventos). */
+  function freeLanes(obs, sheetH) {
+    const iv = obs.map(o => [o.t, o.b]).sort((a, b) => a[0] - b[0]);
+    const merged = [];
+    iv.forEach(([t, b]) => {
+      const last = merged[merged.length - 1];
+      if (last && t <= last[1] + 0.5) last[1] = Math.max(last[1], b);
+      else merged.push([t, b]);
+    });
+    const lanes = [];
+    let prev = 0;
+    merged.forEach(([t, b]) => {
+      if (t - prev > 9) lanes.push((prev + t) / 2);
+      prev = Math.max(prev, b);
+    });
+    if (sheetH - prev > 9) lanes.push((prev + sheetH) / 2);
+    return lanes;
+  }
+
+  /**
+   * Rota ortogonal de a até b que não cruza nenhum obstáculo.
+   * Tenta primeiro o traçado simples (um degrau vertical); se algum evento
+   * estiver no caminho, desce para um vão livre entre linhas, anda na
+   * horizontal por ali e sobe de novo na entrada do destino.
+   */
+  function annualRoute(a, b, obs, lanes) {
+    const STUB = 2.5;
+    // Lados preferidos primeiro: sai pela direita da origem, entra pela
+    // esquerda do destino. Os outros só entram em jogo se tudo estiver bloqueado.
+    const sides = [
+      [{ x: a.r, dir: 1 }, { x: b.l - 1, dir: -1 }],
+      [{ x: a.r, dir: 1 }, { x: b.r + 1, dir: 1 }],
+      [{ x: a.l, dir: -1 }, { x: b.l - 1, dir: -1 }],
+      [{ x: a.l, dir: -1 }, { x: b.r + 1, dir: 1 }]
+    ];
+    const near = lanes.slice().sort((p, q) => Math.abs(p - a.y) - Math.abs(q - a.y));
+    const cands = [];
+    sides.forEach(([out, into]) => {
+      const sx = out.x, tx = into.x;
+      const sOut = sx + out.dir * STUB;
+      const tIn = tx + into.dir * STUB;
+
+      // 1) degrau vertical simples, preferindo descer perto do destino
+      const lo = Math.min(sx, tx) + 5, hi = Math.max(sx, tx) - 5;
+      const xs = [];
+      for (let x = hi; x > lo; x -= 7) xs.push(x);
+      xs.push(sOut, tIn);
+      xs.forEach(vx => cands.push([[sx, a.y], [vx, a.y], [vx, b.y], [tx, b.y]]));
+
+      // 2) contorno por uma faixa livre entre as linhas
+      near.forEach(yL => cands.push([
+        [sx, a.y], [sOut, a.y], [sOut, yL],
+        [tIn, yL], [tIn, b.y], [tx, b.y]
+      ]));
+    });
+
+    for (let i = 0; i < cands.length; i++) {
+      if (routeClear(cands[i], obs)) return cands[i];
+    }
+    return null;
+  }
+
   function decorateAnnual(host, cards, data) {
     if (!host) return;
     const sheet = host.querySelector(".pa-sheet") || host;
@@ -638,8 +761,9 @@
     const hasDeps = list.some(c => Array.isArray(c.deps) && c.deps.length);
     if (!prm.showDeps || !hasDeps) return;
     const cp = prm.showCritical ? criticalPath(list) : { ids: [] };
-    const critSet = new Set(cp.ids.map(String));
-    if (prm.showCritical) markCriticalNodes(sheet, cp.ids, ".pa-bar-item", null);
+    const critIds = critChain(cp);
+    const critSet = new Set(critIds.map(String));
+    if (prm.showCritical) markCriticalNodes(sheet, critIds, ".pa-bar-item", null);
 
     const sRect = sheet.getBoundingClientRect();
     const rectOf = id => {
@@ -670,11 +794,18 @@
     svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("width", String(sheet.scrollWidth || sheet.clientWidth));
     svg.setAttribute("height", String(sheet.scrollHeight || sheet.clientHeight));
+    const uid = "a" + (++depLayerSeq);
     const defs = document.createElementNS(NS_SVG, "defs");
-    defs.innerHTML = depMarkerDefs();
+    defs.innerHTML = depMarkerDefs(uid);
     svg.appendChild(defs);
+    const sheetH = sheet.scrollHeight || sheet.clientHeight;
     links.forEach(lk => {
-      appendDepPath(svg, orthoBarRoute(lk.a, lk.b, lk.d.type), {
+      const skipBars = new Set([String(lk.d.id), String(lk.c.id)]);
+      const obs = annualObstacles(sheet, sRect, skipBars);
+      const pts = annualRoute(lk.a, lk.b, obs, freeLanes(obs, sheetH))
+        || orthoBarRoute(lk.a, lk.b, lk.d.type);
+      appendDepPath(svg, pts, {
+        uid,
         crit: lk.crit,
         late: false,
         tip: depTooltip(byId.get(lk.d.id)?.name, lk.c.name, lk.d.type, lk.d.lag, lk.crit)

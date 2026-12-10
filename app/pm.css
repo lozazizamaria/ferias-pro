@@ -53,9 +53,9 @@ html[data-theme="light"] .linklike { color: #4338ca; }
 .pm-dep-halo { fill: none; stroke: var(--bg2); stroke-width: 4.25; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; pointer-events: none; }
 [data-theme="light"] .pm-dep-halo { stroke: #ffffff; opacity: 0.95; }
 .pm-dep-layer-annual .pm-dep-halo { stroke: #ffffff; opacity: 0.95; }
-.pm-dep-path { fill: none; stroke: #2563eb; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; pointer-events: stroke; }
-[data-theme="dark"] .pm-dep-path { stroke: #60a5fa; }
-.pm-dep-layer-annual .pm-dep-path { stroke: #2563eb; }
+.pm-dep-path { fill: none; stroke: #ef4444; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; opacity: 0.9; pointer-events: stroke; }
+[data-theme="dark"] .pm-dep-path { stroke: #f87171; }
+.pm-dep-layer-annual .pm-dep-path { stroke: #ef4444; }
 .pm-dep-path.is-critical { stroke: #dc2626 !important; stroke-width: 2.25; opacity: 1; }
 .pm-dep-path.is-late { stroke: #dc2626 !important; stroke-dasharray: 5 3; opacity: 1; }
 .pm-dep-path:hover { opacity: 1; stroke-width: 2.75; }
@@ -63,7 +63,7 @@ html[data-theme="light"] .linklike { color: #4338ca; }
 .g-bar.pm-dep-late { outline: 2px dashed #dc2626; outline-offset: 1px; }
 .g-name.pm-critical { box-shadow: inset 3px 0 0 #dc2626; }
 .tl-item.pm-critical { border-color: #dc2626; border-left-color: #dc2626; box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.35); }
-.pa-bar-item.pm-critical { outline: 2px solid #dc2626; outline-offset: 0; }
+.pa-bar-item.pm-critical { box-shadow: 0 0 0 1.5px #dc2626; }
 /* Badge discreto "Crítico" nos cartões do caminho crítico */
 .pm-crit-badge {
   display: inline-flex;

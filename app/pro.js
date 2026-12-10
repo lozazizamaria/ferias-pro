@@ -2528,7 +2528,8 @@
             renderProGantt();
           },
           onSavePrefs: msg => core.save(msg),
-          toast: core.toast
+          toast: core.toast,
+          onAfterRender: () => decorateProDeps("annual", annualWrap, s)
         });
         decorateProDeps("annual", annualWrap, s);
       }

@@ -640,7 +640,8 @@
     onCreateAtDate,
     onToggleFitEvents,
     onSavePrefs,
-    toast
+    toast,
+    onAfterRender
   }) {
     if (!container) return;
     const sc = normScope(scope);
@@ -840,7 +841,8 @@
       onCreateAtDate,
       onToggleFitEvents,
       onSavePrefs,
-      toast
+      toast,
+      onAfterRender
     });
 
     // Eventos da barra superior
@@ -1068,6 +1070,10 @@
         });
       }
     }
+
+    // Trocar o ano, o zoom ou os filtros refaz o quadro inteiro e leva junto a
+    // camada de dependências — avisamos para ela ser redesenhada.
+    if (typeof onAfterRender === "function") onAfterRender();
   }
 
   window.MyPlanProAnnual = {
