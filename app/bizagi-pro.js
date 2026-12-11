@@ -1700,8 +1700,15 @@
       case "fit": fitView(); break;
       case "align": commit(d => { K().autoLayout(d); return true; }, { msg: T("bizagi.aligned", "Fluxo alinhado automaticamente.") }); requestAnimationFrame(fitView); break;
       case "orient": { const hit = cur(); if (hit) setOrientation(hit.d.orientation === "vertical" ? "horizontal" : "vertical"); break; }
-      case "sim": if (S.sim) stopSim(); else startSim(); break;
-      case "gantt": materializeDialog(); break;
+      case "sim":
+        if (S.sim) stopSim();
+        else if (root.MyPlanBilling) root.MyPlanBilling.requireFeature("bizagiSimulation").then(ok => { if (ok) startSim(); });
+        else startSim();
+        break;
+      case "gantt":
+        if (root.MyPlanBilling) root.MyPlanBilling.requireFeature("bizagiSimulation").then(ok => { if (ok) materializeDialog(); });
+        else materializeDialog();
+        break;
       case "ai": openAiDialog({}); break;
       case "tpl": saveAsTemplate(); break;
       case "export": openExportDialog(); break;

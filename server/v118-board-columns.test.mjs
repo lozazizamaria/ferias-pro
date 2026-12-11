@@ -218,8 +218,8 @@ test("HTML/CSS/i18n: tudo novo só no desktop, popovers no portal, 7 idiomas e c
   assert.match(html, /id="btnMenuArchivedCards"[\s\S]*?<\/button>\s*<button type="button" id="btnMenuArchivedCols" class="bcol-desk-only"/, "logo abaixo de 'Mostrar cartões arquivados'");
   ["btnProColArchive", "btnProColArchiveRecreate", "btnPcolArchive", "btnPcolArchiveRecreate", "btnProArchivedCols", "btnPersonalArchivedCols", "proColArchiveBox", "pcolArchiveBox"]
     .forEach(id => assert.match(html, new RegExp(`id="${id}"`)));
-  assert.ok(html.indexOf('src="board-columns.js?v=118"') < html.indexOf('src="pro.js?v=118"'), "carrega antes do pro.js e do app.js");
-  assert.match(html, /<link rel="stylesheet" href="board-columns\.css\?v=118">/);
+  assert.ok(html.indexOf('src="board-columns.js?v=') < html.indexOf('src="pro.js?v='), "carrega antes do pro.js e do app.js");
+  assert.match(html, /<link rel="stylesheet" href="board-columns\.css\?v=\d+">/);
   assert.ok(!/\?v=117/.test(html));
   assert.ok(!/\?v=117/.test(read("app/como-usar.html")));
   // a barra de contexto continua no DOM (código não apagado)
@@ -232,12 +232,13 @@ test("HTML/CSS/i18n: tudo novo só no desktop, popovers no portal, 7 idiomas e c
   assert.ok(!/stroke-width="(?!1\.75)/.test(read("app/board-columns.js")), "ícones outline 1.75");
 
   const sw = read("app/sw.js");
-  assert.match(sw, /const CACHE = "my-plan-v118";/);
-  assert.match(sw, /const DATA_CACHE = "my-plan-data-v118";/);
-  assert.match(sw, /"\/board-columns\.js\?v=118"/);
-  assert.match(sw, /"\/board-columns\.css\?v=118"/);
-  assert.equal(JSON.parse(read("package.json")).version, "118.0.0");
-  assert.match(read("app/shared-utils.js"), /const APP_ASSET_VER = "118";/);
+  const ver = JSON.parse(read("package.json")).version.split(".")[0];
+  assert.ok(Number(ver) >= 118, "versão >= 118");
+  assert.ok(sw.includes(`const CACHE = "my-plan-v${ver}";`));
+  assert.ok(sw.includes(`const DATA_CACHE = "my-plan-data-v${ver}";`));
+  assert.ok(sw.includes(`"/board-columns.js?v=${ver}"`));
+  assert.ok(sw.includes(`"/board-columns.css?v=${ver}"`));
+  assert.ok(read("app/shared-utils.js").includes(`const APP_ASSET_VER = "${ver}";`));
   assert.match(read("app/shared-utils.js"), /"archivedColumns", "archivedPersonalColumns"/);
 
   const pt = JSON.parse(read("app/locales/pt-BR.json"));

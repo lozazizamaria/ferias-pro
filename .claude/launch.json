@@ -4,8 +4,20 @@
     {
       "name": "myplan-dev",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["-e", "process.env.DATA_DIR=require('path').join(require('os').tmpdir(),'myplan-preview-data');process.env.PORT='4173';process.env.HOST='127.0.0.1';process.env.INBOUND_SMTP_PORT='';require('./server/server.js')"],
+      "runtimeArgs": [
+        "-e",
+        "process.env.DATA_DIR=require('path').join(require('os').tmpdir(),'myplan-preview-data');process.env.PORT='4173';process.env.HOST='127.0.0.1';process.env.INBOUND_SMTP_PORT='';require('./server/server.js')"
+      ],
       "port": 4173
+    },
+    {
+      "name": "myplan-dev-alt",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "-e",
+        "process.env.DATA_DIR=require('path').join(require('os').tmpdir(),'myplan-preview-data-alt');process.env.PORT='4174';process.env.HOST='127.0.0.1';process.env.INBOUND_SMTP_PORT='';require('./server/server.js')"
+      ],
+      "port": 4174
     }
   ]
 }

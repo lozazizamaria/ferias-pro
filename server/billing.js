@@ -1,0 +1,784 @@
+"use strict";
+/* ==========================================================================
+   My Plan — Monetização (v119): planos, créditos de IA, limites, checkout
+   --------------------------------------------------------------------------
+   - Configuração 100% editável pelo Super Admin (db.billing.config).
+   - Créditos de IA cobrados só quando a IA responde com sucesso
+     (AsyncLocalStorage por requisição + gancho em callGeminiJSON).
+   - Limites de armazenamento, projetos e colaboradores verificados no backend
+     (respostas HTTP 402 com `paywall` para o app abrir o pop-up de upgrade).
+   - Checkout em modo SIMULADO até o gateway real ser plugado
+     (createCheckout / handleWebhook: pontos de extensão do provedor).
+   ========================================================================== */
+const crypto = require("node:crypto");
+const { AsyncLocalStorage } = require("node:async_hooks");
+
+const als = new AsyncLocalStorage();
+const DAY = 24 * 3600 * 1000;
+const CURRENCIES = ["BRL", "USD"];
+const LEDGER_MAX = 20000;
+const PAYMENTS_MAX = 5000;
+const UNLIMITED = -1;
+
+/* ---------- Configuração padrão (valores da proposta comercial) ---------- */
+function defaultConfig() {
+  return {
+    version: 1,
+    simulatedCheckout: true,
+    exemptSuperAdmin: true,
+    welcomeCredits: 15,
+    storageWarnPct: 70,
+    storageAlertPct: 90,
+    defaultCurrencyByLang: { "pt-BR": "BRL" },
+    plans: [
+      {
+        id: "free", name: "Free", active: true, order: 1, highlight: false, perSeat: false, minSeats: 1,
+        tagline: "", extraBullets: "",
+        prices: { BRL: { month: 0, year: 0 }, USD: { month: 0, year: 0 } },
+        limits: { projects: 3, personalProjects: 10, storageMb: 250, collaborators: 2, aiCreditsMonthly: 0 },
+        features: { customLogo: false, bizagiSimulation: false, byok: true }
+      },
+      {
+        id: "plus", name: "Plus", active: true, order: 2, highlight: false, perSeat: false, minSeats: 1,
+        tagline: "", extraBullets: "",
+        prices: { BRL: { month: 14.9, year: 149 }, USD: { month: 3.99, year: 39.9 } },
+        limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 5120, collaborators: 5, aiCreditsMonthly: 150 },
+        features: { customLogo: true, bizagiSimulation: true, byok: true }
+      },
+      {
+        id: "pro", name: "Pro", active: true, order: 3, highlight: true, perSeat: false, minSeats: 1,
+        tagline: "", extraBullets: "",
+        prices: { BRL: { month: 29.9, year: 299 }, USD: { month: 7.99, year: 79.9 } },
+        limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 20480, collaborators: UNLIMITED, aiCreditsMonthly: 500 },
+        features: { customLogo: true, bizagiSimulation: true, byok: true }
+      },
+      {
+        id: "team", name: "Team", active: true, order: 4, highlight: false, perSeat: true, minSeats: 2,
+        tagline: "", extraBullets: "",
+        prices: { BRL: { month: 24.9, year: 249 }, USD: { month: 6.99, year: 69.9 } },
+        limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 51200, collaborators: UNLIMITED, aiCreditsMonthly: 300 },
+        features: { customLogo: true, bizagiSimulation: true, byok: true }
+      }
+    ],
+    packs: [
+      { id: "p100", credits: 100, active: true, prices: { BRL: 9.9, USD: 2.49 } },
+      { id: "p300", credits: 300, active: true, prices: { BRL: 24.9, USD: 5.99 } },
+      { id: "p1000", credits: 1000, active: true, prices: { BRL: 59.9, USD: 14.99 } }
+    ],
+    aiCosts: {
+      default: 1,
+      "transcribe": 2, "import-calendar": 2, "plan-trip": 3, "vehicle-specs": 1,
+      "analyze-activity": 2, "analyze-tickets": 2, "summarize-attachments": 3,
+      "improve-minutes": 1, "audio-to-minutes": 3, "generate-slides": 3,
+      "travel-journey": 3, "card-presentation": 3, "report-draft": 3, "bizagi": 5,
+      "email-to-card": 1, "project-briefing": 2, "raid-suggest": 2, "ask-project": 1
+    },
+    trial: { enabled: true, planId: "pro", days: 14, credits: 50 },
+    referral: { enabled: true, referrerCredits: 50, referredCredits: 25, maxPerMonth: 20 },
+    founder: { enabled: false, planId: "plus", seats: 100, sold: 0, prices: { BRL: 299, USD: 79 } }
+  };
+}
+
+/* ---------- Sanitização (tudo que vem do Super Admin) ---------- */
+const num = (v, d, min = -1, max = 1e9) => {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return d;
+  return Math.min(max, Math.max(min, n));
+};
+const money = (v, d) => Math.round(num(v, d, 0, 1e7) * 100) / 100;
+const int = (v, d, min = -1, max = 1e9) => Math.round(num(v, d, min, max));
+const bool = (v, d) => (typeof v === "boolean" ? v : d);
+const str = (v, d, max = 200) => (typeof v === "string" ? v.slice(0, max) : d);
+const slug = v => String(v || "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24);
+
+function sanitizeConfig(input) {
+  const def = defaultConfig();
+  const src = input && typeof input === "object" ? input : {};
+  const out = {
+    version: 1,
+    simulatedCheckout: bool(src.simulatedCheckout, def.simulatedCheckout),
+    exemptSuperAdmin: bool(src.exemptSuperAdmin, def.exemptSuperAdmin),
+    welcomeCredits: int(src.welcomeCredits, def.welcomeCredits, 0, 100000),
+    storageWarnPct: int(src.storageWarnPct, def.storageWarnPct, 1, 100),
+    storageAlertPct: int(src.storageAlertPct, def.storageAlertPct, 1, 100),
+    defaultCurrencyByLang: {}
+  };
+  const dcl = src.defaultCurrencyByLang && typeof src.defaultCurrencyByLang === "object" ? src.defaultCurrencyByLang : def.defaultCurrencyByLang;
+  for (const [lang, cur] of Object.entries(dcl)) {
+    if (/^[a-z]{2}(-[A-Z]{2})?$/.test(lang) && CURRENCIES.includes(cur)) out.defaultCurrencyByLang[lang] = cur;
+  }
+
+  const srcPlans = Array.isArray(src.plans) ? src.plans : def.plans;
+  const seen = new Set();
+  out.plans = [];
+  for (const p of srcPlans) {
+    const id = slug(p?.id);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const base = def.plans.find(x => x.id === id) || def.plans[1];
+    const pr = p.prices || {};
+    const lim = p.limits || {};
+    const ft = p.features || {};
+    out.plans.push({
+      id,
+      name: str(p.name, base.name, 40).trim() || id,
+      active: id === "free" ? true : bool(p.active, base.active),
+      order: int(p.order, base.order, 0, 999),
+      highlight: bool(p.highlight, false),
+      perSeat: bool(p.perSeat, base.perSeat),
+      minSeats: int(p.minSeats, base.minSeats, 1, 1000),
+      tagline: str(p.tagline, "", 160),
+      extraBullets: str(p.extraBullets, "", 1200),
+      prices: Object.fromEntries(CURRENCIES.map(c => [c, {
+        month: id === "free" ? 0 : money(pr[c]?.month, base.prices[c].month),
+        year: id === "free" ? 0 : money(pr[c]?.year, base.prices[c].year)
+      }])),
+      limits: {
+        projects: int(lim.projects, base.limits.projects),
+        personalProjects: int(lim.personalProjects, base.limits.personalProjects),
+        storageMb: int(lim.storageMb, base.limits.storageMb),
+        collaborators: int(lim.collaborators, base.limits.collaborators),
+        aiCreditsMonthly: int(lim.aiCreditsMonthly, base.limits.aiCreditsMonthly, 0)
+      },
+      features: {
+        customLogo: bool(ft.customLogo, base.features.customLogo),
+        bizagiSimulation: bool(ft.bizagiSimulation, base.features.bizagiSimulation),
+        byok: bool(ft.byok, base.features.byok)
+      }
+    });
+  }
+  if (!out.plans.some(p => p.id === "free")) out.plans.unshift(def.plans[0]);
+  out.plans.sort((a, b) => a.order - b.order);
+
+  const srcPacks = Array.isArray(src.packs) ? src.packs : def.packs;
+  const seenPk = new Set();
+  out.packs = [];
+  for (const k of srcPacks) {
+    const id = slug(k?.id);
+    if (!id || seenPk.has(id)) continue;
+    seenPk.add(id);
+    out.packs.push({
+      id,
+      credits: int(k.credits, 100, 1, 1e7),
+      active: bool(k.active, true),
+      prices: Object.fromEntries(CURRENCIES.map(c => [c, money(k.prices?.[c], 0)]))
+    });
+  }
+
+  out.aiCosts = { default: 1 };
+  const srcCosts = src.aiCosts && typeof src.aiCosts === "object" ? src.aiCosts : def.aiCosts;
+  for (const [k, v] of Object.entries({ ...def.aiCosts, ...srcCosts })) {
+    const key = String(k).replace(/[^a-z0-9-]/g, "").slice(0, 40);
+    if (key) out.aiCosts[key] = int(v, def.aiCosts[key] ?? 1, 0, 10000);
+  }
+
+  const tr = src.trial || {};
+  out.trial = {
+    enabled: bool(tr.enabled, def.trial.enabled),
+    planId: slug(tr.planId) || def.trial.planId,
+    days: int(tr.days, def.trial.days, 0, 365),
+    credits: int(tr.credits, def.trial.credits, 0, 1e6)
+  };
+  const rf = src.referral || {};
+  out.referral = {
+    enabled: bool(rf.enabled, def.referral.enabled),
+    referrerCredits: int(rf.referrerCredits, def.referral.referrerCredits, 0, 1e6),
+    referredCredits: int(rf.referredCredits, def.referral.referredCredits, 0, 1e6),
+    maxPerMonth: int(rf.maxPerMonth, def.referral.maxPerMonth, 0, 10000)
+  };
+  const fd = src.founder || {};
+  out.founder = {
+    enabled: bool(fd.enabled, def.founder.enabled),
+    planId: slug(fd.planId) || def.founder.planId,
+    seats: int(fd.seats, def.founder.seats, 0, 1e6),
+    sold: int(fd.sold, def.founder.sold, 0, 1e6),
+    prices: Object.fromEntries(CURRENCIES.map(c => [c, money(fd.prices?.[c], def.founder.prices[c])]))
+  };
+  if (!out.plans.some(p => p.id === out.trial.planId)) out.trial.enabled = false;
+  if (!out.plans.some(p => p.id === out.founder.planId)) out.founder.enabled = false;
+  return out;
+}
+
+/* ---------- Ações de IA (rota -> chave de custo) ---------- */
+function aiActionFor(method, pathname) {
+  if (method !== "POST") return null;
+  if (pathname === "/api/bizagi/generate-ai") return "bizagi";
+  if (pathname === "/api/reports/draft-ai") return "report-draft";
+  const m = pathname.match(/^\/api\/ai\/([a-z0-9-]+)$/);
+  return m ? m[1] : null;
+}
+
+function install(ctx) {
+  const { getDb, saveDb, getAuthUser, sendJson, readBody, isSuperAdminEmail, getUserOwnGeminiKey, findUserByAnyEmail } = ctx;
+  const now = () => (ctx.now ? ctx.now() : Date.now());
+
+  function store() {
+    const db = getDb();
+    if (!db.billing || typeof db.billing !== "object") db.billing = {};
+    const b = db.billing;
+    if (!b.config) b.config = defaultConfig();
+    if (!b.accounts || typeof b.accounts !== "object") b.accounts = {};
+    if (!b.checkouts || typeof b.checkouts !== "object") b.checkouts = {};
+    if (!Array.isArray(b.ledger)) b.ledger = [];
+    if (!Array.isArray(b.payments)) b.payments = [];
+    if (!Array.isArray(b.referrals)) b.referrals = [];
+    return b;
+  }
+  const config = () => store().config;
+  const planById = id => config().plans.find(p => p.id === id) || null;
+  const freePlan = () => planById("free");
+
+  function newReferralCode() {
+    const b = store();
+    const taken = new Set(Object.values(b.accounts).map(a => a.referralCode));
+    for (let i = 0; i < 20; i++) {
+      const code = crypto.randomBytes(4).toString("hex").slice(0, 7).toUpperCase();
+      if (!taken.has(code)) return code;
+    }
+    return crypto.randomBytes(6).toString("hex").toUpperCase();
+  }
+
+  function account(userId) {
+    const b = store();
+    let acc = b.accounts[userId];
+    if (!acc) {
+      acc = b.accounts[userId] = {
+        userId,
+        planId: "free",
+        status: "active",
+        interval: "month",
+        currency: "",
+        seats: 1,
+        periodStart: now(),
+        periodEnd: null,
+        cancelAtPeriodEnd: false,
+        lifetime: false,
+        trialUsed: false,
+        monthlyCredits: 0,
+        creditsResetAt: 0,
+        bonusCredits: config().welcomeCredits,
+        welcomeGranted: true,
+        teamMembers: [],
+        referralCode: newReferralCode(),
+        referredBy: "",
+        createdAt: now()
+      };
+    }
+    reconcile(acc);
+    return acc;
+  }
+
+  /** Expiração/renovação de período e recarga mensal de créditos (preguiçosa). */
+  function reconcile(acc) {
+    const t = now();
+    if (!planById(acc.planId)) acc.planId = "free";
+    if (acc.planId !== "free" && !acc.lifetime && acc.periodEnd && t >= acc.periodEnd) {
+      const renewable = acc.status === "active" && !acc.cancelAtPeriodEnd && config().simulatedCheckout && acc.simulated;
+      if (renewable) {
+        while (acc.periodEnd <= t) {
+          acc.periodStart = acc.periodEnd;
+          acc.periodEnd = addInterval(acc.periodStart, acc.interval);
+        }
+      } else {
+        acc.planId = "free";
+        acc.status = "active";
+        acc.periodEnd = null;
+        acc.cancelAtPeriodEnd = false;
+        acc.seats = 1;
+        acc.creditsResetAt = 0;
+      }
+    }
+    if (t >= (acc.creditsResetAt || 0)) {
+      const plan = planById(acc.planId) || freePlan();
+      const seats = plan.perSeat ? Math.max(plan.minSeats, acc.seats || 1) : 1;
+      acc.monthlyCredits = acc.status === "trialing" ? config().trial.credits : plan.limits.aiCreditsMonthly * seats;
+      acc.creditsResetAt = t + 30 * DAY;
+    }
+  }
+
+  function addInterval(ts, interval) {
+    const d = new Date(ts);
+    if (interval === "year") d.setFullYear(d.getFullYear() + 1);
+    else d.setMonth(d.getMonth() + 1);
+    return d.getTime();
+  }
+
+  /** Dono do time (pagador) quando o usuário é membro de um plano por assento. */
+  function teamOwnerFor(user) {
+    const email = String(user?.email || "").toLowerCase();
+    if (!email) return null;
+    const b = store();
+    for (const acc of Object.values(b.accounts)) {
+      if (acc.userId === user.id || !Array.isArray(acc.teamMembers) || !acc.teamMembers.includes(email)) continue;
+      reconcile(acc);
+      const plan = planById(acc.planId);
+      if (plan && plan.perSeat && acc.planId !== "free") return acc;
+    }
+    return null;
+  }
+
+  function entitlement(user) {
+    if (!user) return null;
+    if (config().exemptSuperAdmin && isSuperAdminEmail(user.email)) {
+      const best = [...config().plans].sort((a, b) => b.order - a.order)[0];
+      return { exempt: true, payerId: user.id, plan: { ...best, limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: UNLIMITED, collaborators: UNLIMITED, aiCreditsMonthly: 0 }, features: { customLogo: true, bizagiSimulation: true, byok: true } }, acc: account(user.id), source: "exempt" };
+    }
+    const own = account(user.id);
+    const ownPlan = planById(own.planId) || freePlan();
+    if (own.planId === "free") {
+      const team = teamOwnerFor(user);
+      if (team) return { exempt: false, payerId: team.userId, plan: planById(team.planId), acc: team, ownAcc: own, source: "team" };
+    }
+    return { exempt: false, payerId: user.id, plan: ownPlan, acc: own, ownAcc: own, source: "own" };
+  }
+
+  const balanceOf = acc => Math.max(0, (acc.monthlyCredits || 0)) + Math.max(0, (acc.bonusCredits || 0));
+
+  function storageUsedBytes(userId) {
+    const db = getDb();
+    const owned = new Set(Object.values(db.trips || {}).filter(t => t && t.ownerId === userId).map(t => t.id));
+    let sum = 0;
+    for (const a of Object.values(db.attachments || {})) if (a && owned.has(a.tripId)) sum += Number(a.size) || 0;
+    return sum;
+  }
+  function projectCounts(userId) {
+    const db = getDb();
+    let pro = 0, personal = 0;
+    for (const t of Object.values(db.trips || {})) {
+      if (!t || t.ownerId !== userId || t.deletedAt) continue;
+      if (t.mode === "professional") pro++; else personal++;
+    }
+    return { pro, personal };
+  }
+
+  const within = (limit, used) => limit === UNLIMITED || limit < 0 || used < limit;
+
+  function paywall(code, error, extra = {}) {
+    const suggested = [...config().plans].filter(p => p.active && p.id !== "free" && !p.perSeat).sort((a, b) => a.order - b.order)[0];
+    return { status: 402, body: { ok: false, code, error, paywall: { reason: code, suggestedPlanId: suggested?.id || "", ...extra } } };
+  }
+
+  /* ---------- Portões (chamados pelas rotas existentes) ---------- */
+  function checkProjectCreate(user, mode) {
+    const ent = entitlement(user);
+    if (!ent || ent.exempt) return null;
+    const counts = projectCounts(user.id);
+    const isPro = mode === "professional";
+    const limit = isPro ? ent.plan.limits.projects : ent.plan.limits.personalProjects;
+    const used = isPro ? counts.pro : counts.personal;
+    if (within(limit, used)) return null;
+    return paywall("PROJECT_LIMIT", "Limite de projetos do seu plano atingido.", { limit, used, mode: isPro ? "professional" : "personal", planId: ent.plan.id });
+  }
+
+  function checkCollaborator(ownerUser, trip) {
+    const ent = entitlement(ownerUser);
+    if (!ent || ent.exempt) return null;
+    const db = getDb();
+    const used = (db.shares || []).filter(s => s.tripId === trip.id && s.status !== "declined").length;
+    const limit = ent.plan.limits.collaborators;
+    if (within(limit, used)) return null;
+    return paywall("COLLAB_LIMIT", "Limite de colaboradores por projeto do seu plano atingido.", { limit, used, planId: ent.plan.id });
+  }
+
+  function checkStorage(ownerUser, addBytes) {
+    const ent = entitlement(ownerUser);
+    if (!ent || ent.exempt) return null;
+    const limitMb = ent.plan.limits.storageMb;
+    if (limitMb === UNLIMITED || limitMb < 0) return null;
+    const used = storageUsedBytes(ownerUser.id);
+    if (used + addBytes <= limitMb * 1024 * 1024) return null;
+    return paywall("STORAGE_LIMIT", "Espaço de armazenamento do seu plano esgotado.", { limitMb, usedMb: Math.round(used / 1048576 * 10) / 10, planId: ent.plan.id });
+  }
+
+  /** Antes da rota de IA: confere saldo e prepara a cobrança no contexto da requisição. */
+  function aiPrecheck(req, pathname) {
+    const action = aiActionFor(req.method, pathname);
+    if (!action) return null;
+    const auth = getAuthUser(req);
+    if (!auth) return null; // a própria rota responde 401
+    const ent = entitlement(auth.user);
+    const costs = config().aiCosts;
+    const cost = Number.isFinite(costs[action]) ? costs[action] : (costs.default ?? 1);
+    const ownKey = String(getUserOwnGeminiKey(auth.user) || "").trim();
+    const byok = Boolean(ownKey) && Boolean(ent.plan.features.byok);
+    const pending = { userId: auth.user.id, payerId: ent.payerId, action, cost, ownKey, byok, exempt: ent.exempt, charged: false };
+    if (!ent.exempt && !byok && cost > 0 && balanceOf(ent.acc) < cost) {
+      return { gate: paywall("AI_CREDITS", "Créditos de IA insuficientes.", { action, cost, balance: balanceOf(ent.acc), planId: ent.plan.id }) };
+    }
+    als.enterWith(pending);
+    return { pending };
+  }
+
+  /** Chamado após cada resposta bem-sucedida do Gemini: cobra 1x por requisição. */
+  function onAiSuccess(apiKey) {
+    const p = als.getStore();
+    if (!p || p.charged) return;
+    p.charged = true;
+    if (p.exempt || p.cost <= 0) return;
+    if (p.byok && apiKey && apiKey === p.ownKey) return;
+    const acc = account(p.payerId);
+    let rest = p.cost;
+    const fromMonthly = Math.min(rest, Math.max(0, acc.monthlyCredits || 0));
+    acc.monthlyCredits -= fromMonthly;
+    rest -= fromMonthly;
+    acc.bonusCredits = Math.max(0, (acc.bonusCredits || 0) - rest);
+    const b = store();
+    b.ledger.push({ ts: now(), userId: p.userId, payerId: p.payerId, action: p.action, credits: p.cost });
+    if (b.ledger.length > LEDGER_MAX) b.ledger.splice(0, b.ledger.length - LEDGER_MAX);
+    saveDb();
+  }
+
+  function onRegister(user, refCode) {
+    const acc = account(user.id);
+    const cfg = config();
+    const code = String(refCode || "").trim().toUpperCase();
+    if (!code || !cfg.referral.enabled) return;
+    const b = store();
+    const refAcc = Object.values(b.accounts).find(a => a.referralCode === code && a.userId !== user.id);
+    if (!refAcc || acc.referredBy) return;
+    acc.referredBy = refAcc.userId;
+    acc.bonusCredits += cfg.referral.referredCredits;
+    const monthAgo = now() - 30 * DAY;
+    const recent = b.referrals.filter(r => r.referrerId === refAcc.userId && r.ts >= monthAgo).length;
+    const rewarded = recent < cfg.referral.maxPerMonth;
+    if (rewarded) refAcc.bonusCredits += cfg.referral.referrerCredits;
+    b.referrals.push({ ts: now(), referrerId: refAcc.userId, referredId: user.id, rewarded });
+  }
+
+  /* ---------- Visões públicas ---------- */
+  function publicPlan(p) {
+    return {
+      id: p.id, name: p.name, order: p.order, highlight: p.highlight, perSeat: p.perSeat, minSeats: p.minSeats,
+      tagline: p.tagline, extraBullets: p.extraBullets.split(/\r?\n/).map(s => s.trim()).filter(Boolean),
+      prices: p.prices, limits: p.limits, features: p.features
+    };
+  }
+  function publicPricing() {
+    const cfg = config();
+    const founderLeft = Math.max(0, cfg.founder.seats - cfg.founder.sold);
+    return {
+      ok: true,
+      currencies: CURRENCIES,
+      defaultCurrencyByLang: cfg.defaultCurrencyByLang,
+      plans: cfg.plans.filter(p => p.active).map(publicPlan),
+      packs: cfg.packs.filter(k => k.active),
+      aiCosts: cfg.aiCosts,
+      welcomeCredits: cfg.welcomeCredits,
+      trial: cfg.trial.enabled && cfg.trial.days > 0 ? { planId: cfg.trial.planId, days: cfg.trial.days, credits: cfg.trial.credits } : null,
+      referral: cfg.referral.enabled ? { referrerCredits: cfg.referral.referrerCredits, referredCredits: cfg.referral.referredCredits } : null,
+      founder: cfg.founder.enabled && founderLeft > 0 ? { planId: cfg.founder.planId, prices: cfg.founder.prices, seatsLeft: founderLeft, seats: cfg.founder.seats } : null,
+      checkoutMode: cfg.simulatedCheckout ? "simulated" : (ctx.gateway && ctx.gateway.configured() ? "gateway" : "unavailable")
+    };
+  }
+
+  function meView(user) {
+    const ent = entitlement(user);
+    const acc = ent.acc;
+    const counts = projectCounts(user.id);
+    const used = storageUsedBytes(user.id);
+    const own = ent.ownAcc || acc;
+    return {
+      ok: true,
+      exempt: ent.exempt,
+      source: ent.source,
+      plan: publicPlan(ent.plan),
+      subscription: {
+        planId: own.planId, status: own.status, interval: own.interval, currency: own.currency, seats: own.seats,
+        periodEnd: own.periodEnd, cancelAtPeriodEnd: own.cancelAtPeriodEnd, lifetime: own.lifetime, trialUsed: own.trialUsed,
+        simulated: Boolean(own.simulated)
+      },
+      credits: { monthly: Math.max(0, acc.monthlyCredits || 0), bonus: Math.max(0, acc.bonusCredits || 0), balance: balanceOf(acc), resetAt: acc.creditsResetAt, monthlyQuota: ent.plan.limits.aiCreditsMonthly },
+      usage: {
+        storageBytes: used, storageLimitMb: ent.plan.limits.storageMb,
+        projects: counts.pro, projectsLimit: ent.plan.limits.projects,
+        personalProjects: counts.personal, personalProjectsLimit: ent.plan.limits.personalProjects,
+        collaboratorsLimit: ent.plan.limits.collaborators
+      },
+      byokActive: Boolean(String(getUserOwnGeminiKey(user) || "").trim()) && Boolean(ent.plan.features.byok),
+      team: { members: own.teamMembers || [], seats: own.seats || 1, ownerId: ent.source === "team" ? ent.payerId : "" },
+      referral: { code: own.referralCode, enabled: config().referral.enabled, count: store().referrals.filter(r => r.referrerId === user.id).length },
+      warn: { warnPct: config().storageWarnPct, alertPct: config().storageAlertPct }
+    };
+  }
+
+  /* ---------- Checkout ---------- */
+  function priceFor(kind, item, interval, currency, seats) {
+    if (kind === "pack") return item.prices[currency];
+    if (kind === "founder") return item.prices[currency];
+    const base = item.prices[currency][interval === "year" ? "year" : "month"];
+    return Math.round(base * (item.perSeat ? seats : 1) * 100) / 100;
+  }
+
+  function createCheckout(user, body) {
+    const cfg = config();
+    const kind = ["plan", "pack", "founder"].includes(body.kind) ? body.kind : "plan";
+    const currency = CURRENCIES.includes(body.currency) ? body.currency : "USD";
+    const interval = body.interval === "year" ? "year" : "month";
+    let item = null, seats = 1, planId = "";
+    if (kind === "plan") {
+      item = planById(slug(body.planId));
+      if (!item || !item.active || item.id === "free") return { status: 400, body: { ok: false, error: "Plano inválido." } };
+      seats = item.perSeat ? Math.max(item.minSeats, int(body.seats, item.minSeats, 1, 1000)) : 1;
+      planId = item.id;
+    } else if (kind === "pack") {
+      item = cfg.packs.find(k => k.id === slug(body.packId) && k.active);
+      if (!item) return { status: 400, body: { ok: false, error: "Pacote inválido." } };
+    } else {
+      if (!cfg.founder.enabled || cfg.founder.sold >= cfg.founder.seats) return { status: 400, body: { ok: false, error: "Oferta de fundador encerrada." } };
+      item = cfg.founder;
+      planId = cfg.founder.planId;
+    }
+    const amount = priceFor(kind, item, interval, currency, seats);
+    const method = ["pix", "card"].includes(body.method) ? body.method : "card";
+    const co = {
+      id: "co_" + crypto.randomBytes(9).toString("hex"),
+      userId: user.id, kind, planId, packId: kind === "pack" ? item.id : "", credits: kind === "pack" ? item.credits : 0,
+      interval: kind === "plan" ? interval : (kind === "founder" ? "lifetime" : ""), seats, currency, amount, method,
+      status: "pending", createdAt: now(), mode: cfg.simulatedCheckout ? "simulated" : "gateway"
+    };
+    if (!cfg.simulatedCheckout) {
+      if (!ctx.gateway || !ctx.gateway.configured()) {
+        return { status: 503, body: { ok: false, code: "GATEWAY_UNAVAILABLE", error: "Pagamentos temporariamente indisponíveis." } };
+      }
+    }
+    store().checkouts[co.id] = co;
+    pruneCheckouts();
+    return { status: 201, body: { ok: true, checkout: co } };
+  }
+
+  function pruneCheckouts() {
+    const b = store();
+    const cutoff = now() - 7 * DAY;
+    for (const [id, c] of Object.entries(b.checkouts)) if (c.createdAt < cutoff && c.status !== "paid") delete b.checkouts[id];
+  }
+
+  /** Aplica um pagamento aprovado (simulado agora; webhook do gateway depois). */
+  function applyPaidCheckout(co) {
+    if (co.status === "paid") return;
+    co.status = "paid";
+    co.paidAt = now();
+    const acc = account(co.userId);
+    if (co.kind === "pack") {
+      acc.bonusCredits = (acc.bonusCredits || 0) + co.credits;
+    } else {
+      const plan = planById(co.planId);
+      acc.planId = co.planId;
+      acc.status = "active";
+      acc.currency = co.currency;
+      acc.seats = co.seats || 1;
+      acc.cancelAtPeriodEnd = false;
+      acc.simulated = co.mode === "simulated";
+      acc.periodStart = now();
+      if (co.kind === "founder") {
+        acc.lifetime = true;
+        acc.interval = "lifetime";
+        acc.periodEnd = null;
+        config().founder.sold += 1;
+      } else {
+        acc.lifetime = false;
+        acc.interval = co.interval;
+        acc.periodEnd = addInterval(acc.periodStart, co.interval);
+      }
+      acc.monthlyCredits = (plan?.limits.aiCreditsMonthly || 0) * (plan?.perSeat ? acc.seats : 1);
+      acc.creditsResetAt = now() + 30 * DAY;
+    }
+    const b = store();
+    b.payments.push({ id: co.id, ts: co.paidAt, userId: co.userId, kind: co.kind, planId: co.planId, packId: co.packId, interval: co.interval, seats: co.seats, currency: co.currency, amount: co.amount, method: co.method, mode: co.mode });
+    if (b.payments.length > PAYMENTS_MAX) b.payments.splice(0, b.payments.length - PAYMENTS_MAX);
+  }
+
+  /* ---------- Estatísticas (Super Admin) ---------- */
+  function adminOverview() {
+    const db = getDb();
+    const b = store();
+    const t = now();
+    const byPlan = {};
+    const mrr = { BRL: 0, USD: 0 };
+    const accounts = [];
+    for (const u of Object.values(db.users || {})) {
+      if (!u || !u.id) continue;
+      const acc = account(u.id);
+      byPlan[acc.planId] = (byPlan[acc.planId] || 0) + 1;
+      const plan = planById(acc.planId);
+      if (plan && acc.planId !== "free" && acc.status === "active" && !acc.lifetime && acc.currency) {
+        const p = plan.prices[acc.currency];
+        const seats = plan.perSeat ? acc.seats : 1;
+        mrr[acc.currency] += (acc.interval === "year" ? p.year / 12 : p.month) * seats;
+      }
+      accounts.push({
+        userId: u.id, name: u.name || "", email: u.email || "", planId: acc.planId, status: acc.status, interval: acc.interval,
+        periodEnd: acc.periodEnd, balance: balanceOf(acc), storageMb: Math.round(storageUsedBytes(u.id) / 1048576 * 10) / 10,
+        simulated: Boolean(acc.simulated), lifetime: acc.lifetime
+      });
+    }
+    const since = t - 30 * DAY;
+    const usage = {};
+    let creditsUsed = 0;
+    for (const e of b.ledger) {
+      if (e.ts < since) continue;
+      usage[e.action] = (usage[e.action] || 0) + e.credits;
+      creditsUsed += e.credits;
+    }
+    const revenue = { BRL: 0, USD: 0 };
+    for (const p of b.payments) if (p.ts >= since && revenue[p.currency] !== undefined) revenue[p.currency] += p.amount;
+    accounts.sort((a, c) => (a.planId === "free") - (c.planId === "free") || c.balance - a.balance);
+    return {
+      ok: true,
+      config: b.config,
+      defaults: defaultConfig(),
+      stats: {
+        users: accounts.length, byPlan,
+        mrr: { BRL: Math.round(mrr.BRL * 100) / 100, USD: Math.round(mrr.USD * 100) / 100 },
+        revenue30d: { BRL: Math.round(revenue.BRL * 100) / 100, USD: Math.round(revenue.USD * 100) / 100 },
+        creditsUsed30d: creditsUsed, usageByAction30d: usage,
+        payments30d: b.payments.filter(p => p.ts >= since).length,
+        referrals: b.referrals.length
+      },
+      accounts: accounts.slice(0, 500),
+      recentPayments: b.payments.slice(-50).reverse(),
+      gatewayConfigured: Boolean(ctx.gateway && ctx.gateway.configured())
+    };
+  }
+
+  /* ---------- Rotas ---------- */
+  async function handle(req, res, pathname) {
+    if (pathname === "/api/billing/public" && req.method === "GET") {
+      return sendJson(res, 200, publicPricing()), true;
+    }
+    if (pathname === "/api/billing/webhook" && req.method === "POST") {
+      if (ctx.gateway && ctx.gateway.configured()) {
+        const out = await ctx.gateway.handleWebhook(req, { applyPaidCheckout, store, saveDb });
+        return sendJson(res, out.status || 200, out.body || { ok: true }), true;
+      }
+      return sendJson(res, 501, { ok: false, error: "Gateway de pagamento ainda não configurado." }), true;
+    }
+
+    const isAdmin = pathname.startsWith("/api/admin/billing");
+    if (!pathname.startsWith("/api/billing/") && !isAdmin) return false;
+    const auth = getAuthUser(req);
+    if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." }), true;
+    const user = auth.user;
+
+    if (isAdmin) {
+      if (!isSuperAdminEmail(user.email)) return sendJson(res, 403, { ok: false, error: "Acesso exclusivo do Super Admin." }), true;
+      if (pathname === "/api/admin/billing" && req.method === "GET") return sendJson(res, 200, adminOverview()), true;
+      if (pathname === "/api/admin/billing/config" && req.method === "PUT") {
+        const body = await readBody(req);
+        const b = store();
+        const next = body.reset ? defaultConfig() : sanitizeConfig(body.config);
+        if (!body.reset) next.founder.sold = Math.max(next.founder.sold, b.config.founder?.sold || 0);
+        b.config = next;
+        saveDb();
+        if (ctx.auditLog) ctx.auditLog("billing.config_updated", { userId: user.id, email: user.email, detail: body.reset ? "reset" : "update" });
+        return sendJson(res, 200, { ok: true, config: b.config }), true;
+      }
+      if (pathname === "/api/admin/billing/grant" && req.method === "POST") {
+        const body = await readBody(req);
+        const db = getDb();
+        const target = body.userId ? db.users[body.userId] : (body.email ? findUserByAnyEmail(String(body.email).trim().toLowerCase()) : null);
+        if (!target) return sendJson(res, 404, { ok: false, error: "Usuário não encontrado." }), true;
+        const acc = account(target.id);
+        const credits = int(body.credits, 0, -1e6, 1e6);
+        if (credits) acc.bonusCredits = Math.max(0, (acc.bonusCredits || 0) + credits);
+        if (body.planId) {
+          const plan = planById(slug(body.planId));
+          if (!plan) return sendJson(res, 400, { ok: false, error: "Plano inválido." }), true;
+          const days = int(body.days, 30, 0, 3650);
+          acc.planId = plan.id;
+          acc.status = "active";
+          acc.cancelAtPeriodEnd = false;
+          acc.simulated = false;
+          acc.lifetime = plan.id !== "free" && days === 0;
+          acc.interval = acc.lifetime ? "lifetime" : "month";
+          acc.periodStart = now();
+          acc.periodEnd = plan.id === "free" || acc.lifetime ? null : now() + days * DAY;
+          acc.seats = plan.perSeat ? Math.max(plan.minSeats, int(body.seats, plan.minSeats, 1, 1000)) : 1;
+          acc.creditsResetAt = 0;
+          reconcile(acc);
+        }
+        saveDb();
+        if (ctx.auditLog) ctx.auditLog("billing.grant", { userId: user.id, email: user.email, detail: `${target.email}: ${credits} créditos${body.planId ? `, plano ${body.planId}` : ""}` });
+        return sendJson(res, 200, { ok: true, account: meView(target) }), true;
+      }
+      return false;
+    }
+
+    if (pathname === "/api/billing/me" && req.method === "GET") return sendJson(res, 200, meView(user)), true;
+
+    if (pathname === "/api/billing/checkout" && req.method === "POST") {
+      const body = await readBody(req);
+      const out = createCheckout(user, body);
+      if (out.status === 201) saveDb();
+      return sendJson(res, out.status, out.body), true;
+    }
+
+    const simMatch = pathname.match(/^\/api\/billing\/checkout\/(co_[a-f0-9]+)\/simulate$/);
+    if (simMatch && req.method === "POST") {
+      const co = store().checkouts[simMatch[1]];
+      if (!co || co.userId !== user.id) return sendJson(res, 404, { ok: false, error: "Checkout não encontrado." }), true;
+      if (!config().simulatedCheckout || co.mode !== "simulated") return sendJson(res, 403, { ok: false, error: "Simulação desativada." }), true;
+      const body = await readBody(req);
+      if (body.result === "declined") {
+        co.status = "declined";
+        saveDb();
+        return sendJson(res, 200, { ok: false, code: "PAYMENT_DECLINED", error: "Pagamento recusado (simulação)." }), true;
+      }
+      applyPaidCheckout(co);
+      saveDb();
+      return sendJson(res, 200, { ok: true, checkout: co, billing: meView(user) }), true;
+    }
+
+    if (pathname === "/api/billing/trial" && req.method === "POST") {
+      const cfg = config();
+      const acc = account(user.id);
+      if (!cfg.trial.enabled || cfg.trial.days <= 0) return sendJson(res, 400, { ok: false, error: "Teste grátis indisponível." }), true;
+      if (acc.trialUsed) return sendJson(res, 409, { ok: false, error: "Você já usou o teste grátis." }), true;
+      if (acc.planId !== "free") return sendJson(res, 409, { ok: false, error: "Você já tem um plano ativo." }), true;
+      acc.planId = cfg.trial.planId;
+      acc.status = "trialing";
+      acc.trialUsed = true;
+      acc.interval = "month";
+      acc.periodStart = now();
+      acc.periodEnd = now() + cfg.trial.days * DAY;
+      acc.cancelAtPeriodEnd = true;
+      acc.simulated = false;
+      acc.creditsResetAt = 0;
+      reconcile(acc);
+      saveDb();
+      return sendJson(res, 200, { ok: true, billing: meView(user) }), true;
+    }
+
+    if ((pathname === "/api/billing/cancel" || pathname === "/api/billing/resume") && req.method === "POST") {
+      const acc = account(user.id);
+      if (acc.planId === "free" || acc.lifetime) return sendJson(res, 400, { ok: false, error: "Nenhuma assinatura recorrente ativa." }), true;
+      acc.cancelAtPeriodEnd = pathname.endsWith("/cancel");
+      saveDb();
+      return sendJson(res, 200, { ok: true, billing: meView(user) }), true;
+    }
+
+    if (pathname === "/api/billing/team" && req.method === "PUT") {
+      const acc = account(user.id);
+      const plan = planById(acc.planId);
+      if (!plan || !plan.perSeat || acc.planId === "free") return sendJson(res, 400, { ok: false, error: "Disponível apenas no plano de equipe." }), true;
+      const body = await readBody(req);
+      const own = String(user.email || "").toLowerCase();
+      const list = [...new Set((Array.isArray(body.members) ? body.members : [])
+        .map(e => String(e || "").trim().toLowerCase())
+        .filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e !== own))];
+      const max = Math.max(0, (acc.seats || 1) - 1);
+      if (list.length > max) return sendJson(res, 402, paywall("SEATS_LIMIT", `Seu plano tem ${acc.seats} assento(s).`, { limit: max, used: list.length, planId: plan.id }).body), true;
+      acc.teamMembers = list;
+      saveDb();
+      return sendJson(res, 200, { ok: true, billing: meView(user) }), true;
+    }
+
+    return false;
+  }
+
+  return {
+    handle, aiPrecheck, onAiSuccess, onRegister, entitlement, account, meView, publicPricing,
+    checkProjectCreate, checkCollaborator, checkStorage, applyPaidCheckout, adminOverview, store
+  };
+}
+
+module.exports = { install, defaultConfig, sanitizeConfig, aiActionFor, UNLIMITED };

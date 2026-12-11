@@ -61,7 +61,8 @@ test("'+ Criar': Bizagi e Ata só no Profissional; Cartão, Documento e Projeto 
 });
 
 test("popover '...': seções reaproveitam os botões do menu original, na ordem pedida", () => {
-  assert.deepEqual(DS.MENU_SECTIONS.account, ["btnMenuParams", "btnMenuProfile", "btnMenuUserAdmin", "btnMenuAdmin"]);
+  // v119: "Planos e créditos" entra no topo da seção de conta
+  assert.deepEqual(DS.MENU_SECTIONS.account, ["btnMenuPlans", "btnMenuParams", "btnMenuProfile", "btnMenuUserAdmin", "btnMenuAdmin"]);
   assert.deepEqual(DS.MENU_SECTIONS.project, ["btnShareTrip", "btnPrintReport", "btnMenuMobileExport", "btnMenuAllCards", "btnMenuArchivedCards", "btnMenuArchivedCols", "btnMenuSyncDrive", "btnMenuWhatsApp"]);
   const html = read("../app/index.html");
   [...DS.MENU_SECTIONS.account, ...DS.MENU_SECTIONS.project].forEach(id => {

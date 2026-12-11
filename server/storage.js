@@ -26,6 +26,7 @@ function normalizeLoadedDb(raw, emptyDb) {
   if (!merged.qtPlanningF39 || typeof merged.qtPlanningF39 !== "object") merged.qtPlanningF39 = null;
   if (!Array.isArray(merged.userAssociations)) merged.userAssociations = [];
   if (!merged.emailVerifications || typeof merged.emailVerifications !== "object") merged.emailVerifications = {};
+  if (!merged.billing || typeof merged.billing !== "object") merged.billing = {};
   return merged;
 }
 
@@ -308,6 +309,7 @@ function createSqliteStorage({ sqliteFile, dbFile, emptyDb, DatabaseSync }) {
       upsertKv("qtPlanningF39", JSON.stringify(db.qtPlanningF39 || null));
       upsertKv("userAssociations", JSON.stringify(Array.isArray(db.userAssociations) ? db.userAssociations : []));
       upsertKv("emailVerifications", JSON.stringify(db.emailVerifications || {}));
+      upsertKv("billing", JSON.stringify(db.billing || {}));
       upsertKv("__initialized", "1");
 
       conn.exec("COMMIT");
@@ -378,6 +380,7 @@ function createSqliteStorage({ sqliteFile, dbFile, emptyDb, DatabaseSync }) {
       else if (row.key === "qtPlanningF39") { try { out.qtPlanningF39 = JSON.parse(row.value_json); } catch {} }
       else if (row.key === "userAssociations") { try { out.userAssociations = JSON.parse(row.value_json); } catch {} }
       else if (row.key === "emailVerifications") { try { out.emailVerifications = JSON.parse(row.value_json); } catch {} }
+      else if (row.key === "billing") { try { out.billing = JSON.parse(row.value_json); } catch {} }
     }
     primeCachesFromDisk();
     return normalizeLoadedDb(out, emptyDb);

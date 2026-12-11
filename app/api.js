@@ -92,8 +92,29 @@
     return r.data;
   }
 
+  function referralCode() {
+    try { return localStorage.getItem("myplan-ref") || ""; } catch { return ""; }
+  }
+
+  /* ---------- Monetização (v119) ---------- */
+  async function billingCall(url, method = "GET", payload) {
+    const r = await req(url, { method, ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}) });
+    if (!r.ok && !r.data) throw new Error("Falha de comunicação com o servidor.");
+    return { ok: r.ok, status: r.status, ...(r.data || {}) };
+  }
+  const billingPublic = () => billingCall("/api/billing/public");
+  const billingMe = () => billingCall("/api/billing/me");
+  const billingCheckout = payload => billingCall("/api/billing/checkout", "POST", payload);
+  const billingSimulate = (id, result) => billingCall(`/api/billing/checkout/${encodeURIComponent(id)}/simulate`, "POST", { result });
+  const billingTrial = () => billingCall("/api/billing/trial", "POST", {});
+  const billingCancel = (resume = false) => billingCall(resume ? "/api/billing/resume" : "/api/billing/cancel", "POST", {});
+  const billingSetTeam = members => billingCall("/api/billing/team", "PUT", { members });
+  const adminBilling = () => billingCall("/api/admin/billing");
+  const adminSaveBilling = (config, reset = false) => billingCall("/api/admin/billing/config", "PUT", reset ? { reset: true } : { config });
+  const adminBillingGrant = payload => billingCall("/api/admin/billing/grant", "POST", payload);
+
   async function register(name, email, password) {
-    const r = await req("/api/auth/register", { method: "POST", body: JSON.stringify({ name, email, password }) });
+    const r = await req("/api/auth/register", { method: "POST", body: JSON.stringify({ name, email, password, ref: referralCode() }) });
     if (!r.ok) throw new Error(r.data?.error || "Falha ao cadastrar.");
     currentUser = r.data.user;
     status = "synced";
@@ -102,7 +123,7 @@
   }
 
   async function loginGoogle(credential) {
-    const r = await req("/api/auth/google", { method: "POST", body: JSON.stringify({ credential }) });
+    const r = await req("/api/auth/google", { method: "POST", body: JSON.stringify({ credential, ref: referralCode() }) });
     if (!r.ok) throw new Error(r.data?.error || "Falha no login Google.");
     currentUser = r.data.user;
     status = "synced";
@@ -1051,6 +1072,8 @@
     revokeSession,
     adminAudit,
     adminGetSystemSettings,
+    billingPublic, billingMe, billingCheckout, billingSimulate, billingTrial, billingCancel, billingSetTeam,
+    adminBilling, adminSaveBilling, adminBillingGrant,
     adminSaveSystemSettings,
     adminTestSmtp,
     adminListBackups,

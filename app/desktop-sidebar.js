@@ -94,7 +94,7 @@
 
   /** Itens do menu original reaproveitados no popover, por seção e nesta ordem. */
   const MENU_SECTIONS = {
-    account: ["btnMenuParams", "btnMenuProfile", "btnMenuUserAdmin", "btnMenuAdmin"],
+    account: ["btnMenuPlans", "btnMenuParams", "btnMenuProfile", "btnMenuUserAdmin", "btnMenuAdmin"],
     project: ["btnShareTrip", "btnPrintReport", "btnMenuMobileExport", "btnMenuAllCards", "btnMenuArchivedCards", "btnMenuArchivedCols", "btnMenuSyncDrive", "btnMenuWhatsApp"]
   };
 

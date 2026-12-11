@@ -1796,6 +1796,7 @@ async function uploadProjectLogoAsAttachment(dataUrl) {
 }
 
 async function applyChosenLogoDataUrl(mode, scope, dataUrl) {
+  if (window.MyPlanBilling && !(await window.MyPlanBilling.requireFeature("customLogo"))) return;
   const m = mode === "professional" ? "professional" : "personal";
   const chosenScope = scope === "mode" ? "mode" : "project";
   const modeLabel = m === "professional" ? "Modo Profissional" : "Modo Pessoal";
@@ -11148,7 +11149,8 @@ function renderAdminDashboard() {
   if ($("#admCountOverlaps")) $("#admCountOverlaps").textContent = String(globalCrossings.length);
   if ($("#admCountShares")) $("#admCountShares").textContent = String(shares.length);
   if ($("#admTabBtnVault")) $("#admTabBtnVault").hidden = !isSuperAdmin;
-  if (!isSuperAdmin && adminSubTab === "vault") {
+  if ($("#admTabBtnBilling")) $("#admTabBtnBilling").hidden = !isSuperAdmin;
+  if (!isSuperAdmin && (adminSubTab === "vault" || adminSubTab === "billing")) {
     adminSubTab = "users";
     if ($("#adminSubTabs")) {
       $("#adminSubTabs").querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.admtab === "users"));
@@ -11163,9 +11165,9 @@ function renderAdminSubView(precomputedOv) {
   const q = ($("#adminSearch")?.value || "").trim().toLowerCase();
   const uFilter = $("#adminUserTypeFilter")?.value || "";
   if ($("#adminUserTypeFilter")) $("#adminUserTypeFilter").hidden = adminSubTab !== "users";
-  if ($("#adminFilterBar")) $("#adminFilterBar").hidden = adminSubTab === "vault";
+  if ($("#adminFilterBar")) $("#adminFilterBar").hidden = adminSubTab === "vault" || adminSubTab === "billing";
 
-  ["users", "trips", "overlaps", "shares", "audit", "vault"].forEach(k => {
+  ["users", "trips", "overlaps", "shares", "audit", "vault", "billing"].forEach(k => {
     const el = $(`#adminTab-${k}`);
     if (el) el.hidden = adminSubTab !== k;
   });
@@ -11341,6 +11343,8 @@ function renderAdminSubView(precomputedOv) {
     loadAndRenderAdminAudit(q);
   } else if (adminSubTab === "vault") {
     loadAndRenderAdminVault();
+  } else if (adminSubTab === "billing") {
+    if (window.MyPlanBillingAdmin) window.MyPlanBillingAdmin.load($("#adminTab-billing"));
   }
 }
 

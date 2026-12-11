@@ -14,6 +14,7 @@ const { createStorage } = require("./storage");
 const IdentityResolver = require("../app/user-identity-resolver.js");
 const Enterprise = require("./enterprise");
 const Bizagi = require("./bizagi");
+const Billing = require("./billing");
 const Identity = require("./identity");
 let APP_VERSION = "58.0.0";
 try { APP_VERSION = String(require("../package.json").version || APP_VERSION); } catch {}
@@ -201,7 +202,8 @@ function emptyDb() {
     meta: {},
     qtPlanningF39: null,
     userAssociations: [],
-    emailVerifications: {}
+    emailVerifications: {},
+    billing: {}
   };
 }
 
@@ -4043,7 +4045,14 @@ async function discoverAvailableGeminiFlashModels(apiKey) {
   }
 }
 
+/** Toda chamada de IA passa por aqui: cobra os créditos da requisição só após sucesso. */
 async function callGeminiJSON(apiKey, parts, systemInstruction) {
+  const out = await callGeminiJSONRaw(apiKey, parts, systemInstruction);
+  try { getBilling().onAiSuccess(apiKey); } catch (err) { console.error("[billing] falha ao cobrar créditos:", err.message); }
+  return out;
+}
+
+async function callGeminiJSONRaw(apiKey, parts, systemInstruction) {
   if (!apiKey) throw new Error("GEMINI_NOT_CONFIGURED");
   const cacheEntry = geminiDiscoveredModelCache.get(apiKey);
   const cachedModel = cacheEntry && cacheEntry.expiresAt > Date.now() ? cacheEntry.model : "";
@@ -4792,6 +4801,19 @@ function getEnterpriseRoutes() {
   return enterpriseRoutes;
 }
 
+let billingApi = null;
+function getBilling() {
+  if (!billingApi) {
+    billingApi = Billing.install({
+      getDb: () => db, saveDb, getAuthUser, sendJson, readBody, isSuperAdminEmail, findUserByAnyEmail,
+      getUserOwnGeminiKey: u => decryptSecret(u?.integrations?.geminiKeyEnc || u?.integrations?.geminiKey),
+      auditLog: (action, info) => auditLog(action, info),
+      gateway: null // ponto de extensão: adaptador do gateway real (configured / createCheckout / handleWebhook)
+    });
+  }
+  return billingApi;
+}
+
 let bizagiRoutes = null;
 function getBizagiRoutes() {
   if (!bizagiRoutes) {
@@ -4810,6 +4832,13 @@ const server = http.createServer(async (req, res) => {
   try {
     if (pathname.startsWith("/api/") && !validateSameOriginMutation(req)) {
       return sendJson(res, 403, { ok: false, error: "Origem da requisição não autorizada (CSRF)." });
+    }
+
+    /* ---------- MONETIZAÇÃO (v119): créditos de IA + rotas de planos ---------- */
+    if (pathname.startsWith("/api/")) {
+      const aiGate = getBilling().aiPrecheck(req, pathname);
+      if (aiGate?.gate) return sendJson(res, aiGate.gate.status, aiGate.gate.body);
+      if ((pathname.startsWith("/api/billing/") || pathname.startsWith("/api/admin/billing")) && await getBilling().handle(req, res, pathname)) return;
     }
 
     /* ---------- HEALTH & CONFIG ---------- */
@@ -4877,6 +4906,7 @@ const server = http.createServer(async (req, res) => {
         lastLoginAt: now
       };
       linkSharesForUser(db.users[userId]);
+      try { getBilling().onRegister(db.users[userId], body.ref); } catch {}
       if (isSuperAdminEmail(email)) ensureAdminSeedDemoData(db.users[userId]);
       auditLog("auth.register", { userId, email, ip, detail: "Cadastro com e-mail e senha" });
       const token = createSession(userId, req);
@@ -4948,6 +4978,7 @@ const server = http.createServer(async (req, res) => {
           lastLoginAt: now
         };
         db.users[userId] = user;
+        try { getBilling().onRegister(user, body.ref); } catch {}
       } else {
         user.googleSub = info.sub;
         if (!user.avatar && info.picture) user.avatar = info.picture;
@@ -5678,6 +5709,7 @@ const server = http.createServer(async (req, res) => {
       db.admins = (db.admins || []).filter(e => e !== target.email);
       auditLog("admin.user_delete", { userId: auth.user.id, email: auth.user.email, ip: getClientIp(req), detail: `Excluiu ${target.email}` });
       delete db.users[target.id];
+      if (db.billing?.accounts) delete db.billing.accounts[target.id];
       saveDb();
       return sendJson(res, 200, { ok: true });
     }
@@ -5939,6 +5971,8 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { ok: false, error: "Dados do planejamento inválidos." });
       }
       body.data.mode = mode;
+      const projGate = getBilling().checkProjectCreate(auth.user, mode);
+      if (projGate) return sendJson(res, projGate.status, projGate.body);
       const tripId = uid("t_");
       const now = Date.now();
       const inboundEmail = generateUniqueInboundEmail(name, now, tripId);
@@ -6451,6 +6485,8 @@ const server = http.createServer(async (req, res) => {
         saveDb();
         return sendJson(res, 200, { ok: true, share: existing, emailStatus: emailResult, inviteUrl: emailResult.inviteUrl });
       }
+      const collabGate = getBilling().checkCollaborator(auth.user, trip);
+      if (collabGate) return sendJson(res, collabGate.status, collabGate.body);
       const share = {
         id: uid("sh_"),
         tripId: trip.id,
@@ -6937,6 +6973,12 @@ const server = http.createServer(async (req, res) => {
       const buf = Buffer.from(rawB64, "base64");
       if (buf.length > 10 * 1024 * 1024) {
         return sendJson(res, 413, { ok: false, error: "Arquivo excede o limite de 10 MB." });
+      }
+      const storageOwner = db.users[trip.ownerId] || auth.user;
+      const storeGate = getBilling().checkStorage(storageOwner, buf.length);
+      if (storeGate) {
+        if (storageOwner.id !== auth.user.id) storeGate.body.paywall.ownerQuota = true;
+        return sendJson(res, storeGate.status, storeGate.body);
       }
       const attId = uid("att_");
       const fileName = safeFileName(body.fileName);
