@@ -2396,7 +2396,32 @@
       "noTasks": "Añada tareas al flujo antes de generar tarjetas.",
       "note": "Generado por Bizagi Pro a partir del flujo \"{name}\".",
       "start": "Inicio del cronograma",
-      "text": "Cada Tarea se convierte en una tarjeta en el Tablero/Gantt, asignada al responsable del carril, con dependencias secuenciales conectadas."
+      "text": "Cada Tarea se convierte en una tarjeta en el Tablero/Gantt, asignada al responsable del carril, con dependencias secuenciales conectadas.",
+      "typeFS": "Fin → Inicio",
+      "typeSS": "Inicio → Inicio",
+      "typeFF": "Fin → Fin",
+      "include": "Generar esta tarjeta",
+      "cardName": "Nombre de la tarjeta",
+      "exists": "Ya tiene tarjeta",
+      "dep": "Dependencia",
+      "depAuto": "Del flujo: {list}",
+      "depAutoNone": "Del flujo (primera etapa)",
+      "depNone": "Sin dependencia",
+      "depAfter": "Después de: {name}",
+      "depType": "Tipo",
+      "lag": "Holgura (días)",
+      "title2": "Generar tarjetas del flujo",
+      "modeLabel": "Cómo guardar",
+      "modeSteps": "Una tarjeta por paso",
+      "modeSingle": "Flujo completo en una tarjeta",
+      "textSteps": "Cada tarea se convierte en una tarjeta en el Tablero/Gantt, asignada al responsable del carril. Ajuste el nombre y cómo depende cada tarjeta de las demás antes de guardar.",
+      "allAuto": "Todas con las dependencias del flujo",
+      "allNone": "Ninguna dependencia",
+      "who": "Responsable",
+      "textSingle": "Todo el flujo se convierte en una sola tarjeta y cada tarea en un ítem de su Checklist. Ambos quedan sincronizados: marcar en la tarjeta marca en el flujo y las tareas nuevas entran en el Checklist.",
+      "alreadyLinked": "Este flujo ya está vinculado a la tarjeta \"{name}\": su Checklist ya sigue las tareas.",
+      "singleCount": "{n} tarea(s) se convierten en ítems del Checklist.",
+      "goSingle": "Crear tarjeta del flujo"
     },
     "home": {
       "blank": "Crear desde Cero",
@@ -2414,7 +2439,10 @@
       "nEvents": "{n} eventos del proyecto",
       "noMatch": "Ningún diagrama coincide con la búsqueda.",
       "search": "Buscar diagramas...",
-      "subtitle": "Modele, simule y exporte diagramas BPMN sincronizados con el Checklist de las tarjetas."
+      "subtitle": "Modele, simule y exporte diagramas BPMN sincronizados con el Checklist de las tarjetas.",
+      "blankCard": "Flujo + Tarjeta",
+      "blankCardHint": "Crea el flujo como una tarjeta: cada tarea es un ítem del Checklist",
+      "blankCardDone": "Flujo y tarjeta creados: las tareas entran en el Checklist de la tarjeta."
     },
     "inlineEdit": "Editar texto",
     "insp": {
@@ -2456,7 +2484,9 @@
       "title2": "Propiedades",
       "type": "Tipo",
       "updated": "Última edición: {when} {who}",
-      "vertical": "Vertical"
+      "vertical": "Vertical",
+      "simSec": "Tiempo en la simulación automática (segundos)",
+      "simSecAuto": "Automático"
     },
     "lane": {
       "default": "Carril 1",
@@ -2509,7 +2539,21 @@
       "step": "Paso {n}",
       "time": "Tiempo acumulado: {n} día(s)",
       "title": "Simulación",
-      "which": "¿Qué camino seguir?"
+      "which": "¿Qué camino seguir?",
+      "timing": "Tiempo del modo automático",
+      "timingEach": "Mismo tiempo para cada elemento",
+      "timingEachSec": "Segundos por elemento",
+      "timingTotal": "Duración total de la simulación",
+      "timingTotalSec": "Total en segundos",
+      "timingNode": "Tiempo propio de un elemento: salga de la simulación, selecciónelo y complete \"Tiempo en la simulación automática\".",
+      "timingSaved": "Tiempo de la simulación guardado en este flujo.",
+      "timingTotalShort": "{n}s en total",
+      "timingEachShort": "{n}s por elemento",
+      "prev": "Paso anterior (←)",
+      "showBar": "Mostrar barra (H)",
+      "keys": "← → pasos · Espacio automático · H ocultar barra",
+      "back": "Volver",
+      "hideBar": "Ocultar barra (H)"
     },
     "status": {
       "active": "En ejecución",
@@ -2538,7 +2582,11 @@
       "stroke": "Borde",
       "text": "Texto",
       "title": "Colores y Estilo",
-      "width": "Grosor"
+      "width": "Grosor",
+      "fontSize": "Tamaño de fuente",
+      "fontAuto": "{n} (auto)",
+      "font": "Fuente",
+      "bold": "Negrita"
     },
     "sync": {
       "added": "{n} tarea(s) añadida(s) al Checklist de la tarjeta"
@@ -2559,7 +2607,9 @@
       "undo": "Deshacer (Ctrl+Z)",
       "zoom100": "Zoom 100%",
       "zoomIn": "Acercar",
-      "zoomOut": "Alejar"
+      "zoomOut": "Alejar",
+      "panel": "Contraer / mostrar panel lateral",
+      "panelHide": "Contraer panel"
     },
     "tip": {
       "dbl": "Doble clic edita el texto (Enter confirma, Shift+Enter salta línea).",
@@ -2636,7 +2686,61 @@
       "use": "Usar"
     },
     "untitled": "Flujo sin título",
-    "viewerOnly": "Proyecto compartido solo para visualización."
+    "viewerOnly": "Proyecto compartido solo para visualización.",
+    "font": {
+      "inherit": "Igual que el flujo",
+      "resetDone": "Texto del flujo restaurado.",
+      "sans": "Outfit (predeterminada)",
+      "serif": "Serif (Georgia)",
+      "mono": "Monoespaciada",
+      "condensed": "Condensada",
+      "rounded": "Redondeada"
+    },
+    "look": {
+      "title": "Apariencia del flujo",
+      "fontScale": "Tamaño del texto (todos los elementos)",
+      "smaller": "Reducir texto",
+      "bigger": "Aumentar texto",
+      "font": "Fuente del flujo",
+      "hint": "Para cambiar un solo elemento, selecciónelo: tamaño, fuente, negrita, fondo y borde están en Colores y Estilo.",
+      "colors": "Colores del flujo",
+      "resetText": "Texto predeterminado"
+    },
+    "colors": {
+      "pool": "Piscina (encabezado)",
+      "laneA": "Carriles (1.º, 3.º, ...)",
+      "laneB": "Carriles (2.º, 4.º, ...)",
+      "edge": "Conectores (flechas)",
+      "sim": "Resaltado de la simulación",
+      "text": "Los colores predeterminados se mantienen; aquí cambia el color de cada tipo de elemento en todo el flujo. Los colores elegidos en un elemento específico siguen aplicándose a él.",
+      "presets": "Modelos:",
+      "pDefault": "Predeterminado profesional",
+      "pMono": "Monocromático",
+      "pPastel": "Pastel",
+      "pContrast": "Alto contraste",
+      "element": "Elemento",
+      "done": "Colores del flujo actualizados."
+    },
+    "rec": {
+      "on": "Grabando",
+      "hint": "Graba solo el área del flujo en video MP4, con la simulación automática de principio a fin",
+      "stop": "Detener y guardar video",
+      "start": "Grabar MP4",
+      "unsupported": "Este navegador no graba video. Use Chrome o Edge actualizados.",
+      "done": "Flujo concluido",
+      "empty": "No se grabó nada.",
+      "fileSuffix": "simulacion",
+      "saved": "Video MP4 de la simulación guardado.",
+      "savedWebm": "Video guardado en WebM (este navegador no graba MP4).",
+      "started": "Grabando la simulación… el video se guarda al llegar al final."
+    },
+    "key": {
+      "space": "Espacio"
+    },
+    "single": {
+      "note": "Tarjeta del flujo Bizagi \"{name}\": cada tarea del flujo es un ítem de este Checklist.",
+      "done": "Tarjeta \"{name}\" creada con {n} ítem(s) en el Checklist."
+    }
   },
   "dsb": {
     "create": "Crear",

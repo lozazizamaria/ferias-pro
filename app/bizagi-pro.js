@@ -71,7 +71,12 @@
     upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
-    lane: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 12h18"/><path d="M7 4v16"/>'
+    lane: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 12h18"/><path d="M7 4v16"/>',
+    panelRight: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/>',
+    next: '<path d="m9 18 6-6-6-6"/>',
+    prev: '<path d="m15 18-6-6 6-6"/>',
+    video: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4V8Z"/>',
+    eyeOff: '<path d="M9.9 4.2A10 10 0 0 1 12 4c6.4 0 10 8 10 8a17 17 0 0 1-2.2 3.2"/><path d="M6.6 6.6A17 17 0 0 0 2 12s3.6 8 10 8a9.7 9.7 0 0 0 5.4-1.6"/><path d="m2 2 20 20"/>'
   };
   const ico = (n, s = 16) => `<svg class="mp-ico bz-ico" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IP[n] || IP.workflow}</svg>`;
 
@@ -100,7 +105,9 @@
     sel: null, zoom: 1, panX: 30, panY: 30, fitPending: true,
     hist: [], fut: [], fullscreen: false, sim: null, minimap: true,
     paletteOpen: false, inspectorOpen: true, saving: false, homeQuery: "",
-    space: false, guides: [], drag: null, typeBar: null, lastTheme: ""
+    space: false, guides: [], drag: null, typeBar: null, lastTheme: "",
+    inspCollapsed: (() => { try { return localStorage.getItem("myplan-bz-insp-collapsed") === "1"; } catch { return false; } })(),
+    inspForce: false, simBarHidden: false, rec: null
   };
 
   /* ---------- acesso aos dados do projeto ---------- */
@@ -212,6 +219,7 @@
             removed = before - c.card.subtasks.length;
           }
         }
+        if (c.card.bizagiFlowId === d.id && d.title && c.card.name !== d.title) { c.card.name = d.title; if (c.tr.id !== hit.tr.id) cardTrip = c.tr; }
         const r = K().syncDiagramToCard(d, c.card, { uid: uidFn });
         if (r.added && !msg) msg = T("bizagi.sync.added", "{n} tarefa(s) adicionada(s) ao Checklist do cartão", { n: r.added });
         if ((r.changed || removed) && c.tr.id !== hit.tr.id) cardTrip = c.tr;
@@ -225,10 +233,11 @@
   }
 
   const taskIds = d => new Set((d.nodes || []).filter(n => n.type === "task").map(n => n.id));
-  function snapshot(d) { return JSON.stringify({ lanes: d.lanes, nodes: d.nodes, edges: d.edges, pool: d.pool, orientation: d.orientation, title: d.title, subtitle: d.subtitle, status: d.status }); }
+  function snapshot(d) { return JSON.stringify({ lanes: d.lanes, nodes: d.nodes, edges: d.edges, pool: d.pool, orientation: d.orientation, title: d.title, subtitle: d.subtitle, status: d.status, fontScale: d.fontScale || 1, font: d.font || "", palette: d.palette || {}, sim: d.sim || null }); }
   function restore(d, snap) {
     const o = JSON.parse(snap);
     Object.assign(d, o);
+    if (!o.sim) delete d.sim;
   }
   /** Aplica uma mudança com Desfazer/Refazer, sincronização e salvamento. */
   function commit(mutator, opts = {}) {
@@ -296,10 +305,10 @@
     }
     return lines;
   }
-  function svgText(lines, x, y, fs, color, anchor = "middle", weight = 500, lh = 1.25) {
+  function svgText(lines, x, y, fs, color, anchor = "middle", weight = 500, lh = 1.25, family = FONT) {
     if (!lines.length) return "";
     const step = fs * lh;
-    return `<text x="${x}" y="${y}" font-family="${FONT}" font-size="${fs}" font-weight="${weight}" fill="${color}" text-anchor="${anchor}">${lines.map((l, i) => `<tspan x="${x}" dy="${i ? step : 0}">${esc(l)}</tspan>`).join("")}</text>`;
+    return `<text x="${x}" y="${y}" font-family="${family}" font-size="${fs}" font-weight="${weight}" fill="${color}" text-anchor="${anchor}">${lines.map((l, i) => `<tspan x="${x}" dy="${i ? step : 0}">${esc(l)}</tspan>`).join("")}</text>`;
   }
 
   /* ---------- renderização SVG (editor, mini-mapa e exportação) ---------- */
@@ -307,17 +316,27 @@
   function laneLabel(l) { return l.name || (l.assignee ? resolveName(l.assignee) : ""); }
 
   /** Medidas efetivas (tarefas crescem para caber o texto). */
+  /** v121: fonte de um elemento — tamanho próprio, ou o tamanho-base × escala do fluxo; família e negrito. */
+  function fontOf(d, item, base, weight) {
+    const st = item && item.style ? item.style : {};
+    const scale = Math.max(0.6, Math.min(2.5, Number(d && d.fontScale) || 1));
+    const fs = Number(st.fontSize) > 0 ? Number(st.fontSize) : Math.round(base * scale * 10) / 10;
+    const fams = K().FONT_FAMILIES || {};
+    return { fs, fam: fams[st.font] || fams[d && d.font] || FONT, w: st.bold ? 800 : weight };
+  }
   function layoutBoxes(d) {
     const map = new Map();
     d.nodes.forEach(n => {
       const b = K().screenBox(d, n);
       if (n.type === "task") {
-        const lines = wrapLines(n.label, b.w - 18, 12.5, 6);
-        const need = Math.max(b.h, lines.length * 15.6 + 36);
+        const f = fontOf(d, n, 12.5, 600);
+        const lines = wrapLines(n.label, b.w - 18, f.fs, 8);
+        const need = Math.max(b.h, lines.length * f.fs * 1.25 + 36);
         b.h = need; b.y = b.cy - need / 2; b.lines = lines;
       } else if (n.type === "note") {
-        const lines = wrapLines(n.label, b.w - 18, 12, 8);
-        const need = Math.max(b.h, lines.length * 15 + 18);
+        const f = fontOf(d, n, 12, 500);
+        const lines = wrapLines(n.label, b.w - 18, f.fs, 10);
+        const need = Math.max(b.h, lines.length * f.fs * 1.25 + 18);
         b.h = need; b.y = b.cy - need / 2; b.lines = lines;
       }
       map.set(n.id, b);
@@ -332,7 +351,8 @@
   function buildSvg(d, o = {}) {
     const Kc = K();
     const th = o.theme || theme();
-    const P = Kc.PALETTES[th];
+    const P = Object.assign({}, Kc.PALETTES[th]);
+    if (d.palette && d.palette.sim && d.palette.sim.stroke) P.sim = d.palette.sim.stroke;
     const pr = Object.assign({ pool: true, edgeLabels: true, badges: true, status: true, notes: true }, o.print || {});
     const size = Kc.canvasSize(d);
     const V = d.orientation === "vertical";
@@ -362,10 +382,12 @@
       out.push(`<rect x="${body.x}" y="${body.y}" width="${body.w}" height="${body.h}" fill="${ls.fill}" stroke="${ls.stroke}" stroke-width="1"/>`);
       if (pr.pool) {
         const lt = laneLabel(l);
-        const lines = wrapLines(lt, sz - 16, 12, 2);
+        const lf = fontOf(d, l, 12, 600);
+        const lines = wrapLines(lt, sz - 16, lf.fs, 2);
         const cx = hdr.x + hdr.w / 2, cy = hdr.y + hdr.h / 2;
-        const tx = V ? svgText(lines, cx, cy - (lines.length - 1) * 7.5 + 4, 12, ls.text, "middle", 600)
-          : `<g transform="translate(${cx},${cy}) rotate(-90)">${svgText(lines, 0, -(lines.length - 1) * 7.5 + 4, 12, ls.text, "middle", 600)}</g>`;
+        const off = -(lines.length - 1) * lf.fs * 0.625 + lf.fs * 0.33;
+        const tx = V ? svgText(lines, cx, cy + off, lf.fs, ls.text, "middle", lf.w, 1.25, lf.fam)
+          : `<g transform="translate(${cx},${cy}) rotate(-90)">${svgText(lines, 0, off, lf.fs, ls.text, "middle", lf.w, 1.25, lf.fam)}</g>`;
         out.push(`<g class="bz-lane-hdr${isSel ? " sel" : ""}" ${o.interactive ? `data-lane-hdr="${esc(l.id)}"` : ""}><rect x="${hdr.x}" y="${hdr.y}" width="${hdr.w}" height="${hdr.h}" fill="${l.style?.fill ? ls.fill : P.laneHdr}" fill-opacity="${l.style?.fill ? 1 : 0.9}" stroke="${ls.stroke}" stroke-width="1"/>${tx}</g>`);
       } else {
         out.push(`<rect x="${hdr.x}" y="${hdr.y}" width="${hdr.w}" height="${hdr.h}" fill="${ls.fill}" stroke="${ls.stroke}" stroke-width="1"/>`);
@@ -380,10 +402,12 @@
     const ph = R(0, 0, Kc.POOL_HDR, total);
     const poolSel = sel && sel.kind === "pool";
     {
-      const lines = wrapLines(d.pool?.name || d.title || "", Math.max(60, total - 20), 14, 2);
+      const pf = fontOf(d, d.pool, 14, 700);
+      const lines = wrapLines(d.pool?.name || d.title || "", Math.max(60, total - 20), pf.fs, 2);
       const cx = ph.x + ph.w / 2, cy = ph.y + ph.h / 2;
-      const tx = !pr.pool ? "" : (V ? svgText(lines, cx, cy - (lines.length - 1) * 8.5 + 5, 14, ps.text, "middle", 700)
-        : `<g transform="translate(${cx},${cy}) rotate(-90)">${svgText(lines, 0, -(lines.length - 1) * 8.5 + 5, 14, ps.text, "middle", 700)}</g>`);
+      const off = -(lines.length - 1) * pf.fs * 0.6 + pf.fs * 0.36;
+      const tx = !pr.pool ? "" : (V ? svgText(lines, cx, cy + off, pf.fs, ps.text, "middle", pf.w, 1.25, pf.fam)
+        : `<g transform="translate(${cx},${cy}) rotate(-90)">${svgText(lines, 0, off, pf.fs, ps.text, "middle", pf.w, 1.25, pf.fam)}</g>`);
       out.push(`<g class="bz-pool-hdr${poolSel ? " sel" : ""}" ${o.interactive ? 'data-pool-hdr="1"' : ""}><rect x="${ph.x}" y="${ph.y}" width="${ph.w}" height="${ph.h}" fill="${ps.fill}" stroke="${ps.stroke}" stroke-width="1"/>${tx}</g>`);
       out.push(`<rect x="0" y="0" width="${size.w}" height="${size.h}" fill="none" stroke="${poolSel ? P.select : ps.stroke}" stroke-width="${poolSel ? 2.5 : 1.5}" pointer-events="none"/>`);
     }
@@ -409,13 +433,15 @@
         + `<path d="${path}" fill="none" stroke="${color}" stroke-width="${simOn ? Math.max(3, es.width + 1.2) : es.width}" ${dash ? `stroke-dasharray="${dash}"` : ""} ${assoc ? "" : `marker-end="url(#${markerId(color)})"`} stroke-linejoin="round"/>`);
       const lp = Kc.labelPoint(pts);
       if (e.label && pr.edgeLabels) {
-        const lines = wrapLines(e.label, 130, 11.5, 3);
-        const wMax = Math.max(...lines.map(s => s.length)) * 6.6 + 12;
-        const hh = lines.length * 14 + 6;
+        const ef = fontOf(d, e, 11.5, 600);
+        const k = ef.fs / 11.5;
+        const lines = wrapLines(e.label, 130 * k, ef.fs, 3);
+        const wMax = Math.max(...lines.map(s => s.length)) * 6.6 * k + 12;
+        const hh = lines.length * 14 * k + 6;
         const lx = lp.horizontal ? lp.x : lp.x + wMax / 2 + 4;
         const ly = lp.horizontal ? lp.y - hh / 2 - 4 : lp.y;
         edgeSvg.push(`<rect x="${lx - wMax / 2}" y="${ly - hh / 2}" width="${wMax}" height="${hh}" rx="5" fill="${o.bg || P.canvas}" fill-opacity="0.92" stroke="${es.stroke}" stroke-opacity="0.18"/>`);
-        edgeSvg.push(svgText(lines, lx, ly - (lines.length - 1) * 7 + 4, 11.5, isSel ? P.select : es.text, "middle", 600, 1.2));
+        edgeSvg.push(svgText(lines, lx, ly - (lines.length - 1) * 7 * k + 4 * k, ef.fs, isSel ? P.select : es.text, "middle", ef.w, 1.2, ef.fam));
       }
       if (o.interactive && isSel && pts.length >= 4) {
         edgeSvg.push(`<circle class="bz-bend" data-bend="${esc(e.id)}" cx="${lp.x}" cy="${lp.y}" r="6" fill="#fff" stroke="${P.select}" stroke-width="2"/>`);
@@ -450,21 +476,24 @@
         }
         if (n.type === "timer") g.push(`<circle cx="${b.cx}" cy="${b.cy}" r="${r - 9}" fill="none" stroke="${st.stroke}" stroke-width="1.4"/><path d="M${b.cx} ${b.cy - 8}V${b.cy}l5 3" fill="none" stroke="${st.stroke}" stroke-width="1.6" stroke-linecap="round"/>`);
         if (n.type === "message") g.push(`<rect x="${b.cx - 8}" y="${b.cy - 5.5}" width="16" height="11" rx="1.5" fill="none" stroke="${st.stroke}" stroke-width="1.5"/><path d="M${b.cx - 7.5} ${b.cy - 4.8}l7.5 5.6 7.5-5.6" fill="none" stroke="${st.stroke}" stroke-width="1.5" stroke-linejoin="round"/>`);
-        const lines = wrapLines(n.label, 150, 11.5, 3);
-        g.push(svgText(lines, b.cx, b.cy + r + 15, 11.5, st.text, "middle", 600));
+        const nf = fontOf(d, n, 11.5, 600);
+        const lines = wrapLines(n.label, Math.max(150, nf.fs * 13), nf.fs, 3);
+        g.push(svgText(lines, b.cx, b.cy + r + nf.fs * 1.3, nf.fs, st.text, "middle", nf.w, 1.25, nf.fam));
       } else if (kind === "gateway") {
         const hw = b.w / 2, hh = b.h / 2;
         g.push(`<path d="M${b.cx} ${b.cy - hh}L${b.cx + hw} ${b.cy}L${b.cx} ${b.cy + hh}L${b.cx - hw} ${b.cy}Z" fill="${st.fill}" stroke="${st.stroke}" stroke-width="${st.width}" stroke-linejoin="round" ${dash}/>`);
         const k = 10;
         if (n.type === "xor") g.push(`<path d="M${b.cx - k} ${b.cy - k}l${k * 2} ${k * 2}M${b.cx + k} ${b.cy - k}l${-k * 2} ${k * 2}" stroke="${st.stroke}" stroke-width="3" stroke-linecap="round"/>`);
         else g.push(`<path d="M${b.cx} ${b.cy - k - 2}v${k * 2 + 4}M${b.cx - k - 2} ${b.cy}h${k * 2 + 4}" stroke="${st.stroke}" stroke-width="3" stroke-linecap="round"/>`);
-        const lines = wrapLines(n.label, 150, 11.5, 3);
-        if (lines.length) g.push(svgText(lines, b.cx, b.cy - hh - 8 - (lines.length - 1) * 14.4, 11.5, st.text, "middle", 600));
+        const nf = fontOf(d, n, 11.5, 600);
+        const lines = wrapLines(n.label, Math.max(150, nf.fs * 13), nf.fs, 3);
+        if (lines.length) g.push(svgText(lines, b.cx, b.cy - hh - 8 - (lines.length - 1) * nf.fs * 1.25, nf.fs, st.text, "middle", nf.w, 1.25, nf.fam));
       } else if (n.type === "task") {
         g.push(`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="10" fill="${st.fill}" stroke="${st.stroke}" stroke-width="${st.width}" ${dash}/>`);
         g.push(`<g transform="translate(${b.x + 7},${b.y + 6}) scale(0.58)" fill="none" stroke="${st.stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${n.cardId ? IP.link : IP.user}</g>`);
         const lines = b.lines || [];
-        g.push(svgText(lines, b.cx, b.cy - (lines.length - 1) * 7.8 + 4, 12.5, st.text, "middle", 600, 1.25));
+        const nf = fontOf(d, n, 12.5, 600);
+        g.push(svgText(lines, b.cx, b.cy - (lines.length - 1) * nf.fs * 0.625 + nf.fs * 0.32, nf.fs, st.text, "middle", nf.w, 1.25, nf.fam));
         if (pr.status && n.done) {
           const lbl = T("bizagi.done", "Concluído");
           const w = lbl.length * 5.6 + 22;
@@ -489,12 +518,14 @@
       } else if (n.type === "note") {
         g.push(`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${st.fill}" fill-opacity="0.85"/>`);
         g.push(`<path d="M${b.x + 14} ${b.y}H${b.x}V${b.y + b.h}H${b.x + 14}" fill="none" stroke="${st.stroke}" stroke-width="${st.width}" ${dash}/>`);
-        g.push(svgText(b.lines || [], b.x + 10, b.y + 18, 12, st.text, "start", 500, 1.25));
+        const nf = fontOf(d, n, 12, 500);
+        g.push(svgText(b.lines || [], b.x + 10, b.y + nf.fs * 1.5, nf.fs, st.text, "start", nf.w, 1.25, nf.fam));
       } else if (n.type === "doc") {
         const f = 11;
         g.push(`<path d="M${b.x} ${b.y}H${b.x + b.w - f}L${b.x + b.w} ${b.y + f}V${b.y + b.h}H${b.x}Z" fill="${st.fill}" stroke="${st.stroke}" stroke-width="${st.width}" stroke-linejoin="round" ${dash}/><path d="M${b.x + b.w - f} ${b.y}V${b.y + f}H${b.x + b.w}" fill="none" stroke="${st.stroke}" stroke-width="${st.width}"/>`);
-        const lines = wrapLines(n.label, 140, 11.5, 3);
-        g.push(svgText(lines, b.cx, b.y + b.h + 15, 11.5, st.text, "middle", 600));
+        const nf = fontOf(d, n, 11.5, 600);
+        const lines = wrapLines(n.label, Math.max(140, nf.fs * 12), nf.fs, 3);
+        g.push(svgText(lines, b.cx, b.y + b.h + nf.fs * 1.3, nf.fs, st.text, "middle", nf.w, 1.25, nf.fam));
       }
       if (o.interactive && isSel) {
         const pad = 6;
@@ -639,6 +670,7 @@
         </div>
         <div class="bz-create-row">
           <button type="button" class="bz-create" data-act="blank" ${viewer ? "disabled" : ""}><span class="bz-create-ico">${ico("plus", 22)}</span><span><b>${esc(T("bizagi.home.blank", "Criar do Zero"))}</b><small>${esc(T("bizagi.home.blankHint", "Piscina, raia, Início e a primeira Tarefa prontos para editar"))}</small></span></button>
+          <button type="button" class="bz-create" data-act="blankCard" ${viewer ? "disabled" : ""}><span class="bz-create-ico">${ico("check", 22)}</span><span><b>${esc(T("bizagi.home.blankCard", "Fluxo + Cartão"))}</b><small>${esc(T("bizagi.home.blankCardHint", "Cria o fluxo já como um cartão: cada tarefa vira item do Checklist"))}</small></span></button>
           <button type="button" class="bz-create" data-act="card" ${viewer ? "disabled" : ""}><span class="bz-create-ico">${ico("card", 22)}</span><span><b>${esc(T("bizagi.home.fromCard", "Criar a partir de um Cartão"))}</b><small>${esc(T("bizagi.home.fromCardHint", "Importa checklist, responsáveis e contexto do cartão"))}</small></span></button>
           <button type="button" class="bz-create" data-act="cards" ${viewer ? "disabled" : ""}><span class="bz-create-ico">${ico("cards", 22)}</span><span><b>${esc(T("bizagi.home.fromCards", "Criar a partir de Múltiplos Eventos"))}</b><small>${esc(T("bizagi.home.fromCardsHint", "Macro-fluxo sequencial ordenado por data e dependência"))}</small></span></button>
         </div>
@@ -673,6 +705,7 @@
     const qi = host.querySelector("[data-home-q]");
     qi.oninput = () => { S.homeQuery = qi.value; const pos = qi.selectionStart; renderHome(); const n = S.host.querySelector("[data-home-q]"); n.focus(); try { n.setSelectionRange(pos, pos); } catch {} };
     host.querySelector('[data-act="blank"]').onclick = createBlank;
+    host.querySelector('[data-act="blankCard"]').onclick = () => createBlank({ asCard: true });
     host.querySelector('[data-act="card"]').onclick = pickCardDialog;
     host.querySelector('[data-act="cards"]').onclick = pickCardsDialog;
     host.querySelector('[data-act="ai"]').onclick = () => openAiDialog({ fromHome: true });
@@ -697,7 +730,7 @@
     persist({ tr: tr0, d }, { msg: msg || T("bizagi.created", "Fluxo Bizagi criado!") });
     openEditor(d.id);
   }
-  function createBlank() {
+  function createBlank(opts = {}) {
     const tr0 = homeTrip();
     if (isViewer(tr0)) return toast(T("bizagi.viewerOnly", "Projeto compartilhado somente para visualização."));
     const d = K().createDiagram({
@@ -705,7 +738,11 @@
       laneName: T("bizagi.lane.default", "Raia 1"), startLabel: T("bizagi.node.start", "Início"),
       taskLabel: T("bizagi.node.firstTask", "Primeira tarefa"), author: userName()
     });
-    addDiagram(tr0, d);
+    if (opts.asCard) {
+      const card = newFlowCard(tr0, d, { name: d.title });
+      d.cardId = card.id;
+      addDiagram(tr0, d, T("bizagi.home.blankCardDone", "Fluxo e cartão criados: as tarefas entram no Checklist do cartão."));
+    } else addDiagram(tr0, d);
     setTimeout(() => { const t1 = cur()?.d.nodes.find(n => n.type === "task"); if (t1) { S.sel = { kind: "node", id: t1.id }; paint(); startInlineEdit("node", t1.id); } }, 60);
   }
   /** Cria (ou abre) o fluxo vinculado a um cartão, pré-preenchido. */
@@ -943,6 +980,7 @@
             ${tbBtn("gantt", "gantt", T("bizagi.tb.gantt", "Gerar Cartões no Gantt"), { text: false, disabled: viewer })}
             ${tbBtn("tpl", "bookmark", T("bizagi.tpl.save", "Salvar como Template"), { text: false, disabled: viewer })}
             ${tbBtn("export", "download", T("bizagi.tb.export", "Baixar / Imprimir"), { primary: true })}
+            ${tbBtn("panel", "panelRight", T("bizagi.tb.panel", "Recolher / mostrar painel lateral"), { text: false })}
             ${tbBtn("full", "expand", T("bizagi.tb.full", "Tela Cheia"), { text: false })}
           </div>
         </div>
@@ -968,6 +1006,8 @@
       </div>`;
       bindEditorEvents();
     }
+    S.host.querySelector(".bz-studio")?.classList.toggle("insp-collapsed", Boolean(S.inspCollapsed));
+    fitStudioHeight();
     const ti = S.host.querySelector("[data-title-in]");
     if (document.activeElement !== ti) ti.value = hit.d.title || "";
     paint();
@@ -990,6 +1030,7 @@
     studio.classList.toggle("is-sim", Boolean(S.sim));
     applyTransform();
     updateToolbar(hit);
+    if (S.rec) S.rec.dirty = true;
     if (!opts.keepInspector) renderInspector();
     renderMinimap();
   }
@@ -1020,6 +1061,8 @@
     }
     const simBtn = q('[data-tb="sim"]');
     if (simBtn) simBtn.classList.toggle("on", Boolean(S.sim));
+    const panelBtn = q('[data-tb="panel"]');
+    if (panelBtn) { panelBtn.classList.toggle("on", !S.inspCollapsed); panelBtn.setAttribute("aria-pressed", S.inspCollapsed ? "false" : "true"); }
     const fullBtn = q('.bz-toolbar [data-tb="full"]');
     if (fullBtn) fullBtn.innerHTML = ico(S.fullscreen ? "shrink" : "expand", 16);
   }
@@ -1123,8 +1166,16 @@
     rows.push(colorRow("stroke", kind === "edge" ? T("bizagi.style.line", "Cor da linha") : T("bizagi.style.stroke", "Borda"), st.stroke));
     rows.push(colorRow("text", T("bizagi.style.text", "Texto"), st.text));
     const viewer = isViewer(hit.tr);
+    const baseFs = kind === "pool" ? 14 : kind === "lane" ? 12 : kind === "edge" ? 11.5 : item.type === "task" ? 12.5 : item.type === "note" ? 12 : 11.5;
+    const ff = fontOf(hit.d, item, baseFs, 600);
+    const own = item.style || {};
     return `<section class="bz-insp-sec"><h4>${ico("palette", 14)} ${esc(T("bizagi.style.title", "Cores e Estilo"))}</h4>
       ${rows.join("")}
+      <div class="bz-grid2">
+        <label class="bz-field"><span>${esc(T("bizagi.style.fontSize", "Tamanho da fonte"))}</span><input type="number" min="6" max="48" step="0.5" data-style-fs value="${esc(own.fontSize || "")}" placeholder="${esc(T("bizagi.style.fontAuto", "{n} (auto)", { n: ff.fs }))}" ${viewer ? "disabled" : ""}></label>
+        <label class="bz-field"><span>${esc(T("bizagi.style.font", "Fonte"))}</span><select data-style-font ${viewer ? "disabled" : ""}>${fontOptions(own.font || "", T("bizagi.font.inherit", "Igual ao fluxo"))}</select></label>
+      </div>
+      <label class="bz-check"><input type="checkbox" data-style-bold ${own.bold ? "checked" : ""} ${viewer ? "disabled" : ""}> <span>${esc(T("bizagi.style.bold", "Negrito"))}</span></label>
       <label class="bz-field inline"><span>${esc(T("bizagi.style.width", "Espessura"))}</span><input type="range" min="0.5" max="6" step="0.25" data-style-width value="${esc(st.width)}" ${viewer ? "disabled" : ""}><output>${esc(st.width)}</output></label>
       <label class="bz-field inline"><span>${esc(T("bizagi.style.dash", "Estilo da linha"))}</span><select data-style-dash ${viewer ? "disabled" : ""}>
         <option value="solid" ${st.dash === "solid" ? "selected" : ""}>${esc(T("bizagi.style.solid", "Sólida"))}</option>
@@ -1165,7 +1216,7 @@
     const it = selected(hit);
     const st = STATUS();
     let html = "";
-    const head = (icon, title) => `<div class="bz-insp-head"><h3>${ico(icon, 16)} <span>${esc(title)}</span></h3><button type="button" class="icon-btn bz-only-mobile" data-insp-close aria-label="${esc(T("bizagi.close", "Fechar"))}">${ico("x", 15)}</button></div>`;
+    const head = (icon, title) => `<div class="bz-insp-head"><h3>${ico(icon, 16)} <span>${esc(title)}</span></h3><button type="button" class="icon-btn bz-only-desktop" data-insp-collapse title="${esc(T("bizagi.tb.panelHide", "Recolher painel"))}" aria-label="${esc(T("bizagi.tb.panelHide", "Recolher painel"))}">${ico("panelRight", 15)}</button><button type="button" class="icon-btn bz-only-mobile" data-insp-close aria-label="${esc(T("bizagi.close", "Fechar"))}">${ico("x", 15)}</button></div>`;
     if (!it) {
       const steps = K().countSteps(d);
       const doneN = d.nodes.filter(n => n.type === "task" && n.done).length;
@@ -1178,7 +1229,7 @@
           <div class="bz-stats"><span><b>${steps}</b> ${esc(T("bizagi.insp.tasks", "tarefas"))}</span><span><b>${doneN}</b> ${esc(T("bizagi.insp.doneCount", "concluídas"))}</span><span><b>${d.lanes.length}</b> ${esc(T("bizagi.insp.lanes", "raias"))}</span></div>
           <p class="muted small">${esc(T("bizagi.insp.updated", "Última edição: {when} {who}", { when: fmtStamp(d.updatedAt), who: d.updatedBy ? `· ${d.updatedBy}` : "" }))}</p>
           <button type="button" class="btn ghost small" data-reset-all ${dis}>${ico("restart", 14)} ${esc(T("bizagi.style.resetAll", "Restaurar Padrão Profissional em todo o fluxo"))}</button>
-        </section>${cardContextSection(d)}
+        </section>${appearanceSection(d, viewer)}${cardContextSection(d)}
         <section class="bz-insp-sec"><h4>${ico("info", 14)} ${esc(T("bizagi.insp.tips", "Atalhos"))}</h4><ul class="bz-tips">
           <li>${esc(T("bizagi.tip.handles", "Passe o mouse num bloco e clique em + para criar o próximo já conectado."))}</li>
           <li>${esc(T("bizagi.tip.dbl", "Duplo clique edita o texto (Enter confirma, Shift+Enter quebra linha)."))}</li>
@@ -1196,6 +1247,7 @@
           ${n.type === "task" ? `<label class="bz-check"><input type="checkbox" data-n="done" ${n.done ? "checked" : ""} ${dis}> <span>${esc(T("bizagi.done", "Concluído"))}</span></label>` : ""}
           ${flow ? `<div class="bz-grid2"><label class="bz-field"><span>${esc(T("bizagi.insp.duration", "Duração (dias)"))}</span><input type="number" min="0" max="3650" step="0.5" data-n="duration" value="${esc(n.duration || 0)}" ${dis}></label>
           <label class="bz-field"><span>${esc(T("bizagi.insp.due", "Prazo"))}</span><input type="date" data-n="dueDate" value="${esc(n.dueDate || "")}" ${dis}></label></div>` : ""}
+          ${flow ? `<label class="bz-field"><span>${esc(T("bizagi.insp.simSec", "Tempo na simulação automática (segundos)"))}</span><input type="number" min="0" max="600" step="0.1" data-n="simSec" value="${esc(n.simSec || "")}" placeholder="${esc(T("bizagi.insp.simSecAuto", "Automático"))}" ${dis}></label>` : ""}
           ${n.subtaskId && d.cardId ? `<p class="bz-sync-note">${ico("sync", 13)} ${esc(T("bizagi.insp.synced", "Sincronizado com o item do Checklist do cartão."))}</p>` : ""}
           ${n.cardId && findCard(n.cardId) ? `<button type="button" class="btn ghost small" data-open-card="${esc(n.cardId)}">${ico("open", 14)} ${esc(T("bizagi.insp.openNodeCard", "Abrir cartão deste bloco"))}</button>` : ""}
           <div class="bz-insp-btns"><button type="button" class="btn ghost small" data-del-sel ${dis}>${ico("trash", 14)} ${esc(T("bizagi.delete", "Excluir"))}</button></div>
@@ -1235,7 +1287,7 @@
         </section>${styleSection(hit, "pool", d.pool)}`;
     }
     insp.innerHTML = html;
-    S.host.querySelector(".bz-studio")?.classList.toggle("insp-open", Boolean(S.sel) && S.inspectorOpen);
+    S.host.querySelector(".bz-studio")?.classList.toggle("insp-open", Boolean(S.sel || S.inspForce) && S.inspectorOpen);
     bindInspector(insp, hit);
   }
   const selKey = () => (S.sel ? `${S.sel.kind}:${S.sel.id}` : "none");
@@ -1278,7 +1330,7 @@
     pop.querySelector("[data-default]").onclick = () => { closePopover(); setStyle(prop, null); };
   }
   function bindInspector(insp, hit) {
-    insp.querySelector("[data-insp-close]")?.addEventListener("click", () => { S.inspectorOpen = false; S.host.querySelector(".bz-studio")?.classList.remove("insp-open"); });
+    insp.querySelector("[data-insp-close]")?.addEventListener("click", () => { S.inspForce = false; S.inspectorOpen = false; S.host.querySelector(".bz-studio")?.classList.remove("insp-open"); });
     insp.querySelectorAll("[data-open-card]").forEach(b => { b.onclick = () => C().openCard?.(b.dataset.openCard); });
     insp.querySelectorAll("[data-f]").forEach(el => {
       el.onchange = () => commit(dd => {
@@ -1294,6 +1346,7 @@
       dd.lanes.forEach(l => { l.style = {}; });
       dd.nodes.forEach(n => { n.style = {}; });
       dd.edges.forEach(e => { e.style = {}; });
+      delete dd.palette; delete dd.fontScale; delete dd.font;
     }, { msg: T("bizagi.style.resetDone", "Padrão Profissional restaurado.") }));
     insp.querySelectorAll("[data-n]").forEach(el => {
       el.onchange = () => {
@@ -1303,6 +1356,7 @@
           if (!n) return false;
           if (k === "done") n.done = el.checked;
           else if (k === "duration") n.duration = Math.max(0, Math.min(3650, Number(el.value) || 0));
+          else if (k === "simSec") { const v = Number(el.value); if (v > 0) n.simSec = Math.max(0.2, Math.min(600, v)); else delete n.simSec; }
           else if (k === "type") changeType(n, el.value);
           else if (k === "laneId") n.laneId = el.value;
           else n[k] = String(el.value);
@@ -1337,6 +1391,23 @@
       wIn.onchange = () => setStyle("width", Number(wIn.value));
     }
     insp.querySelector("[data-style-dash]")?.addEventListener("change", e => setStyle("dash", e.target.value));
+    insp.querySelector("[data-style-fs]")?.addEventListener("change", e => { const v = Number(e.target.value); setStyle("fontSize", v > 0 ? v : null); });
+    insp.querySelector("[data-style-font]")?.addEventListener("change", e => setStyle("font", e.target.value || null));
+    insp.querySelector("[data-style-bold]")?.addEventListener("change", e => setStyle("bold", e.target.checked ? true : null));
+    const fsIn = insp.querySelector("[data-fs-scale]");
+    if (fsIn) {
+      fsIn.oninput = () => { const o = insp.querySelector("[data-fs-out]"); if (o) o.textContent = `${fsIn.value}%`; };
+      fsIn.onchange = () => setFontScale(Number(fsIn.value));
+    }
+    insp.querySelectorAll("[data-fs-step]").forEach(b => { b.onclick = () => setFontScale(Math.round((Number(cur()?.d.fontScale) || 1) * 100) + Number(b.dataset.fsStep)); });
+    insp.querySelector("[data-d-font]")?.addEventListener("change", e => commit(dd => { if (e.target.value) dd.font = e.target.value; else delete dd.font; }));
+    insp.querySelector("[data-open-colors]")?.addEventListener("click", openColorsDialog);
+    insp.querySelector("[data-fs-reset]")?.addEventListener("click", () => commit(dd => {
+      delete dd.fontScale; delete dd.font;
+      const clr = it => { if (it && it.style) { delete it.style.fontSize; delete it.style.font; delete it.style.bold; } };
+      clr(dd.pool); dd.lanes.forEach(clr); dd.nodes.forEach(clr); dd.edges.forEach(clr);
+    }, { msg: T("bizagi.font.resetDone", "Texto do fluxo restaurado ao padrão.") }));
+    insp.querySelector("[data-insp-collapse]")?.addEventListener("click", () => toggleInspectorPanel(true));
     insp.querySelector("[data-style-reset]")?.addEventListener("click", () => commit(dd => { const tgt = styleTarget(dd); if (!tgt) return false; tgt.style = {}; }));
     insp.querySelector("[data-style-all]")?.addEventListener("click", () => commit(dd => {
       const src = styleTarget(dd);
@@ -1713,15 +1784,181 @@
       case "tpl": saveAsTemplate(); break;
       case "export": openExportDialog(); break;
       case "full": setFullscreen(!S.fullscreen); break;
+      case "panel": toggleInspectorPanel(); break;
       default: break;
     }
   }
+  /* ---------- v121: aparência do fluxo (fontes e cores) e painel lateral ---------- */
+  const FONT_CHOICES = () => [
+    ["sans", T("bizagi.font.sans", "Outfit (padrão)")],
+    ["serif", T("bizagi.font.serif", "Serifada (Georgia)")],
+    ["mono", T("bizagi.font.mono", "Monoespaçada")],
+    ["condensed", T("bizagi.font.condensed", "Condensada")],
+    ["rounded", T("bizagi.font.rounded", "Arredondada")]
+  ];
+  function fontOptions(selected, emptyLabel) {
+    return `<option value="">${esc(emptyLabel)}</option>` + FONT_CHOICES().map(([k, l]) => `<option value="${k}" ${selected === k ? "selected" : ""}>${esc(l)}</option>`).join("");
+  }
+  function appearanceSection(d, viewer) {
+    const dis = viewer ? "disabled" : "";
+    const pct = Math.round((Number(d.fontScale) || 1) * 100);
+    const custom = d.palette && Object.keys(d.palette).length;
+    return `<section class="bz-insp-sec"><h4>${ico("text", 14)} ${esc(T("bizagi.look.title", "Aparência do fluxo"))}</h4>
+      <div class="bz-field"><span>${esc(T("bizagi.look.fontScale", "Tamanho do texto (todos os elementos)"))}</span>
+        <div class="bz-fs-row">
+          <button type="button" class="btn ghost small" data-fs-step="-10" ${dis} title="${esc(T("bizagi.look.smaller", "Diminuir texto"))}" aria-label="${esc(T("bizagi.look.smaller", "Diminuir texto"))}">A−</button>
+          <input type="range" min="60" max="250" step="5" data-fs-scale value="${pct}" ${dis} aria-label="${esc(T("bizagi.look.fontScale", "Tamanho do texto (todos os elementos)"))}">
+          <output data-fs-out>${pct}%</output>
+          <button type="button" class="btn ghost small" data-fs-step="10" ${dis} title="${esc(T("bizagi.look.bigger", "Aumentar texto"))}" aria-label="${esc(T("bizagi.look.bigger", "Aumentar texto"))}">A+</button>
+        </div></div>
+      <label class="bz-field"><span>${esc(T("bizagi.look.font", "Fonte do fluxo"))}</span><select data-d-font ${dis}>${fontOptions(d.font || "", T("bizagi.font.sans", "Outfit (padrão)"))}</select></label>
+      <p class="muted small">${esc(T("bizagi.look.hint", "Para mudar um elemento só, selecione-o: tamanho, fonte, negrito, fundo e borda ficam em Cores e Estilo."))}</p>
+      <div class="bz-insp-btns">
+        <button type="button" class="btn ghost small" data-open-colors ${dis}>${ico("palette", 14)} ${esc(T("bizagi.look.colors", "Cores do fluxo"))}${custom ? " •" : ""}</button>
+        <button type="button" class="btn ghost small" data-fs-reset ${dis}>${ico("restart", 14)} ${esc(T("bizagi.look.resetText", "Texto padrão"))}</button>
+      </div></section>`;
+  }
+  function setFontScale(pct) {
+    const v = Math.max(60, Math.min(250, Math.round(Number(pct) || 100)));
+    commit(dd => {
+      const cur0 = Math.round((Number(dd.fontScale) || 1) * 100);
+      if (cur0 === v) return false;
+      if (v === 100) delete dd.fontScale; else dd.fontScale = v / 100;
+      return true;
+    });
+  }
+
+  /** Cores do fluxo: troca as cores-padrão de cada tipo de elemento (prévia ao vivo). */
+  const PAL_ROWS = () => [
+    ["pool", T("bizagi.colors.pool", "Piscina (cabeçalho)")],
+    ["laneA", T("bizagi.colors.laneA", "Raias (1ª, 3ª, ...)")],
+    ["laneB", T("bizagi.colors.laneB", "Raias (2ª, 4ª, ...)")],
+    ["start", T("bizagi.el.start", "Evento de Início")],
+    ["intermediate", T("bizagi.el.intermediate", "Evento Intermediário")],
+    ["timer", T("bizagi.el.timer", "Timer / Prazo")],
+    ["message", T("bizagi.el.message", "Mensagem / Ofício")],
+    ["end", T("bizagi.el.end", "Evento de Fim")],
+    ["task", T("bizagi.el.task", "Tarefa / Atividade")],
+    ["xor", T("bizagi.el.xor", "Gateway Exclusivo (Decisão)")],
+    ["and", T("bizagi.el.and", "Gateway Paralelo")],
+    ["note", T("bizagi.el.note", "Anotação")],
+    ["doc", T("bizagi.el.doc", "Documento / Anexo")],
+    ["edge", T("bizagi.colors.edge", "Conectores (setas)")],
+    ["sim", T("bizagi.colors.sim", "Destaque da simulação")]
+  ];
+  const PAL_PRESETS = {
+    mono: { pool: { fill: "#334155", stroke: "#334155", text: "#FFFFFF" }, laneA: { fill: "#FFFFFF", stroke: "#CBD5E1", text: "#334155" }, laneB: { fill: "#F8FAFC", stroke: "#CBD5E1", text: "#334155" }, start: { fill: "#FFFFFF", stroke: "#334155", text: "#0F172A" }, intermediate: { fill: "#FFFFFF", stroke: "#334155", text: "#0F172A" }, timer: { fill: "#FFFFFF", stroke: "#334155", text: "#0F172A" }, message: { fill: "#FFFFFF", stroke: "#334155", text: "#0F172A" }, end: { fill: "#FFFFFF", stroke: "#0F172A", text: "#0F172A" }, task: { fill: "#FFFFFF", stroke: "#334155", text: "#0F172A" }, xor: { fill: "#FFFFFF", stroke: "#334155", text: "#0F172A" }, and: { fill: "#FFFFFF", stroke: "#334155", text: "#0F172A" }, edge: { stroke: "#475569", text: "#334155" } },
+    pastel: { pool: { fill: "#6366F1", stroke: "#6366F1", text: "#FFFFFF" }, laneA: { fill: "#FFFFFF", stroke: "#E0E7FF", text: "#4338CA" }, laneB: { fill: "#F5F7FF", stroke: "#E0E7FF", text: "#4338CA" }, start: { fill: "#ECFDF5", stroke: "#10B981", text: "#065F46" }, intermediate: { fill: "#F0F9FF", stroke: "#0EA5E9", text: "#075985" }, timer: { fill: "#F0F9FF", stroke: "#0EA5E9", text: "#075985" }, message: { fill: "#F0F9FF", stroke: "#0EA5E9", text: "#075985" }, end: { fill: "#FFF1F2", stroke: "#F43F5E", text: "#9F1239" }, task: { fill: "#EEF2FF", stroke: "#6366F1", text: "#1E1B4B" }, xor: { fill: "#FFFBEB", stroke: "#F59E0B", text: "#78350F" }, and: { fill: "#FFFBEB", stroke: "#F59E0B", text: "#78350F" }, edge: { stroke: "#6366F1", text: "#4338CA" }, sim: { stroke: "#EC4899" } },
+    contrast: { pool: { fill: "#000000", stroke: "#000000", text: "#FFFFFF" }, laneA: { fill: "#FFFFFF", stroke: "#000000", text: "#000000" }, laneB: { fill: "#FFFFFF", stroke: "#000000", text: "#000000" }, start: { fill: "#FFFFFF", stroke: "#000000", text: "#000000" }, intermediate: { fill: "#FFFFFF", stroke: "#000000", text: "#000000" }, timer: { fill: "#FFFFFF", stroke: "#000000", text: "#000000" }, message: { fill: "#FFFFFF", stroke: "#000000", text: "#000000" }, end: { fill: "#FFFFFF", stroke: "#000000", text: "#000000" }, task: { fill: "#FFFFFF", stroke: "#000000", text: "#000000" }, xor: { fill: "#FFFFFF", stroke: "#000000", text: "#000000" }, and: { fill: "#FFFFFF", stroke: "#000000", text: "#000000" }, note: { fill: "#FFFFFF", stroke: "#000000", text: "#000000" }, doc: { fill: "#FFFFFF", stroke: "#000000", text: "#000000" }, edge: { stroke: "#000000", text: "#000000" }, sim: { stroke: "#DC2626" } }
+  };
+  function openColorsDialog() {
+    const hit = cur();
+    if (!hit || isViewer(hit.tr)) return;
+    const d = hit.d;
+    const th = theme();
+    const P = K().PALETTES[th];
+    const original = JSON.parse(JSON.stringify(d.palette || {}));
+    let draft = JSON.parse(JSON.stringify(original));
+    const propsOf = k => (k === "edge" ? ["stroke", "text"] : k === "sim" ? ["stroke"] : ["fill", "stroke", "text"]);
+    const baseOf = (k, p) => (k === "sim" ? P.sim : (P[k] && P[k][p])) || "#000000";
+    const valOf = (k, p) => (draft[k] && draft[k][p]) || baseOf(k, p);
+    const PROP_LBL = { fill: T("bizagi.style.fill", "Preenchimento"), stroke: T("bizagi.style.stroke", "Borda"), text: T("bizagi.style.text", "Texto") };
+    const rowsHtml = () => PAL_ROWS().map(([k, label]) => `<tr data-pk="${k}"><th scope="row">${esc(label)}</th>${["fill", "stroke", "text"].map(p => propsOf(k).includes(p)
+      ? `<td><label class="bz-pal-cell${draft[k] && draft[k][p] ? " is-custom" : ""}"><input type="color" data-k="${k}" data-p="${p}" value="${esc(String(valOf(k, p)).slice(0, 7))}" aria-label="${esc(label)} — ${esc(PROP_LBL[p])}"><code>${esc(String(valOf(k, p)).slice(0, 7))}</code></label></td>`
+      : "<td></td>").join("")}<td><button type="button" class="icon-btn" data-row-reset="${k}" title="${esc(T("bizagi.style.default", "Usar cor padrão"))}" aria-label="${esc(T("bizagi.style.default", "Usar cor padrão"))}" ${draft[k] ? "" : "disabled"}>${ico("restart", 14)}</button></td></tr>`).join("");
+    const dlg = openDialog({
+      title: T("bizagi.look.colors", "Cores do fluxo"), icon: "palette", wide: true, cls: "bz-colors-dlg",
+      body: `<p class="bz-dlg-text">${esc(T("bizagi.colors.text", "As cores-padrão continuam como estão; aqui você troca a cor de cada tipo de elemento em todo o fluxo. Cores escolhidas num elemento específico continuam valendo para ele."))}</p>
+        <div class="bz-pal-presets"><span class="muted small">${esc(T("bizagi.colors.presets", "Modelos:"))}</span>
+          <button type="button" class="btn ghost small" data-preset="">${esc(T("bizagi.colors.pDefault", "Padrão Profissional"))}</button>
+          <button type="button" class="btn ghost small" data-preset="mono">${esc(T("bizagi.colors.pMono", "Monocromático"))}</button>
+          <button type="button" class="btn ghost small" data-preset="pastel">${esc(T("bizagi.colors.pPastel", "Pastel"))}</button>
+          <button type="button" class="btn ghost small" data-preset="contrast">${esc(T("bizagi.colors.pContrast", "Alto contraste"))}</button></div>
+        <div class="bz-pal-table-wrap"><table class="bz-pal-table"><thead><tr><th>${esc(T("bizagi.colors.element", "Elemento"))}</th><th>${esc(PROP_LBL.fill)}</th><th>${esc(PROP_LBL.stroke)}</th><th>${esc(PROP_LBL.text)}</th><th></th></tr></thead><tbody data-rows>${rowsHtml()}</tbody></table></div>`,
+      footer: `<button type="button" class="btn ghost" data-cancel>${esc(T("bizagi.cancel", "Cancelar"))}</button><button type="button" class="btn primary" data-ok>${ico("check", 15)} ${esc(T("bizagi.apply", "Aplicar"))}</button>`
+    });
+    let applied = false;
+    const preview = () => {
+      const clean = K().sanitizePalette(draft);
+      if (Object.keys(clean).length) d.palette = clean; else delete d.palette;
+      paint({ keepInspector: true });
+    };
+    const rerender = () => { dlg.querySelector("[data-rows]").innerHTML = rowsHtml(); bindRows(); };
+    const bindRows = () => {
+      dlg.querySelectorAll("input[type=color][data-k]").forEach(inp => {
+        inp.oninput = () => {
+          const k = inp.dataset.k, p = inp.dataset.p;
+          draft[k] = Object.assign({}, draft[k] || {}, { [p]: inp.value.toUpperCase() });
+          const cell = inp.closest(".bz-pal-cell");
+          cell?.classList.add("is-custom");
+          const code = cell?.querySelector("code");
+          if (code) code.textContent = inp.value.toUpperCase();
+          const rb = dlg.querySelector(`[data-row-reset="${k}"]`);
+          if (rb) rb.disabled = false;
+          preview();
+        };
+      });
+      dlg.querySelectorAll("[data-row-reset]").forEach(b => { b.onclick = () => { delete draft[b.dataset.rowReset]; rerender(); preview(); }; });
+    };
+    bindRows();
+    dlg.querySelectorAll("[data-preset]").forEach(b => {
+      b.onclick = () => { draft = b.dataset.preset ? JSON.parse(JSON.stringify(PAL_PRESETS[b.dataset.preset])) : {}; rerender(); preview(); };
+    });
+    const restoreOriginal = () => { if (Object.keys(original).length) d.palette = original; else delete d.palette; };
+    dlg.querySelector("[data-cancel]").onclick = () => dlg.close();
+    dlg.querySelector("[data-ok]").onclick = () => {
+      const next = K().sanitizePalette(draft);
+      applied = true;
+      restoreOriginal();
+      const before = snapshot(d);
+      if (Object.keys(next).length) d.palette = next; else delete d.palette;
+      dlg.close();
+      commit(() => true, { before, msg: T("bizagi.colors.done", "Cores do fluxo atualizadas.") });
+    };
+    dlg.addEventListener("close", () => { if (!applied) { restoreOriginal(); paint(); } });
+  }
+
+  /** v121: o estúdio ocupa exatamente a altura livre da página (até o fim da tela, sem sobrar nem passar). */
+  function fitStudioHeight() {
+    const st = S.host?.querySelector(".bz-studio");
+    if (!st) return;
+    if (S.fullscreen) { st.style.height = ""; return; }
+    const main = st.closest("main") || document.scrollingElement;
+    const mr = main.getBoundingClientRect ? main.getBoundingClientRect() : { bottom: root.innerHeight };
+    const padB = parseFloat(getComputedStyle(main).paddingBottom) || 0;
+    const top = st.getBoundingClientRect().top + (main.scrollTop || 0);
+    const bottom = Math.min(mr.bottom, root.innerHeight) - padB;
+    const h = Math.floor(bottom - top - 2);
+    st.style.height = h >= 380 ? `${h}px` : "";
+  }
+  /** Recolhe/mostra o painel da direita (no celular/tablet abre e fecha a gaveta). */
+  function toggleInspectorPanel(forceCollapse) {
+    const studio = S.host?.querySelector(".bz-studio");
+    if (!studio) return;
+    const overlay = S.fullscreen || root.matchMedia?.("(max-width: 1180px)").matches;
+    if (overlay) {
+      const open = !studio.classList.contains("insp-open");
+      S.inspectorOpen = open;
+      S.inspForce = open;
+      studio.classList.toggle("insp-open", open);
+      if (open) renderInspector();
+      return;
+    }
+    S.inspCollapsed = forceCollapse == null ? !S.inspCollapsed : Boolean(forceCollapse);
+    try { localStorage.setItem("myplan-bz-insp-collapsed", S.inspCollapsed ? "1" : "0"); } catch {}
+    studio.classList.toggle("insp-collapsed", S.inspCollapsed);
+    const hit = cur();
+    if (hit) updateToolbar(hit);
+    requestAnimationFrame(() => { renderMinimap(); renderMinimapViewport(); });
+  }
+
   function setFullscreen(on) {
     S.fullscreen = Boolean(on);
     const studio = S.host?.querySelector(".bz-studio");
     document.documentElement.classList.toggle("bz-fs-lock", S.fullscreen);
     if (!studio) return;
     studio.classList.toggle("bz-fullscreen", S.fullscreen);
+    fitStudioHeight();
     const hit = cur();
     if (hit) updateToolbar(hit);
     requestAnimationFrame(() => { fitView(); renderMinimap(); });
@@ -1945,6 +2182,12 @@
     if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); undo(); return; }
     if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); redo(); return; }
     if (k === "delete" || k === "backspace") { if (S.sel && !S.sim) { e.preventDefault(); deleteSelection(); } return; }
+    if (S.sim && !mod) {
+      if (k === "arrowright") { e.preventDefault(); simAdvance(); return; }
+      if (k === "arrowleft") { e.preventDefault(); simBack(); return; }
+      if (k === "h") { e.preventDefault(); setSimBarHidden(!S.sim.barHidden); return; }
+      if (k === " ") { e.preventDefault(); toggleSimAuto(); return; }
+    }
     if (k === "escape") { if (S.sim) stopSim(); else if (S.fullscreen) setFullscreen(false); else { S.sel = null; paint(); } return; }
     if ((k === "enter" || k === "f2") && S.sel) { e.preventDefault(); startInlineEdit(S.sel.kind, S.sel.id); return; }
     if (k === " " && !S.space) {
@@ -1977,41 +2220,94 @@
   }
 
   /* ---------- simulação passo a passo ---------- */
-  function startSim() {
+  function simSettings(d) {
+    return K().sanitizeSimSettings ? K().sanitizeSimSettings(d && d.sim) : { mode: "each", each: 1.2, total: 30 };
+  }
+  function startSim(opts = {}) {
     const hit = cur();
     if (!hit) return;
     if (inline) finishInline(true);
     S.sel = null;
-    S.sim = { st: K().simStart(hit.d), auto: false, timer: 0 };
+    if (S.sim) clearTimeout(S.sim.timer);
+    S.sim = { st: K().simStart(hit.d), auto: false, timer: 0, hist: [], barHidden: Boolean(S.simBarHidden), resumeAfterChoice: false };
     renderSimBar();
     paint();
+    if (opts.auto) toggleSimAuto(true);
   }
   function stopSim() {
     if (!S.sim) return;
-    clearInterval(S.sim.timer);
+    if (S.rec) stopRecording(true);
+    clearTimeout(S.sim.timer);
     S.sim = null;
     closePopover();
     const bar = S.host?.querySelector(".bz-simbar");
-    if (bar) bar.hidden = true;
+    if (bar) { bar.hidden = true; bar.classList.remove("is-mini"); }
     paint();
   }
   function simAdvance(choice) {
     const hit = cur();
     if (!hit || !S.sim) return;
     const st = S.sim.st;
+    if (st.done || (st.pending && !choice)) return;
+    S.sim.hist.push(JSON.stringify(st));
+    if (S.sim.hist.length > 600) S.sim.hist.shift();
     K().simStep(hit.d, st, choice);
     paint();
     renderSimBar();
     if (st.pending) {
-      if (S.sim.auto) toggleSimAuto(false);
+      if (S.sim.auto) toggleSimAuto(false, true);
       askSimChoice(hit, st.pending);
-    } else if (st.done && S.sim.auto) toggleSimAuto(false);
+    } else if (st.done) {
+      if (S.sim.auto) toggleSimAuto(false);
+      if (S.rec) { const rec = S.rec; setTimeout(() => { if (S.rec === rec) stopRecording(true); }, 1800); }
+    }
   }
-  function toggleSimAuto(force) {
+  /** Volta um passo (seta ←). */
+  function simBack() {
+    if (!S.sim || !S.sim.hist.length) return;
+    if (S.sim.auto) toggleSimAuto(false);
+    closePopover();
+    S.sim.st = JSON.parse(S.sim.hist.pop());
+    paint();
+    renderSimBar();
+    const hit = cur();
+    if (hit && S.sim.st.pending) askSimChoice(hit, S.sim.st.pending);
+  }
+  /** Tempo até o próximo passo no modo automático: do elemento atual, por elemento ou total ÷ elementos. */
+  function simDelayMs() {
+    const hit = cur();
+    if (!hit || !S.sim) return 1200;
+    const cfg = simSettings(hit.d);
+    const tok = S.sim.st.tokens[0];
+    const node = tok ? hit.d.nodes.find(n => n.id === tok.nodeId) : null;
+    let sec = Number(node && node.simSec) > 0 ? Number(node.simSec) : 0;
+    if (!sec) {
+      if (cfg.mode === "total") sec = cfg.total / Math.max(1, hit.d.nodes.filter(n => K().isFlowNode(n)).length - 1);
+      else sec = cfg.each;
+    }
+    return Math.max(150, Math.min(600000, Math.round(sec * 1000)));
+  }
+  function scheduleSimAuto() {
     if (!S.sim) return;
-    S.sim.auto = force == null ? !S.sim.auto : force;
-    clearInterval(S.sim.timer);
-    if (S.sim.auto) S.sim.timer = setInterval(() => simAdvance(), 900);
+    clearTimeout(S.sim.timer);
+    if (!S.sim.auto) return;
+    S.sim.timer = setTimeout(() => {
+      if (!S.sim || !S.sim.auto) return;
+      simAdvance();
+      scheduleSimAuto();
+    }, simDelayMs());
+  }
+  function toggleSimAuto(force, resumeAfterChoice) {
+    if (!S.sim) return;
+    S.sim.auto = force == null ? !S.sim.auto : Boolean(force);
+    S.sim.resumeAfterChoice = Boolean(resumeAfterChoice);
+    if (S.sim.auto && S.sim.st.done) { startSim({ auto: true }); return; }
+    scheduleSimAuto();
+    renderSimBar();
+  }
+  function setSimBarHidden(v) {
+    S.simBarHidden = Boolean(v);
+    if (S.sim) S.sim.barHidden = S.simBarHidden;
     renderSimBar();
   }
   function askSimChoice(hit, pending) {
@@ -2025,7 +2321,45 @@
     const pop = popover(g || null, `<div class="bz-pop-title">${ico("workflow", 14)} ${esc(gw?.label || T("bizagi.sim.decision", "Decisão"))}</div>
       <p class="muted small">${esc(T("bizagi.sim.which", "Qual caminho seguir?"))}</p>
       <div class="bz-sim-choices">${opts.map(o => `<button type="button" class="btn ${/^(sim|yes|sí|oui|ja|是)/i.test(o.label) ? "primary" : "ghost"} small" data-choice="${esc(o.id)}">${esc(o.label)}</button>`).join("")}</div>`, { cls: "bz-sim-pop" });
-    pop.querySelectorAll("[data-choice]").forEach(b => { b.onclick = () => { closePopover(); simAdvance(b.dataset.choice); }; });
+    pop.querySelectorAll("[data-choice]").forEach(b => {
+      b.onclick = () => {
+        closePopover();
+        const resume = Boolean(S.sim?.resumeAfterChoice || S.rec);
+        simAdvance(b.dataset.choice);
+        if (resume && S.sim && !S.sim.st.done && !S.sim.st.pending) toggleSimAuto(true);
+      };
+    });
+  }
+  function openSimTiming(btn) {
+    const hit = cur();
+    if (!hit || !S.sim) return;
+    const cfg = simSettings(hit.d);
+    const pop = popover(btn, `<div class="bz-pop-title">${ico("clock", 14)} ${esc(T("bizagi.sim.timing", "Tempo do modo automático"))}</div>
+      <label class="bz-check"><input type="radio" name="bzSimMode" value="each" ${cfg.mode !== "total" ? "checked" : ""}> <span>${esc(T("bizagi.sim.timingEach", "Mesmo tempo para cada elemento"))}</span></label>
+      <label class="bz-field inline"><span>${esc(T("bizagi.sim.timingEachSec", "Segundos por elemento"))}</span><input type="number" min="0.2" max="60" step="0.1" data-each value="${esc(cfg.each)}"></label>
+      <label class="bz-check"><input type="radio" name="bzSimMode" value="total" ${cfg.mode === "total" ? "checked" : ""}> <span>${esc(T("bizagi.sim.timingTotal", "Duração total da simulação"))}</span></label>
+      <label class="bz-field inline"><span>${esc(T("bizagi.sim.timingTotalSec", "Total em segundos"))}</span><input type="number" min="2" max="3600" step="1" data-total value="${esc(cfg.total)}"></label>
+      <p class="muted small">${esc(T("bizagi.sim.timingNode", "Tempo próprio de um elemento: saia da simulação, selecione-o e preencha \"Tempo na simulação automática\"."))}</p>
+      <button type="button" class="btn primary small" data-apply>${esc(T("bizagi.apply", "Aplicar"))}</button>`, { cls: "bz-sim-timing-pop" });
+    const pick = v => { const r = pop.querySelector(`input[name="bzSimMode"][value="${v}"]`); if (r) r.checked = true; };
+    pop.querySelector("[data-each]").oninput = () => pick("each");
+    pop.querySelector("[data-total]").oninput = () => pick("total");
+    pop.querySelector("[data-apply]").onclick = () => {
+      const next = K().sanitizeSimSettings({
+        mode: pop.querySelector('input[name="bzSimMode"]:checked')?.value,
+        each: pop.querySelector("[data-each]").value,
+        total: pop.querySelector("[data-total]").value
+      });
+      closePopover();
+      if (isViewer(hit.tr)) hit.d.sim = next;
+      else {
+        const before = snapshot(hit.d);
+        hit.d.sim = next;
+        commit(() => true, { before, msg: T("bizagi.sim.timingSaved", "Tempo da simulação salvo neste fluxo.") });
+      }
+      if (S.sim && S.sim.auto) scheduleSimAuto();
+      renderSimBar();
+    };
   }
   function renderSimBar() {
     const bar = S.host?.querySelector(".bz-simbar");
@@ -2034,29 +2368,195 @@
     const st = S.sim.st;
     const sum = K().simSummary(hit.d, st);
     const curNode = st.tokens[0] ? hit.d.nodes.find(n => n.id === st.tokens[0].nodeId) : null;
+    const canBack = S.sim.hist.length > 0;
+    const canNext = !st.done && !st.pending;
+    const cfg = simSettings(hit.d);
+    const timingLbl = cfg.mode === "total" ? T("bizagi.sim.timingTotalShort", "{n}s no total", { n: cfg.total }) : T("bizagi.sim.timingEachShort", "{n}s por elemento", { n: cfg.each });
+    const recDot = S.rec ? `<span class="bz-rec-dot" title="${esc(T("bizagi.rec.on", "Gravando"))}"></span>` : "";
     bar.hidden = false;
-    bar.innerHTML = `<div class="bz-sim-info">
-        <b>${ico("play", 14)} ${esc(T("bizagi.sim.title", "Simulação"))}</b>
-        <span>${esc(T("bizagi.sim.step", "Passo {n}", { n: st.steps }))}</span>
-        <span>${ico("clock", 13)} ${esc(T("bizagi.sim.time", "Tempo acumulado: {n} dia(s)", { n: Math.round(sum.total * 10) / 10 }))}</span>
-        ${curNode && !st.done ? `<span class="bz-sim-cur">${esc(curNode.label || typeName(curNode.type))}</span>` : ""}
-        ${st.done ? `<span class="bz-sim-done">${ico("check", 13)} ${esc(T("bizagi.sim.finished", "Fluxo concluído: {t} tarefa(s) executada(s)", { t: sum.tasksVisited }))}${sum.bottleneck ? ` · ${esc(T("bizagi.sim.bottleneck", "Gargalo: {name} ({n}d)", { name: sum.bottleneck.label, n: sum.bottleneck.duration }))}` : ""}</span>` : ""}
-      </div>
-      <div class="bz-sim-actions">
-        <button type="button" class="btn primary small" data-sim="step" ${st.done || st.pending ? "disabled" : ""}>${ico("stepFwd", 14)} ${esc(T("bizagi.sim.next", "Próximo passo"))}</button>
-        <button type="button" class="btn ghost small" data-sim="auto" ${st.done ? "disabled" : ""}>${ico(S.sim.auto ? "pause" : "play", 14)} ${esc(S.sim.auto ? T("bizagi.sim.pause", "Pausar") : T("bizagi.sim.auto", "Automático"))}</button>
-        <button type="button" class="btn ghost small" data-sim="restart">${ico("restart", 14)} ${esc(T("bizagi.sim.restart", "Reiniciar"))}</button>
-        <button type="button" class="btn ghost small" data-sim="exit">${ico("x", 14)} ${esc(T("bizagi.sim.exit", "Sair"))}</button>
-      </div>`;
+    if (S.sim.barHidden) {
+      bar.classList.add("is-mini");
+      bar.innerHTML = `${recDot}
+        <button type="button" class="bz-sim-mini-btn" data-sim="back" ${canBack ? "" : "disabled"} title="${esc(T("bizagi.sim.prev", "Passo anterior (←)"))}" aria-label="${esc(T("bizagi.sim.prev", "Passo anterior (←)"))}">${ico("prev", 16)}</button>
+        <span class="bz-sim-mini-step" title="${esc(T("bizagi.sim.step", "Passo {n}", { n: st.steps }))}">${st.steps}</span>
+        <button type="button" class="bz-sim-mini-btn" data-sim="step" ${canNext ? "" : "disabled"} title="${esc(T("bizagi.sim.next", "Próximo passo"))} (→)" aria-label="${esc(T("bizagi.sim.next", "Próximo passo"))}">${ico("next", 16)}</button>
+        <button type="button" class="bz-sim-mini-btn" data-sim="auto" title="${esc(S.sim.auto ? T("bizagi.sim.pause", "Pausar") : T("bizagi.sim.auto", "Automático"))} (${esc(T("bizagi.key.space", "Espaço"))})" aria-label="${esc(S.sim.auto ? T("bizagi.sim.pause", "Pausar") : T("bizagi.sim.auto", "Automático"))}">${ico(S.sim.auto ? "pause" : "play", 15)}</button>
+        <button type="button" class="bz-sim-mini-btn" data-sim="showbar" title="${esc(T("bizagi.sim.showBar", "Mostrar barra (H)"))}" aria-label="${esc(T("bizagi.sim.showBar", "Mostrar barra (H)"))}">${ico("eye", 15)}</button>`;
+    } else {
+      bar.classList.remove("is-mini");
+      bar.innerHTML = `<div class="bz-sim-info">
+          <b>${recDot}${ico("play", 14)} ${esc(T("bizagi.sim.title", "Simulação"))}</b>
+          <span>${esc(T("bizagi.sim.step", "Passo {n}", { n: st.steps }))}</span>
+          <span>${ico("clock", 13)} ${esc(T("bizagi.sim.time", "Tempo acumulado: {n} dia(s)", { n: Math.round(sum.total * 10) / 10 }))}</span>
+          ${curNode && !st.done ? `<span class="bz-sim-cur">${esc(curNode.label || typeName(curNode.type))}</span>` : ""}
+          ${st.done ? `<span class="bz-sim-done">${ico("check", 13)} ${esc(T("bizagi.sim.finished", "Fluxo concluído: {t} tarefa(s) executada(s)", { t: sum.tasksVisited }))}${sum.bottleneck ? ` · ${esc(T("bizagi.sim.bottleneck", "Gargalo: {name} ({n}d)", { name: sum.bottleneck.label, n: sum.bottleneck.duration }))}` : ""}</span>` : ""}
+          <small class="bz-sim-keys muted">${esc(T("bizagi.sim.keys", "← → passos · Espaço automático · H ocultar barra"))}</small>
+        </div>
+        <div class="bz-sim-actions">
+          <button type="button" class="btn ghost small" data-sim="back" ${canBack ? "" : "disabled"} title="${esc(T("bizagi.sim.prev", "Passo anterior (←)"))}">${ico("prev", 14)} ${esc(T("bizagi.sim.back", "Voltar"))}</button>
+          <button type="button" class="btn primary small" data-sim="step" ${canNext ? "" : "disabled"} title="${esc(T("bizagi.sim.next", "Próximo passo"))} (→)">${ico("stepFwd", 14)} ${esc(T("bizagi.sim.next", "Próximo passo"))}</button>
+          <button type="button" class="btn ghost small" data-sim="auto">${ico(S.sim.auto ? "pause" : "play", 14)} ${esc(S.sim.auto ? T("bizagi.sim.pause", "Pausar") : T("bizagi.sim.auto", "Automático"))}</button>
+          <button type="button" class="btn ghost small" data-sim="timing" title="${esc(T("bizagi.sim.timing", "Tempo do modo automático"))}">${ico("clock", 14)} ${esc(timingLbl)}</button>
+          <button type="button" class="btn ${S.rec ? "danger" : "ghost"} small" data-sim="rec" title="${esc(T("bizagi.rec.hint", "Grava só a área do fluxo em vídeo MP4, com a simulação automática do início ao fim"))}">${ico(S.rec ? "stop" : "video", 14)} ${esc(S.rec ? T("bizagi.rec.stop", "Parar e salvar vídeo") : T("bizagi.rec.start", "Gravar MP4"))}</button>
+          <button type="button" class="btn ghost small" data-sim="restart">${ico("restart", 14)} ${esc(T("bizagi.sim.restart", "Reiniciar"))}</button>
+          <button type="button" class="btn ghost small" data-sim="hidebar" title="${esc(T("bizagi.sim.hideBar", "Ocultar barra (H)"))}" aria-label="${esc(T("bizagi.sim.hideBar", "Ocultar barra (H)"))}">${ico("eyeOff", 14)}</button>
+          <button type="button" class="btn ghost small" data-sim="exit">${ico("x", 14)} ${esc(T("bizagi.sim.exit", "Sair"))}</button>
+        </div>`;
+    }
     bar.querySelectorAll("[data-sim]").forEach(b => {
       b.onclick = () => {
         const a = b.dataset.sim;
         if (a === "step") simAdvance();
+        else if (a === "back") simBack();
         else if (a === "auto") toggleSimAuto();
-        else if (a === "restart") { clearInterval(S.sim.timer); startSim(); }
+        else if (a === "timing") openSimTiming(b);
+        else if (a === "rec") { if (S.rec) stopRecording(true); else startRecording(); }
+        else if (a === "restart") { if (S.rec) stopRecording(true); startSim(); }
+        else if (a === "hidebar") setSimBarHidden(true);
+        else if (a === "showbar") setSimBarHidden(false);
         else stopSim();
       };
     });
+  }
+
+  /* ---------- v121: gravar a simulação em vídeo (somente a área do fluxo) ---------- */
+  function pickVideoMime() {
+    if (typeof MediaRecorder === "undefined") return "";
+    const list = ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+    return list.find(t => { try { return MediaRecorder.isTypeSupported(t); } catch { return false; } }) || "";
+  }
+  function startRecording() {
+    const hit = cur();
+    if (!hit || S.rec) return;
+    const mime = pickVideoMime();
+    const probe = document.createElement("canvas");
+    if (!mime || typeof probe.captureStream !== "function") {
+      toast(T("bizagi.rec.unsupported", "Este navegador não grava vídeo. Use o Chrome ou o Edge atualizados."));
+      return;
+    }
+    startSim();
+    const th = theme();
+    const bg = K().PALETTES[th].canvas;
+    const MARG = 28;
+    const first = buildSvg(hit.d, { theme: th, sim: S.sim.st, margin: MARG, bg });
+    const m = first.match(/width="([\d.]+)" height="([\d.]+)"/);
+    const W = Number(m && m[1]) || 1280, H = Number(m && m[2]) || 720;
+    const CAP = 54;
+    const scale = Math.max(0.4, Math.min(2, 1920 / W, 1920 / (H + CAP)));
+    const cw = Math.max(2, Math.round((W * scale) / 2) * 2);
+    const chH = Math.max(2, Math.round(((H + CAP) * scale) / 2) * 2);
+    const cv = document.createElement("canvas");
+    cv.width = cw; cv.height = chH;
+    const ctx = cv.getContext("2d");
+    const rec = { cv, ctx, img: null, dirty: true, loading: false, chunks: [], mime, stopped: false, timer: 0, save: true, title: hit.d.title || "" };
+    S.rec = rec;
+    const loadFrame = () => {
+      if (S.rec !== rec || rec.loading || !rec.dirty) return;
+      const h = cur();
+      if (!h || !S.sim) return;
+      rec.dirty = false;
+      rec.loading = true;
+      const svg = buildSvg(h.d, { theme: th, sim: S.sim.st, margin: MARG, bg });
+      const img = new Image();
+      const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+      img.onload = () => { rec.img = img; rec.loading = false; URL.revokeObjectURL(url); };
+      img.onerror = () => { rec.loading = false; URL.revokeObjectURL(url); };
+      img.src = url;
+    };
+    const dark = th === "dark";
+    const draw = () => {
+      if (rec.stopped) return;
+      loadFrame();
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, cw, chH);
+      if (rec.img) ctx.drawImage(rec.img, 0, 0, W * scale, H * scale);
+      const y0 = Math.round(H * scale);
+      ctx.fillStyle = dark ? "#0B1220" : "#FFFFFF";
+      ctx.fillRect(0, y0, cw, chH - y0);
+      ctx.fillStyle = dark ? "#334155" : "#E2E8F0";
+      ctx.fillRect(0, y0, cw, Math.max(1, Math.round(scale)));
+      const st = S.sim && S.sim.st;
+      const h = cur();
+      const curN = st && st.tokens[0] && h ? h.d.nodes.find(n => n.id === st.tokens[0].nodeId) : null;
+      const fs = Math.round(17 * scale);
+      const midY = y0 + (chH - y0) / 2;
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      ctx.font = `700 ${fs}px Outfit, 'Segoe UI', Arial, sans-serif`;
+      ctx.fillStyle = dark ? "#F1F5F9" : "#0F172A";
+      ctx.fillText(String(rec.title).slice(0, 70), Math.round(16 * scale), midY);
+      const stepTxt = !st ? "" : st.done ? T("bizagi.rec.done", "Fluxo concluído") : `${T("bizagi.sim.step", "Passo {n}", { n: st.steps })}${curN ? ` · ${curN.label || typeName(curN.type)}` : ""}`;
+      ctx.textAlign = "right";
+      ctx.font = `600 ${Math.round(fs * 0.9)}px Outfit, 'Segoe UI', Arial, sans-serif`;
+      ctx.fillStyle = (h && h.d.palette && h.d.palette.sim && h.d.palette.sim.stroke) || K().PALETTES[th].sim;
+      ctx.fillText(stepTxt.slice(0, 80), cw - Math.round(16 * scale), midY);
+      rec.timer = setTimeout(draw, 1000 / 30);
+    };
+    let mr;
+    try {
+      const stream = cv.captureStream(30);
+      mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+    } catch {
+      S.rec = null;
+      toast(T("bizagi.rec.unsupported", "Este navegador não grava vídeo. Use o Chrome ou o Edge atualizados."));
+      return;
+    }
+    rec.mr = mr;
+    mr.ondataavailable = ev => { if (ev.data && ev.data.size) rec.chunks.push(ev.data); };
+    mr.onstop = () => {
+      try { mr.stream.getTracks().forEach(t => t.stop()); } catch {}
+      if (!rec.save) return;
+      const type = mime.split(";")[0];
+      const blob = new Blob(rec.chunks, { type });
+      if (!blob.size) { toast(T("bizagi.rec.empty", "Nada foi gravado.")); return; }
+      const ext = type.includes("mp4") ? "mp4" : "webm";
+      const base = String(rec.title || "fluxo").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "fluxo";
+      downloadBlob(blob, `${base} - ${T("bizagi.rec.fileSuffix", "simulacao")}.${ext}`);
+      toast(ext === "mp4" ? T("bizagi.rec.saved", "Vídeo MP4 da simulação salvo.") : T("bizagi.rec.savedWebm", "Vídeo salvo em WebM (este navegador não grava MP4)."));
+    };
+    draw();
+    toast(T("bizagi.rec.started", "Gravando a simulação… o vídeo é salvo ao chegar no fim."));
+    setTimeout(() => {
+      if (S.rec !== rec) return;
+      try { mr.start(500); } catch { stopRecording(false); return; }
+      toggleSimAuto(true);
+    }, 500);
+    renderSimBar();
+  }
+  function stopRecording(save) {
+    const rec = S.rec;
+    if (!rec) return;
+    S.rec = null;
+    rec.save = save !== false;
+    // último quadro fica na tela por um instante antes de encerrar
+    setTimeout(() => {
+      rec.stopped = true;
+      clearTimeout(rec.timer);
+      try { if (rec.mr && rec.mr.state !== "inactive") rec.mr.stop(); else if (rec.save) toast(T("bizagi.rec.empty", "Nada foi gravado.")); } catch {}
+    }, 350);
+    renderSimBar();
+  }
+
+  /* ---------- materializar no cronograma ---------- */
+  /** v121: novo cartão que representa o fluxo inteiro (as tarefas viram itens do Checklist via sincronização). */
+  function newFlowCard(tr0, d, opts = {}) {
+    const data = dataOf(tr0);
+    if (!Array.isArray(data.activities)) data.activities = [];
+    const cols = (C().getMergedColumns?.() || data.columns || []).filter(c => c && c.id);
+    const columnId = opts.columnId || (cols[0] && cols[0].id) || "";
+    const startDate = opts.start || new Date().toISOString().slice(0, 10);
+    const who = [...new Set((d.lanes || []).map(l => String(l.assignee || "").trim()).filter(Boolean))];
+    const card = {
+      id: uidFn(), type: "Tarefa", columnId, order: data.activities.filter(a => a && a.columnId === columnId).length,
+      name: String(opts.name || d.title || T("bizagi.newTitle", "Novo fluxo")).slice(0, 200), start: startDate, end: opts.end || startDate,
+      priority: "Média", progress: 0, completed: false, client: "",
+      assignee: who[0] || "", assigneesList: who.map(n => ({ name: n, travels: false, travelMode: "", travelStart: "", travelEnd: "" })),
+      location: "", coverColor: "", labels: [], tags: [], finDirection: "none", amount: 0, actualAmount: 0, finStatus: "Previsto",
+      subtasks: [], notes: `${d.subtitle ? `${d.subtitle}\n\n` : ""}${T("bizagi.single.note", "Cartão do fluxo Bizagi \"{name}\": cada tarefa do fluxo é um item deste Checklist.", { name: d.title || "" })}`,
+      attachments: [], deps: [], createdAt: new Date().toISOString(), bizagiFlowId: d.id
+    };
+    data.activities.push(card);
+    return card;
   }
 
   /* ---------- materializar no cronograma ---------- */
@@ -2065,41 +2565,134 @@
     if (!hit || isViewer(hit.tr)) return;
     const data = dataOf(hit.tr);
     const cols = (C().getMergedColumns?.() || data.columns || []).filter(c => c && c.id);
-    const plan = K().materializePlan(hit.d, { startDate: new Date().toISOString().slice(0, 10) });
+    const today = new Date().toISOString().slice(0, 10);
+    const plan = K().materializePlan(hit.d, { startDate: today });
     if (!plan.length) return toast(T("bizagi.gantt.noTasks", "Adicione tarefas ao fluxo antes de gerar cartões."));
+    const linked = hit.d.cardId ? findCard(hit.d.cardId) : null;
+    const nameOf = id => (plan.find(p => p.nodeId === id) || {}).name || "";
+    const depTypes = [["FS", T("bizagi.gantt.typeFS", "Término → Início")], ["SS", T("bizagi.gantt.typeSS", "Início → Início")], ["FF", T("bizagi.gantt.typeFF", "Término → Término")]];
+    const rows = plan.map(p => {
+      const has = p.cardId && findCard(p.cardId);
+      return `<tr data-row="${esc(p.nodeId)}">
+        <td><input type="checkbox" data-inc ${has ? "" : "checked"} aria-label="${esc(T("bizagi.gantt.include", "Gerar este cartão"))}"></td>
+        <td><input type="text" data-name value="${esc(p.name)}" maxlength="200" aria-label="${esc(T("bizagi.gantt.cardName", "Nome do cartão"))}">${has ? `<small class="muted">${esc(T("bizagi.gantt.exists", "Já tem cartão"))}</small>` : ""}</td>
+        <td class="bz-mt-who">${esc(p.assignee ? resolveName(p.assignee) : "—")}</td>
+        <td><select data-dep aria-label="${esc(T("bizagi.gantt.dep", "Dependência"))}">
+          <option value="auto">${esc(p.preds.length ? T("bizagi.gantt.depAuto", "Do fluxo: {list}", { list: p.preds.map(nameOf).join(", ").slice(0, 70) }) : T("bizagi.gantt.depAutoNone", "Do fluxo (primeira etapa)"))}</option>
+          <option value="none">${esc(T("bizagi.gantt.depNone", "Sem dependência"))}</option>
+          ${plan.filter(q => q.nodeId !== p.nodeId).map(q => `<option value="${esc(q.nodeId)}">${esc(T("bizagi.gantt.depAfter", "Depois de: {name}", { name: q.name.slice(0, 50) }))}</option>`).join("")}
+        </select></td>
+        <td><select data-type aria-label="${esc(T("bizagi.gantt.depType", "Tipo"))}">${depTypes.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}</select></td>
+        <td><input type="number" data-lag value="0" min="-60" max="365" step="1" aria-label="${esc(T("bizagi.gantt.lag", "Folga (dias)"))}"></td>
+      </tr>`;
+    }).join("");
+    const nTasks = plan.length;
     const dlg = openDialog({
-      title: T("bizagi.tb.gantt", "Gerar Cartões no Gantt"), icon: "gantt",
-      body: `<p class="bz-dlg-text">${esc(T("bizagi.gantt.text", "Cada Tarefa vira um cartão no Quadro/Gantt, atribuído ao responsável da raia, com dependências sequenciais conectadas."))}</p>
-        <div class="bz-grid2"><label class="bz-field"><span>${esc(T("bizagi.gantt.start", "Início do cronograma"))}</span><input type="date" data-start value="${new Date().toISOString().slice(0, 10)}"></label>
+      title: T("bizagi.gantt.title2", "Gerar cartões do fluxo"), icon: "gantt", wide: true, cls: "bz-mt-dlg",
+      body: `<div class="bz-seg bz-mt-mode" role="group" aria-label="${esc(T("bizagi.gantt.modeLabel", "Como salvar"))}">
+          <button type="button" data-mode="steps" class="on">${ico("cards", 14)} ${esc(T("bizagi.gantt.modeSteps", "Um cartão por passo"))}</button>
+          <button type="button" data-mode="single">${ico("card", 14)} ${esc(T("bizagi.gantt.modeSingle", "Fluxo inteiro em um cartão"))}</button>
+        </div>
+        <div class="bz-grid2"><label class="bz-field"><span>${esc(T("bizagi.gantt.start", "Início do cronograma"))}</span><input type="date" data-start value="${today}"></label>
         <label class="bz-field"><span>${esc(T("bizagi.gantt.column", "Lista do Quadro"))}</span><select data-col>${cols.map(c => `<option value="${esc(c.id)}">${esc(c.title || c.name || c.id)}</option>`).join("")}</select></label></div>
-        <label class="bz-check"><input type="checkbox" data-deps checked> <span>${esc(T("bizagi.gantt.deps", "Conectar dependências (término → início)"))}</span></label>
-        <p class="muted small">${esc(T("bizagi.gantt.count", "{n} cartão(ões) serão criados ou vinculados.", { n: plan.length }))}</p>`,
-      footer: `<button type="button" class="btn ghost" data-dlg-close>${esc(T("bizagi.cancel", "Cancelar"))}</button><button type="button" class="btn primary" data-ok>${ico("gantt", 15)} ${esc(T("bizagi.gantt.go", "Gerar cartões"))}</button>`
+        <div data-pane="steps">
+          <p class="bz-dlg-text">${esc(T("bizagi.gantt.textSteps", "Cada tarefa vira um cartão no Quadro/Gantt, atribuído ao responsável da raia. Ajuste o nome e como cada cartão depende dos outros antes de salvar."))}</p>
+          <div class="bz-mt-quick">
+            <button type="button" class="btn ghost small" data-all-deps="auto">${ico("link", 13)} ${esc(T("bizagi.gantt.allAuto", "Todas com as dependências do fluxo"))}</button>
+            <button type="button" class="btn ghost small" data-all-deps="none">${ico("x", 13)} ${esc(T("bizagi.gantt.allNone", "Nenhuma dependência"))}</button>
+          </div>
+          <div class="bz-mt-table-wrap"><table class="bz-mt-table">
+            <thead><tr><th></th><th>${esc(T("bizagi.gantt.cardName", "Nome do cartão"))}</th><th>${esc(T("bizagi.gantt.who", "Responsável"))}</th><th>${esc(T("bizagi.gantt.dep", "Dependência"))}</th><th>${esc(T("bizagi.gantt.depType", "Tipo"))}</th><th>${esc(T("bizagi.gantt.lag", "Folga (dias)"))}</th></tr></thead>
+            <tbody>${rows}</tbody></table></div>
+          <p class="muted small" data-count></p>
+        </div>
+        <div data-pane="single" hidden>
+          <p class="bz-dlg-text">${esc(T("bizagi.gantt.textSingle", "O fluxo inteiro vira um único cartão e cada tarefa vira um item do Checklist dele. Os dois ficam sincronizados: marcar no cartão marca no fluxo, e tarefas novas entram no Checklist."))}</p>
+          ${linked ? `<p class="bz-sync-note">${ico("sync", 13)} ${esc(T("bizagi.gantt.alreadyLinked", "Este fluxo já está vinculado ao cartão \"{name}\" — o Checklist dele já acompanha as tarefas.", { name: linked.card.name || "" }))}</p>`
+            : `<label class="bz-field"><span>${esc(T("bizagi.gantt.cardName", "Nome do cartão"))}</span><input type="text" data-single-name value="${esc(hit.d.title || "")}" maxlength="200"></label>
+          <p class="muted small">${esc(T("bizagi.gantt.singleCount", "{n} tarefa(s) viram itens do Checklist.", { n: nTasks }))}</p>`}
+        </div>`,
+      footer: `<button type="button" class="btn ghost" data-dlg-close>${esc(T("bizagi.cancel", "Cancelar"))}</button><button type="button" class="btn primary" data-ok>${ico("gantt", 15)} <span data-ok-lbl>${esc(T("bizagi.gantt.go", "Gerar cartões"))}</span></button>`
     });
-    dlg.querySelector("[data-ok]").onclick = () => {
-      const startDate = dlg.querySelector("[data-start]").value;
+    let mode = "steps";
+    const okBtn = dlg.querySelector("[data-ok]");
+    const okLbl = dlg.querySelector("[data-ok-lbl]");
+    const updCount = () => {
+      const n = dlg.querySelectorAll("tr[data-row] [data-inc]:checked").length;
+      const c = dlg.querySelector("[data-count]");
+      if (c) c.textContent = T("bizagi.gantt.count", "{n} cartão(ões) serão criados ou vinculados.", { n });
+      if (mode === "steps") okBtn.disabled = n === 0;
+    };
+    const setMode = m => {
+      mode = m;
+      dlg.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === m));
+      dlg.querySelector('[data-pane="steps"]').hidden = m !== "steps";
+      dlg.querySelector('[data-pane="single"]').hidden = m !== "single";
+      okLbl.textContent = m === "single" ? (linked ? T("bizagi.openCard", "Abrir cartão vinculado") : T("bizagi.gantt.goSingle", "Criar cartão do fluxo")) : T("bizagi.gantt.go", "Gerar cartões");
+      okBtn.disabled = false;
+      if (m === "steps") updCount();
+    };
+    dlg.querySelectorAll("[data-mode]").forEach(b => { b.onclick = () => setMode(b.dataset.mode); });
+    dlg.querySelectorAll("[data-inc]").forEach(cb => { cb.onchange = updCount; });
+    dlg.querySelectorAll("[data-all-deps]").forEach(b => { b.onclick = () => dlg.querySelectorAll("[data-dep]").forEach(s => { s.value = b.dataset.allDeps; }); });
+    updCount();
+    okBtn.onclick = () => {
+      const startDate = dlg.querySelector("[data-start]").value || today;
       const columnId = dlg.querySelector("[data-col]").value || (cols[0] && cols[0].id) || "";
-      const withDeps = dlg.querySelector("[data-deps]").checked;
+      if (mode === "single") {
+        if (linked) { dlg.close(); C().openCard?.(linked.card.id); return; }
+        const name = dlg.querySelector("[data-single-name]")?.value.trim() || hit.d.title || "";
+        dlg.close();
+        materializeSingle(startDate, columnId, name);
+        return;
+      }
+      const cfg = new Map();
+      dlg.querySelectorAll("tr[data-row]").forEach(tr => {
+        cfg.set(tr.dataset.row, {
+          include: tr.querySelector("[data-inc]").checked,
+          name: tr.querySelector("[data-name]").value.trim(),
+          dep: tr.querySelector("[data-dep]").value,
+          type: tr.querySelector("[data-type]").value,
+          lag: Math.max(-60, Math.min(365, Math.round(Number(tr.querySelector("[data-lag]").value) || 0)))
+        });
+      });
       dlg.close();
-      materialize(startDate, columnId, withDeps);
+      materialize(startDate, columnId, cfg);
     };
   }
-  function materialize(startDate, columnId, withDeps) {
+  function materializeSingle(startDate, columnId, name) {
+    const hit = cur();
+    if (!hit) return;
+    if (hit.d.cardId && findCard(hit.d.cardId)) { C().openCard?.(hit.d.cardId); return; }
+    const plan = K().materializePlan(hit.d, { startDate });
+    const end = plan.reduce((m, p) => (p.end && p.end > m ? p.end : m), startDate);
+    const before = snapshot(hit.d);
+    const card = newFlowCard(hit.tr, hit.d, { name, columnId, start: startDate, end });
+    hit.d.cardId = card.id;
+    commit(() => true, { before, msg: T("bizagi.single.done", "Cartão \"{name}\" criado com {n} item(ns) no Checklist.", { name: card.name, n: plan.length }) });
+  }
+  /** cfgOrDeps: Map(nodeId → {include, name, dep: "auto"|"none"|nodeId, type, lag}) ou booleano (todas automáticas). */
+  function materialize(startDate, columnId, cfgOrDeps) {
     const hit = cur();
     if (!hit) return;
     const data = dataOf(hit.tr);
     if (!Array.isArray(data.activities)) data.activities = [];
     const plan = K().materializePlan(hit.d, { startDate });
+    const cfg = cfgOrDeps instanceof Map ? cfgOrDeps : null;
+    const withDeps = cfg ? true : Boolean(cfgOrDeps);
     const cardOf = new Map();
+    const createdIds = new Set();
     let created = 0;
     commit(d => {
       plan.forEach(p => {
+        const c = cfg ? cfg.get(p.nodeId) : null;
         const node = d.nodes.find(n => n.id === p.nodeId);
         const existing = p.cardId ? data.activities.find(a => a && String(a.id) === String(p.cardId)) : null;
         if (existing) { cardOf.set(p.nodeId, existing); return; }
+        if (c && !c.include) return;
         const order = data.activities.filter(a => a && a.columnId === columnId).length;
         const card = {
-          id: uidFn(), type: "Tarefa", columnId, order, name: p.name, start: p.start, end: p.end,
+          id: uidFn(), type: "Tarefa", columnId, order, name: (c && c.name) || p.name, start: p.start, end: p.end,
           priority: "Média", progress: p.done ? 100 : 0, completed: p.done, client: "",
           assignee: p.assignee, assigneesList: p.assignee ? [{ name: p.assignee, travels: false, travelMode: "", travelStart: "", travelEnd: "" }] : [],
           location: "", coverColor: "", labels: [], tags: [], finDirection: "none", amount: 0, actualAmount: 0, finStatus: "Previsto",
@@ -2108,6 +2701,7 @@
         };
         data.activities.push(card);
         cardOf.set(p.nodeId, card);
+        createdIds.add(card.id);
         if (node) node.cardId = card.id;
         created++;
       });
@@ -2115,10 +2709,17 @@
         plan.forEach(p => {
           const card = cardOf.get(p.nodeId);
           if (!card) return;
+          const c = cfg ? cfg.get(p.nodeId) : null;
+          if (c && !c.include && !createdIds.has(card.id)) return;
+          const dep = c ? c.dep : "auto";
+          if (dep === "none") return;
+          const preds = dep === "auto" ? p.preds : [dep];
+          const type = (c && ["FS", "SS", "FF"].includes(c.type)) ? c.type : "FS";
+          const lag = c ? c.lag : 0;
           const deps = Array.isArray(card.deps) ? card.deps.slice() : [];
-          p.preds.forEach(pid => {
+          preds.forEach(pid => {
             const pc = cardOf.get(pid);
-            if (pc && pc.id !== card.id && !deps.some(x => String(x?.id) === String(pc.id))) deps.push({ id: pc.id, type: "FS", lag: 0 });
+            if (pc && pc.id !== card.id && !deps.some(x => String(x?.id) === String(pc.id))) deps.push({ id: pc.id, type, lag });
           });
           card.deps = deps;
         });
@@ -2646,7 +3247,7 @@
     }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   } catch {}
   root.addEventListener?.("myplan:langchange", () => { if (S.host && document.getElementById("view-pro-bizagi")?.classList.contains("active")) { const st = S.host.querySelector(".bz-studio"); if (st) st.dataset.diagram = ""; render(S.host); } });
-  root.addEventListener?.("resize", () => { if (S.mode === "editor") renderMinimapViewport(); });
+  root.addEventListener?.("resize", () => { if (S.mode === "editor") { fitStudioHeight(); renderMinimapViewport(); } });
   S.lastTheme = theme();
 
   root.MyPlanBizagi = { render, openForCard, openEditor, createBlank, countForCard, buildSvg, buildSheet, _state: S };

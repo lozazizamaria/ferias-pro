@@ -2396,7 +2396,32 @@
       "noTasks": "Ajoutez des tâches au flux avant de générer des cartes.",
       "note": "Généré par Bizagi Pro à partir du flux « {name} ».",
       "start": "Début du planning",
-      "text": "Chaque tâche devient une carte dans le Tableau/Gantt, attribuée au responsable du couloir, avec des dépendances séquentielles connectées."
+      "text": "Chaque tâche devient une carte dans le Tableau/Gantt, attribuée au responsable du couloir, avec des dépendances séquentielles connectées.",
+      "typeFS": "Fin → Début",
+      "typeSS": "Début → Début",
+      "typeFF": "Fin → Fin",
+      "include": "Générer cette carte",
+      "cardName": "Nom de la carte",
+      "exists": "A déjà une carte",
+      "dep": "Dépendance",
+      "depAuto": "Du flux : {list}",
+      "depAutoNone": "Du flux (première étape)",
+      "depNone": "Aucune dépendance",
+      "depAfter": "Après : {name}",
+      "depType": "Type",
+      "lag": "Décalage (jours)",
+      "title2": "Générer les cartes du flux",
+      "modeLabel": "Mode d'enregistrement",
+      "modeSteps": "Une carte par étape",
+      "modeSingle": "Tout le flux dans une carte",
+      "textSteps": "Chaque tâche devient une carte dans le Tableau/Gantt, attribuée au responsable du couloir. Ajustez le nom et les dépendances de chaque carte avant d'enregistrer.",
+      "allAuto": "Toutes avec les dépendances du flux",
+      "allNone": "Aucune dépendance",
+      "who": "Responsable",
+      "textSingle": "Tout le flux devient une seule carte et chaque tâche un élément de sa checklist. Les deux restent synchronisés : cocher dans la carte coche dans le flux, et les nouvelles tâches rejoignent la checklist.",
+      "alreadyLinked": "Ce flux est déjà lié à la carte « {name} » — sa checklist suit déjà les tâches.",
+      "singleCount": "{n} tâche(s) deviennent des éléments de la checklist.",
+      "goSingle": "Créer la carte du flux"
     },
     "home": {
       "blank": "Créer de zéro",
@@ -2414,7 +2439,10 @@
       "nEvents": "{n} événements du projet",
       "noMatch": "Aucun diagramme ne correspond à la recherche.",
       "search": "Rechercher des diagrammes...",
-      "subtitle": "Modélisez, simulez et exportez des logigrammes BPMN synchronisés avec la checklist des cartes."
+      "subtitle": "Modélisez, simulez et exportez des logigrammes BPMN synchronisés avec la checklist des cartes.",
+      "blankCard": "Flux + Carte",
+      "blankCardHint": "Crée le flux comme une carte : chaque tâche devient un élément de la checklist",
+      "blankCardDone": "Flux et carte créés : les tâches vont dans la checklist de la carte."
     },
     "inlineEdit": "Modifier le texte",
     "insp": {
@@ -2456,7 +2484,9 @@
       "title2": "Propriétés",
       "type": "Type",
       "updated": "Dernière modification : {when} {who}",
-      "vertical": "Vertical"
+      "vertical": "Vertical",
+      "simSec": "Durée en simulation automatique (secondes)",
+      "simSecAuto": "Automatique"
     },
     "lane": {
       "default": "Couloir 1",
@@ -2509,7 +2539,21 @@
       "step": "Étape {n}",
       "time": "Temps cumulé : {n} jour(s)",
       "title": "Simulation",
-      "which": "Quel chemin suivre ?"
+      "which": "Quel chemin suivre ?",
+      "timing": "Durée du mode automatique",
+      "timingEach": "Même durée pour chaque élément",
+      "timingEachSec": "Secondes par élément",
+      "timingTotal": "Durée totale de la simulation",
+      "timingTotalSec": "Total en secondes",
+      "timingNode": "Durée propre d'un élément : quittez la simulation, sélectionnez-le et renseignez « Durée en simulation automatique ».",
+      "timingSaved": "Durée de simulation enregistrée dans ce flux.",
+      "timingTotalShort": "{n}s au total",
+      "timingEachShort": "{n}s par élément",
+      "prev": "Étape précédente (←)",
+      "showBar": "Afficher la barre (H)",
+      "keys": "← → étapes · Espace automatique · H masquer la barre",
+      "back": "Retour",
+      "hideBar": "Masquer la barre (H)"
     },
     "status": {
       "active": "En cours",
@@ -2538,7 +2582,11 @@
       "stroke": "Bordure",
       "text": "Texte",
       "title": "Couleurs et style",
-      "width": "Épaisseur"
+      "width": "Épaisseur",
+      "fontSize": "Taille de police",
+      "fontAuto": "{n} (auto)",
+      "font": "Police",
+      "bold": "Gras"
     },
     "sync": {
       "added": "{n} tâche(s) ajoutée(s) à la checklist de la carte"
@@ -2559,7 +2607,9 @@
       "undo": "Annuler (Ctrl+Z)",
       "zoom100": "Zoom 100 %",
       "zoomIn": "Zoom avant",
-      "zoomOut": "Zoom arrière"
+      "zoomOut": "Zoom arrière",
+      "panel": "Réduire / afficher le panneau latéral",
+      "panelHide": "Réduire le panneau"
     },
     "tip": {
       "dbl": "Un double-clic modifie le texte (Entrée valide, Maj+Entrée ajoute un saut de ligne).",
@@ -2636,7 +2686,61 @@
       "use": "Utiliser"
     },
     "untitled": "Flux sans titre",
-    "viewerOnly": "Projet partagé en lecture seule."
+    "viewerOnly": "Projet partagé en lecture seule.",
+    "font": {
+      "inherit": "Comme le flux",
+      "resetDone": "Texte du flux rétabli.",
+      "sans": "Outfit (par défaut)",
+      "serif": "Serif (Georgia)",
+      "mono": "Chasse fixe",
+      "condensed": "Condensée",
+      "rounded": "Arrondie"
+    },
+    "look": {
+      "title": "Apparence du flux",
+      "fontScale": "Taille du texte (tous les éléments)",
+      "smaller": "Réduire le texte",
+      "bigger": "Agrandir le texte",
+      "font": "Police du flux",
+      "hint": "Pour modifier un seul élément, sélectionnez-le : taille, police, gras, fond et bordure sont dans Couleurs et style.",
+      "colors": "Couleurs du flux",
+      "resetText": "Texte par défaut"
+    },
+    "colors": {
+      "pool": "Piscine (en-tête)",
+      "laneA": "Couloirs (1er, 3e, ...)",
+      "laneB": "Couloirs (2e, 4e, ...)",
+      "edge": "Connecteurs (flèches)",
+      "sim": "Surbrillance de simulation",
+      "text": "Les couleurs par défaut restent inchangées ; ici vous modifiez la couleur de chaque type d'élément dans tout le flux. Les couleurs choisies sur un élément précis restent valables pour lui.",
+      "presets": "Modèles :",
+      "pDefault": "Défaut professionnel",
+      "pMono": "Monochrome",
+      "pPastel": "Pastel",
+      "pContrast": "Contraste élevé",
+      "element": "Élément",
+      "done": "Couleurs du flux mises à jour."
+    },
+    "rec": {
+      "on": "Enregistrement",
+      "hint": "Enregistre uniquement la zone du flux en vidéo MP4, avec la simulation automatique du début à la fin",
+      "stop": "Arrêter et enregistrer la vidéo",
+      "start": "Enregistrer MP4",
+      "unsupported": "Ce navigateur ne peut pas enregistrer de vidéo. Utilisez Chrome ou Edge à jour.",
+      "done": "Flux terminé",
+      "empty": "Rien n'a été enregistré.",
+      "fileSuffix": "simulation",
+      "saved": "Vidéo MP4 de la simulation enregistrée.",
+      "savedWebm": "Vidéo enregistrée en WebM (ce navigateur n'enregistre pas en MP4).",
+      "started": "Enregistrement de la simulation… la vidéo est enregistrée à la fin."
+    },
+    "key": {
+      "space": "Espace"
+    },
+    "single": {
+      "note": "Carte du flux Bizagi « {name} » : chaque tâche du flux est un élément de cette checklist.",
+      "done": "Carte « {name} » créée avec {n} élément(s) de checklist."
+    }
   },
   "dsb": {
     "create": "Créer",

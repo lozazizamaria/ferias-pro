@@ -2396,7 +2396,32 @@
       "noTasks": "Fügen Sie dem Ablauf Aufgaben hinzu, bevor Sie Karten erstellen.",
       "note": "Von Bizagi Pro aus dem Ablauf \"{name}\" erstellt.",
       "start": "Beginn des Zeitplans",
-      "text": "Jede Aufgabe wird zu einer Karte im Board/Gantt, dem Verantwortlichen der Bahn zugewiesen, mit verbundenen sequenziellen Abhängigkeiten."
+      "text": "Jede Aufgabe wird zu einer Karte im Board/Gantt, dem Verantwortlichen der Bahn zugewiesen, mit verbundenen sequenziellen Abhängigkeiten.",
+      "typeFS": "Ende → Anfang",
+      "typeSS": "Anfang → Anfang",
+      "typeFF": "Ende → Ende",
+      "include": "Diese Karte erzeugen",
+      "cardName": "Kartenname",
+      "exists": "Hat bereits eine Karte",
+      "dep": "Abhängigkeit",
+      "depAuto": "Aus dem Ablauf: {list}",
+      "depAutoNone": "Aus dem Ablauf (erster Schritt)",
+      "depNone": "Keine Abhängigkeit",
+      "depAfter": "Nach: {name}",
+      "depType": "Typ",
+      "lag": "Verzug (Tage)",
+      "title2": "Karten aus dem Ablauf erzeugen",
+      "modeLabel": "Speicherart",
+      "modeSteps": "Eine Karte pro Schritt",
+      "modeSingle": "Ganzer Ablauf in einer Karte",
+      "textSteps": "Jede Aufgabe wird eine Karte im Board/Gantt, zugewiesen an den Verantwortlichen der Bahn. Passen Sie Namen und Abhängigkeiten vor dem Speichern an.",
+      "allAuto": "Alle mit den Abhängigkeiten des Ablaufs",
+      "allNone": "Keine Abhängigkeiten",
+      "who": "Verantwortlich",
+      "textSingle": "Der ganze Ablauf wird eine einzige Karte, jede Aufgabe ein Punkt ihrer Checkliste. Beide bleiben synchron: Abhaken in der Karte hakt im Ablauf ab, neue Aufgaben kommen in die Checkliste.",
+      "alreadyLinked": "Dieser Ablauf ist bereits mit der Karte \"{name}\" verknüpft – ihre Checkliste folgt den Aufgaben.",
+      "singleCount": "{n} Aufgabe(n) werden Checklisten-Punkte.",
+      "goSingle": "Ablaufkarte erstellen"
     },
     "home": {
       "blank": "Neu erstellen",
@@ -2414,7 +2439,10 @@
       "nEvents": "{n} Projektereignisse",
       "noMatch": "Kein Diagramm entspricht der Suche.",
       "search": "Diagramme suchen...",
-      "subtitle": "BPMN-Flussdiagramme modellieren, simulieren und exportieren – synchronisiert mit der Checkliste der Karten."
+      "subtitle": "BPMN-Flussdiagramme modellieren, simulieren und exportieren – synchronisiert mit der Checkliste der Karten.",
+      "blankCard": "Ablauf + Karte",
+      "blankCardHint": "Erstellt den Ablauf als Karte: jede Aufgabe wird ein Checklisten-Punkt",
+      "blankCardDone": "Ablauf und Karte erstellt: Aufgaben landen in der Checkliste der Karte."
     },
     "inlineEdit": "Text bearbeiten",
     "insp": {
@@ -2456,7 +2484,9 @@
       "title2": "Eigenschaften",
       "type": "Typ",
       "updated": "Zuletzt bearbeitet: {when} {who}",
-      "vertical": "Vertikal"
+      "vertical": "Vertikal",
+      "simSec": "Zeit in der automatischen Simulation (Sekunden)",
+      "simSecAuto": "Automatisch"
     },
     "lane": {
       "default": "Bahn 1",
@@ -2509,7 +2539,21 @@
       "step": "Schritt {n}",
       "time": "Kumulierte Zeit: {n} Tag(e)",
       "title": "Simulation",
-      "which": "Welchem Pfad soll gefolgt werden?"
+      "which": "Welchem Pfad soll gefolgt werden?",
+      "timing": "Zeit im Automatikmodus",
+      "timingEach": "Gleiche Zeit pro Element",
+      "timingEachSec": "Sekunden pro Element",
+      "timingTotal": "Gesamtdauer der Simulation",
+      "timingTotalSec": "Gesamt in Sekunden",
+      "timingNode": "Eigene Zeit für ein Element: Simulation verlassen, Element auswählen und \"Zeit in der automatischen Simulation\" ausfüllen.",
+      "timingSaved": "Simulationszeit in diesem Ablauf gespeichert.",
+      "timingTotalShort": "{n}s gesamt",
+      "timingEachShort": "{n}s pro Element",
+      "prev": "Vorheriger Schritt (←)",
+      "showBar": "Leiste anzeigen (H)",
+      "keys": "← → Schritte · Leertaste automatisch · H Leiste ausblenden",
+      "back": "Zurück",
+      "hideBar": "Leiste ausblenden (H)"
     },
     "status": {
       "active": "In Ausführung",
@@ -2538,7 +2582,11 @@
       "stroke": "Rahmen",
       "text": "Text",
       "title": "Farben und Stil",
-      "width": "Stärke"
+      "width": "Stärke",
+      "fontSize": "Schriftgröße",
+      "fontAuto": "{n} (auto)",
+      "font": "Schrift",
+      "bold": "Fett"
     },
     "sync": {
       "added": "{n} Aufgabe(n) zur Checkliste der Karte hinzugefügt"
@@ -2559,7 +2607,9 @@
       "undo": "Rückgängig (Strg+Z)",
       "zoom100": "Zoom 100 %",
       "zoomIn": "Vergrößern",
-      "zoomOut": "Verkleinern"
+      "zoomOut": "Verkleinern",
+      "panel": "Seitenleiste ein-/ausblenden",
+      "panelHide": "Leiste einklappen"
     },
     "tip": {
       "dbl": "Doppelklick bearbeitet den Text (Enter bestätigt, Umschalt+Enter fügt einen Zeilenumbruch ein).",
@@ -2636,7 +2686,61 @@
       "use": "Verwenden"
     },
     "untitled": "Unbenannter Ablauf",
-    "viewerOnly": "Projekt nur zur Ansicht freigegeben."
+    "viewerOnly": "Projekt nur zur Ansicht freigegeben.",
+    "font": {
+      "inherit": "Wie der Ablauf",
+      "resetDone": "Text des Ablaufs zurückgesetzt.",
+      "sans": "Outfit (Standard)",
+      "serif": "Serif (Georgia)",
+      "mono": "Festbreite",
+      "condensed": "Schmal",
+      "rounded": "Abgerundet"
+    },
+    "look": {
+      "title": "Darstellung des Ablaufs",
+      "fontScale": "Textgröße (alle Elemente)",
+      "smaller": "Text verkleinern",
+      "bigger": "Text vergrößern",
+      "font": "Schrift des Ablaufs",
+      "hint": "Für ein einzelnes Element dieses auswählen: Größe, Schrift, Fett, Füllung und Rahmen stehen unter Farben und Stil.",
+      "colors": "Farben des Ablaufs",
+      "resetText": "Standardtext"
+    },
+    "colors": {
+      "pool": "Pool (Kopf)",
+      "laneA": "Bahnen (1., 3., ...)",
+      "laneB": "Bahnen (2., 4., ...)",
+      "edge": "Verbinder (Pfeile)",
+      "sim": "Hervorhebung der Simulation",
+      "text": "Die Standardfarben bleiben erhalten; hier ändern Sie die Farbe jedes Elementtyps im gesamten Ablauf. Für ein einzelnes Element gewählte Farben gelten weiterhin für dieses.",
+      "presets": "Vorlagen:",
+      "pDefault": "Professioneller Standard",
+      "pMono": "Monochrom",
+      "pPastel": "Pastell",
+      "pContrast": "Hoher Kontrast",
+      "element": "Element",
+      "done": "Farben des Ablaufs aktualisiert."
+    },
+    "rec": {
+      "on": "Aufnahme läuft",
+      "hint": "Nimmt nur den Ablaufbereich als MP4-Video auf, mit automatischer Simulation von Anfang bis Ende",
+      "stop": "Stoppen und Video speichern",
+      "start": "MP4 aufnehmen",
+      "unsupported": "Dieser Browser kann kein Video aufnehmen. Nutzen Sie aktuelles Chrome oder Edge.",
+      "done": "Ablauf abgeschlossen",
+      "empty": "Es wurde nichts aufgenommen.",
+      "fileSuffix": "simulation",
+      "saved": "MP4-Video der Simulation gespeichert.",
+      "savedWebm": "Video als WebM gespeichert (dieser Browser kann kein MP4 aufnehmen).",
+      "started": "Simulation wird aufgenommen… das Video wird am Ende gespeichert."
+    },
+    "key": {
+      "space": "Leertaste"
+    },
+    "single": {
+      "note": "Karte des Bizagi-Ablaufs \"{name}\": jede Aufgabe des Ablaufs ist ein Punkt dieser Checkliste.",
+      "done": "Karte \"{name}\" mit {n} Checklisten-Punkt(en) erstellt."
+    }
   },
   "dsb": {
     "create": "Erstellen",

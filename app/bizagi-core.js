@@ -86,6 +86,17 @@
     }
   };
 
+  /* v121: famílias de fonte disponíveis (texto de todo o fluxo ou de cada elemento) */
+  const FONT_FAMILIES = {
+    sans: "Outfit, 'Segoe UI', Roboto, Arial, sans-serif",
+    serif: "Georgia, 'Times New Roman', serif",
+    mono: "'JetBrains Mono', Consolas, 'Courier New', monospace",
+    condensed: "'Arial Narrow', 'Roboto Condensed', 'Segoe UI', sans-serif",
+    rounded: "'Nunito', 'Segoe UI Rounded', 'Arial Rounded MT Bold', sans-serif"
+  };
+  /* v121: chaves da paleta que o usuário pode sobrescrever por fluxo (menu "Cores do fluxo") */
+  const PALETTE_KEYS = ["pool", "laneA", "laneB", "start", "intermediate", "timer", "message", "end", "task", "xor", "and", "note", "doc", "edge", "sim"];
+
   /* Paleta curada de cores executivas para o inspetor. */
   const SWATCHES = [
     "#1B365D", "#1D4ED8", "#0369A1", "#0E7490", "#15803D", "#4D7C0F",
@@ -114,7 +125,30 @@
     ["fill", "stroke", "text"].forEach(k => { if (HEX.test(String(st[k] || ""))) out[k] = String(st[k]).toUpperCase(); });
     if (Number.isFinite(Number(st.width))) out.width = clamp(Number(st.width), 0.5, 8);
     if (st.dash === "dashed" || st.dash === "dotted" || st.dash === "solid") out.dash = st.dash;
+    if (Number(st.fontSize) > 0) out.fontSize = clamp(Math.round(Number(st.fontSize) * 2) / 2, 6, 48);
+    if (FONT_FAMILIES[st.font]) out.font = st.font;
+    if (st.bold === true) out.bold = true;
     return out;
+  }
+  function sanitizePalette(p) {
+    const out = {};
+    if (!p || typeof p !== "object") return out;
+    PALETTE_KEYS.forEach(k => {
+      const v = p[k];
+      if (!v || typeof v !== "object") return;
+      const c = {};
+      ["fill", "stroke", "text"].forEach(x => { if (HEX.test(String(v[x] || ""))) c[x] = String(v[x]).toUpperCase(); });
+      if (Object.keys(c).length) out[k] = c;
+    });
+    return out;
+  }
+  function sanitizeSimSettings(v) {
+    const o = v && typeof v === "object" ? v : {};
+    return {
+      mode: o.mode === "total" ? "total" : "each",
+      each: clamp(num(o.each, 1.2), 0.2, 60),
+      total: clamp(num(o.total, 30), 2, 3600)
+    };
   }
 
   function nodeSize(type) {
@@ -1055,6 +1089,11 @@
       updatedBy: str(raw.updatedBy, 160),
       print: raw.print && typeof raw.print === "object" ? JSON.parse(JSON.stringify(raw.print, (k, v) => (typeof v === "string" ? v.slice(0, 400) : v))) : {}
     };
+    if (Number(raw.fontScale) && Number(raw.fontScale) !== 1) d.fontScale = clamp(num(raw.fontScale, 1), 0.6, 2.5);
+    if (FONT_FAMILIES[raw.font]) d.font = raw.font;
+    const pal = sanitizePalette(raw.palette);
+    if (Object.keys(pal).length) d.palette = pal;
+    if (raw.sim && typeof raw.sim === "object") d.sim = sanitizeSimSettings(raw.sim);
     if (raw.templateId) d.templateId = str(raw.templateId, 80);
     (Array.isArray(raw.lanes) ? raw.lanes : []).slice(0, LIMITS.lanes).forEach(l => {
       if (!l || typeof l !== "object") return;
@@ -1082,6 +1121,7 @@
       if (n.subtaskId) out.subtaskId = str(n.subtaskId, 80);
       if (n.cardId) out.cardId = str(n.cardId, 80);
       if (n.note) out.note = str(n.note, 2000);
+      if (Number(n.simSec) > 0) out.simSec = clamp(num(n.simSec, 0), 0.2, 600);
       d.nodes.push(out);
     });
     const nodeIds = new Set(d.nodes.map(n => n.id));
@@ -1186,13 +1226,17 @@
   }
 
   /* ---------- estilo efetivo (padrão + usuário) ---------- */
+  /** Chave da paleta usada por um elemento (para sobrescrever cores por fluxo). */
+  function paletteKeyOf(kind, item, laneIdx) {
+    if (kind === "pool") return "pool";
+    if (kind === "lane") return (laneIdx || 0) % 2 ? "laneB" : "laneA";
+    if (kind === "edge") return "edge";
+    return PALETTES.light[item?.type] ? item.type : "task";
+  }
   function effectiveStyle(d, kind, item, theme, laneIdx) {
     const P = PALETTES[theme === "dark" ? "dark" : "light"];
-    let base;
-    if (kind === "pool") base = P.pool;
-    else if (kind === "lane") base = (laneIdx || 0) % 2 ? P.laneB : P.laneA;
-    else if (kind === "edge") base = P.edge;
-    else base = P[item?.type] || P.task;
+    const key = paletteKeyOf(kind, item, laneIdx);
+    const base = Object.assign({}, P[key], (d && d.palette && d.palette[key]) || {});
     const st = Object.assign({ width: kind === "edge" ? 1.6 : (item?.type === "end" ? 3.2 : 1.75), dash: "solid" }, base, sanitizeStyle(item?.style));
     if (kind === "edge" && !st.text) st.text = st.stroke;
     return st;
@@ -1200,7 +1244,8 @@
 
   return {
     VERSION, POOL_HDR, LANE_HDR, LANE_MIN, LANE_DEFAULT, COL, ROW, FLOW_START, LIMITS,
-    NODE_TYPES, TYPE_LIST, PALETTES, SWATCHES,
+    NODE_TYPES, TYPE_LIST, PALETTES, SWATCHES, FONT_FAMILIES, PALETTE_KEYS,
+    sanitizePalette, sanitizeSimSettings, paletteKeyOf,
     uid, clone, isFlowNode, sanitizeStyle, nodeSize,
     createNode, createLane, createEdge, createDiagram,
     laneStarts, laneIndex, laneAt, flowExtent, contentOffset, logicalCenter, toScreen, fromScreen, screenBox, canvasSize,

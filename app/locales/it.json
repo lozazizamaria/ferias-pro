@@ -2396,7 +2396,32 @@
       "noTasks": "Aggiungi attività al flusso prima di generare le schede.",
       "note": "Generato da Bizagi Pro dal flusso \"{name}\".",
       "start": "Inizio del cronoprogramma",
-      "text": "Ogni attività diventa una scheda nella Bacheca/Gantt, assegnata al responsabile della corsia, con dipendenze sequenziali collegate."
+      "text": "Ogni attività diventa una scheda nella Bacheca/Gantt, assegnata al responsabile della corsia, con dipendenze sequenziali collegate.",
+      "typeFS": "Fine → Inizio",
+      "typeSS": "Inizio → Inizio",
+      "typeFF": "Fine → Fine",
+      "include": "Genera questa scheda",
+      "cardName": "Nome della scheda",
+      "exists": "Ha già una scheda",
+      "dep": "Dipendenza",
+      "depAuto": "Dal flusso: {list}",
+      "depAutoNone": "Dal flusso (primo passo)",
+      "depNone": "Nessuna dipendenza",
+      "depAfter": "Dopo: {name}",
+      "depType": "Tipo",
+      "lag": "Ritardo (giorni)",
+      "title2": "Genera schede dal flusso",
+      "modeLabel": "Come salvare",
+      "modeSteps": "Una scheda per passo",
+      "modeSingle": "Intero flusso in una scheda",
+      "textSteps": "Ogni attività diventa una scheda nella Bacheca/Gantt, assegnata al responsabile della corsia. Regola il nome e le dipendenze di ogni scheda prima di salvare.",
+      "allAuto": "Tutte con le dipendenze del flusso",
+      "allNone": "Nessuna dipendenza",
+      "who": "Responsabile",
+      "textSingle": "L'intero flusso diventa una sola scheda e ogni attività una voce della sua checklist. Restano sincronizzati: spuntare nella scheda spunta nel flusso e le nuove attività entrano nella checklist.",
+      "alreadyLinked": "Questo flusso è già collegato alla scheda \"{name}\": la sua checklist segue già le attività.",
+      "singleCount": "{n} attività diventano voci della checklist.",
+      "goSingle": "Crea scheda del flusso"
     },
     "home": {
       "blank": "Crea da zero",
@@ -2414,7 +2439,10 @@
       "nEvents": "{n} eventi del progetto",
       "noMatch": "Nessun diagramma corrisponde alla ricerca.",
       "search": "Cerca diagrammi...",
-      "subtitle": "Modella, simula ed esporta diagrammi BPMN sincronizzati con la checklist delle schede."
+      "subtitle": "Modella, simula ed esporta diagrammi BPMN sincronizzati con la checklist delle schede.",
+      "blankCard": "Flusso + Scheda",
+      "blankCardHint": "Crea il flusso come una scheda: ogni attività diventa una voce della checklist",
+      "blankCardDone": "Flusso e scheda creati: le attività entrano nella checklist della scheda."
     },
     "inlineEdit": "Modifica testo",
     "insp": {
@@ -2456,7 +2484,9 @@
       "title2": "Proprietà",
       "type": "Tipo",
       "updated": "Ultima modifica: {when} {who}",
-      "vertical": "Verticale"
+      "vertical": "Verticale",
+      "simSec": "Tempo nella simulazione automatica (secondi)",
+      "simSecAuto": "Automatico"
     },
     "lane": {
       "default": "Corsia 1",
@@ -2509,7 +2539,21 @@
       "step": "Passo {n}",
       "time": "Tempo accumulato: {n} giorno/i",
       "title": "Simulazione",
-      "which": "Quale percorso seguire?"
+      "which": "Quale percorso seguire?",
+      "timing": "Tempo della modalità automatica",
+      "timingEach": "Stesso tempo per ogni elemento",
+      "timingEachSec": "Secondi per elemento",
+      "timingTotal": "Durata totale della simulazione",
+      "timingTotalSec": "Totale in secondi",
+      "timingNode": "Tempo proprio di un elemento: esci dalla simulazione, selezionalo e compila \"Tempo nella simulazione automatica\".",
+      "timingSaved": "Tempo della simulazione salvato in questo flusso.",
+      "timingTotalShort": "{n}s in totale",
+      "timingEachShort": "{n}s per elemento",
+      "prev": "Passo precedente (←)",
+      "showBar": "Mostra barra (H)",
+      "keys": "← → passi · Spazio automatico · H nascondi barra",
+      "back": "Indietro",
+      "hideBar": "Nascondi barra (H)"
     },
     "status": {
       "active": "In esecuzione",
@@ -2538,7 +2582,11 @@
       "stroke": "Bordo",
       "text": "Testo",
       "title": "Colori e stile",
-      "width": "Spessore"
+      "width": "Spessore",
+      "fontSize": "Dimensione carattere",
+      "fontAuto": "{n} (auto)",
+      "font": "Carattere",
+      "bold": "Grassetto"
     },
     "sync": {
       "added": "{n} attività aggiunta/e alla checklist della scheda"
@@ -2559,7 +2607,9 @@
       "undo": "Annulla (Ctrl+Z)",
       "zoom100": "Zoom 100%",
       "zoomIn": "Aumenta zoom",
-      "zoomOut": "Riduci zoom"
+      "zoomOut": "Riduci zoom",
+      "panel": "Comprimi / mostra pannello laterale",
+      "panelHide": "Comprimi pannello"
     },
     "tip": {
       "dbl": "Il doppio clic modifica il testo (Invio conferma, Maiusc+Invio va a capo).",
@@ -2636,7 +2686,61 @@
       "use": "Usa"
     },
     "untitled": "Flusso senza titolo",
-    "viewerOnly": "Progetto condiviso in sola lettura."
+    "viewerOnly": "Progetto condiviso in sola lettura.",
+    "font": {
+      "inherit": "Come il flusso",
+      "resetDone": "Testo del flusso ripristinato.",
+      "sans": "Outfit (predefinito)",
+      "serif": "Serif (Georgia)",
+      "mono": "Monospazio",
+      "condensed": "Condensato",
+      "rounded": "Arrotondato"
+    },
+    "look": {
+      "title": "Aspetto del flusso",
+      "fontScale": "Dimensione del testo (tutti gli elementi)",
+      "smaller": "Riduci testo",
+      "bigger": "Ingrandisci testo",
+      "font": "Carattere del flusso",
+      "hint": "Per cambiare un solo elemento, selezionalo: dimensione, carattere, grassetto, sfondo e bordo sono in Colori e stile.",
+      "colors": "Colori del flusso",
+      "resetText": "Testo predefinito"
+    },
+    "colors": {
+      "pool": "Pool (intestazione)",
+      "laneA": "Corsie (1ª, 3ª, ...)",
+      "laneB": "Corsie (2ª, 4ª, ...)",
+      "edge": "Connettori (frecce)",
+      "sim": "Evidenziazione simulazione",
+      "text": "I colori predefiniti restano invariati; qui cambi il colore di ogni tipo di elemento in tutto il flusso. I colori scelti su un elemento specifico restano validi per esso.",
+      "presets": "Modelli:",
+      "pDefault": "Predefinito professionale",
+      "pMono": "Monocromatico",
+      "pPastel": "Pastello",
+      "pContrast": "Alto contrasto",
+      "element": "Elemento",
+      "done": "Colori del flusso aggiornati."
+    },
+    "rec": {
+      "on": "Registrazione",
+      "hint": "Registra solo l'area del flusso in video MP4, con la simulazione automatica dall'inizio alla fine",
+      "stop": "Ferma e salva video",
+      "start": "Registra MP4",
+      "unsupported": "Questo browser non registra video. Usa Chrome o Edge aggiornati.",
+      "done": "Flusso completato",
+      "empty": "Non è stato registrato nulla.",
+      "fileSuffix": "simulazione",
+      "saved": "Video MP4 della simulazione salvato.",
+      "savedWebm": "Video salvato in WebM (questo browser non registra MP4).",
+      "started": "Registrazione della simulazione… il video viene salvato alla fine."
+    },
+    "key": {
+      "space": "Spazio"
+    },
+    "single": {
+      "note": "Scheda del flusso Bizagi \"{name}\": ogni attività del flusso è una voce di questa checklist.",
+      "done": "Scheda \"{name}\" creata con {n} voce/i nella checklist."
+    }
   },
   "dsb": {
     "create": "Crea",

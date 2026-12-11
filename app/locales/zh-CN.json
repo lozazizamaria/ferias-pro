@@ -2396,7 +2396,32 @@
       "noTasks": "生成卡片前请先向流程添加任务。",
       "note": "由 Bizagi Pro 根据流程\"{name}\"生成。",
       "start": "计划开始日期",
-      "text": "每个任务都会成为看板/甘特图中的一张卡片，分配给泳道负责人，并连接顺序依赖关系。"
+      "text": "每个任务都会成为看板/甘特图中的一张卡片，分配给泳道负责人，并连接顺序依赖关系。",
+      "typeFS": "完成 → 开始",
+      "typeSS": "开始 → 开始",
+      "typeFF": "完成 → 完成",
+      "include": "生成此卡片",
+      "cardName": "卡片名称",
+      "exists": "已有卡片",
+      "dep": "依赖",
+      "depAuto": "按流程：{list}",
+      "depAutoNone": "按流程（第一步）",
+      "depNone": "无依赖",
+      "depAfter": "在其后：{name}",
+      "depType": "类型",
+      "lag": "间隔（天）",
+      "title2": "从流程生成卡片",
+      "modeLabel": "保存方式",
+      "modeSteps": "每个步骤一张卡片",
+      "modeSingle": "整个流程为一张卡片",
+      "textSteps": "每个任务都会成为看板/甘特图中的卡片，并分配给泳道负责人。保存前可调整名称及各卡片之间的依赖。",
+      "allAuto": "全部使用流程依赖",
+      "allNone": "全部无依赖",
+      "who": "负责人",
+      "textSingle": "整个流程成为一张卡片，每个任务成为其清单项。两者保持同步：在卡片中勾选即在流程中勾选，新任务也会加入清单。",
+      "alreadyLinked": "此流程已关联卡片“{name}”，其清单已同步任务。",
+      "singleCount": "{n} 个任务将成为清单项。",
+      "goSingle": "创建流程卡片"
     },
     "home": {
       "blank": "从零开始创建",
@@ -2414,7 +2439,10 @@
       "nEvents": "{n} 个项目事件",
       "noMatch": "没有与搜索匹配的图表。",
       "search": "搜索图表...",
-      "subtitle": "建模、模拟并导出与卡片清单同步的 BPMN 流程图。"
+      "subtitle": "建模、模拟并导出与卡片清单同步的 BPMN 流程图。",
+      "blankCard": "流程 + 卡片",
+      "blankCardHint": "将流程创建为卡片：每个任务成为清单项",
+      "blankCardDone": "流程和卡片已创建：任务会进入卡片清单。"
     },
     "inlineEdit": "编辑文本",
     "insp": {
@@ -2456,7 +2484,9 @@
       "title2": "属性",
       "type": "类型",
       "updated": "最后编辑：{when} {who}",
-      "vertical": "垂直"
+      "vertical": "垂直",
+      "simSec": "自动模拟时长（秒）",
+      "simSecAuto": "自动"
     },
     "lane": {
       "default": "泳道 1",
@@ -2509,7 +2539,21 @@
       "step": "第 {n} 步",
       "time": "累计时间：{n} 天",
       "title": "模拟",
-      "which": "应走哪条路径？"
+      "which": "应走哪条路径？",
+      "timing": "自动模式时间",
+      "timingEach": "每个元素时间相同",
+      "timingEachSec": "每个元素秒数",
+      "timingTotal": "模拟总时长",
+      "timingTotalSec": "总秒数",
+      "timingNode": "单个元素的专属时间：退出模拟，选中该元素并填写“自动模拟时长”。",
+      "timingSaved": "模拟时间已保存到此流程。",
+      "timingTotalShort": "共 {n} 秒",
+      "timingEachShort": "每元素 {n} 秒",
+      "prev": "上一步（←）",
+      "showBar": "显示工具条（H）",
+      "keys": "← → 切换步骤 · 空格 自动 · H 隐藏工具条",
+      "back": "上一步",
+      "hideBar": "隐藏工具条（H）"
     },
     "status": {
       "active": "执行中",
@@ -2538,7 +2582,11 @@
       "stroke": "边框",
       "text": "文本",
       "title": "颜色和样式",
-      "width": "粗细"
+      "width": "粗细",
+      "fontSize": "字号",
+      "fontAuto": "{n}（自动）",
+      "font": "字体",
+      "bold": "粗体"
     },
     "sync": {
       "added": "已向卡片清单添加 {n} 个任务"
@@ -2559,7 +2607,9 @@
       "undo": "撤销（Ctrl+Z）",
       "zoom100": "缩放 100%",
       "zoomIn": "放大",
-      "zoomOut": "缩小"
+      "zoomOut": "缩小",
+      "panel": "收起 / 显示侧边面板",
+      "panelHide": "收起面板"
     },
     "tip": {
       "dbl": "双击编辑文本（Enter 确认，Shift+Enter 换行）。",
@@ -2636,7 +2686,61 @@
       "use": "使用"
     },
     "untitled": "未命名流程",
-    "viewerOnly": "项目仅以查看权限共享。"
+    "viewerOnly": "项目仅以查看权限共享。",
+    "font": {
+      "inherit": "与流程相同",
+      "resetDone": "流程文字已恢复默认。",
+      "sans": "Outfit（默认）",
+      "serif": "衬线（Georgia）",
+      "mono": "等宽",
+      "condensed": "窄体",
+      "rounded": "圆体"
+    },
+    "look": {
+      "title": "流程外观",
+      "fontScale": "文字大小（所有元素）",
+      "smaller": "缩小文字",
+      "bigger": "放大文字",
+      "font": "流程字体",
+      "hint": "如需单独修改某个元素，请选中它：字号、字体、粗体、填充和边框位于“颜色与样式”。",
+      "colors": "流程颜色",
+      "resetText": "默认文字"
+    },
+    "colors": {
+      "pool": "泳池（标题）",
+      "laneA": "泳道（第1、3…）",
+      "laneB": "泳道（第2、4…）",
+      "edge": "连接线（箭头）",
+      "sim": "模拟高亮",
+      "text": "默认颜色保持不变；在这里可更改整个流程中每类元素的颜色。为某个元素单独选择的颜色仍对其有效。",
+      "presets": "预设：",
+      "pDefault": "专业默认",
+      "pMono": "单色",
+      "pPastel": "柔和色",
+      "pContrast": "高对比度",
+      "element": "元素",
+      "done": "流程颜色已更新。"
+    },
+    "rec": {
+      "on": "正在录制",
+      "hint": "仅录制流程区域为 MP4 视频，从头到尾自动模拟",
+      "stop": "停止并保存视频",
+      "start": "录制 MP4",
+      "unsupported": "此浏览器无法录制视频，请使用最新版 Chrome 或 Edge。",
+      "done": "流程已完成",
+      "empty": "未录制任何内容。",
+      "fileSuffix": "simulation",
+      "saved": "模拟 MP4 视频已保存。",
+      "savedWebm": "视频已保存为 WebM（此浏览器无法录制 MP4）。",
+      "started": "正在录制模拟……到达结尾时自动保存视频。"
+    },
+    "key": {
+      "space": "空格"
+    },
+    "single": {
+      "note": "Bizagi 流程“{name}”的卡片：流程中的每个任务都是此清单的一项。",
+      "done": "已创建卡片“{name}”，清单含 {n} 项。"
+    }
   },
   "dsb": {
     "create": "新建",
