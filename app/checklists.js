@@ -445,7 +445,7 @@
             <td><span class="drag-handle chk-drag-handle" title="Arraste para alterar prioridade">⋮⋮</span></td>
             <td><input type="checkbox" data-chk-toggle="${idx}" ${e.done ? "checked" : ""} aria-label="Concluir ${esc(e.text)}"></td>
             <td class="chk-text-cell">
-              <input type="text" class="chk-inline-text" data-chk-edit-text="${idx}" value="${esc(e.text)}" aria-label="Editar item do checklist" title="Clique para editar diretamente">
+              <textarea rows="1" class="chk-inline-text pm-checklist-autogrow" data-chk-edit-text="${idx}" aria-label="Editar item do checklist" title="Clique para editar diretamente">${esc(e.text)}</textarea>
               <div class="chk-inline-meta">
                 ${e.listName ? `<span class="chk-meta-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='8' y='2' width='8' height='4' rx='1'/><path d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/><path d='M9 12h6'/><path d='M9 16h6'/></svg> ${esc(e.listName)}</span>` : ""}
                 ${e.assignees.length ? `<span class="chk-meta-chip"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${esc(e.assignees.join(", "))}</span>` : ""}
@@ -504,7 +504,7 @@
               <div class="chk-mobile-main">
                 <span class="drag-handle chk-drag-handle" title="Arraste para reordenar">⋮⋮</span>
                 <input type="checkbox" data-chk-toggle="${idx}" ${e.done ? "checked" : ""} aria-label="Concluir ${esc(e.text)}">
-                <input type="text" class="chk-inline-text chk-inline-text-mobile" data-chk-edit-text="${idx}" value="${esc(e.text)}" aria-label="Editar item do checklist">
+                <textarea rows="1" class="chk-inline-text chk-inline-text-mobile pm-checklist-autogrow" data-chk-edit-text="${idx}" aria-label="Editar item do checklist">${esc(e.text)}</textarea>
               </div>
               <div class="inline-actions">
                 <button type="button" class="icon-btn" data-chk-move="${idx}:-1" ${idx === 0 ? "disabled" : ""} title="Subir">▲</button>
@@ -590,9 +590,10 @@
         };
         inp.onchange = commitText;
         inp.onkeydown = ev => {
-          if (ev.key === "Enter") { ev.preventDefault(); inp.blur(); }
+          if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); inp.blur(); }
         };
       });
+      window.MyPlanUtils?.bindChecklistAutogrow?.(host);
 
       host.querySelectorAll("[data-chk-edit-date]").forEach(inp => {
         inp.onchange = () => {

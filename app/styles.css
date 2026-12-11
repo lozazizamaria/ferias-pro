@@ -19662,3 +19662,44 @@ html[data-theme="dark"] .ehc-pill.is-info, :root:not([data-theme="light"]) .ehc-
   border-top: 1px solid var(--border);
   font-size: 0.66rem; color: var(--muted); letter-spacing: 0.01em;
 }
+
+/* ==========================================================================
+   v116 — Checklist auto-expansível: nenhum caractere é cortado ou ocultado.
+   ========================================================================== */
+textarea.pm-checklist-autogrow {
+  display: block;
+  box-sizing: border-box;
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  line-height: 1.45;
+  min-height: 36px;
+  height: auto;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  font-family: inherit;
+}
+.pro-subtask-row:has(textarea.pm-checklist-autogrow) { align-items: flex-start; }
+.pro-subtask-row:has(textarea.pm-checklist-autogrow) > input[type="checkbox"] { margin-top: 10px; }
+.pro-subtask-row:has(textarea.pm-checklist-autogrow) > .drag-handle,
+.pro-subtask-row:has(textarea.pm-checklist-autogrow) > .subtask-due-wrap,
+.pro-subtask-row:has(textarea.pm-checklist-autogrow) > .icon-btn,
+.pro-subtask-row:has(textarea.pm-checklist-autogrow) > .subtask-bizagi-tag { margin-top: 4px; }
+.chk-mobile-main:has(textarea.pm-checklist-autogrow) { align-items: flex-start; }
+.chk-mobile-main:has(textarea.pm-checklist-autogrow) > input[type="checkbox"] { margin-top: 10px; }
+.chk-text-cell textarea.pm-checklist-autogrow { width: 100%; }
+.subtask-bizagi-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  border-radius: 6px;
+  color: #1d4ed8;
+  background: rgba(29, 78, 216, 0.1);
+}
+html[data-theme="dark"] .subtask-bizagi-tag { color: #93c5fd; background: rgba(147, 197, 253, 0.14); }

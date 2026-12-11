@@ -13,6 +13,7 @@ const { buildReportDocx, extractAcronyms } = require("./docx-builder");
 const { createStorage } = require("./storage");
 const IdentityResolver = require("../app/user-identity-resolver.js");
 const Enterprise = require("./enterprise");
+const Bizagi = require("./bizagi");
 const Identity = require("./identity");
 let APP_VERSION = "58.0.0";
 try { APP_VERSION = String(require("../package.json").version || APP_VERSION); } catch {}
@@ -4789,6 +4790,17 @@ function getEnterpriseRoutes() {
   return enterpriseRoutes;
 }
 
+let bizagiRoutes = null;
+function getBizagiRoutes() {
+  if (!bizagiRoutes) {
+    bizagiRoutes = Bizagi.install({
+      getDb: () => db, getAuthUser, getTripAccess, sendJson, readBody, getEffectiveCredentials,
+      callGeminiJSON, resolveRequestLang, withAiLanguageDirective, checkRateLimit
+    });
+  }
+  return bizagiRoutes;
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   const pathname = url.pathname;
@@ -8909,6 +8921,9 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
 
     /* ---------- v103: rotas enterprise (IA do Projeto, auditoria, portal) ---------- */
     if (await getEnterpriseRoutes().handle(req, res, pathname, url)) return;
+
+    /* ---------- v116: Bizagi Pro (IA multi-fonte para fluxogramas BPMN) ---------- */
+    if (pathname.startsWith("/api/bizagi/") && await getBizagiRoutes().handle(req, res, pathname, url)) return;
 
     if (SERVE_STATIC && req.method === "GET") {
       return serveStaticFile(req, res, pathname);

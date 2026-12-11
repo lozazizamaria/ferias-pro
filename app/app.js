@@ -1336,6 +1336,7 @@ function getActiveTabTitle(viewId) {
     "pro-finance": "Financeiro",
     "pro-table": "Tabela",
     "pro-checklist": "Checklist",
+    "pro-bizagi": "Bizagi Pro",
     "pro-qt-f39": "Planejamento QT F-39",
     "pro-params": "Configurações",
     "admin": "Admin"
@@ -2385,6 +2386,7 @@ const PRO_TAB_ICON_MAP = {
   "pro-finance": "briefcase",
   "pro-table": "table",
   "pro-checklist": "checkSquare",
+  "pro-bizagi": "workflow",
   "pro-qt-f39": "gauge",
   "pro-params": "settings",
   "gantt": "calendar",
@@ -2936,6 +2938,7 @@ function buildCommandPaletteItems(query) {
         { ico: "", title: "Financeiro", id: "pro-finance" },
         { ico: "", title: "Tabela", id: "pro-table" },
         { ico: "", title: "Checklist", id: "pro-checklist" },
+        { ico: "", title: "Bizagi Pro", id: "pro-bizagi" },
         ...(isSuperAdminProMode() ? [{ ico: "", title: "Planejamento QT F-39", id: "pro-qt-f39" }] : [])
       ]
     : [
@@ -15545,7 +15548,7 @@ function renderPersonalModalSubtasks() {
     <div class="pro-subtask-row ${st.done ? "done" : ""} ${due ? "has-due" : ""}" data-psub-row="${idx}">
       <span class="drag-handle subtask-drag-handle" title="Arraste para reordenar">⋮⋮</span>
       <input type="checkbox" data-psub-chk="${idx}" ${st.done ? "checked" : ""}>
-      <input type="text" class="pro-subtask-txt" data-psub-txt="${idx}" value="${esc(st.text || "")}" aria-label="Item do checklist">
+      <textarea rows="1" class="pro-subtask-txt pm-checklist-autogrow" data-psub-txt="${idx}" aria-label="Item do checklist">${esc(st.text || "")}</textarea>
       <span class="subtask-due-wrap ${due ? "has-date" : ""}">
         <button type="button" class="subtask-due-btn" data-psub-due-trigger="${idx}" title="${due ? `Prazo: ${fmtBR(due)} (clique para alterar)` : "Definir prazo"}">
           <span class="subtask-due-ico" aria-hidden="true"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg></span>${dueLabel ? `<span class="subtask-due-lbl">${esc(dueLabel)}</span>` : ""}
@@ -15571,7 +15574,9 @@ function renderPersonalModalSubtasks() {
     };
     inp.oninput = syncTxt;
     inp.onchange = syncTxt;
+    inp.onkeydown = ev => window.MyPlanUtils?.checklistEnterToBlur?.(ev);
   });
+  window.MyPlanUtils?.bindChecklistAutogrow?.(listEl);
   listEl.querySelectorAll("[data-psub-due-trigger]").forEach(btn => {
     btn.onclick = () => {
       const i = parseInt(btn.dataset.psubDueTrigger, 10);

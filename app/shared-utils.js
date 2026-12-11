@@ -263,6 +263,7 @@
     chart: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
     briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
     table: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/>',
+    workflow: '<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="15" width="6" height="6" rx="1.5"/><path d="M6 9v4a2 2 0 0 0 2 2h7"/><path d="m12 12 3 3-3 3"/><path d="M9 6h9a2 2 0 0 1 2 2v3"/>',
     checkSquare: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m9 12 2 2 4-4"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
     printer: '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
@@ -672,7 +673,7 @@
   }
 
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "105";
+  const APP_ASSET_VER = "116";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);
@@ -706,7 +707,9 @@
     trash: ["pm-trash.js", "MyPlanTrash"],
     portal: ["pm-portal.js", "MyPlanPortal"],
     offline: ["pm-offline.js", "MyPlanOffline"],
-    calendarLinks: ["pm-calendar.js", "MyPlanCalendarLinks"]
+    calendarLinks: ["pm-calendar.js", "MyPlanCalendarLinks"],
+    bizagiCore: ["bizagi-core.js", "MyPlanBizagiCore"],
+    bizagi: ["bizagi-pro.js", "MyPlanBizagi"]
   };
   async function loadLazyModule(name) {
     const def = LAZY_MODULES[name];
@@ -751,7 +754,7 @@
   }
 
   /* ---------- v102: chaves de projeto dos módulos de gestão (preservadas nas migrações) ---------- */
-  const ENTERPRISE_DATA_KEYS = ["trash", "templates", "automations", "automationLog", "raid", "decisions", "baselines"];
+  const ENTERPRISE_DATA_KEYS = ["trash", "templates", "automations", "automationLog", "raid", "decisions", "baselines", "bizagi", "bizagiTemplates"];
   function carryEnterpriseKeys(src, dst) {
     if (!src || typeof src !== "object" || !dst || typeof dst !== "object") return dst;
     ENTERPRISE_DATA_KEYS.forEach(k => {
@@ -893,7 +896,68 @@
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   }
 
+  /* ---------- v116: Checklist auto-expansível — nenhum caractere oculto ---------- */
+  /** Ajusta a altura de um campo do checklist (textarea) ao conteúdo, em qualquer largura. */
+  function autoResizeChecklistField(el) {
+    if (!el || el.tagName !== "TEXTAREA") return;
+    if (!el.isConnected || el.offsetParent === null) return; // invisível: o ResizeObserver refaz ao aparecer
+    el.style.height = "auto";
+    const cs = typeof getComputedStyle === "function" ? getComputedStyle(el) : null;
+    const border = cs ? (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0) : 0;
+    el.style.height = `${Math.max(36, el.scrollHeight + border)}px`;
+  }
+  let checklistRo = null;
+  const checklistRoWidth = new WeakMap();
+  function getChecklistResizeObserver() {
+    if (checklistRo || typeof ResizeObserver === "undefined") return checklistRo;
+    checklistRo = new ResizeObserver(entries => {
+      entries.forEach(en => {
+        const w = Math.round(en.contentRect.width);
+        if (checklistRoWidth.get(en.target) === w) return; // só reage a mudança de largura (abrir modal, trocar aba, girar tela)
+        checklistRoWidth.set(en.target, w);
+        autoResizeChecklistField(en.target);
+      });
+    });
+    return checklistRo;
+  }
+  let checklistWinBound = false;
+  /** Liga o auto-resize em todos os .pm-checklist-autogrow dentro de host (idempotente). */
+  function bindChecklistAutogrow(host) {
+    if (!host || typeof host.querySelectorAll !== "function") return;
+    const ro = getChecklistResizeObserver();
+    host.querySelectorAll("textarea.pm-checklist-autogrow").forEach(el => {
+      if (!el.__mpAutogrow) {
+        el.__mpAutogrow = true;
+        el.addEventListener("input", () => autoResizeChecklistField(el));
+        el.addEventListener("paste", () => requestAnimationFrame(() => autoResizeChecklistField(el)));
+        if (ro) ro.observe(el);
+      }
+      autoResizeChecklistField(el);
+    });
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => host.querySelectorAll("textarea.pm-checklist-autogrow").forEach(autoResizeChecklistField));
+    }
+    if (!checklistWinBound && typeof window !== "undefined") {
+      checklistWinBound = true;
+      let raf = 0;
+      window.addEventListener("resize", () => {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(() => document.querySelectorAll("textarea.pm-checklist-autogrow").forEach(autoResizeChecklistField));
+      });
+    }
+  }
+  /** Enter confirma (sai do campo); Shift+Enter quebra a linha. */
+  function checklistEnterToBlur(ev) {
+    if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
+      ev.preventDefault();
+      ev.target.blur();
+    }
+  }
+
   const api = {
+    autoResizeChecklistField,
+    bindChecklistAutogrow,
+    checklistEnterToBlur,
     esc,
     withTimelineMonthHeads,
     ENTERPRISE_DATA_KEYS,
@@ -936,5 +1000,6 @@
     root.MyPlanUtils = api;
     root.MyPlanIcons = iconsApi;
     root.myplanPromptDialog = myplanPromptDialog;
+    root.autoResizeChecklistField = autoResizeChecklistField;
   }
 })(typeof window !== "undefined" ? window : globalThis);

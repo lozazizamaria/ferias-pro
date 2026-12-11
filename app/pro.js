@@ -126,6 +126,7 @@
   let proModalExtraAssignees = [];
   let proModalLocationLat = null;
   let proPendingOpenAfterSave = "";
+  let proPendingBizagiAfterSave = null;
 
   function getProAllActivitiesForRelations(extraTrips = []) {
     const seenTrip = new Set();
@@ -662,7 +663,9 @@
             done: Boolean(st?.done),
             prio: ["Alta", "Média", "Baixa"].includes(st?.prio) ? st.prio : "Média",
             ...(st?.dueDate ? { dueDate: String(st.dueDate).slice(0, 10) } : {}),
-            ...(Number.isFinite(Number(st?.globalOrder)) ? { globalOrder: Number(st.globalOrder) } : {})
+            ...(Number.isFinite(Number(st?.globalOrder)) ? { globalOrder: Number(st.globalOrder) } : {}),
+            ...(st?.bizagiNodeId ? { bizagiNodeId: String(st.bizagiNodeId).slice(0, 80) } : {}),
+            ...(st?.assignee ? { assignee: String(st.assignee).slice(0, 160) } : {})
           })).filter(st => st.text)
         : [];
       const tInfo = getProTypeInfo(a.type, merged);
@@ -2983,6 +2986,7 @@
     { id: "pro-table",     tabId: "tab-pro-table",     label: "Tabela" },
     { id: "pro-checklist", tabId: "tab-pro-checklist", label: "Checklist" },
     { id: "pro-hub",       tabId: "tab-pro-hub",       label: "Gestão" },
+    { id: "pro-bizagi",    tabId: "tab-pro-bizagi",    label: "Bizagi Pro" },
     { id: "pro-reports",   tabId: "tab-pro-reports",   label: "Relatórios" }
   ];
 
@@ -9692,7 +9696,7 @@
       <div class="pro-subtask-row ${st.done ? "done" : ""} ${due ? "has-due" : ""}" data-sub-row="${idx}">
         <span class="drag-handle subtask-drag-handle" title="Arraste para reordenar">⋮⋮</span>
         <input type="checkbox" data-sub-idx="${idx}" ${st.done ? "checked" : ""}>
-        <input type="text" class="pro-subtask-txt" data-sub-txt="${idx}" value="${core.esc(st.text || "")}" aria-label="Item do checklist">
+        <textarea rows="1" class="pro-subtask-txt pm-checklist-autogrow" data-sub-txt="${idx}" aria-label="Item do checklist">${core.esc(st.text || "")}</textarea>${st.bizagiNodeId ? `<span class="subtask-bizagi-tag" title="Bizagi Pro" aria-label="Bizagi Pro"><svg class="mp-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v3a3 3 0 0 0 3 3h6"/></svg></span>` : ""}
         <span class="subtask-due-wrap ${due ? "has-date" : ""}">
           <button type="button" class="subtask-due-btn" data-sub-due-trigger="${idx}" title="${due ? `Prazo: ${core.fmtBR ? core.fmtBR(due) : due} (clique para alterar)` : "Definir prazo"}">
             <span class="subtask-due-ico" aria-hidden="true"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg></span>${dueLabel ? `<span class="subtask-due-lbl">${core.esc(dueLabel)}</span>` : ""}
@@ -9726,7 +9730,9 @@
       };
       inp.oninput = syncTxt;
       inp.onchange = syncTxt;
+      inp.onkeydown = ev => window.MyPlanUtils?.checklistEnterToBlur?.(ev);
     });
+    window.MyPlanUtils?.bindChecklistAutogrow?.(listEl);
     listEl.querySelectorAll("[data-sub-due-trigger]").forEach(btn => {
       btn.onclick = () => {
         const i = parseInt(btn.dataset.subDueTrigger, 10);
@@ -11232,6 +11238,7 @@
     }
     window._proActionsLogCtrl?.setEntries(a?.actionsLog || []);
     proPendingOpenAfterSave = "";
+    proPendingBizagiAfterSave = null;
     ensureProCardRelCtrl()?.setRelatedIds(a?.relatedCardIds || []);
     renderProModalAttachments();
     renderProModalCoverAndLabels();
@@ -11243,6 +11250,7 @@
     if ($("#proCalRemLabel")) $("#proCalRemLabel").textContent = core.getState().params?.calendarReminderTime || "09:00";
     if ($("#btnProCardDelete")) $("#btnProCardDelete").style.visibility = a ? "visible" : "hidden";
     if ($("#btnProCardPresentation")) $("#btnProCardPresentation").hidden = !a;
+    updateProCardBizagiButtons(a);
     const archBtn = $("#btnProCardArchive");
     if (archBtn) {
       archBtn.hidden = !a;
@@ -13115,6 +13123,20 @@
         window.FeriasCalendar.downloadIcs([a], core.getState().title, core.getState().params?.calendarReminderTime || "09:00", editingProTripRef?.id || core.getActiveTrip()?.id || "local", "professional");
       };
     }
+    /* v116: Bizagi Pro — salva o cartão (inclusive novo) e abre o fluxo pré-preenchido */
+    const goProCardBizagi = (forceNew) => {
+      const cardId = editingProCardId || "";
+      if (editingProTripRef?.role === "viewer" || core.getActiveTrip?.()?.role === "viewer") {
+        if (!cardId) return;
+        $("#proCardModal").close();
+        openBizagiForCard(cardId, { forceNew: false });
+        return;
+      }
+      proPendingBizagiAfterSave = { forceNew: Boolean(forceNew) };
+      $("#proCardForm").requestSubmit();
+    };
+    if ($("#btnProCardBizagi")) $("#btnProCardBizagi").onclick = () => goProCardBizagi(false);
+    if ($("#btnProCardBizagiNew")) $("#btnProCardBizagiNew").onclick = () => goProCardBizagi(true);
     if ($("#btnProCardPresentation")) {
       $("#btnProCardPresentation").onclick = async () => {
         const pres = window.MyPlanCardPresentation || await window.MyPlanUtils?.loadLazyModule?.("cardPresentation");
@@ -13360,12 +13382,15 @@
           syncSavedProCardRelations(movedCard, prevRelatedIds, [sourceTrip, targetTrip]);
           const nextOpenId = proPendingOpenAfterSave;
           proPendingOpenAfterSave = "";
+          const bizagiReq = proPendingBizagiAfterSave;
+          proPendingBizagiAfterSave = null;
           proModalSaved = true;
           proModalTempUploadIds = [];
           $("#proCardModal").close();
           await core.saveTripRecord(sourceTrip, "");
           await core.saveTripRecord(targetTrip, `Cartão movido para "${tgtData.title || targetTrip.name}"`);
-          if (nextOpenId) setTimeout(() => openProCardModal(nextOpenId), 30);
+          if (bizagiReq) setTimeout(() => openBizagiForCard(movedCard.id, bizagiReq), 40);
+          else if (nextOpenId) setTimeout(() => openProCardModal(nextOpenId), 30);
           return;
         }
 
@@ -13387,6 +13412,9 @@
         const promoted = completePromoteProSubtask(targetTrip);
         const nextOpenId = proPendingOpenAfterSave;
         proPendingOpenAfterSave = "";
+        const bizagiReq = proPendingBizagiAfterSave;
+        proPendingBizagiAfterSave = null;
+        if (bizagiReq && savedCardObj) setTimeout(() => openBizagiForCard(savedCardObj.id, bizagiReq), 40);
         proModalSaved = true;
         proModalTempUploadIds = [];
         $("#proCardModal").close();
@@ -13636,11 +13664,45 @@
   const ALL_PRO_VIEWS = [
     "pro-board", "pro-gantt", "pro-timeline", "pro-map",
     "pro-travels", "pro-control", "pro-docs", "pro-dashboard",
-    "pro-finance", "pro-table", "pro-params", "pro-checklist", "pro-hub"
+    "pro-finance", "pro-table", "pro-params", "pro-checklist", "pro-hub", "pro-bizagi"
   ];
   const proDirtyViews = new Set();
   let proLastRenderCtx = null;
   let drivePickerMode = "professional";
+
+  /* v116: Bizagi Pro — CSS e módulos isolados, carregados só quando usados */
+  function loadBizagiModule() {
+    const U = window.MyPlanUtils;
+    if (!document.getElementById("bizagiProCss")) {
+      const link = document.createElement("link");
+      link.id = "bizagiProCss";
+      link.rel = "stylesheet";
+      link.href = "bizagi-pro.css?v=116";
+      document.head.appendChild(link);
+    }
+    if (!U?.loadLazyModule) return Promise.resolve(null);
+    return U.loadLazyModule("bizagiCore").then(c => (c ? U.loadLazyModule("bizagi") : null));
+  }
+  async function openBizagiForCard(cardId, opts = {}) {
+    const m = await loadBizagiModule();
+    if (!m) return core.toast(tPro("common.moduleLoadError", null, "Não foi possível carregar este recurso. Verifique a conexão."));
+    m.openForCard(cardId, opts);
+  }
+  function updateProCardBizagiButtons(a) {
+    const btn = $("#btnProCardBizagi");
+    if (!btn) return;
+    const data = editingProTripRef?.data || core.getState();
+    const list = a && Array.isArray(data?.bizagi) ? data.bizagi.filter(d => d && d.cardId === String(a.id)) : [];
+    const steps = list.reduce((s, d) => s + (Array.isArray(d.nodes) ? d.nodes.filter(n => n && n.type === "task").length : 0), 0);
+    const lbl = btn.querySelector("[data-bz-lbl]");
+    const text = list.length ? tPro("bizagi.card.open", { n: steps }, `Abrir Bizagi (${steps} etapas)`) : tPro("bizagi.card.create", null, "Criar Bizagi");
+    if (lbl) lbl.textContent = text;
+    btn.title = list.length ? tPro("bizagi.card.openHint", null, "Abrir o fluxograma Bizagi sincronizado com este cartão") : tPro("bizagi.card.createHint", null, "Criar fluxograma BPMN a partir do checklist e responsáveis deste cartão");
+    btn.dataset.linked = list.length ? "1" : "";
+    const nb = $("#btnProCardBizagiNew");
+    if (nb) nb.hidden = !list.length || editingProTripRef?.role === "viewer";
+  }
+  window.MyPlanBizagiLoader = { load: loadBizagiModule, openForCard: openBizagiForCard };
 
   function renderSingleProView(viewId, ctx) {
     if (!ctx) return;
@@ -13659,6 +13721,9 @@
       case "pro-checklist": renderProChecklist(); break;
       case "pro-hub":
         window.MyPlanUtils?.loadLazyModule?.("hub").then(m => m?.render(document.getElementById("view-pro-hub")));
+        break;
+      case "pro-bizagi":
+        loadBizagiModule().then(m => m?.render(document.getElementById("view-pro-bizagi")));
         break;
     }
   }
