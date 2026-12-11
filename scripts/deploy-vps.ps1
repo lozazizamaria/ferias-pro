@@ -142,6 +142,8 @@ echo "::versao::$(grep -m1 '"version"' package.json | sed 's/[^0-9.]//g')"
 echo "::servico::$(systemctl is-active '__SERVICE__' || true)"
 '@
 $remoteScript = $remoteScript.Replace("__PATH__", $RemotePath).Replace("__BRANCH__", $Branch).Replace("__SERVICE__", $Service)
+# O checkout no Windows usa CRLF: remove o `r para o bash da VPS e junta o stderr (git) ao stdout
+$remoteScript = "exec 2>&1`n" + ($remoteScript -replace "`r", "")
 
 if ($DryRun) {
   Write-Host ""
@@ -163,8 +165,11 @@ if (-not $Yes) {
 # 3. Deploy via SSH
 # ----------------------------------------------------------------------------
 Write-Step "3/4 Publicando na VPS"
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
 $output = & ssh $target $remoteScript
 $sshExit = $LASTEXITCODE
+$ErrorActionPreference = $prevEap
 $output | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
 
 if ($sshExit -ne 0) {
