@@ -3066,7 +3066,7 @@
   let proMapActiveGroupKey = "";
   let proMapActiveCardId = "";
   let proMapTableSort = { col: "start", dir: "asc" };
-  let proMapExploded = false;
+  let proMapExploded = true;
   let proMapMarkers = [];
   let proMapPolylines = [];
   let proMapZoomListener = null;
@@ -3124,18 +3124,16 @@
     };
   }
 
-  function createExplodedMissionInnerHTML(card, group, isMobile = false) {
+  function createExplodedMissionInnerHTML(card, group, isMobile = false, maxCharsOpt = 0) {
     const asgList = getCardAssigneesList(card);
     const primaryAsg = asgList.find(e => e.travels) || asgList[0];
-    const hasTraveler = asgList.some(e => e.travels);
     const tagCol = primaryAsg ? colorForAssignee(primaryAsg.name).hex : (getProTypeInfo(card?.type).color || "#38bdf8");
-    const maxLen = isMobile ? 15 : 24;
+    const maxLen = maxCharsOpt > 0 ? maxCharsOpt : (isMobile ? 14 : 22);
     const rawName = String(card?.name || "Sem título");
-    const shortName = rawName.length > maxLen ? rawName.slice(0, maxLen - 1) + "…" : rawName;
+    const shortName = rawName.length > maxLen ? rawName.slice(0, Math.max(4, maxLen - 1)) + "…" : rawName;
     const dtChip = card?.start
       ? `<span class="pro-map-mission-dt">${core.esc(core.fmtShortBR(card.start))}</span>`
       : "";
-    const pinIcon = hasTraveler ? "" : "";
     const dur = cardDurationDays(card);
     const dtFull = card?.start ? `${core.fmtBR(card.start)}${card.end && card.end !== card.start ? ` – ${core.fmtBR(card.end)}` : ""} (${dur}d)` : "Sem data";
     const asgStr = asgList.length ? ` · ${asgList.map(e => e.name).join(", ")}` : "";
@@ -3145,28 +3143,105 @@
       shortName,
       hasDt: Boolean(dtChip),
       tooltip,
-      html: `<span class="pro-map-marker-pin">${pinIcon}</span><span class="pro-map-marker-txt">${core.esc(shortName)}</span>${dtChip}`
+      html: `<span class="pro-map-marker-txt">${core.esc(shortName)}</span>${dtChip}`
     };
   }
 
-  function layoutExplodedPointsPx(groups, toAnchorPx, boundsBox = null, isMobile = false, maxColW = 0) {
+  function layoutExplodedPointsPx(groups, toAnchorPx, boundsBox = null, isMobile = false, maxColW = 0, opts = null) {
     const anchors = [];
     const items = [];
-    const columns = [];
-    const cardH = isMobile ? 31 : 35;
-    const gapY = isMobile ? 6 : 8;
-    const stepY = cardH + gapY;
-    const stemGapX = isMobile ? 24 : 50;
+    if (!Array.isArray(groups) || !groups.length) return { anchors, items };
 
-    // 1. Monta uma coluna vertical coesa e ordenada cronologicamente por região/cidade
-    const rawAnchors = groups.map(g => {
+    const rawAnchors = groups.map((g, idx) => {
       const pt = toAnchorPx(g);
-      return { g, ax: pt.x, ay: pt.y };
+      return { g, ax: pt.x, ay: pt.y, idx };
     });
-    const avgAx = rawAnchors.length ? rawAnchors.reduce((s, r) => s + r.ax, 0) / rawAnchors.length : 0;
 
-    rawAnchors.forEach(({ g, ax, ay }, anchorIdx) => {
-      // Ordem cronológica crescente obrigatória; cartões sem data vão para o final da coluna
+    // Caixa útil estrita onde todos os cartões das cidades visíveis devem caber
+    let box = boundsBox ? {
+      minX: boundsBox.minX,
+      maxX: boundsBox.maxX,
+      minY: boundsBox.minY,
+      maxY: boundsBox.maxY
+    } : null;
+    if (!box) {
+      const xs = rawAnchors.map(r => r.ax);
+      const ys = rawAnchors.map(r => r.ay);
+      box = {
+        minX: Math.min(...xs) - (isMobile ? 170 : 340),
+        maxX: Math.max(...xs) + (isMobile ? 170 : 340),
+        minY: Math.min(...ys) - (isMobile ? 160 : 250),
+        maxY: Math.max(...ys) + (isMobile ? 160 : 250)
+      };
+    }
+    const usableW = Math.max(120, box.maxX - box.minX);
+    const usableH = Math.max(120, box.maxY - box.minY);
+    const hasGoogleControls = Boolean(opts && opts.hasGoogleControls);
+
+    // Obstáculos fixos de controles flutuantes sobre o mapa (nunca cobrir botões)
+    const uiObstacles = [];
+    if (boundsBox) {
+      // Botão "Agrupar mapa" no canto superior esquerdo
+      uiObstacles.push({
+        x1: box.minX - 6,
+        y1: box.minY - 6,
+        x2: box.minX + Math.min(usableW * 0.52, isMobile ? 148 : 178),
+        y2: box.minY + (isMobile ? 40 : 44)
+      });
+      if (hasGoogleControls) {
+        // Botão fullscreen (canto superior direito)
+        uiObstacles.push({
+          x1: box.maxX - 48,
+          y1: box.minY - 6,
+          x2: box.maxX + 6,
+          y2: box.minY + 46
+        });
+        // Controles inferiores direitos (pegman / atalhos Google)
+        uiObstacles.push({
+          x1: box.maxX - 54,
+          y1: box.maxY - 52,
+          x2: box.maxX + 6,
+          y2: box.maxY + 6
+        });
+      }
+    }
+
+    // Classifica cidades visíveis vs fora da área atual (ex.: quando o usuário dá zoom numa só cidade)
+    const visMargin = 56;
+    const isAnchorInBox = (ax, ay) => !boundsBox || (
+      ax >= box.minX - visMargin && ax <= box.maxX + visMargin &&
+      ay >= box.minY - visMargin && ay <= box.maxY + visMargin
+    );
+
+    // Calcula vetor direcional externo (para fora do centróide/vizinhos) por cidade:
+    // ex. Rio aponta p/ Leste (oceano), Brasília p/ Oeste, Canoas p/ Sul — evita invadir outras cidades
+    const outwardVecs = rawAnchors.map((a, i) => {
+      let vx = 0, vy = 0;
+      for (let j = 0; j < rawAnchors.length; j++) {
+        if (i === j) continue;
+        const b = rawAnchors[j];
+        const dx = a.ax - b.ax;
+        const dy = a.ay - b.ay;
+        const d2 = dx * dx + dy * dy + 600;
+        const w = 1 / Math.pow(d2, 0.75);
+        vx += dx * w;
+        vy += dy * w;
+      }
+      if (rawAnchors.length > 1) {
+        const cx = (box.minX + box.maxX) / 2;
+        const cy = (box.minY + box.maxY) / 2;
+        vx += (a.ax - cx) * 0.00045;
+        vy += (a.ay - cy) * 0.00025;
+      } else {
+        vx = isMobile ? 0 : 1;
+        vy = isMobile ? -1 : 0;
+      }
+      const len = Math.hypot(vx, vy) || 1;
+      return { ux: vx / len, uy: vy / len };
+    });
+
+    // Ordenação cronológica crescente obrigatória em cada cidade (sem data no final)
+    const sortedByGroup = rawAnchors.map(({ g, ax, ay, idx }) => {
       const sortedCards = g.cards.slice().sort((a, b) => {
         const aHas = Boolean(a && a.start);
         const bHas = Boolean(b && b.start);
@@ -3177,166 +3252,460 @@
         }
         return String(a?.name || "").localeCompare(String(b?.name || ""), "pt-BR");
       });
-
-      const n = sortedCards.length;
       const anchorRec = { group: g, ax, ay, hasSpread: true };
       anchors.push(anchorRec);
-
-      const metas = sortedCards.map(card => {
-        const meta = createExplodedMissionInnerHTML(card, g, isMobile);
-        const estW = isMobile
-          ? Math.min(204, Math.max(134, Math.ceil(meta.shortName.length * 6.8 + 40 + (meta.hasDt ? 46 : 0))))
-          : Math.min(232, Math.max(150, Math.ceil(meta.shortName.length * 7.5 + 48 + (meta.hasDt ? 52 : 0))));
-        return { card, meta, estW };
-      });
-      let colW = metas.reduce((m, x) => Math.max(m, x.estW), isMobile ? 140 : 162);
-      // Nunca mais larga que a área visível do mapa (evita caixa saindo da imagem)
-      if (maxColW > 0) colW = Math.min(colW, maxColW);
-      metas.forEach(m => { m.estW = Math.min(m.estW, colW); });
-      const colH = n * cardH + Math.max(0, n - 1) * gapY;
-
-      // Escolhe lado equilibrado para a coluna da cidade (evita empilhar tudo à direita no celular)
-      let side = 1;
-      if (boundsBox) {
-        const midX = (boundsBox.minX + boundsBox.maxX) / 2;
-        const rightRoom = boundsBox.maxX - (ax + stemGapX + colW);
-        const leftRoom = (ax - stemGapX - colW) - boundsBox.minX;
-        if (isMobile) {
-          if (rightRoom < 0 && leftRoom > rightRoom) side = -1;
-          else if (leftRoom < 0 && rightRoom >= leftRoom) side = 1;
-          else side = ax >= midX ? -1 : 1;
-        } else {
-          const rightOverflow = (ax + stemGapX + colW) - boundsBox.maxX;
-          const leftOverflow = boundsBox.minX - (ax - stemGapX - colW);
-          if (rightOverflow > 0 && leftOverflow < rightOverflow) side = -1;
-        }
-      } else if (rawAnchors.length > 1) {
-        const threshold = isMobile ? 18 : 110;
-        if (ax > avgAx + threshold) side = -1;
-        else if (ax < avgAx - threshold) side = 1;
-        else if (isMobile) side = (anchorIdx % 2 === 0) ? -1 : 1;
-      } else if (isMobile) {
-        // Cidade única no celular: posiciona centralizada acima/abaixo com linha conectora limpa
-        side = 0;
-      }
-
-      const cx = side === 0 ? ax : (ax + side * (stemGapX + colW / 2));
-      const cy = side === 0 ? (ay - (colH / 2 + 26)) : ay;
-      columns.push({ group: g, anchorRec, ax, ay, side, w: colW, h: colH, cx, cy, metas });
+      return {
+        group: g,
+        anchorRec,
+        ax,
+        ay,
+        idx,
+        visible: isAnchorInBox(ax, ay),
+        outward: outwardVecs[idx],
+        cards: sortedCards
+      };
     });
 
-    // 2. Resolver colisões entre colunas de regiões vizinhas mantendo cada região como bloco vertical íntegro
-    const colPadX = isMobile ? 12 : 16;
-    const colPadY = isMobile ? 12 : 16;
+    const visibleGroups = sortedByGroup.filter(g => g.visible);
+    const totalVisibleCards = visibleGroups.reduce((s, g) => s + g.cards.length, 0);
 
-    // Só prende dentro da moldura as colunas cuja cidade está visível: cidades
-    // fora da área exibida mantêm suas pílulas fora dela (sem amontoar nas bordas).
-    const anchorVisible = col => {
-      if (!boundsBox) return false;
-      const slackX = Math.max(40, col.w * 0.6 + stemGapX);
-      const slackY = Math.max(40, col.h * 0.6);
-      return col.ax >= boundsBox.minX - slackX && col.ax <= boundsBox.maxX + slackX
-        && col.ay >= boundsBox.minY - slackY && col.ay <= boundsBox.maxY + slackY;
+    // Funções geométricas auxiliares
+    const rectsOverlap = (a, b, padX = 0, padY = 0) => (
+      !(a.x2 + padX <= b.x1 || a.x1 >= b.x2 + padX || a.y2 + padY <= b.y1 || a.y1 >= b.y2 + padY)
+    );
+
+    const distPointToSeg = (px, py, x1, y1, x2, y2) => {
+      const vx = x2 - x1;
+      const vy = y2 - y1;
+      const l2 = vx * vx + vy * vy;
+      if (l2 < 1e-6) return { dist: Math.hypot(px - x1, py - y1), t: 0 };
+      const t = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / l2));
+      return { dist: Math.hypot(px - (x1 + t * vx), py - (y1 + t * vy)), t };
     };
 
-    const clampCol = col => {
-      if (!boundsBox || !anchorVisible(col)) return;
-      const loX = boundsBox.minX + col.w / 2;
-      const hiX = boundsBox.maxX - col.w / 2;
-      const loY = boundsBox.minY + col.h / 2;
-      const hiY = boundsBox.maxY - col.h / 2;
-      col.cx = hiX >= loX
-        ? Math.max(loX, Math.min(hiX, col.cx))
-        : (boundsBox.minX + boundsBox.maxX) / 2;
-      // Coluna mais alta que a moldura: alinha o topo à borda superior visível
-      col.cy = hiY >= loY
-        ? Math.max(loY, Math.min(hiY, col.cy))
-        : boundsBox.minY + col.h / 2;
+    const segsCross = (ax, ay, bx, by, cx, cy, dx, dy) => {
+      const ccw = (p1x, p1y, p2x, p2y, p3x, p3y) => (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
+      return (ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy)) &&
+             (ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy));
     };
 
-    const colOverlapArea = (A, B) => {
-      const ox = (A.w + B.w) / 2 + colPadX - Math.abs(A.cx - B.cx);
-      const oy = (A.h + B.h) / 2 + colPadY - Math.abs(A.cy - B.cy);
-      return (ox > 0 && oy > 0) ? ox * oy : 0;
-    };
+    // Níveis adaptativos de densidade: começam confortáveis e compactam suavemente
+    // conforme a quantidade de cartões e o tamanho real da tela (desktop e celular).
+    const desktopTiers = [
+      { cardH: 30, gapY: 5, gapX: 9, padX: 9, fontSize: 11.6, dtFontSize: 10.0, maxChars: 22, minW: 122, maxW: 204, stem: 24, anchorR: 20 },
+      { cardH: 26, gapY: 4, gapX: 7, padX: 8, fontSize: 10.8, dtFontSize: 9.4, maxChars: 19, minW: 108, maxW: 178, stem: 20, anchorR: 18 },
+      { cardH: 23, gapY: 3, gapX: 6, padX: 7, fontSize: 10.1, dtFontSize: 8.8, maxChars: 16, minW: 96, maxW: 156, stem: 17, anchorR: 16 },
+      { cardH: 20, gapY: 2.5, gapX: 5, padX: 6, fontSize: 9.4, dtFontSize: 8.3, maxChars: 14, minW: 84, maxW: 136, stem: 15, anchorR: 14 },
+      { cardH: 18, gapY: 2, gapX: 4, padX: 5, fontSize: 8.8, dtFontSize: 7.8, maxChars: 12, minW: 74, maxW: 118, stem: 13, anchorR: 13 },
+      { cardH: 16, gapY: 1.5, gapX: 3, padX: 4, fontSize: 8.2, dtFontSize: 7.3, maxChars: 10, minW: 64, maxW: 102, stem: 11, anchorR: 12 }
+    ];
+    const mobileTiers = [
+      { cardH: 26, gapY: 4, gapX: 6, padX: 7, fontSize: 10.6, dtFontSize: 9.2, maxChars: 15, minW: 94, maxW: 156, stem: 16, anchorR: 15 },
+      { cardH: 23, gapY: 3, gapX: 5, padX: 6, fontSize: 9.8, dtFontSize: 8.6, maxChars: 13, minW: 84, maxW: 136, stem: 14, anchorR: 14 },
+      { cardH: 20, gapY: 2.5, gapX: 4, padX: 5, fontSize: 9.1, dtFontSize: 8.0, maxChars: 11, minW: 74, maxW: 116, stem: 12, anchorR: 13 },
+      { cardH: 18, gapY: 2, gapX: 3.5, padX: 4.5, fontSize: 8.5, dtFontSize: 7.5, maxChars: 9, minW: 64, maxW: 100, stem: 11, anchorR: 12 },
+      { cardH: 16, gapY: 1.5, gapX: 3, padX: 4, fontSize: 8.0, dtFontSize: 7.0, maxChars: 8, minW: 56, maxW: 86, stem: 10, anchorR: 11 },
+      { cardH: 15, gapY: 1.5, gapX: 2.5, padX: 3.5, fontSize: 7.5, dtFontSize: 6.6, maxChars: 7, minW: 48, maxW: 76, stem: 9, anchorR: 10 }
+    ];
+    const tiers = (isMobile ? mobileTiers : desktopTiers).slice();
 
-    // Primeiro tenta inverter lado (direita <-> esquerda) se isso reduzir colisão com colunas vizinhas
-    for (let i = 0; i < columns.length; i++) {
-      const A = columns[i];
-      const curPen = columns.reduce((s, B, j) => s + (j === i ? 0 : colOverlapArea(A, B)), 0);
-      if (curPen > 0) {
-        const origSide = A.side;
-        const origCx = A.cx;
-        A.side = -origSide;
-        A.cx = A.ax + A.side * (stemGapX + A.w / 2);
-        clampCol(A);
-        const nextPen = columns.reduce((s, B, j) => s + (j === i ? 0 : colOverlapArea(A, B)), 0);
-        if (nextPen >= curPen) {
-          A.side = origSide;
-          A.cx = origCx;
-        }
+    // Se houver uma quantidade extrema de cartões numa tela muito pequena, cria um micro-nível extra proporcional
+    if (totalVisibleCards > 0) {
+      const last = tiers[tiers.length - 1];
+      const estLastArea = totalVisibleCards * (last.minW + last.gapX) * (last.cardH + last.gapY);
+      if (estLastArea > usableW * usableH * 0.68) {
+        const s = Math.max(0.68, Math.sqrt((usableW * usableH * 0.56) / Math.max(1, estLastArea)));
+        tiers.push({
+          cardH: Math.max(12, Math.floor(last.cardH * s)),
+          gapY: 1,
+          gapX: 2,
+          padX: 3,
+          fontSize: Math.max(6.8, Number((last.fontSize * s).toFixed(1))),
+          dtFontSize: Math.max(6.2, Number((last.dtFontSize * s).toFixed(1))),
+          maxChars: Math.max(5, Math.floor(last.maxChars * s)),
+          minW: Math.max(40, Math.floor(last.minW * s)),
+          maxW: Math.max(54, Math.floor(last.maxW * s)),
+          stem: 8,
+          anchorR: 9
+        });
       }
     }
 
-    // Repulsão rígida entre colunas vizinhas (nunca separa cartões da mesma cidade)
-    for (let iter = 0; iter < 60; iter++) {
-      let moved = false;
-      for (let i = 0; i < columns.length; i++) {
-        const A = columns[i];
-        for (let j = i + 1; j < columns.length; j++) {
-          const B = columns[j];
-          const dx = B.cx - A.cx;
-          const dy = B.cy - A.cy;
-          const minDx = (A.w + B.w) / 2 + colPadX;
-          const minDy = (A.h + B.h) / 2 + colPadY;
-          const ovX = minDx - Math.abs(dx);
-          const ovY = minDy - Math.abs(dy);
-          if (ovX > 0 && ovY > 0) {
-            moved = true;
-            if (ovY / minDy <= ovX / minDx) {
-              const sy = dy >= 0 ? 1 : -1;
-              const push = ovY * 0.54;
-              A.cy -= sy * push;
-              B.cy += sy * push;
-            } else {
-              const sx = dx >= 0 ? 1 : -1;
-              const push = ovX * 0.54;
-              A.cx -= sx * push;
-              B.cx += sx * push;
+    const buildGroupMetas = (grpRec, tier) => {
+      const charW = tier.fontSize * 0.57;
+      const dtW = tier.dtFontSize * 3.85 + 10;
+      const capW = maxColW > 0 ? Math.min(tier.maxW, maxColW) : tier.maxW;
+      const hardCapW = Math.min(capW, Math.max(44, Math.floor(usableW - 12)));
+      const metas = grpRec.cards.map(card => {
+        const meta = createExplodedMissionInnerHTML(card, grpRec.group, isMobile, tier.maxChars);
+        const rawW = Math.ceil(meta.shortName.length * charW + tier.padX * 2 + 8 + (meta.hasDt ? dtW : 0));
+        const estW = Math.min(hardCapW, Math.max(Math.min(tier.minW, hardCapW), rawW));
+        return { card, meta, estW };
+      });
+      const pillW = Math.min(hardCapW, metas.reduce((m, x) => Math.max(m, x.estW), Math.min(tier.minW, hardCapW)));
+      return { metas, pillW };
+    };
+
+    const buildBlockRects = (cx, cy, pillW, cardH, gapX, gapY, n, subCols) => {
+      const rows = Math.ceil(n / subCols);
+      const bw = subCols * pillW + Math.max(0, subCols - 1) * gapX;
+      const bh = rows * cardH + Math.max(0, rows - 1) * gapY;
+      const left0 = cx - bw / 2;
+      const top0 = cy - bh / 2;
+      const rects = [];
+      for (let k = 0; k < n; k++) {
+        const colIdx = Math.floor(k / rows);
+        const rowIdx = k % rows;
+        const x = left0 + colIdx * (pillW + gapX) + pillW / 2;
+        const y = top0 + rowIdx * (cardH + gapY) + cardH / 2;
+        rects.push({
+          k,
+          x,
+          y,
+          x1: x - pillW / 2,
+          y1: y - cardH / 2,
+          x2: x + pillW / 2,
+          y2: y + cardH / 2
+        });
+      }
+      return { bw, bh, rects };
+    };
+
+    const trySolveAtTier = (tier, tierIdx, allowIndividualFallback = false) => {
+      // Zonas de exclusão de TODOS os pontos/pins de cidade visíveis (nenhum cartão pode ficar sobre nenhum local!)
+      const anchorObstacles = visibleGroups.map(g => {
+        const r = g.cards.length > 1 ? tier.anchorR : Math.max(10, tier.anchorR - 3);
+        return {
+          idx: g.idx,
+          ax: g.ax,
+          ay: g.ay,
+          r,
+          x1: g.ax - r,
+          y1: g.ay - r,
+          x2: g.ax + r,
+          y2: g.ay + r
+        };
+      });
+
+      const placedRects = [];
+      const placedRays = [];
+      const resultItems = [];
+
+      const isRectFree = (r) => {
+        if (r.x1 < box.minX - 0.5 || r.x2 > box.maxX + 0.5 || r.y1 < box.minY - 0.5 || r.y2 > box.maxY + 0.5) {
+          return false;
+        }
+        for (let i = 0; i < uiObstacles.length; i++) {
+          if (rectsOverlap(r, uiObstacles[i], 2, 2)) return false;
+        }
+        for (let i = 0; i < anchorObstacles.length; i++) {
+          if (rectsOverlap(r, anchorObstacles[i], 2, 2)) return false;
+        }
+        for (let i = 0; i < placedRects.length; i++) {
+          if (rectsOverlap(r, placedRects[i], tier.gapX, tier.gapY)) return false;
+        }
+        return true;
+      };
+
+      const scoreCandidate = (grpRec, cx, cy, rects, subCols) => {
+        const dx = cx - grpRec.ax;
+        const dy = cy - grpRec.ay;
+        const dist = Math.hypot(dx, dy);
+        let cost = dist * 1.05 + (subCols - 1) * 20;
+
+        // Penalidade forte se a linha conectora passar sobre/muito perto de OUTRA cidade
+        // ou se o bloco ficar mais próximo de outro local do que da própria cidade!
+        for (let j = 0; j < visibleGroups.length; j++) {
+          const other = visibleGroups[j];
+          if (other.idx === grpRec.idx) continue;
+          const seg = distPointToSeg(other.ax, other.ay, grpRec.ax, grpRec.ay, cx, cy);
+          const clearDist = tier.anchorR + 18;
+          if (seg.t > 0.04 && seg.dist < clearDist) {
+            cost += 520 + (clearDist - seg.dist) * 14;
+          }
+          // Também testa contra cada cartão do bloco para não invadir o território de outra cidade
+          const dOtherCenter = Math.hypot(cx - other.ax, cy - other.ay);
+          if (dOtherCenter + 12 < dist) {
+            cost += 220 + (dist - dOtherCenter) * 1.4;
+          }
+          for (let k = 0; k < rects.length; k++) {
+            const rc = rects[k];
+            const dCardOther = Math.hypot(rc.x - other.ax, rc.y - other.ay);
+            const dCardOwn = Math.hypot(rc.x - grpRec.ax, rc.y - grpRec.ay);
+            if (dCardOther < tier.anchorR + 14) {
+              cost += 280;
+            } else if (dCardOther + 16 < dCardOwn) {
+              cost += 55 / Math.max(1, rects.length);
             }
           }
         }
-      }
-      columns.forEach(clampCol);
-      if (!moved) break;
-    }
 
-    // 3. Emitir cada cartão alinhado verticalmente em coluna centralizada no eixo da região
-    columns.forEach(col => {
-      const topCenterY = col.cy - col.h / 2 + cardH / 2;
-      col.metas.forEach((m, idx) => {
-        const y = topCenterY + idx * stepY;
-        const x = col.cx;
-        const movedPx = Math.hypot(x - col.ax, y - col.ay);
-        items.push({
-          card: m.card,
-          group: col.group,
-          anchorRec: col.anchorRec,
-          meta: m.meta,
-          ax: col.ax,
-          ay: col.ay,
-          x,
-          y,
-          w: col.w,
-          h: cardH,
-          uniformW: col.w,
-          side: col.side,
-          isMulti: col.metas.length > 1,
-          movedPx
+        // Bônus por apontar no setor externo livre (para longe de cidades vizinhas)
+        if (dist > 1) {
+          const dot = (dx / dist) * grpRec.outward.ux + (dy / dist) * grpRec.outward.uy;
+          cost += (1 - dot) * 42;
+        }
+
+        // Penaliza cruzamento de linhas com blocos já posicionados (reduz poluição visual)
+        for (let r = 0; r < placedRays.length; r++) {
+          const ray = placedRays[r];
+          if (ray.idx === grpRec.idx) continue;
+          if (segsCross(grpRec.ax, grpRec.ay, cx, cy, ray.x1, ray.y1, ray.x2, ray.y2)) {
+            cost += 34;
+          }
+        }
+        return cost;
+      };
+
+      const buildCandidatesForSize = (grpRec, bw, bh, anchorR) => {
+        const loX = box.minX + bw / 2;
+        const hiX = box.maxX - bw / 2;
+        const loY = box.minY + bh / 2;
+        const hiY = box.maxY - bh / 2;
+        if (loX > hiX + 0.5 || loY > hiY + 0.5) return [];
+
+        const seen = new Set();
+        const cands = [];
+        const add = (rawX, rawY) => {
+          const x = Math.max(loX, Math.min(hiX, rawX));
+          const y = Math.max(loY, Math.min(hiY, rawY));
+          const key = `${Math.round(x / 4)}_${Math.round(y / 4)}`;
+          if (seen.has(key)) return;
+          seen.add(key);
+          cands.push({ cx: x, cy: y });
+        };
+
+        // 1. Posições cardeais rentes à própria cidade (direita, esquerda, acima, abaixo)
+        const offX = anchorR + tier.stem * 0.65 + bw / 2;
+        const offY = anchorR + tier.stem * 0.65 + bh / 2;
+        add(grpRec.ax + offX, grpRec.ay);
+        add(grpRec.ax - offX, grpRec.ay);
+        add(grpRec.ax, grpRec.ay - offY);
+        add(grpRec.ax, grpRec.ay + offY);
+        add(grpRec.ax + offX, grpRec.ay - bh * 0.35);
+        add(grpRec.ax + offX, grpRec.ay + bh * 0.35);
+        add(grpRec.ax - offX, grpRec.ay - bh * 0.35);
+        add(grpRec.ax - offX, grpRec.ay + bh * 0.35);
+
+        // 2. Anéis radiais em 16 direções partindo do vetor externo da cidade
+        const baseAng = Math.atan2(grpRec.outward.uy, grpRec.outward.ux);
+        const angleSteps = [0, 0.35, -0.35, 0.72, -0.72, 1.1, -1.1, 1.57, -1.57, 2.05, -2.05, 2.55, -2.55, Math.PI];
+        const radialExtras = [0, 14, 34, 62, 98, 142];
+        for (let ri = 0; ri < radialExtras.length; ri++) {
+          const ex = radialExtras[ri];
+          for (let ai = 0; ai < angleSteps.length; ai++) {
+            const ang = baseAng + angleSteps[ai];
+            const ca = Math.cos(ang);
+            const sa = Math.sin(ang);
+            const rx = Math.abs(ca) * (bw / 2 + anchorR + tier.stem * 0.5 + ex);
+            const ry = Math.abs(sa) * (bh / 2 + anchorR + tier.stem * 0.5 + ex);
+            add(grpRec.ax + (ca >= 0 ? rx : -rx), grpRec.ay + (sa >= 0 ? ry : -ry));
+          }
+        }
+
+        // 3. Slots encostados nos limites de blocos já colocados (compactação precisa sem sobrepor)
+        for (let p = 0; p < placedRects.length; p++) {
+          const pr = placedRects[p];
+          add(pr.x2 + tier.gapX + bw / 2 + 1, grpRec.ay);
+          add(pr.x1 - tier.gapX - bw / 2 - 1, grpRec.ay);
+          add(grpRec.ax, pr.y2 + tier.gapY + bh / 2 + 1);
+          add(grpRec.ax, pr.y1 - tier.gapY - bh / 2 - 1);
+        }
+
+        // 4. Varredura em grade limpa por toda a área útil da tela (garante encontrar qualquer bolso livre)
+        const colsG = isMobile ? 10 : 14;
+        const rowsG = isMobile ? 10 : 12;
+        for (let gx = 0; gx <= colsG; gx++) {
+          const tx = loX + ((hiX - loX) * gx) / colsG;
+          for (let gy = 0; gy <= rowsG; gy++) {
+            const ty = loY + ((hiY - loY) * gy) / rowsG;
+            add(tx, ty);
+          }
+        }
+        return cands;
+      };
+
+      // Coloca cidades maiores/mais restritas primeiro para reservar espaço limpo
+      const orderedVis = visibleGroups.slice().sort((a, b) => {
+        if (b.cards.length !== a.cards.length) return b.cards.length - a.cards.length;
+        return a.ax - b.ax;
+      });
+
+      for (let gi = 0; gi < orderedVis.length; gi++) {
+        const grpRec = orderedVis[gi];
+        const { metas, pillW } = buildGroupMetas(grpRec, tier);
+        const n = metas.length;
+
+        // Tenta bloco vertical coeso (1 coluna), ou 2/3 subcolunas compactas se a cidade tiver muitos cartões
+        const subColOptions = [1];
+        if (n >= 3) subColOptions.push(2);
+        if (n >= 9) subColOptions.push(3);
+
+        let bestPlacement = null;
+
+        for (let si = 0; si < subColOptions.length; si++) {
+          const subCols = subColOptions[si];
+          const rows = Math.ceil(n / subCols);
+          const bw = subCols * pillW + Math.max(0, subCols - 1) * tier.gapX;
+          const bh = rows * tier.cardH + Math.max(0, rows - 1) * tier.gapY;
+          if (bw > usableW + 0.5 || bh > usableH + 0.5) continue;
+
+          const cands = buildCandidatesForSize(grpRec, bw, bh, tier.anchorR);
+          for (let ci = 0; ci < cands.length; ci++) {
+            const { cx, cy } = cands[ci];
+            const built = buildBlockRects(cx, cy, pillW, tier.cardH, tier.gapX, tier.gapY, n, subCols);
+            let ok = true;
+            for (let k = 0; k < built.rects.length; k++) {
+              if (!isRectFree(built.rects[k])) { ok = false; break; }
+            }
+            if (!ok) continue;
+            const cost = scoreCandidate(grpRec, cx, cy, built.rects, subCols);
+            if (!bestPlacement || cost < bestPlacement.cost) {
+              bestPlacement = { cx, cy, subCols, rects: built.rects, cost };
+            }
+          }
+          // Se 1 coluna já encontrou ótimo encaixe sem cruzar nenhuma outra cidade, não precisa quebrar em 2
+          if (subCols === 1 && bestPlacement && bestPlacement.cost < 240) break;
+        }
+
+        if (bestPlacement) {
+          bestPlacement.rects.forEach((rc, k) => {
+            placedRects.push(rc);
+            const m = metas[k];
+            resultItems.push({
+              card: m.card,
+              group: grpRec.group,
+              anchorRec: grpRec.anchorRec,
+              meta: m.meta,
+              ax: grpRec.ax,
+              ay: grpRec.ay,
+              x: rc.x,
+              y: rc.y,
+              w: pillW,
+              h: tier.cardH,
+              uniformW: pillW,
+              fontSize: tier.fontSize,
+              dtFontSize: tier.dtFontSize,
+              padX: tier.padX,
+              tier: tierIdx,
+              side: rc.x >= grpRec.ax ? 1 : -1,
+              isMulti: n > 1,
+              movedPx: Math.hypot(rc.x - grpRec.ax, rc.y - grpRec.ay)
+            });
+          });
+          placedRays.push({ idx: grpRec.idx, x1: grpRec.ax, y1: grpRec.ay, x2: bestPlacement.cx, y2: bestPlacement.cy });
+          continue;
+        }
+
+        if (!allowIndividualFallback) {
+          return null; // Tenta o próximo nível mais compacto
+        }
+
+        // Fallback individual (último nível): encaixa cada cartão individualmente nos bolsos livres
+        // mantendo 0 sobreposição, 0 invasão de pin e 0 extrapolação da tela
+        for (let k = 0; k < n; k++) {
+          const m = metas[k];
+          const w = m.estW;
+          const h = tier.cardH;
+          const cands = buildCandidatesForSize(grpRec, w, h, tier.anchorR);
+          let bestOne = null;
+          for (let ci = 0; ci < cands.length; ci++) {
+            const { cx, cy } = cands[ci];
+            const rc = { x: cx, y: cy, x1: cx - w / 2, y1: cy - h / 2, x2: cx + w / 2, y2: cy + h / 2 };
+            if (!isRectFree(rc)) continue;
+            const cost = scoreCandidate(grpRec, cx, cy, [rc], 1);
+            if (!bestOne || cost < bestOne.cost) bestOne = { rc, cost };
+          }
+          if (!bestOne) {
+            // Último recurso absoluto: posição de menor penalidade estritamente dentro da tela e fora dos pins
+            const loX = box.minX + w / 2;
+            const hiX = Math.max(loX, box.maxX - w / 2);
+            const loY = box.minY + h / 2;
+            const hiY = Math.max(loY, box.maxY - h / 2);
+            const fx = Math.max(loX, Math.min(hiX, grpRec.ax + grpRec.outward.ux * (tier.anchorR + w / 2 + 6)));
+            const fy = Math.max(loY, Math.min(hiY, grpRec.ay + grpRec.outward.uy * (tier.anchorR + h / 2 + 6) + k * (h + 2)));
+            bestOne = {
+              rc: {
+                x: fx,
+                y: Math.max(loY, Math.min(hiY, fy)),
+                x1: fx - w / 2,
+                y1: Math.max(loY, Math.min(hiY, fy)) - h / 2,
+                x2: fx + w / 2,
+                y2: Math.max(loY, Math.min(hiY, fy)) + h / 2
+              }
+            };
+          }
+          placedRects.push(bestOne.rc);
+          resultItems.push({
+            card: m.card,
+            group: grpRec.group,
+            anchorRec: grpRec.anchorRec,
+            meta: m.meta,
+            ax: grpRec.ax,
+            ay: grpRec.ay,
+            x: bestOne.rc.x,
+            y: bestOne.rc.y,
+            w,
+            h,
+            uniformW: w,
+            fontSize: tier.fontSize,
+            dtFontSize: tier.dtFontSize,
+            padX: tier.padX,
+            tier: tierIdx,
+            side: bestOne.rc.x >= grpRec.ax ? 1 : -1,
+            isMulti: n > 1,
+            movedPx: Math.hypot(bestOne.rc.x - grpRec.ax, bestOne.rc.y - grpRec.ay)
+          });
+        }
+      }
+
+      // Cidades fora da janela visível mantêm sua coluna limpa junto à própria âncora off-screen
+      sortedByGroup.filter(g => !g.visible).forEach(grpRec => {
+        const { metas, pillW } = buildGroupMetas(grpRec, tier);
+        const stepY = tier.cardH + tier.gapY;
+        const colH = metas.length * tier.cardH + Math.max(0, metas.length - 1) * tier.gapY;
+        const side = grpRec.outward.ux >= 0 ? 1 : -1;
+        const cx = grpRec.ax + side * (tier.anchorR + tier.stem + pillW / 2);
+        const topCenterY = grpRec.ay - colH / 2 + tier.cardH / 2;
+        metas.forEach((m, idx) => {
+          const y = topCenterY + idx * stepY;
+          resultItems.push({
+            card: m.card,
+            group: grpRec.group,
+            anchorRec: grpRec.anchorRec,
+            meta: m.meta,
+            ax: grpRec.ax,
+            ay: grpRec.ay,
+            x: cx,
+            y,
+            w: pillW,
+            h: tier.cardH,
+            uniformW: pillW,
+            fontSize: tier.fontSize,
+            dtFontSize: tier.dtFontSize,
+            padX: tier.padX,
+            tier: tierIdx,
+            side,
+            isMulti: metas.length > 1,
+            movedPx: Math.hypot(cx - grpRec.ax, y - grpRec.ay)
+          });
         });
       });
-    });
 
+      return resultItems;
+    };
+
+    // Seleciona o nível mais espaçoso que garante 0 sobreposição e 0 extrapolação
+    let solved = null;
+    for (let t = 0; t < tiers.length; t++) {
+      const attempt = trySolveAtTier(tiers[t], t, false);
+      if (attempt) { solved = attempt; break; }
+    }
+    if (!solved) {
+      solved = trySolveAtTier(tiers[tiers.length - 1], tiers.length - 1, true) || [];
+    }
+
+    solved.forEach(it => items.push(it));
     return { anchors, items };
   }
 
@@ -3664,9 +4033,9 @@
     const H = Math.max(300, Math.round(rect.height || canvas.clientHeight || 420));
 
     if (proMapExploded) {
-      const padX = Math.max(48, Math.round(W * 0.12));
-      const padYTop = 64;
-      const padYBot = 46;
+      const padX = Math.max(44, Math.round(W * 0.14));
+      const padYTop = Math.max(58, Math.round(H * 0.16));
+      const padYBot = Math.max(40, Math.round(H * 0.14));
       const usableW = Math.max(120, W - padX * 2);
       const usableH = Math.max(120, H - padYTop - padYBot);
 
@@ -3676,13 +4045,15 @@
           x: padX + ((g.lng - minLng) / (maxLng - minLng)) * usableW,
           y: padYTop + (1 - (g.lat - minLat) / (maxLat - minLat)) * usableH
         }),
-        { minX: 8, maxX: W - 8, minY: 56, maxY: H - 8 },
-        isMobile
+        { minX: 6, maxX: W - 6, minY: 6, maxY: H - 6, vw: W, vh: H },
+        isMobile,
+        Math.max(90, Math.floor(W - (isMobile ? 20 : 32))),
+        { hasGoogleControls: false }
       );
 
       const linesSvg = items
         .filter(it => it.movedPx > 4 || it.group.cards.length > 1)
-        .map(it => `<line x1="${it.ax.toFixed(1)}" y1="${it.ay.toFixed(1)}" x2="${it.x.toFixed(1)}" y2="${it.y.toFixed(1)}" stroke="${core.esc(it.group.cityColor || it.meta.tagCol)}" stroke-width="2" stroke-opacity="0.72" stroke-dasharray="4 3" />`)
+        .map(it => `<line x1="${it.ax.toFixed(1)}" y1="${it.ay.toFixed(1)}" x2="${it.x.toFixed(1)}" y2="${it.y.toFixed(1)}" stroke="${core.esc(it.group.cityColor || it.meta.tagCol)}" stroke-width="1.8" stroke-opacity="0.72" stroke-dasharray="4 3" />`)
         .join("");
 
       const hubsHtml = anchors
@@ -3696,9 +4067,15 @@
       const pillsHtml = items.map(it => {
         const isAct = it.card.id === proMapActiveCardId ? " is-active" : "";
         const cCol = it.group.cityColor || it.meta.tagCol;
-        const uW = it.uniformW ? `width:${it.uniformW}px;` : "";
-        return `<div class="pro-map-tag-group" style="position:absolute;left:${it.x.toFixed(1)}px;top:${it.y.toFixed(1)}px;transform:translate(-50%,-50%);z-index:${isAct ? 9 : 6}">
-          <button type="button" class="pro-map-marker-pill pro-map-marker-pill--mission${isAct}" data-map-card-id="${core.esc(it.card.id)}" style="--tag-c:${core.esc(cCol)};${uW}" title="${core.esc(it.meta.tooltip)}">
+        const sizeCss = [
+          it.w ? `width:${it.w}px;max-width:${it.w}px;` : "",
+          it.h ? `height:${it.h}px;` : "",
+          it.padX != null ? `padding:0 ${it.padX}px;` : "",
+          it.fontSize ? `font-size:${it.fontSize}px;` : "",
+          it.dtFontSize ? `--dt-fs:${it.dtFontSize}px;` : ""
+        ].join("");
+        return `<div class="pro-map-tag-group pro-map-tag-group--svg-exploded" style="position:absolute;left:${it.x.toFixed(1)}px;top:${it.y.toFixed(1)}px;transform:translate(-50%,-50%);z-index:${isAct ? 9 : 6}">
+          <button type="button" class="pro-map-marker-pill pro-map-marker-pill--mission${isAct}" data-map-card-id="${core.esc(it.card.id)}" style="--tag-c:${core.esc(cCol)};${sizeCss}" title="${core.esc(it.meta.tooltip)}">
             ${it.meta.html}
           </button>
         </div>`;
@@ -4267,7 +4644,12 @@
       if (groups.length > 1) {
         const cityBounds = new google.maps.LatLngBounds();
         groups.forEach(g => cityBounds.extend({ lat: g.lat, lng: g.lng }));
-        map.fitBounds(cityBounds, isMobile ? 66 : 96);
+        map.fitBounds(cityBounds, {
+          top: isMobile ? 54 : 74,
+          right: isMobile ? 48 : 96,
+          bottom: isMobile ? 44 : 62,
+          left: isMobile ? 48 : 96
+        });
       } else if (groups.length === 1) {
         map.panTo({ lat: groups[0].lat, lng: groups[0].lng });
       }
@@ -4284,13 +4666,14 @@
         const vh = div ? div.clientHeight : 0;
         if (!center || vw < 120 || vh < 120) return null;
         const cpx = latLngToWorldPx(center.lat(), center.lng(), zoom);
-        const padX = isMobile ? 8 : 14;
-        const padY = isMobile ? 10 : 16;
+        const padX = isMobile ? 6 : 10;
+        const padYTop = isMobile ? 6 : 8;
+        const padYBot = isMobile ? 22 : 24;
         return {
           minX: cpx.x - vw / 2 + padX,
           maxX: cpx.x + vw / 2 - padX,
-          minY: cpx.y - vh / 2 + padY,
-          maxY: cpx.y + vh / 2 - padY,
+          minY: cpx.y - vh / 2 + padYTop,
+          maxY: cpx.y + vh / 2 - padYBot,
           vw,
           vh
         };
@@ -4301,7 +4684,8 @@
       g => latLngToWorldPx(g.lat, g.lng, zoom),
       viewBox,
       isMobile,
-      viewBox ? Math.max(120, Math.floor(viewBox.vw - (isMobile ? 24 : 40))) : 0
+      viewBox ? Math.max(90, Math.floor(viewBox.vw - (isMobile ? 20 : 32))) : 0,
+      { hasGoogleControls: true }
     );
 
     // 1. Nós centrais (Hubs) nos pontos reais das localidades com múltiplas missões ou deslocadas
@@ -4353,7 +4737,7 @@
           geodesic: false,
           strokeColor: cityCol || (isDark ? "#38bdf8" : "#2563eb"),
           strokeOpacity: 0.72,
-          strokeWeight: 2,
+          strokeWeight: 1.8,
           clickable: false,
           map
         });
@@ -4369,7 +4753,14 @@
       btn.className = `pro-map-marker-pill pro-map-marker-pill--mission${isAct ? " is-active" : ""}`;
       btn.dataset.mapCardId = it.card.id;
       btn.style.setProperty("--tag-c", cityCol);
-      if (it.uniformW) btn.style.width = `${it.uniformW}px`;
+      if (it.w) {
+        btn.style.width = `${it.w}px`;
+        btn.style.maxWidth = `${it.w}px`;
+      }
+      if (it.h) btn.style.height = `${it.h}px`;
+      if (it.padX != null) btn.style.padding = `0 ${it.padX}px`;
+      if (it.fontSize) btn.style.fontSize = `${it.fontSize}px`;
+      if (it.dtFontSize) btn.style.setProperty("--dt-fs", `${it.dtFontSize}px`);
       btn.innerHTML = it.meta.html;
       btn.title = it.meta.tooltip;
       btn.onclick = (ev) => {
@@ -4399,9 +4790,9 @@
       proMapMarkers.push(marker);
     });
 
-    if (refit && groups.length > 1) {
+    if (refit) {
       google.maps.event.addListenerOnce(map, "idle", () => {
-        if (proMapInstance === map && proMapExploded && (Number(map.getZoom?.()) || zoom) !== zoom) {
+        if (proMapInstance === map && proMapExploded && proMapCachedGroups.length) {
           drawGoogleMapOverlays(proMapCachedGroups, { refit: false });
         }
       });

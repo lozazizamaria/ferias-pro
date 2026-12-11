@@ -754,9 +754,200 @@ const UI_STYLE_PRESETS = [
   { id: "glassmorphism", nameKey: "appearance.styles.glassmorphism.name", descKey: "appearance.styles.glassmorphism.desc", fallbackName: "Glass Studio", fallbackDesc: "Vidro translúcido, blur ambiental e micro-bordas" },
   { id: "soft-tactile", nameKey: "appearance.styles.soft-tactile.name", descKey: "appearance.styles.soft-tactile.desc", fallbackName: "Soft Skeuo / Tátil 3D", fallbackDesc: "Relevo suave, profundidade física e controles táteis" },
   { id: "executive-precision", nameKey: "appearance.styles.executive-precision.name", descKey: "appearance.styles.executive-precision.desc", fallbackName: "Executive Precision", fallbackDesc: "Geometria cirúrgica, bordas nítidas e números tabulares" },
-  { id: "editorial-swiss", nameKey: "appearance.styles.editorial-swiss.name", descKey: "appearance.styles.editorial-swiss.desc", fallbackName: "Editorial Clean", fallbackDesc: "Superfícies tipo papel/grafite fosco e divisórias refinadas" }
+  { id: "editorial-swiss", nameKey: "appearance.styles.editorial-swiss.name", descKey: "appearance.styles.editorial-swiss.desc", fallbackName: "Editorial Clean", fallbackDesc: "Superfícies tipo papel/grafite fosco e divisórias refinadas" },
+  {
+    id: "enigma",
+    nameKey: "appearance.styles.enigma.name",
+    descKey: "appearance.styles.enigma.desc",
+    fallbackName: "Enigma",
+    fallbackDesc: "Preto Cadeado, Pergaminho e destaque Verde Lanterna (60/30/10)",
+    swatches: ["#15171C", "#E6DCC8", "#3BE38B"],
+    tokens: {
+      dark: {
+        "--bg": "#15171c", "--bg2": "#1d2028", "--bg3": "#272b35",
+        "--surface": "rgba(29, 32, 40, 0.94)", "--surface-hover": "#252933",
+        "--topbar-bg": "rgba(21, 23, 28, 0.95)", "--sidebar-bg": "#15171c",
+        "--border": "rgba(230, 220, 200, 0.16)", "--border-strong": "rgba(230, 220, 200, 0.32)",
+        "--text": "#f2ece0", "--text-strong": "#fffdf8", "--muted": "#bdb39f",
+        "--accent": "#3be38b", "--accent2": "#e6dcc8",
+        "--edit": "rgba(59, 227, 139, 0.15)", "--edit-focus": "rgba(59, 227, 139, 0.24)",
+        "--glow-1": "rgba(59, 227, 139, 0.13)", "--glow-2": "rgba(230, 220, 200, 0.08)", "--glow-3": "rgba(59, 227, 139, 0.04)",
+        "--btn-primary-bg": "#3be38b", "--btn-primary-hover": "#2cd47d",
+        "--btn-primary-text": "#0f1412", "--btn-primary-shadow": "0 4px 14px rgba(59, 227, 139, 0.28)",
+        "--tab-active-bg": "#e6dcc8", "--tab-active-color": "#15171c", "--tab-active-shadow": "0 2px 10px rgba(230, 220, 200, 0.22)",
+        "--gantt-label-bg": "rgba(24, 27, 34, 0.97)", "--gantt-label-border": "rgba(230, 220, 200, 0.24)"
+      },
+      light: {
+        "--bg": "#f3ece0", "--bg2": "#fdfbf7", "--bg3": "#e6dcc8",
+        "--surface": "rgba(253, 251, 247, 0.96)", "--surface-hover": "#efe6d6",
+        "--topbar-bg": "rgba(253, 251, 247, 0.95)", "--sidebar-bg": "#fdfbf7",
+        "--border": "rgba(21, 23, 28, 0.13)", "--border-strong": "rgba(21, 23, 28, 0.28)",
+        "--text": "#15171c", "--text-strong": "#0b0d10", "--muted": "#57534a",
+        "--accent": "#18a960", "--accent2": "#15171c",
+        "--edit": "rgba(59, 227, 139, 0.18)", "--edit-focus": "rgba(24, 169, 96, 0.24)",
+        "--glow-1": "rgba(59, 227, 139, 0.11)", "--glow-2": "rgba(230, 220, 200, 0.18)", "--glow-3": "rgba(21, 23, 28, 0.04)",
+        "--btn-primary-bg": "#15171c", "--btn-primary-hover": "#242832",
+        "--btn-primary-text": "#3be38b", "--btn-primary-shadow": "0 4px 14px rgba(21, 23, 28, 0.22)",
+        "--tab-active-bg": "#15171c", "--tab-active-color": "#e6dcc8", "--tab-active-shadow": "0 2px 10px rgba(21, 23, 28, 0.18)",
+        "--gantt-label-bg": "rgba(253, 251, 247, 0.98)", "--gantt-label-border": "rgba(21, 23, 28, 0.2)"
+      }
+    }
+  },
+  {
+    id: "remada",
+    nameKey: "appearance.styles.remada.name",
+    descKey: "appearance.styles.remada.desc",
+    fallbackName: "Remada",
+    fallbackDesc: "Cinza Cais, Azul Lago Fundo e destaque Laranja Colete (60/30/10)",
+    swatches: ["#E8EBEA", "#0F2D4F", "#FF6A13"],
+    tokens: {
+      light: {
+        "--bg": "#e8ebea", "--bg2": "#ffffff", "--bg3": "#dce1e0",
+        "--surface": "rgba(255, 255, 255, 0.96)", "--surface-hover": "#f2f4f3",
+        "--topbar-bg": "rgba(255, 255, 255, 0.95)", "--sidebar-bg": "#ffffff",
+        "--border": "rgba(15, 45, 79, 0.14)", "--border-strong": "rgba(15, 45, 79, 0.3)",
+        "--text": "#0f2d4f", "--text-strong": "#091d34", "--muted": "#47607b",
+        "--accent": "#ff6a13", "--accent2": "#0f2d4f",
+        "--edit": "rgba(255, 106, 19, 0.11)", "--edit-focus": "rgba(255, 106, 19, 0.2)",
+        "--glow-1": "rgba(15, 45, 79, 0.08)", "--glow-2": "rgba(255, 106, 19, 0.08)", "--glow-3": "rgba(15, 45, 79, 0.04)",
+        "--btn-primary-bg": "#ff6a13", "--btn-primary-hover": "#e55a09",
+        "--btn-primary-text": "#ffffff", "--btn-primary-shadow": "0 4px 14px rgba(255, 106, 19, 0.3)",
+        "--tab-active-bg": "#0f2d4f", "--tab-active-color": "#ffffff", "--tab-active-shadow": "0 2px 10px rgba(15, 45, 79, 0.22)",
+        "--gantt-label-bg": "rgba(255, 255, 255, 0.98)", "--gantt-label-border": "rgba(15, 45, 79, 0.22)"
+      },
+      dark: {
+        "--bg": "#091b30", "--bg2": "#0f2d4f", "--bg3": "#173b63",
+        "--surface": "rgba(15, 45, 79, 0.88)", "--surface-hover": "#153961",
+        "--topbar-bg": "rgba(9, 27, 48, 0.94)", "--sidebar-bg": "#0b223c",
+        "--border": "rgba(232, 235, 234, 0.15)", "--border-strong": "rgba(232, 235, 234, 0.3)",
+        "--text": "#e8ebea", "--text-strong": "#ffffff", "--muted": "#9db4cc",
+        "--accent": "#ff6a13", "--accent2": "#e8ebea",
+        "--edit": "rgba(255, 106, 19, 0.18)", "--edit-focus": "rgba(255, 106, 19, 0.28)",
+        "--glow-1": "rgba(255, 106, 19, 0.14)", "--glow-2": "rgba(15, 45, 79, 0.35)", "--glow-3": "rgba(232, 235, 234, 0.05)",
+        "--btn-primary-bg": "#ff6a13", "--btn-primary-hover": "#ff7e33",
+        "--btn-primary-text": "#ffffff", "--btn-primary-shadow": "0 4px 14px rgba(255, 106, 19, 0.34)",
+        "--tab-active-bg": "#ff6a13", "--tab-active-color": "#ffffff", "--tab-active-shadow": "0 2px 10px rgba(255, 106, 19, 0.28)",
+        "--gantt-label-bg": "rgba(13, 38, 66, 0.97)", "--gantt-label-border": "rgba(232, 235, 234, 0.22)"
+      }
+    }
+  },
+  {
+    id: "nota",
+    nameKey: "appearance.styles.nota.name",
+    descKey: "appearance.styles.nota.desc",
+    fallbackName: "Nota",
+    fallbackDesc: "Branco Frasco, Verde Vetiver e destaque Rosa Peônia (60/30/10)",
+    swatches: ["#F6F3EE", "#34402A", "#CC336B"],
+    tokens: {
+      light: {
+        "--bg": "#f6f3ee", "--bg2": "#fcfbf8", "--bg3": "#eae4da",
+        "--surface": "rgba(252, 251, 248, 0.96)", "--surface-hover": "#f2ede4",
+        "--topbar-bg": "rgba(252, 251, 248, 0.95)", "--sidebar-bg": "#fcfbf8",
+        "--border": "rgba(52, 64, 42, 0.14)", "--border-strong": "rgba(52, 64, 42, 0.3)",
+        "--text": "#293221", "--text-strong": "#1a2115", "--muted": "#5e6855",
+        "--accent": "#cc336b", "--accent2": "#34402a",
+        "--edit": "rgba(204, 51, 107, 0.1)", "--edit-focus": "rgba(204, 51, 107, 0.18)",
+        "--glow-1": "rgba(204, 51, 107, 0.08)", "--glow-2": "rgba(52, 64, 42, 0.08)", "--glow-3": "rgba(204, 51, 107, 0.04)",
+        "--btn-primary-bg": "#cc336b", "--btn-primary-hover": "#b5285c",
+        "--btn-primary-text": "#ffffff", "--btn-primary-shadow": "0 4px 14px rgba(204, 51, 107, 0.28)",
+        "--tab-active-bg": "#34402a", "--tab-active-color": "#f6f3ee", "--tab-active-shadow": "0 2px 10px rgba(52, 64, 42, 0.22)",
+        "--gantt-label-bg": "rgba(252, 251, 248, 0.98)", "--gantt-label-border": "rgba(52, 64, 42, 0.22)"
+      },
+      dark: {
+        "--bg": "#171e12", "--bg2": "#222c1b", "--bg3": "#2e3a25",
+        "--surface": "rgba(34, 44, 27, 0.92)", "--surface-hover": "#2b3722",
+        "--topbar-bg": "rgba(23, 30, 18, 0.94)", "--sidebar-bg": "#1c2416",
+        "--border": "rgba(246, 243, 238, 0.14)", "--border-strong": "rgba(246, 243, 238, 0.28)",
+        "--text": "#f6f3ee", "--text-strong": "#ffffff", "--muted": "#b2b9a8",
+        "--accent": "#e04a80", "--accent2": "#c8d6b9",
+        "--edit": "rgba(224, 74, 128, 0.18)", "--edit-focus": "rgba(224, 74, 128, 0.28)",
+        "--glow-1": "rgba(204, 51, 107, 0.15)", "--glow-2": "rgba(52, 64, 42, 0.3)", "--glow-3": "rgba(246, 243, 238, 0.05)",
+        "--btn-primary-bg": "#cc336b", "--btn-primary-hover": "#df457d",
+        "--btn-primary-text": "#ffffff", "--btn-primary-shadow": "0 4px 14px rgba(204, 51, 107, 0.34)",
+        "--tab-active-bg": "#cc336b", "--tab-active-color": "#ffffff", "--tab-active-shadow": "0 2px 10px rgba(204, 51, 107, 0.28)",
+        "--gantt-label-bg": "rgba(30, 39, 24, 0.97)", "--gantt-label-border": "rgba(246, 243, 238, 0.2)"
+      }
+    }
+  },
+  {
+    id: "nordic-mist",
+    nameKey: "appearance.styles.nordic-mist.name",
+    descKey: "appearance.styles.nordic-mist.desc",
+    fallbackName: "Nordic Mist",
+    fallbackDesc: "Minimalismo escandinavo clean: névoa ártica, ardósia fiorde e teal glacial",
+    swatches: ["#F4F7F9", "#243447", "#0D9488"],
+    tokens: {
+      light: {
+        "--bg": "#f4f7f9", "--bg2": "#ffffff", "--bg3": "#e6eef2",
+        "--surface": "rgba(255, 255, 255, 0.96)", "--surface-hover": "#f8fafc",
+        "--topbar-bg": "rgba(255, 255, 255, 0.95)", "--sidebar-bg": "#ffffff",
+        "--border": "rgba(36, 52, 71, 0.11)", "--border-strong": "rgba(36, 52, 71, 0.24)",
+        "--text": "#1e2d3d", "--text-strong": "#0f1a26", "--muted": "#5b6e82",
+        "--accent": "#0d9488", "--accent2": "#243447",
+        "--edit": "rgba(13, 148, 136, 0.1)", "--edit-focus": "rgba(13, 148, 136, 0.18)",
+        "--glow-1": "rgba(13, 148, 136, 0.07)", "--glow-2": "rgba(36, 52, 71, 0.05)", "--glow-3": "rgba(13, 148, 136, 0.03)",
+        "--btn-primary-bg": "#0d9488", "--btn-primary-hover": "#0f766e",
+        "--btn-primary-text": "#ffffff", "--btn-primary-shadow": "0 3px 12px rgba(13, 148, 136, 0.24)",
+        "--tab-active-bg": "#e6f5f3", "--tab-active-color": "#0f766e", "--tab-active-shadow": "none",
+        "--gantt-label-bg": "rgba(255, 255, 255, 0.98)", "--gantt-label-border": "rgba(36, 52, 71, 0.18)"
+      },
+      dark: {
+        "--bg": "#0e141b", "--bg2": "#151e28", "--bg3": "#1e2a38",
+        "--surface": "rgba(21, 30, 40, 0.94)", "--surface-hover": "#1b2633",
+        "--topbar-bg": "rgba(14, 20, 27, 0.95)", "--sidebar-bg": "#111821",
+        "--border": "rgba(220, 232, 240, 0.11)", "--border-strong": "rgba(220, 232, 240, 0.24)",
+        "--text": "#e4edf4", "--text-strong": "#f8fbfd", "--muted": "#8ea2b5",
+        "--accent": "#2dd4bf", "--accent2": "#94a3b8",
+        "--edit": "rgba(45, 212, 191, 0.15)", "--edit-focus": "rgba(45, 212, 191, 0.24)",
+        "--glow-1": "rgba(45, 212, 191, 0.1)", "--glow-2": "rgba(56, 189, 248, 0.06)", "--glow-3": "rgba(45, 212, 191, 0.04)",
+        "--btn-primary-bg": "#14b8a6", "--btn-primary-hover": "#2dd4bf",
+        "--btn-primary-text": "#062421", "--btn-primary-shadow": "0 4px 14px rgba(20, 184, 166, 0.28)",
+        "--tab-active-bg": "rgba(45, 212, 191, 0.16)", "--tab-active-color": "#5eead4", "--tab-active-shadow": "none",
+        "--gantt-label-bg": "rgba(19, 27, 36, 0.97)", "--gantt-label-border": "rgba(220, 232, 240, 0.18)"
+      }
+    }
+  },
+  {
+    id: "mono-atelier",
+    nameKey: "appearance.styles.mono-atelier.name",
+    descKey: "appearance.styles.mono-atelier.desc",
+    fallbackName: "Mono Atelier",
+    fallbackDesc: "Galeria arquitetônica moderna: alabastro, tinta carbono e toque cobalto",
+    swatches: ["#FAF9F6", "#18181B", "#3B5BFF"],
+    tokens: {
+      light: {
+        "--bg": "#faf9f6", "--bg2": "#ffffff", "--bg3": "#f0eee9",
+        "--surface": "#ffffff", "--surface-hover": "#f7f6f2",
+        "--topbar-bg": "rgba(255, 255, 255, 0.96)", "--sidebar-bg": "#ffffff",
+        "--border": "rgba(24, 24, 27, 0.1)", "--border-strong": "rgba(24, 24, 27, 0.24)",
+        "--text": "#18181b", "--text-strong": "#09090b", "--muted": "#63636b",
+        "--accent": "#3b5bff", "--accent2": "#18181b",
+        "--edit": "rgba(59, 91, 255, 0.09)", "--edit-focus": "rgba(59, 91, 255, 0.16)",
+        "--glow-1": "rgba(59, 91, 255, 0.06)", "--glow-2": "rgba(24, 24, 27, 0.04)", "--glow-3": "rgba(59, 91, 255, 0.02)",
+        "--btn-primary-bg": "#18181b", "--btn-primary-hover": "#3b5bff",
+        "--btn-primary-text": "#ffffff", "--btn-primary-shadow": "0 2px 10px rgba(24, 24, 27, 0.16)",
+        "--tab-active-bg": "#eef1ff", "--tab-active-color": "#2b46d9", "--tab-active-shadow": "none",
+        "--gantt-label-bg": "rgba(255, 255, 255, 0.99)", "--gantt-label-border": "rgba(24, 24, 27, 0.16)"
+      },
+      dark: {
+        "--bg": "#101114", "--bg2": "#17191e", "--bg3": "#21242b",
+        "--surface": "rgba(23, 25, 30, 0.95)", "--surface-hover": "#1f2229",
+        "--topbar-bg": "rgba(16, 17, 20, 0.95)", "--sidebar-bg": "#121317",
+        "--border": "rgba(250, 249, 246, 0.1)", "--border-strong": "rgba(250, 249, 246, 0.24)",
+        "--text": "#f4f3ee", "--text-strong": "#ffffff", "--muted": "#9a9aa3",
+        "--accent": "#6380ff", "--accent2": "#faf9f6",
+        "--edit": "rgba(99, 128, 255, 0.16)", "--edit-focus": "rgba(99, 128, 255, 0.25)",
+        "--glow-1": "rgba(99, 128, 255, 0.12)", "--glow-2": "rgba(250, 249, 246, 0.05)", "--glow-3": "rgba(99, 128, 255, 0.04)",
+        "--btn-primary-bg": "#3b5bff", "--btn-primary-hover": "#5571ff",
+        "--btn-primary-text": "#ffffff", "--btn-primary-shadow": "0 4px 14px rgba(59, 91, 255, 0.3)",
+        "--tab-active-bg": "rgba(99, 128, 255, 0.18)", "--tab-active-color": "#93a8ff", "--tab-active-shadow": "none",
+        "--gantt-label-bg": "rgba(21, 23, 28, 0.98)", "--gantt-label-border": "rgba(250, 249, 246, 0.16)"
+      }
+    }
+  }
 ];
 const ALLOWED_UI_STYLES = UI_STYLE_PRESETS.map(s => s.id);
+const uiStyleAccordionOpen = { personal: false, professional: false };
 
 /* v111 — Densidade de linha do Gantt / Linha do Tempo (por modo, persistida) */
 const ALLOWED_GANTT_DENSITIES = ["comfortable", "compact", "ultra"];
@@ -1374,9 +1565,14 @@ function applyCurrentAppearance() {
   const mode = appMode === "professional" ? "professional" : "personal";
   const cfg = appearancePrefs[mode] || { paletteId: "default", customPrimary: "#2563eb", borderRadius: "rounded", logoDataUrl: "", appName: "", density: "comfortable" };
 
+  const uiStyle = ALLOWED_UI_STYLES.includes(cfg.uiStyle) ? cfg.uiStyle : "default";
+  const activeStylePreset = UI_STYLE_PRESETS.find(s => s.id === uiStyle);
+
   let tokens = null;
+  let effectivePaletteAttr = "";
   if (cfg.paletteId === "custom") {
     tokens = buildCustomPaletteTokens(cfg, theme, mode);
+    effectivePaletteAttr = "custom";
   } else if (cfg.paletteId && cfg.paletteId !== "default") {
     const pal = APPEARANCE_PALETTES.find(p => p.id === cfg.paletteId);
     if (pal?.tokens) {
@@ -1388,13 +1584,26 @@ function applyCurrentAppearance() {
         "--primary-foreground": baseTokens["--btn-primary-text"] || contrastForeground(prim),
         "--accent-foreground": contrastForeground(baseTokens["--accent2"] || prim),
         "--card": baseTokens["--bg2"] || baseTokens["--surface"],
-        "--sidebar-bg": baseTokens["--bg"]
+        "--sidebar-bg": baseTokens["--sidebar-bg"] || baseTokens["--bg"]
       };
+      effectivePaletteAttr = cfg.paletteId;
     }
+  } else if (activeStylePreset?.tokens?.[theme]) {
+    const baseTokens = activeStylePreset.tokens[theme];
+    const prim = baseTokens["--accent"] || "#2563eb";
+    tokens = {
+      ...baseTokens,
+      "--primary": prim,
+      "--primary-foreground": baseTokens["--btn-primary-text"] || contrastForeground(prim),
+      "--accent-foreground": contrastForeground(baseTokens["--accent2"] || prim),
+      "--card": baseTokens["--bg2"] || baseTokens["--surface"],
+      "--sidebar-bg": baseTokens["--sidebar-bg"] || baseTokens["--bg"]
+    };
+    effectivePaletteAttr = `style-${uiStyle}`;
   }
 
   if (tokens) {
-    root.setAttribute("data-palette", cfg.paletteId);
+    root.setAttribute("data-palette", effectivePaletteAttr);
     APPEARANCE_PALETTE_VARS.forEach(v => {
       if (tokens[v]) root.style.setProperty(v, tokens[v]);
       else root.style.removeProperty(v);
@@ -1409,7 +1618,6 @@ function applyCurrentAppearance() {
   root.setAttribute("data-gantt-density", ALLOWED_GANTT_DENSITIES.includes(cfg.ganttDensity) ? cfg.ganttDensity : "comfortable");
   const rad = ["sharp", "soft", "rounded"].includes(cfg.borderRadius) ? cfg.borderRadius : "rounded";
   root.setAttribute("data-radius", rad);
-  const uiStyle = ALLOWED_UI_STYLES.includes(cfg.uiStyle) ? cfg.uiStyle : "default";
   root.dataset.uiStyle = uiStyle;
 
   const meta = document.querySelector('meta[name="theme-color"]');
@@ -1635,11 +1843,20 @@ function renderAppearancePanel(hostEl, mode) {
   `).join("");
 
   const currentUiStyle = ALLOWED_UI_STYLES.includes(cfg.uiStyle) ? cfg.uiStyle : "default";
+  const activeStyleObj = UI_STYLE_PRESETS.find(s => s.id === currentUiStyle) || UI_STYLE_PRESETS[0];
+  const activeStyleName = tr(activeStyleObj.nameKey, activeStyleObj.fallbackName);
+  const activeStyleSwatchesHtml = Array.isArray(activeStyleObj.swatches)
+    ? `<span class="ui-style-swatch-row" aria-hidden="true">${activeStyleObj.swatches.map(c => `<span class="ui-style-swatch-dot" style="background:${esc(c)}"></span>`).join("")}</span>`
+    : "";
+  const isStylesOpen = Boolean(uiStyleAccordionOpen[m]);
   const activeTagTxt = tr("appearance.styles.activeBadge", "Ativo");
   const uiStyleCardsHtml = UI_STYLE_PRESETS.map(st => {
     const isAct = currentUiStyle === st.id;
     const sName = tr(st.nameKey, st.fallbackName);
     const sDesc = tr(st.descKey, st.fallbackDesc);
+    const swatchStrip = Array.isArray(st.swatches)
+      ? `<span class="ui-style-swatch-row" aria-hidden="true">${st.swatches.map(c => `<span class="ui-style-swatch-dot" style="background:${esc(c)}"></span>`).join("")}</span>`
+      : "";
     return `<button type="button" class="ui-style-card${isAct ? " is-active" : ""}" data-ui-style-pick="${esc(st.id)}" aria-pressed="${isAct ? "true" : "false"}">
       <div class="ui-style-mockup is-mock-${esc(st.id)}" aria-hidden="true">
         <div class="usm-sidebar">
@@ -1666,7 +1883,10 @@ function renderAppearancePanel(hostEl, mode) {
       <div class="ui-style-info">
         <div class="ui-style-head">
           <strong class="ui-style-name">${esc(sName)}</strong>
-          ${isAct ? `<span class="ui-style-active-badge">${esc(activeTagTxt)}</span>` : ""}
+          <span class="ui-style-head-right">
+            ${swatchStrip}
+            ${isAct ? `<span class="ui-style-active-badge">${esc(activeTagTxt)}</span>` : ""}
+          </span>
         </div>
         <span class="ui-style-desc">${esc(sDesc)}</span>
       </div>
@@ -1675,11 +1895,25 @@ function renderAppearancePanel(hostEl, mode) {
 
   hostEl.innerHTML = `
     <div class="app-subblock">
-      <div class="app-subblock-head">
-        <span class="app-subblock-title">${esc(tr("appearance.styles.sectionTitle", "Estilos Visuais Pré-Prontos"))}</span>
-        <span class="muted small">${esc(tr("appearance.styles.sectionSub", "Troca instantânea da camada visual — combina com Dia/Noite e Paleta de Cores"))}</span>
-      </div>
-      <div class="ui-style-grid">${uiStyleCardsHtml}</div>
+      <details class="ui-style-accordion" data-ui-style-accordion ${isStylesOpen ? "open" : ""}>
+        <summary class="ui-style-acc-summary">
+          <div class="ui-style-acc-left">
+            <span class="app-subblock-title">${esc(tr("appearance.styles.sectionTitle", "Estilos Visuais Pré-Prontos"))}</span>
+            <span class="muted small ui-style-acc-sub">${esc(tr("appearance.styles.sectionSub", "Troca instantânea da camada visual — combina com Dia/Noite e Paleta de Cores"))}</span>
+          </div>
+          <div class="ui-style-acc-right">
+            <span class="ui-style-current-pill">
+              ${activeStyleSwatchesHtml}
+              <span>${esc(activeStyleName)}</span>
+              <span class="ui-style-count-tag">${UI_STYLE_PRESETS.length}</span>
+            </span>
+            <span class="ui-style-acc-chevron" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+          </div>
+        </summary>
+        <div class="ui-style-acc-body">
+          <div class="ui-style-grid">${uiStyleCardsHtml}</div>
+        </div>
+      </details>
     </div>
 
     <div class="app-subblock">
@@ -1825,14 +2059,25 @@ function renderAppearancePanel(hostEl, mode) {
     };
   }
 
+  // Eventos: Expansão/Recolhimento dos Estilos Visuais Pré-Prontos
+  const styleAccEl = hostEl.querySelector("[data-ui-style-accordion]");
+  if (styleAccEl) {
+    styleAccEl.addEventListener("toggle", () => {
+      uiStyleAccordionOpen[m] = Boolean(styleAccEl.open);
+    });
+  }
+
   // Eventos: Estilos Visuais Pré-Prontos (UI Themes Engine — tempo real)
   hostEl.querySelectorAll("[data-ui-style-pick]").forEach(btn => {
     btn.onclick = () => {
       const nextStyle = btn.dataset.uiStylePick;
       if (!ALLOWED_UI_STYLES.includes(nextStyle)) return;
-      appearancePrefs[m].uiStyle = nextStyle;
-      applyCurrentAppearance();
       const preset = UI_STYLE_PRESETS.find(s => s.id === nextStyle);
+      appearancePrefs[m].uiStyle = nextStyle;
+      if (preset?.tokens) {
+        appearancePrefs[m].paletteId = "default";
+      }
+      applyCurrentAppearance();
       const sLabel = preset ? tr(preset.nameKey, preset.fallbackName) : nextStyle;
       persistAppearance(tr("appearance.styles.toastApplied", `Estilo visual "${sLabel}" aplicado!`, { name: sLabel }));
       renderAppearancePanel(hostEl, m);
@@ -2648,10 +2893,11 @@ function buildCommandPaletteItems(query) {
         title: `${lblPrefix} ${sName}`,
         sub: sDesc,
         kbd: "",
-        hay: `estilo visual theme ui style aparencia ${st.id} ${sName} ${sDesc} bento glass skeuo linear editorial padrao`,
+        hay: `estilo visual theme ui style aparencia ${st.id} ${sName} ${sDesc} bento glass skeuo linear editorial padrao enigma remada nota nordic mist mono atelier`,
         run: () => {
           const curMode = appMode === "professional" ? "professional" : "personal";
           appearancePrefs[curMode].uiStyle = st.id;
+          if (st.tokens) appearancePrefs[curMode].paletteId = "default";
           applyCurrentAppearance();
           const msg = window.MyPlanI18n?.t
             ? window.MyPlanI18n.t("appearance.styles.toastApplied", { name: sName }, `Estilo visual "${sName}" aplicado!`)

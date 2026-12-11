@@ -1286,6 +1286,23 @@ test("v83 — UI Themes Engine (Estilos Visuais Pré-Prontos independentes por m
   assert.equal(put1.json.user.appearance.professional.uiStyle, "organic-bento");
   assert.equal(put1.json.user.appearance.personal.uiStyle, "glassmorphism");
 
+  // v115 — Novos estilos pré-prontos 60/30/10 e minimalistas modernos
+  for (const styleId of ["enigma", "remada", "nota", "nordic-mist", "mono-atelier"]) {
+    const putNew = await apiJson(baseUrl, "/api/auth/preferences", {
+      method: "PUT",
+      cookie: reg.setCookie,
+      body: {
+        appearance: {
+          professional: { uiStyle: styleId },
+          personal: { uiStyle: styleId }
+        }
+      }
+    });
+    assert.equal(putNew.resp.status, 200);
+    assert.equal(putNew.json.user.appearance.professional.uiStyle, styleId);
+    assert.equal(putNew.json.user.appearance.personal.uiStyle, styleId);
+  }
+
   // Valor inválido deve cair com segurança para "default"
   const putBad = await apiJson(baseUrl, "/api/auth/preferences", {
     method: "PUT",
