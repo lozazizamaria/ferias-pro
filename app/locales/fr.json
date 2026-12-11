@@ -2626,5 +2626,31 @@
     },
     "untitled": "Flux sans titre",
     "viewerOnly": "Projet partagé en lecture seule."
+  },
+  "dsb": {
+    "create": "Créer",
+    "createTip": "Créer une carte, un compte rendu, un document, un logigramme ou un projet",
+    "createTitle": "Créer",
+    "newCard": "Nouvelle carte",
+    "newEvent": "Nouvel événement",
+    "newMinute": "Nouveau compte rendu de réunion",
+    "newDoc": "Nouveau document",
+    "newBizagi": "Nouveau Bizagi (Logigramme)",
+    "newProject": "Nouveau projet",
+    "newPlan": "Nouvelle planification",
+    "offline": "Mode hors ligne",
+    "roleUser": "Utilisateur",
+    "prefs": "Préférences",
+    "themeTip": "Basculer Jour / Nuit",
+    "styleTip": "Style visuel",
+    "langTip": "Langue / Language",
+    "guideTip": "Guide / Manuel",
+    "day": "Jour",
+    "night": "Nuit",
+    "style": "Style",
+    "guide": "Guide",
+    "sideTip": "Basculer entre barre latérale gauche et droite",
+    "moreActions": "Plus d'actions",
+    "moreTitle": "Plus d'options"
   }
 }

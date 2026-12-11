@@ -11,15 +11,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="My Plan">
-<link rel="manifest" href="/manifest.webmanifest?v=116">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=116">
-<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=116">
+<link rel="manifest" href="/manifest.webmanifest?v=117">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=117">
+<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=117">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=116">
-<link rel="stylesheet" href="qt-planning.css?v=116">
-<link rel="stylesheet" href="report-studio.css?v=116">
-<link rel="stylesheet" href="pm.css?v=116">
+<link rel="stylesheet" href="styles.css?v=117">
+<link rel="stylesheet" href="qt-planning.css?v=117">
+<link rel="stylesheet" href="report-studio.css?v=117">
+<link rel="stylesheet" href="pm.css?v=117">
+<link rel="stylesheet" href="desktop-sidebar.css?v=117">
 </head>
 <body>
 <div class="bg-glow" aria-hidden="true"></div>
@@ -31,7 +32,7 @@
     <!-- PAINEL ESQUERDO: PROPOSTA DE VALOR & CONFIANÇA -->
     <aside class="auth-aside" aria-labelledby="authAsideTitle">
       <div class="auth-aside-brand">
-        <span class="logo" aria-hidden="true"><img src="icons/icon.svg?v=116" alt="" width="30" height="30" class="brand-logo-img"></span>
+        <span class="logo" aria-hidden="true"><img src="icons/icon.svg?v=117" alt="" width="30" height="30" class="brand-logo-img"></span>
         <span class="auth-aside-name">My Plan</span>
       </div>
       <h2 class="auth-aside-title" id="authAsideTitle" data-i18n="auth.asideTitle">Do planejamento estratégico à execução em campo — numa conta só.</h2>
@@ -64,7 +65,7 @@
     <div class="auth-top">
       <div class="brand">
         <span class="logo" aria-hidden="true">
-          <img src="icons/icon.svg?v=116" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
+          <img src="icons/icon.svg?v=117" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
         </span>
         <h1 id="authBrandName">My Plan</h1>
       </div>
@@ -174,7 +175,7 @@
       <div class="brand-group">
         <div class="brand">
           <span class="logo" id="appBrandLogoWrap" aria-hidden="true">
-            <img src="icons/icon.svg?v=116" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
+            <img src="icons/icon.svg?v=117" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
           </span>
           <h1 id="appBrand"><span id="appBrandName">My Plan</span> <span class="brand-mode-tag" id="brandModeTag" data-i18n="nav.modePersonal">Pessoal</span></h1>
           <button type="button" class="btn ghost icon-only sb-collapse-btn" id="btnSidebarCollapse" title="Recolher/expandir barra lateral" aria-label="Recolher ou expandir barra lateral" aria-expanded="true">
@@ -241,8 +242,17 @@
           <svg class="plus-ico" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
           <span class="btn-text" data-i18n="nav.addMinute">Ata</span>
         </button>
+        <!-- v117: somente sidebar desktop (>= 1024px, Lateral Esq./Dir.) — ocultos no mobile/tablet/topo via CSS -->
+        <button type="button" class="btn primary small dsb-create-btn dsb-only" id="btnSbCreate" data-sb-tip="Criar" data-i18n-title="dsb.createTip" title="Criar cartão, ata, documento, fluxograma ou projeto" aria-haspopup="menu" aria-expanded="false">
+          <svg class="mp-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          <span class="btn-text" data-i18n="dsb.create">Criar</span>
+        </button>
+        <button type="button" class="dsb-user-chip dsb-only" id="btnSbUser" data-sb-tip="Meu Perfil &amp; Credenciais" title="Meu Perfil &amp; Credenciais">
+          <span class="dsb-avatar" id="sbUserInitials" aria-hidden="true">?</span>
+          <span class="dsb-user-nick" id="sbUserNick"></span>
+        </button>
         <div class="dropdown">
-          <button class="btn ghost small" id="btnMenu" type="button" data-sb-tip="Mais opções" aria-haspopup="true" aria-expanded="false" aria-label="Mais opções">⋯</button>
+          <button class="btn ghost small" id="btnMenu" type="button" data-sb-tip="Mais opções" aria-haspopup="true" aria-expanded="false" aria-label="Mais opções"><span class="menu-dots-txt">⋯</span><svg class="mp-ico dsb-only dsb-dots-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
           <div class="menu" id="menu">
             <div class="menu-user" id="menuUserInfo"></div>
             <div class="menu-sync-row" id="menuSyncStatus" data-i18n="common.syncedCloud"> Sincronizado na nuvem</div>
@@ -6098,38 +6108,39 @@
 <input type="file" id="fileXlsx" accept=".xlsx,.xls" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="i18n.js?v=116"></script>
-<script src="portal-layer.js?v=116"></script>
-<script src="shared-utils.js?v=116"></script>
-<script src="user-identity-resolver.js?v=116"></script>
-<script src="user-associations-ui.js?v=116"></script>
-<script src="travel-engine.js?v=116"></script>
-<script src="qt-planning-engine.js?v=116"></script>
-<script src="qt-planning-f39.js?v=116"></script>
-<script src="report-studio.js?v=116"></script>
-<script src="vehicles.js?v=116"></script>
-<script src="countries.js?v=116"></script>
-<script src="data.js?v=116"></script>
-<script src="maps.js?v=116"></script>
-<script src="calendar.js?v=116"></script>
-<script src="drive.js?v=116"></script>
-<script src="report.js?v=116"></script>
-<script src="api.js?v=116"></script>
-<script src="minutes.js?v=116"></script>
-<script src="pro-annual.js?v=116"></script>
-<script src="checklists.js?v=116"></script>
-<script src="pro-bi.js?v=116"></script>
-<script src="actions-log.js?v=116"></script>
-<script src="card-relations.js?v=116"></script>
-<script src="user-admin.js?v=116"></script>
-<script src="pro.js?v=116"></script>
-<script src="personal-map.js?v=116"></script>
-<script src="splitwise.js?v=116"></script>
-<script src="journey.js?v=116"></script>
-<script src="mobile-export.js?v=116"></script>
-<script src="notifications.js?v=116"></script>
-<script src="doc-editor.js?v=116"></script>
-<script src="app.js?v=116"></script>
-<script src="event-hovercard.js?v=116"></script>
+<script src="i18n.js?v=117"></script>
+<script src="portal-layer.js?v=117"></script>
+<script src="shared-utils.js?v=117"></script>
+<script src="user-identity-resolver.js?v=117"></script>
+<script src="user-associations-ui.js?v=117"></script>
+<script src="travel-engine.js?v=117"></script>
+<script src="qt-planning-engine.js?v=117"></script>
+<script src="qt-planning-f39.js?v=117"></script>
+<script src="report-studio.js?v=117"></script>
+<script src="vehicles.js?v=117"></script>
+<script src="countries.js?v=117"></script>
+<script src="data.js?v=117"></script>
+<script src="maps.js?v=117"></script>
+<script src="calendar.js?v=117"></script>
+<script src="drive.js?v=117"></script>
+<script src="report.js?v=117"></script>
+<script src="api.js?v=117"></script>
+<script src="minutes.js?v=117"></script>
+<script src="pro-annual.js?v=117"></script>
+<script src="checklists.js?v=117"></script>
+<script src="pro-bi.js?v=117"></script>
+<script src="actions-log.js?v=117"></script>
+<script src="card-relations.js?v=117"></script>
+<script src="user-admin.js?v=117"></script>
+<script src="pro.js?v=117"></script>
+<script src="personal-map.js?v=117"></script>
+<script src="splitwise.js?v=117"></script>
+<script src="journey.js?v=117"></script>
+<script src="mobile-export.js?v=117"></script>
+<script src="notifications.js?v=117"></script>
+<script src="doc-editor.js?v=117"></script>
+<script src="app.js?v=117"></script>
+<script src="desktop-sidebar.js?v=117"></script>
+<script src="event-hovercard.js?v=117"></script>
 </body>
 </html>

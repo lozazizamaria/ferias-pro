@@ -2626,5 +2626,31 @@
     },
     "untitled": "Unbenannter Ablauf",
     "viewerOnly": "Projekt nur zur Ansicht freigegeben."
+  },
+  "dsb": {
+    "create": "Erstellen",
+    "createTip": "Karte, Protokoll, Dokument, Flussdiagramm oder Projekt erstellen",
+    "createTitle": "Neu erstellen",
+    "newCard": "Neue Karte",
+    "newEvent": "Neues Ereignis",
+    "newMinute": "Neues Besprechungsprotokoll",
+    "newDoc": "Neues Dokument",
+    "newBizagi": "Neues Bizagi (Flussdiagramm)",
+    "newProject": "Neues Projekt",
+    "newPlan": "Neue Planung",
+    "offline": "Offline-Modus",
+    "roleUser": "Benutzer",
+    "prefs": "Einstellungen",
+    "themeTip": "Tag / Nacht umschalten",
+    "styleTip": "Visueller Stil",
+    "langTip": "Sprache / Language",
+    "guideTip": "Anleitung / Handbuch",
+    "day": "Tag",
+    "night": "Nacht",
+    "style": "Stil",
+    "guide": "Anleitung",
+    "sideTip": "Zwischen linker und rechter Seitenleiste wechseln",
+    "moreActions": "Weitere Aktionen",
+    "moreTitle": "Weitere Optionen"
   }
 }

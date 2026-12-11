@@ -2626,5 +2626,31 @@
     },
     "untitled": "Untitled flow",
     "viewerOnly": "Project shared as view-only."
+  },
+  "dsb": {
+    "create": "Create",
+    "createTip": "Create a card, minutes, document, flowchart or project",
+    "createTitle": "Create new",
+    "newCard": "New Card",
+    "newEvent": "New Event",
+    "newMinute": "New Meeting Minutes",
+    "newDoc": "New Document",
+    "newBizagi": "New Bizagi (Flowchart)",
+    "newProject": "New Project",
+    "newPlan": "New Plan",
+    "offline": "Offline Mode",
+    "roleUser": "User",
+    "prefs": "Preferences",
+    "themeTip": "Toggle Day / Night",
+    "styleTip": "Visual Style",
+    "langTip": "Language / Idioma",
+    "guideTip": "Guide / Manual",
+    "day": "Day",
+    "night": "Night",
+    "style": "Style",
+    "guide": "Guide",
+    "sideTip": "Switch between Left and Right sidebar",
+    "moreActions": "More actions",
+    "moreTitle": "More options"
   }
 }

@@ -2642,5 +2642,5 @@
   root.addEventListener?.("resize", () => { if (S.mode === "editor") renderMinimapViewport(); });
   S.lastTheme = theme();
 
-  root.MyPlanBizagi = { render, openForCard, openEditor, countForCard, buildSvg, buildSheet, _state: S };
+  root.MyPlanBizagi = { render, openForCard, openEditor, createBlank, countForCard, buildSvg, buildSheet, _state: S };
 })(typeof window !== "undefined" ? window : globalThis);

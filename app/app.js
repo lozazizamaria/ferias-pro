@@ -1014,6 +1014,9 @@ function createEmptyAppearance() {
 let appearancePrefs = createEmptyAppearance();
 let appearanceLogoScope = { personal: "project", professional: "project" };
 let sidebarManualExpandOnHeavy = false;
+// v117: enquanto o popover "..." da sidebar desktop está aberto, o estado
+// recolhido/expandido fica congelado (Auto-recolher não move a âncora).
+let sidebarLayoutFrozen = false;
 let currentActiveViewId = "gantt";
 
 function hexToRgb(hex) {
@@ -1351,9 +1354,12 @@ function applyLayoutPrefs() {
   root.setAttribute("data-nav-pos", navPos);
 
   const isHeavy = HEAVY_CANVAS_VIEWS.has(currentActiveViewId);
-  const effectiveCollapsed = navPos !== "top" && (
+  const computedCollapsed = navPos !== "top" && (
     lay.sidebarCollapsed || (lay.autoCollapseHeavy && isHeavy && !sidebarManualExpandOnHeavy)
   );
+  const effectiveCollapsed = sidebarLayoutFrozen && navPos !== "top"
+    ? root.getAttribute("data-sidebar-collapsed") === "true"
+    : computedCollapsed;
   root.setAttribute("data-sidebar-collapsed", effectiveCollapsed ? "true" : "false");
 
   const colBtn = $("#btnSidebarCollapse");
@@ -1404,6 +1410,24 @@ function toggleSidebarCollapsed() {
   lay.sidebarCollapsed = !currentlyCollapsed;
   sidebarManualExpandOnHeavy = !lay.sidebarCollapsed;
   persistAppearance();
+}
+
+/** Aplica um Estilo Visual pré-pronto no modo atual (painel, Ctrl+K e sidebar desktop). */
+function applyUiStylePreset(styleId, modeOpt) {
+  if (!ALLOWED_UI_STYLES.includes(styleId)) return false;
+  const m = (modeOpt || appMode) === "professional" ? "professional" : "personal";
+  const preset = UI_STYLE_PRESETS.find(s => s.id === styleId);
+  appearancePrefs[m].uiStyle = styleId;
+  if (preset?.tokens) appearancePrefs[m].paletteId = "default";
+  applyCurrentAppearance();
+  const sName = preset && window.MyPlanI18n?.t ? window.MyPlanI18n.t(preset.nameKey, null, preset.fallbackName) : (preset?.fallbackName || styleId);
+  const msg = window.MyPlanI18n?.t
+    ? window.MyPlanI18n.t("appearance.styles.toastApplied", { name: sName }, `Estilo visual "${sName}" aplicado!`)
+    : `Estilo visual "${sName}" aplicado!`;
+  persistAppearance(msg);
+  if (m === "professional" && $("#proAppearanceHost")) renderAppearancePanel($("#proAppearanceHost"), "professional");
+  if (m === "personal" && $("#personalAppearanceHost")) renderAppearancePanel($("#personalAppearanceHost"), "personal");
+  return true;
 }
 
 function toggleAutoCollapseHeavy() {
@@ -2896,18 +2920,7 @@ function buildCommandPaletteItems(query) {
         sub: sDesc,
         kbd: "",
         hay: `estilo visual theme ui style aparencia ${st.id} ${sName} ${sDesc} bento glass skeuo linear editorial padrao enigma remada nota nordic mist mono atelier`,
-        run: () => {
-          const curMode = appMode === "professional" ? "professional" : "personal";
-          appearancePrefs[curMode].uiStyle = st.id;
-          if (st.tokens) appearancePrefs[curMode].paletteId = "default";
-          applyCurrentAppearance();
-          const msg = window.MyPlanI18n?.t
-            ? window.MyPlanI18n.t("appearance.styles.toastApplied", { name: sName }, `Estilo visual "${sName}" aplicado!`)
-            : `Estilo visual "${sName}" aplicado!`;
-          persistAppearance(msg);
-          if (curMode === "professional" && $("#proAppearanceHost")) renderAppearancePanel($("#proAppearanceHost"), "professional");
-          if (curMode === "personal" && $("#personalAppearanceHost")) renderAppearancePanel($("#personalAppearanceHost"), "personal");
-        }
+        run: () => applyUiStylePreset(st.id)
       };
     })
   ];
@@ -9832,6 +9845,7 @@ function updateUserMenu() {
   }
   syncNicknameInputs();
   updateAdminMenuVisibility();
+  window.MyPlanDeskSidebar?.refresh?.();
 }
 
 async function enterApp() {
@@ -10261,6 +10275,30 @@ async function boot() {
 $("#authThemeBtn").onclick = $("#btnTheme").onclick = () => {
   themeRenderReady = true;
   applyTheme(isDarkTheme() ? "light" : "dark");
+};
+
+/* v117: API mínima de aparência para a sidebar desktop (app/desktop-sidebar.js).
+   Só expõe os handlers já existentes — nenhuma regra nova de preferência. */
+window.MyPlanAppearanceApi = {
+  getMode: () => appMode,
+  isDark: () => isDarkTheme(),
+  toggleTheme: () => $("#btnTheme")?.click(),
+  getLayout: () => ({ ...(appearancePrefs.layout || {}) }),
+  getUiStyle: () => appearancePrefs[appMode === "professional" ? "professional" : "personal"]?.uiStyle || "default",
+  getUiStyles: () => UI_STYLE_PRESETS.map(st => ({
+    id: st.id,
+    name: window.MyPlanI18n?.t ? window.MyPlanI18n.t(st.nameKey, null, st.fallbackName) : st.fallbackName,
+    desc: window.MyPlanI18n?.t ? window.MyPlanI18n.t(st.descKey, null, st.fallbackDesc) : st.fallbackDesc,
+    swatches: Array.isArray(st.swatches) ? st.swatches.slice(0, 3) : []
+  })),
+  applyUiStyle: (id) => applyUiStylePreset(id),
+  toggleAutoCollapse: () => toggleAutoCollapseHeavy(),
+  setNavPosition: (pos) => setNavPosition(pos),
+  setLayoutFrozen: (on) => {
+    const was = sidebarLayoutFrozen;
+    sidebarLayoutFrozen = Boolean(on);
+    if (was && !sidebarLayoutFrozen) applyLayoutPrefs();
+  }
 };
 
 $("#authModeTabs").querySelectorAll("button").forEach(b => {

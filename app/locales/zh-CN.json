@@ -2626,5 +2626,31 @@
     },
     "untitled": "未命名流程",
     "viewerOnly": "项目仅以查看权限共享。"
+  },
+  "dsb": {
+    "create": "新建",
+    "createTip": "新建卡片、会议纪要、文档、流程图或项目",
+    "createTitle": "新建",
+    "newCard": "新建卡片",
+    "newEvent": "新建事件",
+    "newMinute": "新建会议纪要",
+    "newDoc": "新建文档",
+    "newBizagi": "新建 Bizagi（流程图）",
+    "newProject": "新建项目",
+    "newPlan": "新建计划",
+    "offline": "离线模式",
+    "roleUser": "用户",
+    "prefs": "偏好设置",
+    "themeTip": "切换日间 / 夜间",
+    "styleTip": "视觉风格",
+    "langTip": "语言 / Language",
+    "guideTip": "指南 / 手册",
+    "day": "日间",
+    "night": "夜间",
+    "style": "风格",
+    "guide": "指南",
+    "sideTip": "在左侧和右侧边栏之间切换",
+    "moreActions": "更多操作",
+    "moreTitle": "更多选项"
   }
 }

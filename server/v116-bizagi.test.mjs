@@ -330,9 +330,11 @@ test("integração: menu Bizagi Pro, botão no cartão, rota no servidor, i18n 7
   assert.match(pro, /case "pro-bizagi":/);
   assert.match(pro, /proPendingBizagiAfterSave/);
   assert.match(server, /pathname\.startsWith\("\/api\/bizagi\/"\)/);
-  assert.match(sw, /my-plan-v116/);
-  assert.match(sw, /\/bizagi-pro\.js\?v=116/);
-  assert.equal(pkg.version, "116.0.0");
+  // A versão acompanha o package.json (v116 introduziu o módulo; bumps seguintes não quebram o teste).
+  const ver = pkg.version.split(".")[0];
+  assert.ok(Number(ver) >= 116);
+  assert.match(sw, new RegExp(`my-plan-v${ver}`));
+  assert.match(sw, new RegExp(`/bizagi-pro\\.js\\?v=${ver}`));
 
   // todas as chaves usadas no módulo existem nos 7 idiomas
   const src = read("../app/bizagi-pro.js") + read("../app/bizagi-core.js");

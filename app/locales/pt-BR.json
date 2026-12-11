@@ -2626,5 +2626,31 @@
     },
     "untitled": "Fluxo sem título",
     "viewerOnly": "Projeto compartilhado somente para visualização."
+  },
+  "dsb": {
+    "create": "Criar",
+    "createTip": "Criar cartão, ata, documento, fluxograma ou projeto",
+    "createTitle": "Criar novo",
+    "newCard": "Novo Cartão",
+    "newEvent": "Novo Evento",
+    "newMinute": "Nova Ata de Reunião",
+    "newDoc": "Novo Documento",
+    "newBizagi": "Novo Bizagi (Fluxograma)",
+    "newProject": "Novo Projeto",
+    "newPlan": "Novo Planejamento",
+    "offline": "Modo Offline",
+    "roleUser": "Usuário",
+    "prefs": "Preferências",
+    "themeTip": "Alternar Dia / Noite",
+    "styleTip": "Estilo Visual",
+    "langTip": "Idioma / Language",
+    "guideTip": "Guia / Manual",
+    "day": "Dia",
+    "night": "Noite",
+    "style": "Estilo",
+    "guide": "Guia",
+    "sideTip": "Alternar entre Lateral Esquerda e Lateral Direita",
+    "moreActions": "Mais ações",
+    "moreTitle": "Mais opções"
   }
 }

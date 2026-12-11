@@ -1,6 +1,6 @@
 {
   "name": "my-plan",
-  "version": "116.0.0",
+  "version": "117.0.0",
   "description": "My Plan — Planejador inteligente Pessoal e Profissional com Quadro Kanban Trello, Gantt avançado, Fluxo de Caixa, Google Maps, Google Agenda, IA Gemini multimodal e Super Admin.",
   "private": true,
   "engines": {
@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node server/server.js",
     "dev": "node --watch server/server.js",
-    "test": "node --test server/test.mjs server/travel-engine.test.mjs server/qt-planning-engine.test.mjs server/card-relations.test.mjs server/v91-deliverables.test.mjs server/user-identity.test.mjs server/v96-audit.test.mjs server/v102-enterprise.test.mjs server/v105-ui.test.mjs server/v105-identity.test.mjs server/v105-qt.test.mjs server/v107-qt-tenentes.test.mjs server/docx-builder.test.mjs server/v107-reports-api.test.mjs server/v116-bizagi.test.mjs",
+    "test": "node --test server/test.mjs server/travel-engine.test.mjs server/qt-planning-engine.test.mjs server/card-relations.test.mjs server/v91-deliverables.test.mjs server/user-identity.test.mjs server/v96-audit.test.mjs server/v102-enterprise.test.mjs server/v105-ui.test.mjs server/v105-identity.test.mjs server/v105-qt.test.mjs server/v107-qt-tenentes.test.mjs server/docx-builder.test.mjs server/v107-reports-api.test.mjs server/v116-bizagi.test.mjs server/v117-desktop-sidebar.test.mjs",
     "check": "node scripts/check-syntax.mjs"
   }
 }

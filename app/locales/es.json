@@ -2626,5 +2626,31 @@
     },
     "untitled": "Flujo sin título",
     "viewerOnly": "Proyecto compartido solo para visualización."
+  },
+  "dsb": {
+    "create": "Crear",
+    "createTip": "Crear tarjeta, acta, documento, diagrama de flujo o proyecto",
+    "createTitle": "Crear nuevo",
+    "newCard": "Nueva Tarjeta",
+    "newEvent": "Nuevo Evento",
+    "newMinute": "Nueva Acta de Reunión",
+    "newDoc": "Nuevo Documento",
+    "newBizagi": "Nuevo Bizagi (Diagrama de flujo)",
+    "newProject": "Nuevo Proyecto",
+    "newPlan": "Nueva Planificación",
+    "offline": "Modo sin conexión",
+    "roleUser": "Usuario",
+    "prefs": "Preferencias",
+    "themeTip": "Alternar Día / Noche",
+    "styleTip": "Estilo Visual",
+    "langTip": "Idioma / Language",
+    "guideTip": "Guía / Manual",
+    "day": "Día",
+    "night": "Noche",
+    "style": "Estilo",
+    "guide": "Guía",
+    "sideTip": "Alternar entre barra lateral izquierda y derecha",
+    "moreActions": "Más acciones",
+    "moreTitle": "Más opciones"
   }
 }
