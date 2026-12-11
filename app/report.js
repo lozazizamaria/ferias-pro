@@ -67,7 +67,7 @@
     return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   }
 
-  function printHtmlInFrame(html, waitForImages = true) {
+  function printHtmlInFrame(html, waitForImages = true, maxWaitMs = 2600) {
     return new Promise(resolve => {
       const old = document.getElementById("fpPrintFrame");
       if (old) old.remove();
@@ -114,7 +114,7 @@
           img.onerror = doneImg;
         }
       });
-      setTimeout(triggerPrint, 2600);
+      setTimeout(triggerPrint, maxWaitMs);
     });
   }
 
@@ -1622,7 +1622,7 @@
       const info = getTypeInfo(it.type);
       const w = Math.max(4, Math.round(((it.count || 0) / maxType) * 100));
       return `<div class="rbar">
-        <div class="rbar-top"><span>${info.icon || "•"} ${esc(it.type)}</span><b>${it.count || 0}</b></div>
+        <div class="rbar-top"><span><span class="rtype-ico" style="color:${esc(info.color || "#2563eb")}">${info.icon || ""}</span>${esc(it.type)}</span><b>${it.count || 0}</b></div>
         <div class="rbar-track"><div style="width:${w}%;background:${esc(info.color || "#2563eb")}"></div></div>
       </div>`;
     }).join("") || `<p class="rmuted">Sem cartões neste recorte.</p>`;
@@ -1848,6 +1848,50 @@
 
     const chronoSecNum = nextSecNum;
 
+    // v120: seções escolhidas na janela "Relatório completo" (sem escolha = relatório clássico)
+    const SEL = reportCtx?.sections instanceof Set ? reportCtx.sections : null;
+    const on = k => !SEL || SEL.has(k);
+    const RS = window.MyPlanReportSections;
+    let secCounter = 0;
+    const nextNum = () => ++secCounter;
+    const secH2 = (title, extra = "") => `<h2><span class="rsec-num">${nextNum()}</span> ${title}${extra}</h2>`;
+    const ico = d => `<svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>${d}</svg>`;
+    const partsHtml = [];
+    if (on("kpis")) partsHtml.push(`<section class="rsec">${secH2("Panorama Executivo &amp; Indicadores do Dashboard")}<div class="rkpis">${kpisHtml}</div></section>`);
+    if (on("charts")) partsHtml.push(`<section class="rsec">${secH2("Análises Visuais do Projeto")}<div class="rgrid2">
+          <div class="rchart-card"><h3>${ico("<rect x='3' y='3' width='18' height='18' rx='2'/><path d='M9 3v18'/><path d='M15 3v12'/>")} Distribuição por Lista / Status</h3>${stageBarsHtml}</div>
+          <div class="rchart-card"><h3>${ico("<path d='M3 3v18h18'/><path d='M18 17V9'/><path d='M13 17V5'/><path d='M8 17v-3'/>")} Distribuição por Tipo de Cartão</h3>${typeBarsHtml}</div>
+          <div class="rchart-card"><h3>${ico("<circle cx='12' cy='12' r='10'/><circle cx='12' cy='12' r='6'/><circle cx='12' cy='12' r='2'/>")} Status &amp; Saúde dos Prazos</h3>${statusDonutHtml}</div>
+          <div class="rchart-card"><h3>${ico("<path d='M3 20h18'/><path d='M7 16V9'/><path d='M12 16V5'/><path d='M17 16v-4'/>")} Distribuição por Prioridade</h3>${prioBarsHtml}</div>
+          <div class="rchart-card"><h3>${ico("<polyline points='22 7 13.5 15.5 8.5 10.5 2 17'/><polyline points='16 7 22 7 22 13'/>")} Volume de Atividades por Mês</h3>${monthlyHtml}</div>
+          <div class="rchart-card"><h3>${ico("<circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/>")} Carga por Responsável</h3>${asgBarsHtml}</div>
+        </div></section>`);
+    if (on("map") && RS) partsHtml.push(`<section class="rsec" style="break-inside:avoid">${secH2("Mapa dos Locais &amp; Trajeto")}${RS.mapSectionHtml(reportCtx?.mapGroups || [], helpers, reportCtx?.mapsKey || "")}</section>`);
+    if (on("travels") && travelsSectionHtml) partsHtml.push(travelsSectionHtml.replace(/<span class="rsec-num">\d+<\/span>/, `<span class="rsec-num">${nextNum()}</span>`));
+    if (on("finance") && RS) partsHtml.push(`<section class="rsec">${secH2("Financeiro do Projeto")}${RS.financeSectionHtml(cards, t, helpers)}</section>`);
+    if (on("bi") && customBiSectionHtml) partsHtml.push(customBiSectionHtml.replace(/<span class="rsec-num">\d+<\/span>/, `<span class="rsec-num">${nextNum()}</span>`));
+    if (on("chrono")) partsHtml.push(`<section class="rsec">${secH2(`Detalhamento Cronológico do Projeto (${chronoCards.length})`)}
+        <table class="a4-table"><thead><tr>
+          <th style="width:15%">Período / Data</th><th style="width:11%">Tipo</th><th style="width:26%">Atividade / Cartão</th><th style="width:13%">Lista / Status</th><th style="width:15%">Local / Destino</th><th style="width:13%">Responsável</th><th style="width:7%">%</th>
+        </tr></thead><tbody>${chronoRowsHtml}</tbody></table></section>`);
+    if (on("checklist") && RS) partsHtml.push(`<section class="rsec">${secH2("Checklists dos Cartões")}${RS.checklistSectionHtml(chronoCards)}</section>`);
+    if (on("details") && RS) partsHtml.push(`<section class="rsec">${secH2(`Ficha Detalhada dos Cartões (${chronoCards.length})`)}${RS.detailsSectionHtml(chronoCards, cols, helpers)}</section>`);
+    // Páginas horizontais (A4 paisagem): Linha do tempo, Quadro e Fluxos
+    if (on("gantt")) {
+      const dated = chronoCards.filter(a => a.start);
+      let ganttHtml = `<p class="rmuted">Nenhum cartão com data neste recorte.</p>`;
+      if (dated.length) {
+        const gFrom = dated[0].start;
+        const gTo = dated.reduce((m, a) => ((a.end || a.start) > m ? (a.end || a.start) : m), gFrom);
+        const spanDays = Math.round((parseD(gTo) - parseD(gFrom)) / (helpers.DAY || 864e5)) + 1;
+        try { ganttHtml = buildGanttHtmlBlock(dated, gFrom, gTo, helpers, "Cartão / Entrega", { isPro: true, colMap, isWeekOnly: spanDays > 75 }); } catch (err) { ganttHtml = `<p class="rmuted">Não foi possível montar a linha do tempo.</p>`; }
+      }
+      partsHtml.push(`<section class="rsec rsec-wide">${secH2("Linha do Tempo do Projeto (Gantt)")}${ganttHtml}</section>`);
+    }
+    if (on("board") && RS) partsHtml.push(`<section class="rsec rsec-wide">${secH2("Quadro Kanban")}${RS.boardSectionHtml(chronoCards, cols, helpers)}</section>`);
+    if (on("bizagi") && RS) partsHtml.push(`<section class="rsec rsec-wide">${secH2("Fluxos de Processo (Bizagi / BPMN)")}${RS.bizagiSectionHtml(reportCtx?.bizagi?.list || [], reportCtx?.bizagi?.buildSvg)}</section>`);
+    const hasMap = on("map") && Array.isArray(reportCtx?.mapGroups) && reportCtx.mapGroups.length > 0;
+
     const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório Executivo — ${esc(state.title || appName)}</title>
       <style>
         @page {
@@ -1928,6 +1972,8 @@
         .rpill.mid { background: #fef3c7; color: #92400e; }
         .rpill.pend { background: #f1f5f9; color: #475569; }
         .rmuted { color: #64748b; font-size: 7.5pt; margin: 4px 0; }
+        ${on("gantt") ? GANTT_PRINT_EXTRA_CSS : ""}
+        ${RS ? RS.EXTRA_CSS : ""}
       </style></head><body>
       <header class="rhead">
         <div class="rhead-brand">
@@ -1941,45 +1987,9 @@
       </header>
       ${filtersRibbonHtml}
 
-      <section class="rsec">
-        <h2><span class="rsec-num">1</span> Panorama Executivo &amp; Indicadores do Dashboard</h2>
-        <div class="rkpis">${kpisHtml}</div>
-      </section>
-
-      <section class="rsec">
-        <h2><span class="rsec-num">2</span> Análises Visuais do Projeto</h2>
-        <div class="rgrid2">
-          <div class="rchart-card"><h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='M9 3v18'/><path d='M15 3v12'/></svg> Distribuição por Lista / Status</h3>${stageBarsHtml}</div>
-          <div class="rchart-card"><h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M3 3v18h18'/><path d='M18 17V9'/><path d='M13 17V5'/><path d='M8 17v-3'/></svg> Distribuição por Tipo de Cartão</h3>${typeBarsHtml}</div>
-          <div class="rchart-card"><h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><circle cx='12' cy='12' r='6'/><circle cx='12' cy='12' r='2'/></svg> Status &amp; Saúde dos Prazos</h3>${statusDonutHtml}</div>
-          <div class="rchart-card"><h3>Distribuição por Prioridade</h3>${prioBarsHtml}</div>
-          <div class="rchart-card"><h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='22 7 13.5 15.5 8.5 10.5 2 17'/><polyline points='16 7 22 7 22 13'/></svg> Volume de Atividades por Mês</h3>${monthlyHtml}</div>
-          <div class="rchart-card"><h3><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> Carga por Responsável</h3>${asgBarsHtml}</div>
-        </div>
-      </section>
-
-      ${travelsSectionHtml}
-      ${customBiSectionHtml}
-
-      <section class="rsec">
-        <h2><span class="rsec-num">${chronoSecNum}</span> Detalhamento Cronológico do Projeto (${chronoCards.length})</h2>
-        <table class="a4-table">
-          <thead>
-            <tr>
-              <th style="width:15%">Período / Data</th>
-              <th style="width:11%">Tipo</th>
-              <th style="width:26%">Atividade / Cartão</th>
-              <th style="width:13%">Lista / Status</th>
-              <th style="width:15%">Local / Destino</th>
-              <th style="width:13%">Responsável</th>
-              <th style="width:7%">%</th>
-            </tr>
-          </thead>
-          <tbody>${chronoRowsHtml}</tbody>
-        </table>
-      </section>
+      ${partsHtml.join("\n")}
       </body></html>`;
-    return printHtmlInFrame(html, false);
+    return printHtmlInFrame(html, hasMap, hasMap ? 7000 : 2600);
   }
 
   window.FeriasReport = {

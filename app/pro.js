@@ -2025,15 +2025,33 @@
     }
   }
 
+  /* v120: troca de menu instantânea — só redesenha a tela de destino se os dados mudaram
+     (proRenderGen, incrementado no renderAll) ou se o filtro daquela tela é outro. */
+  function proViewSignature(viewId) {
+    let snap = "";
+    try { snap = JSON.stringify(captureProUnifiedSnapshot()); } catch {}
+    return `${proRenderGen}|${viewId}|${snap}`;
+  }
+  function markProViewRendered(viewId) {
+    if (!viewId) return;
+    proViewRenderSig[viewId] = proViewSignature(viewId);
+    proDirtyViews.delete(viewId);
+  }
+  function isProViewFresh(viewId) {
+    return !proDirtyViews.has(viewId) && proViewRenderSig[viewId] === proViewSignature(viewId);
+  }
+
   function onProFilterViewSwitch(prevView, nextView) {
     if (!prevView || !nextView || prevView === nextView) return;
     if (isProFilterSyncEnabled()) {
+      if ((nextView === "pro-board" || nextView === "pro-checklist") && isProViewFresh(nextView)) return;
       if (nextView === "pro-board") {
         syncBoardFromUnifiedFilters();
         renderProBoard();
       } else if (nextView === "pro-checklist") {
         renderProChecklist();
       }
+      if (nextView === "pro-board" || nextView === "pro-checklist") markProViewRendered(nextView);
       return;
     }
     if (prevView !== "pro-board") {
@@ -2042,6 +2060,9 @@
     if (nextView !== "pro-board") {
       restoreProUnifiedSnapshot(proFilterSnapshotsByView[nextView] || null);
       syncProFilterUIs();
+      const PER_VIEW = ["pro-gantt", "pro-map", "pro-travels", "pro-control", "pro-dashboard", "pro-finance", "pro-checklist"];
+      if (!PER_VIEW.includes(nextView) || isProViewFresh(nextView)) return;
+      markProViewRendered(nextView);
       const cards = getProSortedActivities();
       const filteredCards = applyProUnifiedFilters(cards);
       const t = computeProTotals(filteredCards);
@@ -2677,6 +2698,7 @@
     }
 
     const baseRow = scale.isWeekOnly ? 3 : 4;
+    h += core.buildGanttColumnLayer(scale, n, baseRow, renderItems.length, iso => `Clique para criar cartão em ${core.fmtBR(iso)}`);
     renderItems.forEach((entry, rowIdx) => {
       const row = rowIdx + baseRow;
       if (entry.kind === "group") {
@@ -2729,10 +2751,11 @@
       const len = core.days(a);
       const isMilestone = umode === "professional" && a.type === "Marco" && len === 1 && !scale.isWeekOnly;
 
-      for (let i = 0; i < n; i++) {
-        const cm = scale.colMeta[i];
+      h += core.buildGanttRowBand(n, row, altCls);
+      {
+        const i = pos.off;
         let inner = "";
-        if (i === pos.off) {
+        if (i >= 0 && i < n) {
           const barW = isMilestone ? 24 : pos.barW;
           const insideTxt = isMilestone
             ? (info.icon || "◆")
@@ -2748,9 +2771,8 @@
             </div>
             ${buildProSummaryHTML(a, meta ? core.renderUnifiedCardSubBadges(a) : null)}
           </div>`;
+          h += `<div class="g-barcell" style="grid-column:${i + 2};grid-row:${row}">${inner}</div>`;
         }
-        const cellIso = scale.isWeekOnly ? (scale.weekSpans[i]?.mondayISO || "") : (cm.iso || "");
-        h += `<div class="g-cell ${altCls} ${cm.we ? "weekend" : ""} ${cm.wOdd ? "w-odd" : "w-even"} ${cm.mOdd ? "m-odd" : "m-even"} ${cm.wStart ? "w-start" : ""} ${cm.mStart ? "m-start" : ""} ${cm.isToday ? "today" : ""}${!inner && cellIso ? " is-creatable" : ""}" style="grid-column:${i + 2};grid-row:${row}" data-date="${core.esc(cellIso)}"${!inner && cellIso ? ` title="Clique para criar cartão em ${core.fmtBR(cellIso)}"` : ""}>${inner}</div>`;
       }
     });
 
@@ -3093,6 +3115,7 @@
     if (host) host.hidden = totalCards <= 0;
     if (!btn) return;
     btn.classList.toggle("is-exploded", proMapExploded);
+    updateProMapResetPinsBtn();
     btn.setAttribute("aria-pressed", proMapExploded ? "true" : "false");
     const ico = $(".pro-map-explode-ico", btn);
     const lbl = $(".pro-map-explode-lbl", btn);
@@ -3107,6 +3130,70 @@
       badge.textContent = String(totalCards);
       badge.hidden = totalCards <= 0;
     }
+  }
+
+  // v120: posições manuais dos cartões no mapa (arrastar). Guardadas por projeto como
+  // deslocamento em pixels a partir do ponto real do local, por isso continuam valendo com o zoom.
+  function proMapPinStoreKey() { return `myplan-map-pins:${core.getActiveTrip?.()?.id || "local"}`; }
+  function loadProMapPins() {
+    try { const o = JSON.parse(localStorage.getItem(proMapPinStoreKey()) || "{}"); return o && typeof o === "object" ? o : {}; } catch { return {}; }
+  }
+  function saveProMapPin(cardId, dx, dy) {
+    const pins = loadProMapPins();
+    if (dx == null) delete pins[cardId]; else pins[cardId] = { dx: Math.round(dx), dy: Math.round(dy) };
+    try { localStorage.setItem(proMapPinStoreKey(), JSON.stringify(pins)); } catch {}
+    updateProMapResetPinsBtn();
+  }
+  function clearProMapPins() { try { localStorage.removeItem(proMapPinStoreKey()); } catch {} updateProMapResetPinsBtn(); }
+  function applyProMapPins(items) {
+    const pins = loadProMapPins();
+    items.forEach(it => {
+      const p = pins[it.card.id];
+      if (!p || !isFinite(p.dx) || !isFinite(p.dy)) return;
+      it.x = it.ax + p.dx; it.y = it.ay + p.dy;
+      it.movedPx = Math.max(it.movedPx || 0, Math.hypot(p.dx, p.dy));
+      it.manual = true;
+    });
+    return items;
+  }
+  function updateProMapResetPinsBtn() {
+    const btn = document.getElementById("btnProMapResetPins");
+    if (btn) btn.hidden = !proMapExploded || !Object.keys(loadProMapPins()).length;
+  }
+  /** Torna a pílula arrastável. onMove/onDrop recebem o deslocamento total (dx, dy) em pixels. */
+  function makeProMapPillDraggable(btn, { onStart, onMove, onDrop }) {
+    let sx = 0, sy = 0, dragging = false, pid = null;
+    btn.style.touchAction = "none";
+    btn.classList.add("is-draggable");
+    btn.addEventListener("pointerdown", ev => {
+      if (ev.button !== 0) return;
+      ev.stopPropagation();
+      sx = ev.clientX; sy = ev.clientY; dragging = false; pid = ev.pointerId;
+      try { btn.setPointerCapture(pid); } catch {}
+    });
+    btn.addEventListener("pointermove", ev => {
+      if (pid !== ev.pointerId) return;
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (!dragging && Math.hypot(dx, dy) < 5) return;
+      if (!dragging) { dragging = true; btn.classList.add("is-dragging"); onStart?.(); }
+      ev.preventDefault(); ev.stopPropagation();
+      onMove?.(dx, dy);
+    });
+    const end = ev => {
+      if (pid !== ev.pointerId) return;
+      pid = null;
+      try { btn.releasePointerCapture(ev.pointerId); } catch {}
+      if (!dragging) return;
+      dragging = false;
+      btn.classList.remove("is-dragging");
+      btn.dataset.justDragged = "1";
+      setTimeout(() => { delete btn.dataset.justDragged; }, 250);
+      ev.stopPropagation();
+      onDrop?.(ev.clientX - sx, ev.clientY - sy);
+    };
+    btn.addEventListener("pointerup", end);
+    btn.addEventListener("pointercancel", end);
+    btn.addEventListener("click", ev => { if (btn.dataset.justDragged) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true);
   }
 
   function clearProMapOverlays() {
@@ -4062,10 +4149,10 @@
         Math.max(90, Math.floor(W - (isMobile ? 20 : 32))),
         { hasGoogleControls: false }
       );
+      applyProMapPins(items);
 
       const linesSvg = items
-        .filter(it => it.movedPx > 4 || it.group.cards.length > 1)
-        .map(it => `<line x1="${it.ax.toFixed(1)}" y1="${it.ay.toFixed(1)}" x2="${it.x.toFixed(1)}" y2="${it.y.toFixed(1)}" stroke="${core.esc(it.group.cityColor || it.meta.tagCol)}" stroke-width="1.8" stroke-opacity="0.72" stroke-dasharray="4 3" />`)
+        .map(it => `<line data-line-card="${core.esc(it.card.id)}"${(it.movedPx > 4 || it.group.cards.length > 1 || it.manual) ? "" : " visibility=\"hidden\""} x1="${it.ax.toFixed(1)}" y1="${it.ay.toFixed(1)}" x2="${it.x.toFixed(1)}" y2="${it.y.toFixed(1)}" stroke="${core.esc(it.group.cityColor || it.meta.tagCol)}" stroke-width="1.8" stroke-opacity="0.72" stroke-dasharray="4 3" />`)
         .join("");
 
       const hubsHtml = anchors
@@ -4086,7 +4173,7 @@
           it.fontSize ? `font-size:${it.fontSize}px;` : "",
           it.dtFontSize ? `--dt-fs:${it.dtFontSize}px;` : ""
         ].join("");
-        return `<div class="pro-map-tag-group pro-map-tag-group--svg-exploded" style="position:absolute;left:${it.x.toFixed(1)}px;top:${it.y.toFixed(1)}px;transform:translate(-50%,-50%);z-index:${isAct ? 9 : 6}">
+        return `<div class="pro-map-tag-group pro-map-tag-group--svg-exploded" data-pill-card="${core.esc(it.card.id)}" data-ax="${it.ax.toFixed(1)}" data-ay="${it.ay.toFixed(1)}" data-x="${it.x.toFixed(1)}" data-y="${it.y.toFixed(1)}" style="position:absolute;left:${it.x.toFixed(1)}px;top:${it.y.toFixed(1)}px;transform:translate(-50%,-50%);z-index:${isAct ? 9 : 6}">
           <button type="button" class="pro-map-marker-pill pro-map-marker-pill--mission${isAct}" data-map-card-id="${core.esc(it.card.id)}" style="--tag-c:${core.esc(cCol)};${sizeCss}" title="${core.esc(it.meta.tooltip)}">
             ${it.meta.html}
           </button>
@@ -4114,7 +4201,30 @@
           const crd = grp?.cards.find(c => c.id === cid);
           if (grp && crd) openProMapInspector({ group: grp, card: crd, panMap: false });
         };
+        // v120: arrastar a pílula do cartão
+        const wrap = btn.closest("[data-pill-card]");
+        if (!wrap) return;
+        const cid = wrap.dataset.pillCard;
+        const ax = Number(wrap.dataset.ax), ay = Number(wrap.dataset.ay);
+        const x0 = Number(wrap.dataset.x), y0 = Number(wrap.dataset.y);
+        const ln = canvas.querySelector(`line[data-line-card="${CSS.escape(cid)}"]`);
+        const clampX = v => Math.max(6, Math.min(W - 6, v)), clampY = v => Math.max(6, Math.min(H - 6, v));
+        makeProMapPillDraggable(btn, {
+          onStart: () => { wrap.style.zIndex = "12"; },
+          onMove: (dx, dy) => {
+            const nx = clampX(x0 + dx), ny = clampY(y0 + dy);
+            wrap.style.left = `${nx}px`; wrap.style.top = `${ny}px`;
+            if (ln) { ln.setAttribute("x2", nx.toFixed(1)); ln.setAttribute("y2", ny.toFixed(1)); ln.removeAttribute("visibility"); }
+          },
+          onDrop: (dx, dy) => {
+            wrap.style.zIndex = "";
+            const nx = clampX(x0 + dx), ny = clampY(y0 + dy);
+            wrap.dataset.x = String(nx); wrap.dataset.y = String(ny);
+            saveProMapPin(cid, nx - ax, ny - ay);
+          }
+        });
       });
+      updateProMapResetPinsBtn();
       return;
     }
 
@@ -4699,6 +4809,7 @@
       viewBox ? Math.max(90, Math.floor(viewBox.vw - (isMobile ? 20 : 32))) : 0,
       { hasGoogleControls: true }
     );
+    applyProMapPins(items);
 
     // 1. Nós centrais (Hubs) nos pontos reais das localidades com múltiplas missões ou deslocadas
     anchors.forEach(anc => {
@@ -4736,15 +4847,16 @@
 
     // 2. Linhas conectoras (Spiderfy) + pílula individual de cada missão
     items.forEach(it => {
-      const isSpread = it.movedPx > 4 || it.group.cards.length > 1;
+      const isSpread = it.movedPx > 4 || it.group.cards.length > 1 || it.manual;
       const pos = isSpread
         ? worldPxToLatLng(it.x, it.y, zoom)
         : { lat: it.group.lat, lng: it.group.lng };
       proMapExplodedPosByCardId.set(it.card.id, pos);
 
       const cityCol = it.group.cityColor || it.meta.tagCol;
+      let line = null;
       if (isSpread) {
-        const line = new google.maps.Polyline({
+        line = new google.maps.Polyline({
           path: [{ lat: it.group.lat, lng: it.group.lng }, pos],
           geodesic: false,
           strokeColor: cityCol || (isDark ? "#38bdf8" : "#2563eb"),
@@ -4800,7 +4912,31 @@
         zIndex: isAct ? 25 : 12
       });
       proMapMarkers.push(marker);
+
+      // v120: arrastar a pílula do cartão (salva o deslocamento a partir do ponto real)
+      const anchorPx = latLngToWorldPx(it.group.lat, it.group.lng, zoom);
+      const startPx = latLngToWorldPx(pos.lat, pos.lng, zoom);
+      const baseDx = startPx.x - anchorPx.x, baseDy = startPx.y - anchorPx.y;
+      makeProMapPillDraggable(btn, {
+        onStart: () => { try { map.setOptions({ gestureHandling: "none" }); } catch {} marker.zIndex = 40; },
+        onMove: (dx, dy) => {
+          const np = worldPxToLatLng(startPx.x + dx, startPx.y + dy, zoom);
+          marker.position = np;
+          if (!line) {
+            line = new google.maps.Polyline({ path: [{ lat: it.group.lat, lng: it.group.lng }, np], geodesic: false, strokeColor: cityCol || "#2563eb", strokeOpacity: 0.72, strokeWeight: 1.8, clickable: false, map });
+            proMapPolylines.push(line);
+          } else line.setPath([{ lat: it.group.lat, lng: it.group.lng }, np]);
+        },
+        onDrop: (dx, dy) => {
+          try { map.setOptions({ gestureHandling: "cooperative" }); } catch {}
+          marker.zIndex = isAct ? 25 : 12;
+          const fdx = baseDx + dx, fdy = baseDy + dy;
+          saveProMapPin(it.card.id, fdx, fdy);
+          proMapExplodedPosByCardId.set(it.card.id, worldPxToLatLng(anchorPx.x + fdx, anchorPx.y + fdy, zoom));
+        }
+      });
     });
+    updateProMapResetPinsBtn();
 
     if (refit) {
       google.maps.event.addListenerOnce(map, "idle", () => {
@@ -8430,6 +8566,30 @@
     return chips;
   }
 
+  /* v120: locais geocodificados para o mapa do relatório (mesma lógica do menu Mapa) */
+  async function computeProMapGroupsForReport(cards) {
+    const rawGroupMap = new Map();
+    for (const c of (cards || []).filter(x => String(x.location || "").trim())) {
+      let coords = null;
+      try { coords = await resolveCardCoordinates(c); } catch {}
+      if (!coords) continue;
+      const gKey = `${coords.lat.toFixed(3)},${coords.lng.toFixed(3)}`;
+      if (!rawGroupMap.has(gKey)) rawGroupMap.set(gKey, { lat: coords.lat, lng: coords.lng, label: c.location, cards: [] });
+      rawGroupMap.get(gKey).cards.push(c);
+    }
+    return assignProMapCityColors(clusterMapGroupsByProximity([...rawGroupMap.values()]));
+  }
+  async function getProBizagiDiagramsForReport() {
+    const list = [];
+    (core.getSelectedTrips() || []).forEach(tr => {
+      const d = (tr === core.getActiveTrip() ? core.getState() : tr?.data) || {};
+      (Array.isArray(d.bizagi) ? d.bizagi : []).forEach(x => { if (x && Array.isArray(x.nodes) && x.nodes.length) list.push(x); });
+    });
+    if (!list.length) return { list, buildSvg: null };
+    const m = await loadBizagiModule().catch(() => null);
+    return { list, buildSvg: m?.buildSvg || window.MyPlanBizagi?.buildSvg || null };
+  }
+
   function getProReportContext() {
     const allCards = getProSortedActivities();
     const cols = getMergedColumns();
@@ -10105,16 +10265,42 @@
         </span>
         <span class="msel-caret" aria-hidden="true">▾</span>
       </button>
-      <div class="pro-ico-dd-menu" id="pct-iconMenu" role="listbox" hidden>${groupsHtml}</div>`;
+      <div class="pro-ico-dd-menu" id="pct-iconMenu" role="listbox" hidden>
+        <div class="pro-ico-dd-search"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input type="search" id="pct-iconSearch" autocomplete="off" placeholder="${core.esc(tPro("icons.search", { n: catalog.length }, `Buscar entre ${catalog.length} ícones...`))}" aria-label="${core.esc(tPro("icons.searchLabel", null, "Buscar ícone"))}"></div>
+        ${groupsHtml}
+        <p class="pro-ico-dd-empty muted small" hidden>${core.esc(tPro("icons.none", null, "Nenhum ícone encontrado."))}</p>
+      </div>`;
 
     const trig = hostEl.querySelector("#pct-iconTrigger");
     const menu = hostEl.querySelector("#pct-iconMenu");
+    const search = hostEl.querySelector("#pct-iconSearch");
+    if (search && menu) {
+      const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+      search.onclick = ev => ev.stopPropagation();
+      search.oninput = () => {
+        const q = norm(search.value.trim());
+        let any = 0;
+        menu.querySelectorAll(".pro-ico-dd-group").forEach(grp => {
+          let vis = 0;
+          grp.querySelectorAll("[data-ico-id]").forEach(btn => {
+            const ok = !q || norm(`${btn.textContent} ${btn.dataset.icoId} ${grp.querySelector(".pro-ico-dd-gtitle")?.textContent || ""}`).includes(q);
+            btn.hidden = !ok;
+            if (ok) vis++;
+          });
+          grp.hidden = !vis;
+          any += vis;
+        });
+        const empty = menu.querySelector(".pro-ico-dd-empty");
+        if (empty) empty.hidden = any > 0;
+      };
+    }
     if (trig && menu) {
       trig.onclick = ev => {
         ev.stopPropagation();
         const willOpen = menu.hidden;
         menu.hidden = !willOpen;
         trig.setAttribute("aria-expanded", String(willOpen));
+        if (willOpen && search) setTimeout(() => search.focus(), 30);
       };
       menu.querySelectorAll("[data-ico-id]").forEach(btn => {
         btn.onclick = ev => {
@@ -11669,6 +11855,14 @@
 
     // Mapa controls
     if ($("#btnProMapAddCard")) $("#btnProMapAddCard").onclick = () => openProCardModal();
+    if ($("#btnProMapResetPins")) {
+      $("#btnProMapResetPins").onclick = () => {
+        clearProMapPins();
+        if (proMapInstance && proMapMarkerClass && proMapCachedGroups.length) drawGoogleMapOverlays(proMapCachedGroups, { refit: false });
+        else { const canvas = $("#proMapCanvas"); if (canvas) renderProMapFallbackSvg(canvas, proMapCachedGroups); }
+        core.toast(tPro("map.pinsReset", null, "Posições dos cartões restauradas"));
+      };
+    }
     if ($("#btnProMapExplode")) {
       $("#btnProMapExplode").onclick = () => {
         proMapExploded = !proMapExploded;
@@ -13691,6 +13885,8 @@
   ];
   const proDirtyViews = new Set();
   let proLastRenderCtx = null;
+  let proRenderGen = 0;
+  const proViewRenderSig = Object.create(null);
   let drivePickerMode = "professional";
 
   /* v116: Bizagi Pro — CSS e módulos isolados, carregados só quando usados */
@@ -13811,6 +14007,7 @@
 
   function renderProViewIfDirty(viewId) {
     if (!core || !proDirtyViews.has(viewId)) return false;
+    proViewRenderSig[viewId] = proViewSignature(viewId);
     if (!proLastRenderCtx) {
       const cards = getProSortedActivities();
       const filteredCards = applyProUnifiedFilters(cards, false);
@@ -13831,12 +14028,14 @@
     const filteredCards = applyProUnifiedFilters(cards, false);
     const t = computeProTotals(filteredCards);
     proLastRenderCtx = { cards, filteredCards, t };
+    proRenderGen++;
     ALL_PRO_VIEWS.forEach(v => proDirtyViews.add(v));
 
     const activeEl = document.querySelector(".view.active");
     const activeView = activeEl && activeEl.id && activeEl.id.startsWith("view-") ? activeEl.id.slice(5) : "pro-board";
     const targetView = ALL_PRO_VIEWS.includes(activeView) ? activeView : "pro-board";
     proDirtyViews.delete(targetView);
+    proViewRenderSig[targetView] = proViewSignature(targetView);
     renderSingleProView(targetView, proLastRenderCtx);
 
     if ($("#proAllCardsModal")?.open) renderAllCardsModal();
@@ -14343,11 +14542,15 @@
     openRenameAttachmentModal,
     openDriveFolderPickerModal,
     renderProViewIfDirty,
+    isViewFresh: isProViewFresh,
+    markViewRendered: markProViewRendered,
     onViewSwitch: onProFilterViewSwitch,
     getCurrentFilterSnapshot: getProCurrentFilterSnapshot,
     applyDefaultFilters: applyProDefaultFilters,
     applyStartupTimelinePrefs: applyProStartupTimelinePrefs,
     getProReportContext,
+    computeProMapGroupsForReport,
+    getProBizagiDiagramsForReport,
     clearProDashCross,
     getProMapCachedGroups: () => proMapCachedGroups,
     buildProTravelsAnalytics,

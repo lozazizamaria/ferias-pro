@@ -413,7 +413,10 @@
     "itemSingular": "Reise/Termin",
     "itemPlural": "Reisen/Termine",
     "noTripsWithLoc": "Keine Reisen mit Ort für die aktuellen Filter.",
-    "addDatesForMonthly": "Fügen Sie Karten mit Ort Daten hinzu, um die monatliche Verteilung anzuzeigen."
+    "addDatesForMonthly": "Fügen Sie Karten mit Ort Daten hinzu, um die monatliche Verteilung anzuzeigen.",
+    "pinsResetBtn": "Neu anordnen",
+    "pinsResetTitle": "Verschobene Karten wieder automatisch platzieren",
+    "pinsReset": "Kartenpositionen zurückgesetzt"
   },
   "finance": {
     "foodPerDay": "Verpflegung / Pers. / Tag ({sym})",
@@ -2838,5 +2841,48 @@
     "viaTeam": "über Team",
     "yearly": "Jährlich",
     "yourPlan": "Ihr Tarif"
+  },
+  "rpt": {
+    "title": "Vollständiger Bericht",
+    "sub": "Wähle aus, was ins PDF soll. Deine Auswahl wird für das nächste Mal gespeichert.",
+    "all": "Alle auswählen",
+    "none": "Alle abwählen",
+    "default": "Standard",
+    "generate": "Bericht erstellen",
+    "generating": "A4-Managementbericht wird erstellt...",
+    "count": "{n} von {total} Abschnitten",
+    "s": {
+      "kpis": "Überblick und Kennzahlen",
+      "charts": "Analysediagramme",
+      "gantt": "Zeitachse (Gantt)",
+      "board": "Kanban-Board",
+      "map": "Karte der Orte",
+      "travels": "Reisen und Ziele",
+      "finance": "Finanzen",
+      "checklist": "Checklisten der Karten",
+      "bizagi": "Bizagi-Abläufe (BPMN)",
+      "bi": "Eigene Analysen (BI)",
+      "chrono": "Chronologische Übersicht",
+      "details": "Detailblatt jeder Karte"
+    },
+    "d": {
+      "kpis": "Summen, Fristen, Reisen und Finanzen in Zahlen",
+      "charts": "Listen, Typen, Priorität, Fristen, Monate und Verantwortliche",
+      "gantt": "Querformatseite mit allen Balken des Zeitraums",
+      "board": "Listen nebeneinander mit ihren Karten",
+      "map": "Echte Karte im Hintergrund mit Orten und Route",
+      "travels": "Top-Ziele und Übersicht je Person",
+      "finance": "Einnahmen, Ausgaben und Buchungen",
+      "checklist": "Erledigte und offene Unteraufgaben",
+      "bizagi": "Prozessdiagramme des Projekts",
+      "bi": "Im BI-Explorer gespeicherte Karten",
+      "chrono": "Tabelle aller Karten nach Datum",
+      "details": "Beschreibung, Verantwortliche, Checkliste und Maßnahmen"
+    }
+  },
+  "icons": {
+    "search": "{n} Symbole durchsuchen...",
+    "searchLabel": "Symbol suchen",
+    "none": "Kein Symbol gefunden."
   }
 }

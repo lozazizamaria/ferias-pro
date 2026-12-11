@@ -214,7 +214,7 @@ test("preços públicos refletem a configuração (landing atualiza sozinha)", (
 test("app, Super Admin e landing: pontos de integração, ícones e 7 idiomas", () => {
   const html = read("app/index.html");
   const ver = JSON.parse(read("package.json")).version.split(".")[0];
-  assert.equal(ver, "119");
+  assert.ok(Number(ver) >= 119, "versão >= 119");
   assert.ok(html.indexOf(`src="api.js?v=${ver}"`) < html.indexOf(`src="billing.js?v=${ver}"`), "billing.js depois do api.js");
   assert.ok(html.includes(`src="billing-admin.js?v=${ver}"`));
   assert.ok(html.includes(`href="billing.css?v=${ver}"`));

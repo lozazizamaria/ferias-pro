@@ -413,7 +413,10 @@
     "itemSingular": "viagem/evento",
     "itemPlural": "viagens/eventos",
     "noTripsWithLoc": "Nenhuma viagem com localidade para os filtros atuais.",
-    "addDatesForMonthly": "Adicione datas aos cartões com local para visualizar a distribuição mensal."
+    "addDatesForMonthly": "Adicione datas aos cartões com local para visualizar a distribuição mensal.",
+    "pinsResetBtn": "Reorganizar",
+    "pinsResetTitle": "Voltar os cartões arrastados para a posição automática",
+    "pinsReset": "Posições dos cartões restauradas"
   },
   "finance": {
     "foodPerDay": "Alimentação / pessoa / dia ({sym})",
@@ -2838,5 +2841,48 @@
     "viaTeam": "via equipe",
     "yearly": "Anual",
     "yourPlan": "Seu plano"
+  },
+  "rpt": {
+    "title": "Relatório completo",
+    "sub": "Marque o que deve entrar no PDF. Sua escolha fica salva para a próxima vez.",
+    "all": "Marcar tudo",
+    "none": "Desmarcar tudo",
+    "default": "Padrão",
+    "generate": "Gerar relatório",
+    "generating": "Gerando relatório executivo A4...",
+    "count": "{n} de {total} seções",
+    "s": {
+      "kpis": "Panorama e indicadores",
+      "charts": "Gráficos de análise",
+      "gantt": "Linha do tempo (Gantt)",
+      "board": "Quadro Kanban",
+      "map": "Mapa dos locais",
+      "travels": "Viagens e destinos",
+      "finance": "Financeiro",
+      "checklist": "Checklists dos cartões",
+      "bizagi": "Fluxos Bizagi (BPMN)",
+      "bi": "Análises personalizadas (BI)",
+      "chrono": "Detalhamento cronológico",
+      "details": "Ficha detalhada de cada cartão"
+    },
+    "d": {
+      "kpis": "Totais, prazos, viagens e financeiro em números",
+      "charts": "Listas, tipos, prioridade, prazos, meses e responsáveis",
+      "gantt": "Página horizontal com todas as barras do período",
+      "board": "Listas lado a lado com os cartões",
+      "map": "Mapa real ao fundo com os locais e o trajeto",
+      "travels": "Top destinos e resumo por responsável",
+      "finance": "Receitas, despesas e lançamentos",
+      "checklist": "Subtarefas feitas e pendentes",
+      "bizagi": "Diagramas de processo do projeto",
+      "bi": "Cards salvos no Explorador BI",
+      "chrono": "Tabela com todos os cartões por data",
+      "details": "Descrição, responsáveis, checklist e ações"
+    }
+  },
+  "icons": {
+    "search": "Buscar entre {n} ícones...",
+    "searchLabel": "Buscar ícone",
+    "none": "Nenhum ícone encontrado."
   }
 }

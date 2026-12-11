@@ -413,7 +413,10 @@
     "itemSingular": "viaggio/evento",
     "itemPlural": "viaggi/eventi",
     "noTripsWithLoc": "Nessun viaggio con località per i filtri attuali.",
-    "addDatesForMonthly": "Aggiungi date alle schede con luogo per vedere la distribuzione mensile."
+    "addDatesForMonthly": "Aggiungi date alle schede con luogo per vedere la distribuzione mensile.",
+    "pinsResetBtn": "Riorganizza",
+    "pinsResetTitle": "Riporta le schede trascinate nella posizione automatica",
+    "pinsReset": "Posizioni delle schede ripristinate"
   },
   "finance": {
     "foodPerDay": "Pasti / pers. / giorno ({sym})",
@@ -2838,5 +2841,48 @@
     "viaTeam": "tramite team",
     "yearly": "Annuale",
     "yourPlan": "Il tuo piano"
+  },
+  "rpt": {
+    "title": "Report completo",
+    "sub": "Seleziona cosa includere nel PDF. La tua scelta viene salvata per la prossima volta.",
+    "all": "Seleziona tutto",
+    "none": "Deseleziona tutto",
+    "default": "Predefinito",
+    "generate": "Genera report",
+    "generating": "Generazione del report esecutivo A4...",
+    "count": "{n} di {total} sezioni",
+    "s": {
+      "kpis": "Panoramica e indicatori",
+      "charts": "Grafici di analisi",
+      "gantt": "Cronologia (Gantt)",
+      "board": "Bacheca Kanban",
+      "map": "Mappa dei luoghi",
+      "travels": "Viaggi e destinazioni",
+      "finance": "Finanze",
+      "checklist": "Checklist delle schede",
+      "bizagi": "Flussi Bizagi (BPMN)",
+      "bi": "Analisi personalizzate (BI)",
+      "chrono": "Dettaglio cronologico",
+      "details": "Scheda dettagliata di ogni scheda"
+    },
+    "d": {
+      "kpis": "Totali, scadenze, viaggi e finanze in numeri",
+      "charts": "Liste, tipi, priorità, scadenze, mesi e responsabili",
+      "gantt": "Pagina orizzontale con tutte le barre del periodo",
+      "board": "Liste affiancate con le schede",
+      "map": "Mappa reale di sfondo con luoghi e percorso",
+      "travels": "Destinazioni principali e riepilogo per responsabile",
+      "finance": "Entrate, uscite e movimenti",
+      "checklist": "Sottoattività completate e in sospeso",
+      "bizagi": "Diagrammi di processo del progetto",
+      "bi": "Schede salvate nell'Esploratore BI",
+      "chrono": "Tabella con tutte le schede per data",
+      "details": "Descrizione, responsabili, checklist e azioni"
+    }
+  },
+  "icons": {
+    "search": "Cerca tra {n} icone...",
+    "searchLabel": "Cerca icona",
+    "none": "Nessuna icona trovata."
   }
 }

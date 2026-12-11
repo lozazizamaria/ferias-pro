@@ -413,7 +413,10 @@
     "itemSingular": "项行程/事件",
     "itemPlural": "项行程/事件",
     "noTripsWithLoc": "当前筛选条件下没有包含地点的行程。",
-    "addDatesForMonthly": "为包含地点的卡片添加日期即可查看月度分布。"
+    "addDatesForMonthly": "为包含地点的卡片添加日期即可查看月度分布。",
+    "pinsResetBtn": "重新排列",
+    "pinsResetTitle": "将拖动过的卡片恢复到自动位置",
+    "pinsReset": "卡片位置已恢复"
   },
   "finance": {
     "foodPerDay": "餐饮 / 人 / 天 ({sym})",
@@ -2838,5 +2841,48 @@
     "viaTeam": "通过团队",
     "yearly": "按年",
     "yourPlan": "您的方案"
+  },
+  "rpt": {
+    "title": "完整报告",
+    "sub": "勾选要包含在 PDF 中的内容。您的选择会保存到下次使用。",
+    "all": "全选",
+    "none": "全部取消",
+    "default": "默认",
+    "generate": "生成报告",
+    "generating": "正在生成 A4 管理报告...",
+    "count": "已选 {n}/{total} 个部分",
+    "s": {
+      "kpis": "概览与指标",
+      "charts": "分析图表",
+      "gantt": "时间线（甘特图）",
+      "board": "看板",
+      "map": "地点地图",
+      "travels": "出行与目的地",
+      "finance": "财务",
+      "checklist": "卡片清单",
+      "bizagi": "Bizagi 流程（BPMN）",
+      "bi": "自定义分析（BI）",
+      "chrono": "按时间明细",
+      "details": "每张卡片的详细信息"
+    },
+    "d": {
+      "kpis": "总数、期限、出行和财务数据",
+      "charts": "列表、类型、优先级、期限、月份和负责人",
+      "gantt": "横向页面显示该期间的所有条形",
+      "board": "并排显示各列表及其卡片",
+      "map": "真实地图背景，显示地点和路线",
+      "travels": "热门目的地及各负责人汇总",
+      "finance": "收入、支出和记录",
+      "checklist": "已完成和待完成的子任务",
+      "bizagi": "项目流程图",
+      "bi": "BI 浏览器中保存的卡片",
+      "chrono": "按日期列出所有卡片的表格",
+      "details": "描述、负责人、清单和处理措施"
+    }
+  },
+  "icons": {
+    "search": "在 {n} 个图标中搜索...",
+    "searchLabel": "搜索图标",
+    "none": "未找到图标。"
   }
 }

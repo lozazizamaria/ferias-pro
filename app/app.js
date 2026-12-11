@@ -5190,6 +5190,7 @@ function renderGantt(allSorted) {
   }
 
   const baseRow = (scale.isWeekOnly ? 3 : 4) + (hasCityRow ? 1 : 0);
+  h += buildGanttColumnLayer(scale, n, baseRow, s.length, iso => `Clique para criar evento em ${fmtBR(iso)}`);
   s.forEach((a, rowIdx) => {
     const meta = unifiedMetaMap.get(a);
     const info = getTypeInfoAny(a);
@@ -5220,10 +5221,11 @@ function renderGantt(allSorted) {
     </div>`;
 
     const pos = scale.locateBar(a);
-    for (let i = 0; i < n; i++) {
-      const cm = scale.colMeta[i];
+    h += buildGanttRowBand(n, row, altCls);
+    {
+      const i = pos.off;
       let inner = "";
-      if (i === pos.off) {
+      if (i >= 0 && i < n) {
         const lenDays = days(a);
         const insideTxt = (scale.isWeekOnly || (DW <= 20 && lenDays === 1))
           ? `${info.icon}`
@@ -5244,9 +5246,8 @@ function renderGantt(allSorted) {
             </div>
             ${summaryHtml}
           </div>`;
+        h += `<div class="g-barcell" style="grid-column:${i + 2};grid-row:${row}">${inner}</div>`;
       }
-      const cellIso = scale.isWeekOnly ? (scale.weekSpans[i]?.mondayISO || "") : (cm.iso || "");
-      h += `<div class="g-cell ${altCls} ${cm.we ? "weekend" : ""} ${cm.wOdd ? "w-odd" : "w-even"} ${cm.mOdd ? "m-odd" : "m-even"} ${cm.wStart ? "w-start" : ""} ${cm.mStart ? "m-start" : ""} ${cm.isToday ? "today" : ""}${!inner && cellIso ? " is-creatable" : ""}" style="grid-column:${i + 2};grid-row:${row}" data-date="${esc(cellIso)}"${!inner && cellIso ? ` title="Clique para criar evento em ${fmtBR(cellIso)}"` : ""}>${inner}</div>`;
     }
   });
 
@@ -10133,6 +10134,8 @@ async function boot() {
       applyCurrentAppearance,
       attachGanttPinchZoom,
       bindGanttEmptyCellClick,
+      buildGanttColumnLayer,
+      buildGanttRowBand,
       buildGanttScale,
       buildUnifiedItems,
       clone,
@@ -10962,7 +10965,10 @@ function switchProView(viewId) {
     renderStartupSettingsPanel($("#proStartupHost"), "professional");
     window.MyPlanUserAssociationsUI?.renderSettingsCard($("#proUserAssocHost"), activeTrip);
   }
-  else if (viewId === "pro-map" && !renderedDirty && window.MyPlanPro?.renderProMap) window.MyPlanPro.renderProMap();
+  else if (viewId === "pro-map" && !renderedDirty && window.MyPlanPro?.renderProMap && !window.MyPlanPro.isViewFresh?.("pro-map")) {
+    window.MyPlanPro.markViewRendered?.("pro-map");
+    window.MyPlanPro.renderProMap();
+  }
   else if (viewId === "pro-qt-f39" && isSuperAdminProMode()) window.MyPlanQtF39?.mountAndRender?.();
   else if (viewId === "pro-reports") window.MyPlanReportStudio?.mountAndRender?.({ host: "view-pro-reports" });
   closeAllGanttPopovers();
@@ -12810,6 +12816,23 @@ function attachGanttPinchZoom(wrapEl, { getZoom, setZoom, getNameW, onRender }) 
   wrapEl.addEventListener("touchcancel", endPinch, { passive: true });
 }
 
+/* v120: fundo do Gantt em camadas leves — 1 faixa por DIA (todas as linhas) + 1 faixa por LINHA +
+   1 célula só onde há barra. Antes eram dias × linhas células (≈45 mil com 120 cartões → ~2 s por render). */
+function buildGanttColumnLayer(scale, n, baseRow, rowCount, titleFn) {
+  if (!rowCount || !n) return "";
+  let h = "";
+  for (let i = 0; i < n; i++) {
+    const cm = scale.colMeta[i] || {};
+    const iso = scale.isWeekOnly ? (scale.weekSpans[i]?.mondayISO || "") : (cm.iso || "");
+    const tip = iso && typeof titleFn === "function" ? ` title="${esc(titleFn(iso))}"` : "";
+    h += `<div class="g-cell g-col${cm.we ? " weekend" : ""} ${cm.wOdd ? "w-odd" : "w-even"} ${cm.mOdd ? "m-odd" : "m-even"}${cm.wStart ? " w-start" : ""}${cm.mStart ? " m-start" : ""}${cm.isToday ? " today" : ""}${iso ? " is-creatable" : ""}" style="grid-column:${i + 2};grid-row:${baseRow} / span ${rowCount}" data-date="${esc(iso)}"${tip}></div>`;
+  }
+  return h;
+}
+function buildGanttRowBand(n, row, altCls) {
+  return `<div class="g-rowband${altCls ? " alt" : ""}" style="grid-column:2 / span ${n};grid-row:${row}" aria-hidden="true"></div>`;
+}
+
 function bindGanttEmptyCellClick(gridEl, wrapEl, onCreateAtDate) {
   if (!gridEl || !wrapEl || typeof onCreateAtDate !== "function") return;
   if (gridEl.dataset.emptyClickBound) return;
@@ -13269,11 +13292,25 @@ $("#btnTablePdf").onclick = () => {
 };
 
 $("#btnPrintReport").onclick = async () => {
-  toast("Gerando relatório executivo A4...");
   if (appMode === "professional" && window.MyPlanPro) {
+    // v120: o usuário escolhe o que entra no relatório completo
+    let sections = null;
+    if (window.MyPlanReportSections?.open) {
+      sections = await window.MyPlanReportSections.open();
+      if (!sections) return;
+    }
+    toast(window.MyPlanI18n?.t?.("rpt.generating", null, "Gerando relatório executivo A4...") || "Gerando relatório executivo A4...");
     const ctx = window.MyPlanPro.getProReportContext
       ? window.MyPlanPro.getProReportContext()
       : { cards: window.MyPlanPro.getProSortedActivities(), totals: null, travelReport: null, activeFilters: [] };
+    ctx.sections = sections;
+    ctx.mapsKey = window.FeriasMaps?.getKey?.() || "";
+    if (sections?.has("map") && window.MyPlanPro.computeProMapGroupsForReport) {
+      try { ctx.mapGroups = await window.MyPlanPro.computeProMapGroupsForReport(ctx.cards); } catch { ctx.mapGroups = []; }
+    }
+    if (sections?.has("bizagi") && window.MyPlanPro.getProBizagiDiagramsForReport) {
+      try { ctx.bizagi = await window.MyPlanPro.getProBizagiDiagramsForReport(); } catch { ctx.bizagi = null; }
+    }
     const logoUrl = (state?.appearance?.logoDataUrl || appearancePrefs?.professional?.logoDataUrl || "/icons/icon.svg");
     const appName = getEffectiveAppName("professional");
     await window.FeriasReport.printFullProReport(
@@ -13285,6 +13322,7 @@ $("#btnPrintReport").onclick = async () => {
     );
     return;
   }
+  toast("Gerando relatório executivo A4...");
   await window.FeriasReport.printFullTripReport(state, sorted(), totals(), reportHelpers(), window.FeriasMaps ? window.FeriasMaps.getKey() : "");
 };
 

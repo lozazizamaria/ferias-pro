@@ -413,7 +413,10 @@
     "itemSingular": "voyage/événement",
     "itemPlural": "voyages/événements",
     "noTripsWithLoc": "Aucun voyage avec lieu pour les filtres actuels.",
-    "addDatesForMonthly": "Ajoutez des dates aux cartes avec lieu pour voir la répartition mensuelle."
+    "addDatesForMonthly": "Ajoutez des dates aux cartes avec lieu pour voir la répartition mensuelle.",
+    "pinsResetBtn": "Réorganiser",
+    "pinsResetTitle": "Remettre les cartes déplacées à leur position automatique",
+    "pinsReset": "Positions des cartes rétablies"
   },
   "finance": {
     "foodPerDay": "Repas / pers. / jour ({sym})",
@@ -2838,5 +2841,48 @@
     "viaTeam": "via l'équipe",
     "yearly": "Annuel",
     "yourPlan": "Votre forfait"
+  },
+  "rpt": {
+    "title": "Rapport complet",
+    "sub": "Cochez ce qui doit figurer dans le PDF. Votre choix est enregistré pour la prochaine fois.",
+    "all": "Tout cocher",
+    "none": "Tout décocher",
+    "default": "Par défaut",
+    "generate": "Générer le rapport",
+    "generating": "Génération du rapport exécutif A4...",
+    "count": "{n} sur {total} sections",
+    "s": {
+      "kpis": "Vue d'ensemble et indicateurs",
+      "charts": "Graphiques d'analyse",
+      "gantt": "Chronologie (Gantt)",
+      "board": "Tableau Kanban",
+      "map": "Carte des lieux",
+      "travels": "Voyages et destinations",
+      "finance": "Finances",
+      "checklist": "Checklists des cartes",
+      "bizagi": "Flux Bizagi (BPMN)",
+      "bi": "Analyses personnalisées (BI)",
+      "chrono": "Détail chronologique",
+      "details": "Fiche détaillée de chaque carte"
+    },
+    "d": {
+      "kpis": "Totaux, échéances, voyages et finances en chiffres",
+      "charts": "Listes, types, priorité, échéances, mois et responsables",
+      "gantt": "Page paysage avec toutes les barres de la période",
+      "board": "Listes côte à côte avec les cartes",
+      "map": "Vraie carte en fond avec les lieux et le trajet",
+      "travels": "Principales destinations et résumé par responsable",
+      "finance": "Recettes, dépenses et écritures",
+      "checklist": "Sous-tâches faites et en attente",
+      "bizagi": "Diagrammes de processus du projet",
+      "bi": "Cartes enregistrées dans l'Explorateur BI",
+      "chrono": "Tableau de toutes les cartes par date",
+      "details": "Description, responsables, checklist et actions"
+    }
+  },
+  "icons": {
+    "search": "Rechercher parmi {n} icônes...",
+    "searchLabel": "Rechercher une icône",
+    "none": "Aucune icône trouvée."
   }
 }

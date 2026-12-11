@@ -413,7 +413,10 @@
     "itemSingular": "trip/event",
     "itemPlural": "trips/events",
     "noTripsWithLoc": "No trips with a location for the current filters.",
-    "addDatesForMonthly": "Add dates to cards with a location to view monthly distribution."
+    "addDatesForMonthly": "Add dates to cards with a location to view monthly distribution.",
+    "pinsResetBtn": "Rearrange",
+    "pinsResetTitle": "Return dragged cards to their automatic position",
+    "pinsReset": "Card positions restored"
   },
   "finance": {
     "foodPerDay": "Food / person / day ({sym})",
@@ -2838,5 +2841,48 @@
     "viaTeam": "via team",
     "yearly": "Yearly",
     "yourPlan": "Your plan"
+  },
+  "rpt": {
+    "title": "Full report",
+    "sub": "Choose what goes into the PDF. Your choice is saved for next time.",
+    "all": "Select all",
+    "none": "Clear all",
+    "default": "Default",
+    "generate": "Generate report",
+    "generating": "Generating A4 executive report...",
+    "count": "{n} of {total} sections",
+    "s": {
+      "kpis": "Overview & indicators",
+      "charts": "Analysis charts",
+      "gantt": "Timeline (Gantt)",
+      "board": "Kanban board",
+      "map": "Locations map",
+      "travels": "Trips & destinations",
+      "finance": "Finance",
+      "checklist": "Card checklists",
+      "bizagi": "Bizagi flows (BPMN)",
+      "bi": "Custom analyses (BI)",
+      "chrono": "Chronological detail",
+      "details": "Detailed sheet for each card"
+    },
+    "d": {
+      "kpis": "Totals, deadlines, trips and finance in numbers",
+      "charts": "Lists, types, priority, deadlines, months and owners",
+      "gantt": "Landscape page with every bar in the period",
+      "board": "Lists side by side with their cards",
+      "map": "Real map background with places and route",
+      "travels": "Top destinations and summary per person",
+      "finance": "Income, expenses and entries",
+      "checklist": "Done and pending subtasks",
+      "bizagi": "Project process diagrams",
+      "bi": "Cards saved in the BI Explorer",
+      "chrono": "Table with every card by date",
+      "details": "Description, owners, checklist and actions"
+    }
+  },
+  "icons": {
+    "search": "Search {n} icons...",
+    "searchLabel": "Search icon",
+    "none": "No icon found."
   }
 }

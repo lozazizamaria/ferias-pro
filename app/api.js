@@ -584,8 +584,65 @@
 
   /* ---------- Anexos ---------- */
   const ATTACH_MAX_BYTES = 10 * 1024 * 1024; // mesmo teto do servidor
+
+  // v120: foto do celular (4–8 MB) vira WebP/JPEG nítido de ~300 KB antes do envio.
+  // Só imagens JPEG/PNG/WebP acima de 450 KB; GIF (animação), SVG e demais arquivos seguem intactos.
+  const IMG_OPT_MIN_BYTES = 450 * 1024;
+  const IMG_OPT_TARGET_BYTES = 320 * 1024;
+  const IMG_OPT_MAX_SIDE = 2560;
+  function canvasToBlob(canvas, type, quality) {
+    return new Promise(resolve => {
+      try { canvas.toBlob(b => resolve(b), type, quality); } catch { resolve(null); }
+    });
+  }
+  async function optimizeImageForUpload(file) {
+    try {
+      const type = String(file?.type || "").toLowerCase();
+      if (!/^image\/(jpe?g|png|webp)$/.test(type) || file.size < IMG_OPT_MIN_BYTES) return file;
+      if (typeof createImageBitmap !== "function" || typeof document === "undefined") return file;
+      const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
+      let side = Math.max(bmp.width, bmp.height);
+      let scale = Math.min(1, IMG_OPT_MAX_SIDE / side);
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      const supportsWebp = await (async () => {
+        const c = document.createElement("canvas"); c.width = c.height = 1;
+        const b = await canvasToBlob(c, "image/webp", 0.8);
+        return Boolean(b && b.type === "image/webp");
+      })();
+      // PNG transparente sem suporte a WebP fica como está (JPEG perderia a transparência)
+      if (!supportsWebp && type === "image/png") { bmp.close?.(); return file; }
+      const outType = supportsWebp ? "image/webp" : "image/jpeg";
+      let best = null;
+      for (let pass = 0; pass < 4 && !best; pass++) {
+        canvas.width = Math.max(1, Math.round(bmp.width * scale));
+        canvas.height = Math.max(1, Math.round(bmp.height * scale));
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        if (outType === "image/jpeg") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+        ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+        for (const q of [0.86, 0.8, 0.72, 0.64]) {
+          const blob = await canvasToBlob(canvas, outType, q);
+          if (!blob) break;
+          if (blob.size <= IMG_OPT_TARGET_BYTES || (q === 0.64 && pass === 3)) { best = blob; break; }
+        }
+        scale *= 0.78;
+      }
+      bmp.close?.();
+      if (!best || best.size >= file.size) return file;
+      const ext = outType === "image/webp" ? "webp" : "jpg";
+      const baseName = String(file.name || "imagem").replace(/\.[a-z0-9]{2,5}$/i, "");
+      const out = new File([best], `${baseName}.${ext}`, { type: outType, lastModified: Date.now() });
+      out.originalSize = file.size;
+      return out;
+    } catch {
+      return file;
+    }
+  }
+
   async function uploadAttachment(tripId, activityId, file) {
     if (!file || typeof file.size !== "number") throw new Error("Arquivo inválido.");
+    file = await optimizeImageForUpload(file);
     if (file.size > ATTACH_MAX_BYTES) {
       throw new Error(`"${file.name}" tem ${(file.size / 1048576).toFixed(1)} MB — o limite por arquivo é 10 MB.`);
     }

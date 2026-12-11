@@ -19703,3 +19703,140 @@ textarea.pm-checklist-autogrow {
   background: rgba(29, 78, 216, 0.1);
 }
 html[data-theme="dark"] .subtask-bizagi-tag { color: #93c5fd; background: rgba(147, 197, 253, 0.14); }
+
+/* ===== v120: Gantt em camadas leves (colunas por dia + faixa por linha + célula só da barra) ===== */
+.g-cell.g-col { border-bottom: 0; min-height: 0; }
+.g-cell.g-col.is-creatable:hover { background-color: color-mix(in srgb, var(--accent) 7%, transparent); }
+.g-rowband {
+  position: relative;
+  pointer-events: none;
+  min-height: var(--gantt-row-height, 46px);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.085);
+}
+[data-theme="light"] .g-rowband { border-bottom-color: rgba(15, 23, 42, 0.065); }
+.g-rowband.alt { background: var(--stripe-bg); }
+.g-barcell { position: relative; z-index: 1; pointer-events: none; min-width: 0; }
+.g-group-band { position: relative; }
+@media (max-width: 720px) { .g-rowband { min-height: 56px; } }
+
+/* v120: cartões fora da tela não entram no cálculo de layout (troca de menu ~10x mais rápida) */
+.pro-card, .tl-item { content-visibility: auto; contain-intrinsic-size: auto 96px; }
+.pro-card.dragging, .pro-card.is-dragging, .pro-card.sortable-chosen { content-visibility: visible; }
+
+/* ===== v120: troca de menu mais ágil + todas as telas até a base da janela ===== */
+/* Transição curta (antes 280 ms com deslocamento — dava sensação de lentidão) */
+.view.active { animation: mpViewIn 0.12s ease-out; }
+@keyframes mpViewIn { from { opacity: 0.35; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .view.active { animation: none; } }
+
+/* Toda tela ocupa no mínimo a altura útil (desktop e celular) */
+.app-main-wrap > main:has(> .view.active) { display: flex; flex-direction: column; }
+.app-main-wrap > main:has(> .view.active) > *:not(.view) { flex: 0 0 auto; }
+.app-main-wrap > main > .view.active { flex: 1 0 auto; display: flex; flex-direction: column; min-height: 0; }
+.app-main-wrap > main > .view.active > * { flex: 0 0 auto; min-width: 0; }
+/* O painel principal de cada tela cresce até o rodapé */
+#view-pro-checklist.active > .card,
+#view-checklist.active > .card,
+#view-pro-table.active > .card,
+#view-table.active > .card,
+#view-pro-docs.active > #proDocsListCard,
+#view-pro-reports.active > .rs-shell,
+#view-pro-hub.active > :first-child,
+#view-pro-bizagi.active > :first-child,
+#view-personal-splitwise.active > #personalSplitwiseHost,
+#view-splitwise.active > #personalSplitwiseHost,
+#view-admin.active > .card:last-child {
+  flex: 1 0 auto;
+}
+#view-pro-checklist.active > .card,
+#view-checklist.active > .card,
+#view-pro-table.active > .card,
+#view-table.active > .card,
+#view-pro-docs.active > #proDocsListCard { display: flex; flex-direction: column; margin-bottom: 0; }
+#view-pro-checklist.active > .card > *,
+#view-checklist.active > .card > *,
+#view-pro-table.active > .card > *,
+#view-table.active > .card > *,
+#view-pro-docs.active > #proDocsListCard > * { flex: 0 0 auto; min-width: 0; }
+#view-pro-docs.active > #proDocsListCard > .table-wrap { flex: 1 0 auto; max-height: none; }
+
+/* Desktop: Tabela e Checklist exatamente na altura da janela, com rolagem interna (cabeçalho fixo) */
+@media (min-width: 1024px) {
+  #appMainScroll:has(> #view-pro-table.active),
+  #appMainScroll:has(> #view-table.active),
+  #appMainScroll:has(> #view-pro-checklist.active),
+  #appMainScroll:has(> #view-checklist.active) { overflow: hidden; padding-bottom: 10px; }
+  #view-pro-table.active, #view-table.active,
+  #view-pro-checklist.active, #view-checklist.active { flex: 1 1 0; overflow: hidden; }
+  #view-pro-table.active > .card, #view-table.active > .card,
+  #view-pro-checklist.active > .card, #view-checklist.active > .card { flex: 1 1 0; min-height: 0; }
+  #view-pro-table.active > .card > .table-wrap, #view-table.active > .card > .table-wrap,
+  #view-pro-checklist.active > .card > .table-wrap, #view-checklist.active > .card > .table-wrap {
+    flex: 1 1 0; min-height: 0; max-height: none;
+  }
+  /* Tabela vazia ou curta: o quadro da tabela ainda vai até a base */
+  #view-pro-table.active > .card > .table-wrap:not([hidden]),
+  #view-pro-checklist.active > .card > .table-wrap:not([hidden]) { display: block; }
+}
+@media (min-width: 1024px) { .app-main-wrap > main { padding-bottom: 14px; } }
+/* v120: telas inativas ficam "guardadas" (content-visibility) em vez de display:none —
+   o navegador preserva o layout calculado e reexibir a tela é quase instantâneo. */
+@supports (content-visibility: hidden) {
+  .app-main-wrap > main > .view:not(.active) {
+    display: flex;
+    flex-direction: column;
+    content-visibility: hidden;
+    contain-intrinsic-size: none;
+    height: 0;
+    min-height: 0;
+    max-height: 0;
+    overflow: hidden;
+    flex: 0 0 0;
+    margin: 0;
+    border: 0;
+    animation: none;
+    pointer-events: none;
+  }
+}
+/* v120: busca no seletor de ícones dos tipos de cartão */
+.pro-ico-dd-menu { max-height: min(420px, 60vh); }
+.pro-ico-dd-search { position: sticky; top: -8px; z-index: 2; display: flex; align-items: center; gap: 7px; margin: -8px -8px 8px; padding: 8px 10px; background: var(--bg2); border-bottom: 1px solid var(--border); color: var(--muted); }
+.pro-ico-dd-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 0.85rem; outline: none; padding: 4px 0; }
+.pro-ico-dd-group[hidden], .pro-ico-dd-opt[hidden] { display: none !important; }
+.pro-ico-dd-empty { margin: 8px 4px; }
+/* v120: janela "Relatório completo — o que incluir" */
+.mp-rpt-opt { width: min(720px, 94vw); max-height: 92dvh; padding: 0; border: 1px solid var(--border-strong, var(--border)); border-radius: 18px; background: var(--bg2); color: var(--text); box-shadow: 0 30px 80px rgba(2, 6, 23, 0.45); }
+.mp-rpt-opt::backdrop { background: rgba(2, 6, 23, 0.55); backdrop-filter: blur(3px); }
+.mp-rpt-opt-box { display: flex; flex-direction: column; max-height: 92dvh; }
+.mp-rpt-opt-head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 10px; }
+.mp-rpt-opt-head h2 { margin: 0; font-size: 1.1rem; color: var(--text-strong, var(--text)); }
+.mp-rpt-opt-head p { margin: 3px 0 0; font-size: 0.84rem; color: var(--muted); }
+.mp-rpt-opt-ico { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 11px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); flex-shrink: 0; }
+.mp-rpt-opt-x { margin-left: auto; }
+.mp-rpt-opt-quick { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 20px 10px; }
+.mp-rpt-opt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 4px 20px 14px; overflow-y: auto; min-height: 0; }
+.mp-rpt-opt-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; background: var(--bg); transition: border-color 0.12s, background 0.12s; min-width: 0; }
+.mp-rpt-opt-item:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.mp-rpt-opt-item:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--bg)); }
+.mp-rpt-opt-item input { margin: 3px 0 0; accent-color: var(--accent); width: 16px; height: 16px; flex-shrink: 0; }
+.mp-rpt-opt-item-ico { color: var(--accent); display: inline-flex; margin-top: 1px; flex-shrink: 0; }
+.mp-rpt-opt-item-txt { min-width: 0; }
+.mp-rpt-opt-item-txt b { display: block; font-size: 0.88rem; color: var(--text-strong, var(--text)); }
+.mp-rpt-opt-item-txt small { display: block; font-size: 0.75rem; color: var(--muted); margin-top: 1px; }
+.mp-rpt-opt-foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--border); }
+.mp-rpt-opt-count { margin-right: auto; font-size: 0.8rem; color: var(--muted); }
+@media (max-width: 640px) {
+  .mp-rpt-opt { width: 100vw; max-width: 100vw; max-height: 94dvh; margin: auto 0 0; border-radius: 18px 18px 0 0; }
+  .mp-rpt-opt-grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* v120: arrastar cartões no Mapa */
+.pro-map-marker-pill--mission.is-draggable { cursor: grab; }
+.pro-map-marker-pill--mission.is-dragging { cursor: grabbing; box-shadow: 0 10px 26px rgba(2, 6, 23, 0.35); transform: scale(1.04); transition: none; }
+.pro-map-float-controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.pro-map-float-controls[hidden] { display: none; }
+.pro-map-reset-pins-btn { gap: 6px; }
+.pro-map-reset-pins-btn[hidden] { display: none !important; }
+/* v120: no celular a barra inferior já é reservada pelo .app-main-wrap; o main não repete o espaço */
+@media (max-width: 768px) {
+  body.mb-shell .app-main-wrap > main { padding-bottom: 14px; }
+}

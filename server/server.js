@@ -2430,12 +2430,43 @@ function reconcileTripAttachments(trip, user) {
       // Q9: anexo órfão (cartão excluído) é removido após o período de carência; uploads recentes ainda não salvos ficam
       const uploadedMs = attachmentUploadedMs(meta);
       if (uploadedMs && now - uploadedMs > ORPHAN_ATTACHMENT_GRACE_MS) {
-        try { fs.unlinkSync(path.join(UPLOADS_DIR, meta.id)); } catch {}
+        removeAttachmentFile(meta);
         delete db.attachments[meta.id];
       }
     }
   }
   return moved;
+}
+
+// v120: deduplicação por hash. O conteúdo fica gravado UMA vez como "sha_<sha256>" e vários
+// anexos (cartões/projetos diferentes) apontam para o mesmo arquivo físico via meta.blob.
+// Anexos antigos (sem blob) continuam no arquivo com o próprio id.
+function attachmentFilePath(meta) {
+  if (!meta) return "";
+  const name = meta.blob && /^[a-f0-9]{64}$/.test(String(meta.blob)) ? `sha_${meta.blob}` : String(meta.id || "");
+  if (!name) return "";
+  const base = path.resolve(UPLOADS_DIR) + path.sep;
+  const fp = path.resolve(UPLOADS_DIR, name);
+  return fp.startsWith(base) ? fp : "";
+}
+function storeAttachmentBlob(buf) {
+  const sha = crypto.createHash("sha256").update(buf).digest("hex");
+  const fp = path.join(UPLOADS_DIR, `sha_${sha}`);
+  let deduped = false;
+  try { deduped = fs.statSync(fp).size === buf.length; } catch {}
+  if (!deduped) {
+    const tmp = `${fp}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmp, buf);
+    fs.renameSync(tmp, fp);
+  }
+  return { sha, deduped };
+}
+/** Apaga o arquivo físico de um anexo só quando nenhum outro anexo usa o mesmo conteúdo. */
+function removeAttachmentFile(meta) {
+  if (!meta) return;
+  if (meta.blob && Object.values(db.attachments || {}).some(m => m && m.id !== meta.id && m.blob === meta.blob)) return;
+  const fp = attachmentFilePath(meta);
+  if (fp) { try { fs.unlinkSync(fp); } catch {} }
 }
 
 /** Remove os anexos de um projeto, preservando (e transferindo) os que ainda são usados por outro projeto. */
@@ -2451,7 +2482,7 @@ function deleteTripAttachmentsSafely(tripId) {
       att.tripId = usedElsewhere.get(attId);
       continue;
     }
-    try { fs.unlinkSync(path.join(UPLOADS_DIR, attId)); } catch {}
+    removeAttachmentFile(att);
     delete db.attachments[attId];
   }
 }
@@ -2472,8 +2503,8 @@ function inlineAttachmentImagesForExport(node, user, depth = 0) {
       const trip = db.trips[att.tripId];
       if (!getTripAccess(trip, user) && !isSuperAdminEmail(user?.email)) continue;
       try {
-        const fp = path.resolve(UPLOADS_DIR, att.id);
-        if (!fp.startsWith(path.resolve(UPLOADS_DIR) + path.sep)) continue;
+        const fp = attachmentFilePath(att);
+        if (!fp) continue;
         const st = fs.statSync(fp);
         if (st.size > EXPORT_IMAGE_MAX_BYTES) continue;
         node[k] = `data:${String(att.mimeType).toLowerCase()};base64,${fs.readFileSync(fp).toString("base64")}`;
@@ -3452,9 +3483,10 @@ function processInboundEmailPayload(rawPayload, { forcedTripId = "", envelopeFro
       const attId = uid("att_");
       const fileName = safeFileName(att.fileName);
       const mimeType = String(att.mimeType || "application/octet-stream").slice(0, 100);
-      fs.writeFileSync(path.join(UPLOADS_DIR, attId), buf);
+      const { sha } = storeAttachmentBlob(buf);
       const meta = {
         id: attId,
+        blob: sha,
         tripId: trip.id,
         activityId: cardId,
         fileName,
@@ -6983,9 +7015,10 @@ const server = http.createServer(async (req, res) => {
       const attId = uid("att_");
       const fileName = safeFileName(body.fileName);
       const mimeType = String(body.mimeType || "application/octet-stream").slice(0, 100);
-      fs.writeFileSync(path.join(UPLOADS_DIR, attId), buf);
+      const { sha, deduped } = storeAttachmentBlob(buf);
       const meta = {
         id: attId,
+        blob: sha,
         tripId: trip.id,
         activityId: String(body.activityId || ""),
         fileName,
@@ -6996,7 +7029,7 @@ const server = http.createServer(async (req, res) => {
       };
       db.attachments[attId] = meta;
       saveDb();
-      return sendJson(res, 201, { ok: true, attachment: meta });
+      return sendJson(res, 201, { ok: true, attachment: meta, deduped });
     }
 
     // C3: cópia física de um anexo com novo ID (usada ao duplicar cartões)
@@ -7015,10 +7048,17 @@ const server = http.createServer(async (req, res) => {
       if (!targetTrip || (targetAccess !== "owner" && targetAccess !== "editor")) {
         return sendJson(res, 403, { ok: false, error: "Sem permissão no projeto de destino." });
       }
-      const srcPath = path.join(UPLOADS_DIR, src.id);
-      if (!fs.existsSync(srcPath)) return sendJson(res, 404, { ok: false, error: "Arquivo ausente no disco." });
+      const srcPath = attachmentFilePath(src);
+      if (!srcPath || !fs.existsSync(srcPath)) return sendJson(res, 404, { ok: false, error: "Arquivo ausente no disco." });
+      // v120: a cópia só cria um novo registro apontando para o mesmo arquivo (sem duplicar no disco).
+      // Anexo antigo (sem hash) é migrado para o arquivo compartilhado nesta hora.
+      if (!src.blob) {
+        const legacyPath = srcPath;
+        const { sha } = storeAttachmentBlob(fs.readFileSync(legacyPath));
+        src.blob = sha;
+        try { fs.unlinkSync(legacyPath); } catch {}
+      }
       const newId = uid("att_");
-      fs.copyFileSync(srcPath, path.join(UPLOADS_DIR, newId));
       const meta = {
         ...src,
         id: newId,
@@ -7046,9 +7086,8 @@ const server = http.createServer(async (req, res) => {
       if (!access && !isAdminRead) return sendJson(res, 403, { ok: false, error: "Sem permissão." });
 
       if (req.method === "GET") {
-        const uploadsBase = path.resolve(UPLOADS_DIR) + path.sep;
-        const filePath = path.resolve(UPLOADS_DIR, att.id);
-        if (!filePath.startsWith(uploadsBase) || !fs.existsSync(filePath)) {
+        const filePath = attachmentFilePath(att);
+        if (!filePath || !fs.existsSync(filePath)) {
           return sendJson(res, 404, { ok: false, error: "Arquivo ausente no disco." });
         }
         // C1: só tipos seguros abrem inline; HTML/SVG/XML/JS etc. são forçados a download opaco + sandbox CSP
@@ -7090,7 +7129,7 @@ const server = http.createServer(async (req, res) => {
         if (exceptCardId && isAttachmentReferencedElsewhere(att.id, { exceptCardId })) {
           return sendJson(res, 200, { ok: true, kept: true });
         }
-        try { fs.unlinkSync(path.join(UPLOADS_DIR, att.id)); } catch {}
+        removeAttachmentFile(att);
         delete db.attachments[att.id];
         saveDb();
         return sendJson(res, 200, { ok: true });
@@ -7641,8 +7680,8 @@ Regras importantes:
           const trip = db.trips[attMeta.tripId];
           const access = getTripAccess(trip, auth.user);
           if (access || isSuperAdminEmail(auth.user.email)) {
-            const filePath = path.resolve(UPLOADS_DIR, attMeta.id);
-            if (filePath.startsWith(uploadsBase) && fs.existsSync(filePath)) {
+            const filePath = attachmentFilePath(attMeta);
+            if (filePath && filePath.startsWith(uploadsBase) && fs.existsSync(filePath)) {
               buf = fs.readFileSync(filePath);
               mime = String(attMeta.mimeType || mime || "").toLowerCase();
             }
@@ -8540,8 +8579,8 @@ REGRAS INVIOLÁVEIS:
         if (item.id && db.attachments[item.id]) {
           const attMeta = db.attachments[item.id];
           if (!trip || attMeta.tripId === trip.id) {
-            const fullPath = path.resolve(UPLOADS_DIR, attMeta.storedName || "");
-            if (fullPath.startsWith(resolvedUploadsDir) && fs.existsSync(fullPath)) {
+            const fullPath = attachmentFilePath(attMeta);
+            if (fullPath && fullPath.startsWith(resolvedUploadsDir) && fs.existsSync(fullPath)) {
               try {
                 const stat = fs.statSync(fullPath);
                 const mime = String(attMeta.mime || item.mime || "").toLowerCase();

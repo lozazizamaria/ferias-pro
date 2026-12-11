@@ -413,7 +413,10 @@
     "itemSingular": "viaje/evento",
     "itemPlural": "viajes/eventos",
     "noTripsWithLoc": "Ningún viaje con ubicación para los filtros actuales.",
-    "addDatesForMonthly": "Agrega fechas a las tarjetas con ubicación para ver la distribución mensual."
+    "addDatesForMonthly": "Agrega fechas a las tarjetas con ubicación para ver la distribución mensual.",
+    "pinsResetBtn": "Reorganizar",
+    "pinsResetTitle": "Devolver las tarjetas arrastradas a su posición automática",
+    "pinsReset": "Posiciones de las tarjetas restauradas"
   },
   "finance": {
     "foodPerDay": "Comida / persona / día ({sym})",
@@ -2838,5 +2841,48 @@
     "viaTeam": "vía equipo",
     "yearly": "Anual",
     "yourPlan": "Tu plan"
+  },
+  "rpt": {
+    "title": "Informe completo",
+    "sub": "Marca lo que debe incluir el PDF. Tu elección queda guardada para la próxima vez.",
+    "all": "Marcar todo",
+    "none": "Desmarcar todo",
+    "default": "Predeterminado",
+    "generate": "Generar informe",
+    "generating": "Generando informe ejecutivo A4...",
+    "count": "{n} de {total} secciones",
+    "s": {
+      "kpis": "Panorama e indicadores",
+      "charts": "Gráficos de análisis",
+      "gantt": "Línea de tiempo (Gantt)",
+      "board": "Tablero Kanban",
+      "map": "Mapa de lugares",
+      "travels": "Viajes y destinos",
+      "finance": "Finanzas",
+      "checklist": "Checklists de las tarjetas",
+      "bizagi": "Flujos Bizagi (BPMN)",
+      "bi": "Análisis personalizados (BI)",
+      "chrono": "Detalle cronológico",
+      "details": "Ficha detallada de cada tarjeta"
+    },
+    "d": {
+      "kpis": "Totales, plazos, viajes y finanzas en números",
+      "charts": "Listas, tipos, prioridad, plazos, meses y responsables",
+      "gantt": "Página horizontal con todas las barras del período",
+      "board": "Listas lado a lado con las tarjetas",
+      "map": "Mapa real de fondo con los lugares y el trayecto",
+      "travels": "Destinos principales y resumen por responsable",
+      "finance": "Ingresos, gastos y movimientos",
+      "checklist": "Subtareas hechas y pendientes",
+      "bizagi": "Diagramas de proceso del proyecto",
+      "bi": "Tarjetas guardadas en el Explorador BI",
+      "chrono": "Tabla con todas las tarjetas por fecha",
+      "details": "Descripción, responsables, checklist y acciones"
+    }
+  },
+  "icons": {
+    "search": "Buscar entre {n} íconos...",
+    "searchLabel": "Buscar ícono",
+    "none": "No se encontró ningún ícono."
   }
 }
