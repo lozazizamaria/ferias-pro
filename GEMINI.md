@@ -15,6 +15,10 @@
 ## Sincronização Automática Multi-PC (Regra Obrigatória)
 - **Antes de iniciar qualquer análise ou edição na pasta**: execute `git pull --ff-only origin main` automaticamente para garantir que o workspace local esteja na última versão da nuvem (só interrompa e avise o usuário se houver conflito real).
 - **Ao concluir qualquer alteração no projeto**: após validar com `npm run check` e `npm test` e conferir que `git status` não inclui segredos (`.env`, `.master.key`, `server/data/`), execute automaticamente `git add -A`, `git commit -m "<resumo claro>"` e `git push origin main` — sem esperar o usuário pedir.
+- **Deploy automático na VPS ao final de TODA tarefa (Regra Obrigatória)**: logo após o push, publique na VPS de produção com `.\scripts\deploy-vps.ps1 -Yes` (git pull + `systemctl restart myplan` + conferência do commit e do `my-plan-vNN` no domínio público) — sem esperar o usuário pedir. A tarefa só termina com o código no GitHub **e** no ar na VPS.
+  - VPS: Hostinger KVM 1, Ubuntu 24.04, usuário SSH `root`, pasta `/var/www/MyPlan`, serviço `myplan`, URL `https://myplan.digitalinpulse.com.br`.
+  - O IP da VPS fica fora do Git, na variável de ambiente do Windows `MYPLAN_VPS_HOST` (em cada PC: `[Environment]::SetEnvironmentVariable("MYPLAN_VPS_HOST", "<ip>", "User")`).
+  - Acesso somente por chave SSH (`~/.ssh/id_ed25519` autorizada em `/root/.ssh/authorized_keys`). A senha root nunca é digitada pelo agente nem gravada em arquivo algum; se o SSH por chave falhar, avise o usuário.
 - **Automação em segundo plano no Windows**: executada via `scripts/enable-auto-sync.ps1` (hook `post-commit` com push automático + tarefa agendada silenciosa `MyPlan-AutoPull` a cada 5 minutos e no logon).
 
 ## Padrões de Engenharia, PWA, UI & QA (Antigravity & Claude Code)
