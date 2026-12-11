@@ -11,16 +11,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="My Plan">
-<link rel="manifest" href="/manifest.webmanifest?v=117">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=117">
-<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=117">
+<link rel="manifest" href="/manifest.webmanifest?v=118">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=118">
+<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=118">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=117">
-<link rel="stylesheet" href="qt-planning.css?v=117">
-<link rel="stylesheet" href="report-studio.css?v=117">
-<link rel="stylesheet" href="pm.css?v=117">
-<link rel="stylesheet" href="desktop-sidebar.css?v=117">
+<link rel="stylesheet" href="styles.css?v=118">
+<link rel="stylesheet" href="qt-planning.css?v=118">
+<link rel="stylesheet" href="report-studio.css?v=118">
+<link rel="stylesheet" href="pm.css?v=118">
+<link rel="stylesheet" href="desktop-sidebar.css?v=118">
+<link rel="stylesheet" href="board-columns.css?v=118">
 </head>
 <body>
 <div class="bg-glow" aria-hidden="true"></div>
@@ -32,7 +33,7 @@
     <!-- PAINEL ESQUERDO: PROPOSTA DE VALOR & CONFIANÇA -->
     <aside class="auth-aside" aria-labelledby="authAsideTitle">
       <div class="auth-aside-brand">
-        <span class="logo" aria-hidden="true"><img src="icons/icon.svg?v=117" alt="" width="30" height="30" class="brand-logo-img"></span>
+        <span class="logo" aria-hidden="true"><img src="icons/icon.svg?v=118" alt="" width="30" height="30" class="brand-logo-img"></span>
         <span class="auth-aside-name">My Plan</span>
       </div>
       <h2 class="auth-aside-title" id="authAsideTitle" data-i18n="auth.asideTitle">Do planejamento estratégico à execução em campo — numa conta só.</h2>
@@ -65,7 +66,7 @@
     <div class="auth-top">
       <div class="brand">
         <span class="logo" aria-hidden="true">
-          <img src="icons/icon.svg?v=117" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
+          <img src="icons/icon.svg?v=118" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
         </span>
         <h1 id="authBrandName">My Plan</h1>
       </div>
@@ -175,7 +176,7 @@
       <div class="brand-group">
         <div class="brand">
           <span class="logo" id="appBrandLogoWrap" aria-hidden="true">
-            <img src="icons/icon.svg?v=117" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
+            <img src="icons/icon.svg?v=118" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
           </span>
           <h1 id="appBrand"><span id="appBrandName">My Plan</span> <span class="brand-mode-tag" id="brandModeTag" data-i18n="nav.modePersonal">Pessoal</span></h1>
           <button type="button" class="btn ghost icon-only sb-collapse-btn" id="btnSidebarCollapse" title="Recolher/expandir barra lateral" aria-label="Recolher ou expandir barra lateral" aria-expanded="true">
@@ -277,6 +278,7 @@
             <button type="button" id="btnMenuAdmin" hidden data-i18n="nav.menu.superAdmin"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Super Painel (Super Admin)</button>
             <button type="button" id="btnMenuAllCards" data-i18n="nav.menu.allCards"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg> Mostrar todos os cartões</button>
             <button type="button" id="btnMenuArchivedCards" data-i18n="nav.menu.archivedCards"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg> Mostrar cartões arquivados</button>
+            <button type="button" id="btnMenuArchivedCols" class="bcol-desk-only" data-bcol-open-archived="current"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg> <span data-i18n="bcol.menuArchived">Quadros / Colunas arquivados</span></button>
             <button type="button" id="btnMenuSyncDrive" class="menu-icon-row">
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><polygon points="8,3 16,3 22,14 14,14" fill="#FBBC05"/><polygon points="2,14 8,3 12,10 6,21" fill="#34A853"/><polygon points="6,21 10,14 22,14 18,21" fill="#4285F4"/></svg>
               <span data-i18n="nav.menu.syncDrive">Atualizar Google Drive</span>
@@ -1038,6 +1040,7 @@
             </div>
             <div class="cfg-acc-toolbar" style="margin-top:8px">
               <span class="muted small">Ao marcar o checkbox de concluído no cartão (no Quadro ou no modal), ele será movido automaticamente para a lista escolhida.</span>
+              <button type="button" class="btn ghost small bcol-desk-only" id="btnPersonalArchivedCols" data-bcol-open-archived="personal"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg> <span data-i18n="bcol.menuArchived">Quadros / Colunas arquivados</span></button>
               <button type="button" class="btn ghost small" id="btnParamAddPersonalCol"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg> Nova Lista</button>
             </div>
             <div id="personalColumnsManager" class="pro-cols-manager" style="margin-top:10px"></div>
@@ -3095,6 +3098,7 @@
           <div class="cfg-acc-body">
             <div class="cfg-acc-toolbar">
               <strong style="font-size:0.88rem"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M15 3v12"/></svg> Listas do Quadro</strong>
+              <button type="button" class="btn ghost small bcol-desk-only" id="btnProArchivedCols" data-bcol-open-archived="professional"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg> <span data-i18n="bcol.menuArchived">Quadros / Colunas arquivados</span></button>
               <button type="button" class="btn primary small" id="btnProAddColumn"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg> Nova Lista</button>
             </div>
             <div id="proColumnsManager" class="pro-cols-manager"></div>
@@ -3949,6 +3953,17 @@
       <label class="span2">Cor da lista
         <input type="color" id="pcol-color" value="#2563eb" style="height:40px;padding:3px">
       </label>
+    </div>
+    <div class="bcol-archive-box bcol-desk-only" id="pcolArchiveBox" hidden>
+      <div class="bcol-archive-head">
+        <strong data-i18n="bcol.archiveSection">Arquivar coluna</strong>
+        <span class="muted small" data-bcol-count></span>
+      </div>
+      <span class="muted small" data-i18n="bcol.archiveHint">Os cartões vão junto e ficam preservados, com anexos. Restaure quando quiser.</span>
+      <div class="bcol-archive-actions">
+        <button type="button" class="btn ghost small" id="btnPcolArchive"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg> <span data-i18n="bcol.archiveColumn">Arquivar este quadro (coluna)</span></button>
+        <button type="button" class="btn ghost small" id="btnPcolArchiveRecreate"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h7"/><path d="M20 8v4"/><path d="M18 15v6"/><path d="M15 18h6"/></svg> <span data-i18n="bcol.archiveRecreate">Arquivar e criar novo com o mesmo nome</span></button>
+      </div>
     </div>
     <div class="modal-actions">
       <button type="button" class="btn danger-ghost" id="btnPcolDelete" hidden><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> Excluir Lista</button>
@@ -5145,6 +5160,17 @@
         <input type="color" id="procol-color" value="#2563eb" style="height:40px;padding:3px">
       </label>
     </div>
+    <div class="bcol-archive-box bcol-desk-only" id="proColArchiveBox" hidden>
+      <div class="bcol-archive-head">
+        <strong data-i18n="bcol.archiveSection">Arquivar coluna</strong>
+        <span class="muted small" data-bcol-count></span>
+      </div>
+      <span class="muted small" data-i18n="bcol.archiveHint">Os cartões vão junto e ficam preservados, com anexos. Restaure quando quiser.</span>
+      <div class="bcol-archive-actions">
+        <button type="button" class="btn ghost small" id="btnProColArchive"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg> <span data-i18n="bcol.archiveColumn">Arquivar este quadro (coluna)</span></button>
+        <button type="button" class="btn ghost small" id="btnProColArchiveRecreate"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h7"/><path d="M20 8v4"/><path d="M18 15v6"/><path d="M15 18h6"/></svg> <span data-i18n="bcol.archiveRecreate">Arquivar e criar novo com o mesmo nome</span></button>
+      </div>
+    </div>
     <div class="modal-actions">
       <button type="button" class="btn danger-ghost" id="btnProColDelete" hidden><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> Excluir Lista</button>
       <span class="spacer"></span>
@@ -6108,39 +6134,40 @@
 <input type="file" id="fileXlsx" accept=".xlsx,.xls" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="i18n.js?v=117"></script>
-<script src="portal-layer.js?v=117"></script>
-<script src="shared-utils.js?v=117"></script>
-<script src="user-identity-resolver.js?v=117"></script>
-<script src="user-associations-ui.js?v=117"></script>
-<script src="travel-engine.js?v=117"></script>
-<script src="qt-planning-engine.js?v=117"></script>
-<script src="qt-planning-f39.js?v=117"></script>
-<script src="report-studio.js?v=117"></script>
-<script src="vehicles.js?v=117"></script>
-<script src="countries.js?v=117"></script>
-<script src="data.js?v=117"></script>
-<script src="maps.js?v=117"></script>
-<script src="calendar.js?v=117"></script>
-<script src="drive.js?v=117"></script>
-<script src="report.js?v=117"></script>
-<script src="api.js?v=117"></script>
-<script src="minutes.js?v=117"></script>
-<script src="pro-annual.js?v=117"></script>
-<script src="checklists.js?v=117"></script>
-<script src="pro-bi.js?v=117"></script>
-<script src="actions-log.js?v=117"></script>
-<script src="card-relations.js?v=117"></script>
-<script src="user-admin.js?v=117"></script>
-<script src="pro.js?v=117"></script>
-<script src="personal-map.js?v=117"></script>
-<script src="splitwise.js?v=117"></script>
-<script src="journey.js?v=117"></script>
-<script src="mobile-export.js?v=117"></script>
-<script src="notifications.js?v=117"></script>
-<script src="doc-editor.js?v=117"></script>
-<script src="app.js?v=117"></script>
-<script src="desktop-sidebar.js?v=117"></script>
-<script src="event-hovercard.js?v=117"></script>
+<script src="i18n.js?v=118"></script>
+<script src="portal-layer.js?v=118"></script>
+<script src="shared-utils.js?v=118"></script>
+<script src="user-identity-resolver.js?v=118"></script>
+<script src="user-associations-ui.js?v=118"></script>
+<script src="travel-engine.js?v=118"></script>
+<script src="qt-planning-engine.js?v=118"></script>
+<script src="qt-planning-f39.js?v=118"></script>
+<script src="report-studio.js?v=118"></script>
+<script src="vehicles.js?v=118"></script>
+<script src="countries.js?v=118"></script>
+<script src="data.js?v=118"></script>
+<script src="maps.js?v=118"></script>
+<script src="calendar.js?v=118"></script>
+<script src="drive.js?v=118"></script>
+<script src="report.js?v=118"></script>
+<script src="api.js?v=118"></script>
+<script src="minutes.js?v=118"></script>
+<script src="pro-annual.js?v=118"></script>
+<script src="checklists.js?v=118"></script>
+<script src="pro-bi.js?v=118"></script>
+<script src="actions-log.js?v=118"></script>
+<script src="card-relations.js?v=118"></script>
+<script src="user-admin.js?v=118"></script>
+<script src="board-columns.js?v=118"></script>
+<script src="pro.js?v=118"></script>
+<script src="personal-map.js?v=118"></script>
+<script src="splitwise.js?v=118"></script>
+<script src="journey.js?v=118"></script>
+<script src="mobile-export.js?v=118"></script>
+<script src="notifications.js?v=118"></script>
+<script src="doc-editor.js?v=118"></script>
+<script src="app.js?v=118"></script>
+<script src="desktop-sidebar.js?v=118"></script>
+<script src="event-hovercard.js?v=118"></script>
 </body>
 </html>

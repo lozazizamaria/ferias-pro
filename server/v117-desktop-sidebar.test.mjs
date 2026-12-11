@@ -62,7 +62,7 @@ test("'+ Criar': Bizagi e Ata só no Profissional; Cartão, Documento e Projeto 
 
 test("popover '...': seções reaproveitam os botões do menu original, na ordem pedida", () => {
   assert.deepEqual(DS.MENU_SECTIONS.account, ["btnMenuParams", "btnMenuProfile", "btnMenuUserAdmin", "btnMenuAdmin"]);
-  assert.deepEqual(DS.MENU_SECTIONS.project, ["btnShareTrip", "btnPrintReport", "btnMenuMobileExport", "btnMenuAllCards", "btnMenuArchivedCards", "btnMenuSyncDrive", "btnMenuWhatsApp"]);
+  assert.deepEqual(DS.MENU_SECTIONS.project, ["btnShareTrip", "btnPrintReport", "btnMenuMobileExport", "btnMenuAllCards", "btnMenuArchivedCards", "btnMenuArchivedCols", "btnMenuSyncDrive", "btnMenuWhatsApp"]);
   const html = read("../app/index.html");
   [...DS.MENU_SECTIONS.account, ...DS.MENU_SECTIONS.project].forEach(id => {
     assert.match(html, new RegExp(`id="${id}"`), `${id} existe no menu original`);
@@ -79,20 +79,22 @@ test("HTML: novos controles na sidebar, ocultos fora do desktop; v117 em todo o 
   assert.match(actions, /id="btnMenu"/);
   // controles originais continuam no DOM (mobile e bottom bar dependem deles)
   ["btnAdd", "btnAddMinuteTop", "btnTheme", "btnTopLang", "btnTopLearnMore", "syncBadge"].forEach(id => assert.match(html, new RegExp(`id="${id}"`)));
-  assert.match(html, /<link rel="stylesheet" href="desktop-sidebar\.css\?v=117">/);
-  assert.match(html, /<script src="desktop-sidebar\.js\?v=117"><\/script>/);
-  assert.ok(html.indexOf('src="app.js?v=117"') < html.indexOf('src="desktop-sidebar.js?v=117"'), "carrega depois do app.js");
+  // versão atual do shell (cache-busting acompanha o package.json; v117 ou posterior)
+  const ver = JSON.parse(read("../package.json")).version.split(".")[0];
+  assert.ok(Number(ver) >= 117);
+  assert.match(html, new RegExp(`<link rel="stylesheet" href="desktop-sidebar\\.css\\?v=${ver}">`));
+  assert.match(html, new RegExp(`<script src="desktop-sidebar\\.js\\?v=${ver}"></script>`));
+  assert.ok(html.indexOf(`src="app.js?v=${ver}"`) < html.indexOf(`src="desktop-sidebar.js?v=${ver}"`), "carrega depois do app.js");
   assert.ok(!/\?v=116/.test(html));
 
   const sw = read("../app/sw.js");
-  assert.match(sw, /const CACHE = "my-plan-v117";/);
-  assert.match(sw, /const DATA_CACHE = "my-plan-data-v117";/);
-  assert.match(sw, /"\/desktop-sidebar\.js\?v=117"/);
-  assert.match(sw, /"\/desktop-sidebar\.css\?v=117"/);
+  assert.match(sw, new RegExp(`const CACHE = "my-plan-v${ver}";`));
+  assert.match(sw, new RegExp(`const DATA_CACHE = "my-plan-data-v${ver}";`));
+  assert.match(sw, new RegExp(`"/desktop-sidebar\\.js\\?v=${ver}"`));
+  assert.match(sw, new RegExp(`"/desktop-sidebar\\.css\\?v=${ver}"`));
   assert.ok(!/v=116|v116/.test(sw));
   assert.ok(!/\?v=116/.test(read("../app/como-usar.html")));
-  assert.match(read("../app/shared-utils.js"), /const APP_ASSET_VER = "117";/);
-  assert.equal(JSON.parse(read("../package.json")).version, "117.0.0");
+  assert.match(read("../app/shared-utils.js"), new RegExp(`const APP_ASSET_VER = "${ver}";`));
 });
 
 test("CSS: tudo que muda a sidebar fica dentro de @media (min-width: 1024px)", () => {

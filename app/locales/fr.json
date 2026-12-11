@@ -784,7 +784,11 @@
     "toastPaletteApplied": "Palette de couleurs appliquée !",
     "toastColorSaved": "Couleur personnalisée enregistrée !",
     "toastInvalidHex": "Saisissez un code hexadécimal valide (ex : #2563EB).",
-    "toastColorsRestored": "Couleurs de la palette restaurées !"
+    "toastColorsRestored": "Couleurs de la palette restaurées !",
+    "topBarTitle": "Afficher la barre de navigation supérieure (fil d'Ariane et recherche)",
+    "topBarSub": "Bureau uniquement. Ctrl K ouvre toujours la recherche lorsque la barre est masquée.",
+    "toastTopBarOn": "Barre supérieure affichée.",
+    "toastTopBarOff": "Barre supérieure masquée."
   },
   "ui": {
     "nav_mobile_export": "Exporter pour Mobile",
@@ -2652,5 +2656,34 @@
     "sideTip": "Basculer entre barre latérale gauche et droite",
     "moreActions": "Plus d'actions",
     "moreTitle": "Plus d'options"
+  },
+  "bcol": {
+    "menuArchived": "Tableaux / Colonnes archivés",
+    "modalTitle": "Tableaux / Colonnes Archivés",
+    "modalSub": "Les colonnes archivées n'apparaissent ni sur le tableau, ni dans la Timeline, le Gantt, le Dashboard ou les rapports.",
+    "empty": "Aucune colonne archivée.",
+    "archivedAt": "Archivée le {date}",
+    "cardsCount": "{count} carte(s)",
+    "viewCards": "Voir les Cartes",
+    "hideCards": "Masquer les Cartes",
+    "restore": "Restaurer",
+    "deleteForever": "Supprimer Définitivement",
+    "noCards": "Aucune carte dans cette colonne.",
+    "close": "Fermer",
+    "archiveSection": "Archiver la colonne",
+    "archiveHint": "Les cartes suivent et sont conservées, pièces jointes comprises. Restaurez quand vous voulez.",
+    "archiveColumn": "Archiver ce tableau (colonne)",
+    "archiveRecreate": "Archiver et créer un nouveau avec le même nom",
+    "confirmArchive": "Archiver la colonne « {name} » ? {count} carte(s) seront archivées avec elle. Rien n'est supprimé et vous pourrez la restaurer.",
+    "confirmArchiveRecreate": "Archiver la colonne « {name} » avec {count} carte(s) et créer au même endroit une nouvelle colonne vide « {name} » ? Rien n'est supprimé.",
+    "toastArchived": "Colonne « {name} » archivée ({count} cartes).",
+    "toastRecreated": "Colonne « {name} » archivée et recréée vide.",
+    "lastColumn": "Gardez au moins 1 colonne active sur le tableau.",
+    "confirmDelete1": "Supprimer définitivement la colonne « {name} » et ses {count} carte(s) ?",
+    "confirmDelete2": "Cette action est irréversible. Confirmer la suppression définitive ?",
+    "toastRestored": "Colonne « {name} » restaurée.",
+    "toastDeleted": "Colonne « {name} » supprimée définitivement.",
+    "viewerOnly": "Projet partagé en lecture seule.",
+    "toastReordered": "Ordre des colonnes enregistré."
   }
 }

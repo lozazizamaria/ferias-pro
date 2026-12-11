@@ -989,7 +989,7 @@ function createEmptyAppearance() {
       uiStyle: "default",
       menuOrder: []
     },
-    layout: { navPos: "left", sidebarCollapsed: false, autoCollapseHeavy: false },
+    layout: { navPos: "left", sidebarCollapsed: false, autoCollapseHeavy: false, showTopBar: false },
     startup: {
       defaultMode: "last",
       proView: "",
@@ -1207,7 +1207,8 @@ function loadAppearanceFromLocal() {
         appearancePrefs.layout = {
           navPos: pos,
           sidebarCollapsed: Boolean(raw.layout.sidebarCollapsed),
-          autoCollapseHeavy: Boolean(raw.layout.autoCollapseHeavy)
+          autoCollapseHeavy: Boolean(raw.layout.autoCollapseHeavy),
+          showTopBar: Boolean(raw.layout.showTopBar)
         };
       }
       if (raw.startup && typeof raw.startup === "object") {
@@ -1278,6 +1279,7 @@ function hydrateAppearanceFromUser(user) {
     if (["left", "right", "top"].includes(srv.layout.navPos)) appearancePrefs.layout.navPos = srv.layout.navPos;
     if (srv.layout.sidebarCollapsed !== undefined) appearancePrefs.layout.sidebarCollapsed = Boolean(srv.layout.sidebarCollapsed);
     if (srv.layout.autoCollapseHeavy !== undefined) appearancePrefs.layout.autoCollapseHeavy = Boolean(srv.layout.autoCollapseHeavy);
+    if (srv.layout.showTopBar !== undefined) appearancePrefs.layout.showTopBar = Boolean(srv.layout.showTopBar);
   }
   if (srv.startup && typeof srv.startup === "object") {
     mergeStartupPrefs(srv.startup);
@@ -1352,6 +1354,8 @@ function applyLayoutPrefs() {
   const lay = appearancePrefs.layout || { navPos: "left", sidebarCollapsed: false, autoCollapseHeavy: false };
   const navPos = ["left", "right", "top"].includes(lay.navPos) ? lay.navPos : "left";
   root.setAttribute("data-nav-pos", navPos);
+  // v118: barra superior (trilha + busca) — oculta por padrão no desktop
+  root.setAttribute("data-topbar", lay.showTopBar ? "show" : "hide");
 
   const isHeavy = HEAVY_CANVAS_VIEWS.has(currentActiveViewId);
   const computedCollapsed = navPos !== "top" && (
@@ -1440,6 +1444,15 @@ function toggleAutoCollapseHeavy() {
   );
   if ($("#view-params")?.classList.contains("active")) renderAppearancePanel($("#personalAppearanceHost"), "personal");
   if ($("#view-pro-params")?.classList.contains("active")) renderAppearancePanel($("#proAppearanceHost"), "professional");
+}
+
+/** v118: liga/desliga a barra superior (trilha + busca) no desktop e salva nas preferências. */
+function setTopBarVisible(on) {
+  appearancePrefs.layout.showTopBar = Boolean(on);
+  persistAppearance(on
+    ? (window.MyPlanI18n?.t("appearance.toastTopBarOn", null, "Barra superior exibida.") || "Barra superior exibida.")
+    : (window.MyPlanI18n?.t("appearance.toastTopBarOff", null, "Barra superior oculta.") || "Barra superior oculta."));
+  document.querySelectorAll("[data-app-showtopbar]").forEach(cb => { cb.checked = Boolean(on); });
 }
 
 function updateContextBar() {
@@ -1996,6 +2009,16 @@ function renderAppearancePanel(hostEl, mode) {
           <span class="cfg-switch-track"></span>
         </label>
       </div>
+      <div class="app-auto-collapse-row app-topbar-row">
+        <div style="min-width:0">
+          <strong style="font-size:.82rem;display:block">${esc(tr("appearance.topBarTitle", "Exibir barra superior de navegação (trilha e busca)"))}</strong>
+          <span class="muted small">${esc(tr("appearance.topBarSub", "Somente desktop. Ctrl K continua abrindo a busca com a barra oculta."))}</span>
+        </div>
+        <label class="cfg-switch" title="${esc(tr("appearance.topBarTitle", "Exibir barra superior de navegação (trilha e busca)"))}">
+          <input type="checkbox" data-app-showtopbar ${lay.showTopBar ? "checked" : ""} aria-label="${esc(tr("appearance.topBarTitle", "Exibir barra superior de navegação (trilha e busca)"))}">
+          <span class="cfg-switch-track"></span>
+        </label>
+      </div>
     </div>
 
     <div class="app-subblock">
@@ -2154,6 +2177,12 @@ function renderAppearancePanel(hostEl, mode) {
         ? tr("appearance.toastAutoCollapseOn", "Auto-recolher ativado para telas pesadas!")
         : tr("appearance.toastAutoCollapseOff", "Auto-recolher desativado."));
     };
+  }
+
+  // v118: Exibir barra superior (trilha e busca)
+  const topBarCb = hostEl.querySelector("[data-app-showtopbar]");
+  if (topBarCb) {
+    topBarCb.onchange = () => setTopBarVisible(topBarCb.checked);
   }
 
   // Eventos: Selecionar Paleta
@@ -8391,6 +8420,7 @@ async function unarchivePersonalCard(id) {
   }
   ctx.activity.archived = false;
   ctx.activity.archivedAt = "";
+  window.MyPlanBoardColumns?.detachCardFromArchivedColumn(ctx.data, ctx.activity, "personal");
   await saveTripRecord(ctx.trip, `Cartão "${ctx.activity.name || "Sem título"}" desarquivado!`);
   return true;
 }
@@ -10293,6 +10323,7 @@ window.MyPlanAppearanceApi = {
   })),
   applyUiStyle: (id) => applyUiStylePreset(id),
   toggleAutoCollapse: () => toggleAutoCollapseHeavy(),
+  setTopBarVisible: (on) => setTopBarVisible(on),
   setNavPosition: (pos) => setNavPosition(pos),
   setLayoutFrozen: (on) => {
     const was = sidebarLayoutFrozen;
@@ -10300,6 +10331,16 @@ window.MyPlanAppearanceApi = {
     if (was && !sidebarLayoutFrozen) applyLayoutPrefs();
   }
 };
+
+/* v118: colunas dos Quadros Pessoais (reordenar / arquivar / restaurar) */
+window.MyPlanBoardColumns?.register("personal", {
+  getData: () => { ensurePersonalBoardColumns(); return state; },
+  save: (msg) => save(msg),
+  canEdit: () => activeTrip?.role !== "viewer",
+  openCard: (id) => window.openModal(id),
+  uid: () => uid(),
+  toast: (m) => toast(m)
+});
 
 $("#authModeTabs").querySelectorAll("button").forEach(b => {
   b.onclick = () => {
@@ -15833,6 +15874,7 @@ function openPersonalColModal(colId = null) {
   if (nameInp) nameInp.value = existing ? existing.title : "";
   if (colorInp) colorInp.value = existing?.color || "#2563eb";
   if ($("#btnPcolDelete")) $("#btnPcolDelete").hidden = !existing || cols.length <= 1;
+  window.MyPlanBoardColumns?.syncModalButtons("personal", "pcolArchiveBox", "btnPcolArchive", existing ? existing.id : "");
   dlg.showModal();
   setTimeout(() => nameInp?.focus(), 30);
 }
@@ -15954,6 +15996,20 @@ function bindPersonalCardProFeatures() {
       save("Lista removida dos Quadros.");
     };
   }
+  // v118: arquivar coluna / arquivar e recriar com o mesmo nome
+  const bindPcolArchive = (btnId, recreate) => {
+    if (!$(btnId)) return;
+    $(btnId).onclick = () => {
+      const id = editingPersonalColId;
+      if (!id) return;
+      $("#personalColModal")?.close();
+      editingPersonalColId = null;
+      ensurePersonalBoardColumns();
+      if (window.MyPlanBoardColumns?.runArchive("personal", id, recreate)) populatePersonalModalColumns();
+    };
+  };
+  bindPcolArchive("#btnPcolArchive", false);
+  bindPcolArchive("#btnPcolArchiveRecreate", true);
   if ($("#personalColForm")) {
     $("#personalColForm").onsubmit = e => {
       e.preventDefault();
@@ -16092,6 +16148,7 @@ function bindPersonalCardProFeatures() {
       const nextArch = !Boolean(ctx.activity.archived);
       ctx.activity.archived = nextArch;
       ctx.activity.archivedAt = nextArch ? new Date().toISOString() : "";
+      if (!nextArch) window.MyPlanBoardColumns?.detachCardFromArchivedColumn(ctx.data, ctx.activity, "personal");
       $("#modal")?.close();
       await saveTripRecord(ctx.trip, nextArch ? `Cartão "${ctx.activity.name || "Sem título"}" arquivado!` : `Cartão desarquivado!`);
     };
@@ -16428,6 +16485,12 @@ function renderPersonalBoard() {
   });
   host.querySelectorAll("[data-pb-editcol]").forEach(btn => {
     btn.onclick = () => openPersonalColModal(btn.dataset.pbEditcol);
+  });
+  // v118: reordenar colunas arrastando o cabeçalho (desktop)
+  window.MyPlanBoardColumns?.attachReorder(host, {
+    mode: "personal",
+    colSelector: ".pro-col[data-pb-col]",
+    getId: el => el.dataset.pbCol
   });
   host.querySelectorAll("[data-pb-quick-open]").forEach(btn => {
     btn.onclick = () => {

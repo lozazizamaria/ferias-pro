@@ -441,6 +441,8 @@
         }))
       : core.clone(def.columns);
     const colIds = new Set(cols.map(c => c.id));
+    // v118: cartões de colunas arquivadas mantêm o columnId original (para restaurar)
+    (Array.isArray(s.archivedColumns) ? s.archivedColumns : []).forEach(c => { if (c && c.id) colIds.add(String(c.id)); });
     const firstColId = cols[0].id;
 
     const labels = Array.isArray(s.labels) && s.labels.length
@@ -1803,6 +1805,12 @@
 
     board.querySelectorAll("[data-edit-col]").forEach(btn => {
       btn.onclick = () => openProColumnModal(btn.dataset.editCol);
+    });
+    // v118: reordenar colunas arrastando o cabeçalho (desktop)
+    window.MyPlanBoardColumns?.attachReorder(board, {
+      mode: "professional",
+      colSelector: ".pro-col[data-col-id]",
+      getId: el => el.dataset.colId
     });
 
     board.querySelectorAll("[data-quick-open]").forEach(btn => {
@@ -11537,6 +11545,7 @@
     $("#procol-name").value = col ? col.title : "";
     $("#procol-color").value = col ? (col.color || "#2563eb") : "#2563eb";
     $("#btnProColDelete").hidden = !col || cols.length <= 1;
+    window.MyPlanBoardColumns?.syncModalButtons("professional", "proColArchiveBox", "btnProColArchive", col ? col.id : "");
     $("#proColumnModal").showModal();
     setTimeout(() => $("#procol-name").focus(), 40);
   }
@@ -12492,6 +12501,7 @@
         const nextArch = !Boolean(ctx.activity.archived);
         ctx.activity.archived = nextArch;
         ctx.activity.archivedAt = nextArch ? new Date().toISOString() : "";
+        if (!nextArch) window.MyPlanBoardColumns?.detachCardFromArchivedColumn(ctx.data, ctx.activity, "professional");
         proModalForceClose = true;
         proModalSaved = true;
         $("#proCardModal")?.close();
@@ -13513,6 +13523,19 @@
         if (id) deleteProColumn(id);
       };
     }
+    // v118: arquivar coluna / arquivar e recriar com o mesmo nome
+    const bindProColArchive = (btnId, recreate) => {
+      if (!$(btnId)) return;
+      $(btnId).onclick = () => {
+        const id = editingProColId;
+        if (!id) return;
+        $("#proColumnModal").close();
+        editingProColId = null;
+        window.MyPlanBoardColumns?.runArchive("professional", id, recreate);
+      };
+    };
+    bindProColArchive("#btnProColArchive", false);
+    bindProColArchive("#btnProColArchiveRecreate", true);
     if ($("#proColumnForm")) {
       $("#proColumnForm").onsubmit = e => {
         e.preventDefault();
@@ -14153,6 +14176,7 @@
         if (ctx.trip?.role === "viewer") return core.toast("Somente visualização.");
         ctx.activity.archived = false;
         ctx.activity.archivedAt = "";
+        window.MyPlanBoardColumns?.detachCardFromArchivedColumn(ctx.data, ctx.activity, "professional");
         await core.saveTripRecord(ctx.trip, `Cartão "${ctx.activity.name || "Sem título"}" desarquivado!`);
         renderArchivedCardsModal();
       };
@@ -14270,6 +14294,15 @@
         renderAll: () => renderAll()
       };
       bindProEvents();
+      // v118: colunas do quadro (reordenar / arquivar / restaurar)
+      window.MyPlanBoardColumns?.register("professional", {
+        getData: () => core.getState(),
+        save: (msg) => core.save(msg),
+        canEdit: () => core.getActiveTrip()?.role !== "viewer",
+        openCard: (id) => openProCardModal(id),
+        uid: () => core.uid(),
+        toast: (m) => core.toast(m)
+      });
       if (window.MyPlanMinutes?.init) {
         window.MyPlanMinutes.init({
           core,

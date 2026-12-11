@@ -784,7 +784,11 @@
     "toastPaletteApplied": "Farbpalette angewendet!",
     "toastColorSaved": "Benutzerdefinierte Farbe gespeichert!",
     "toastInvalidHex": "Geben Sie einen gültigen Hex-Code ein (z. B. #2563EB).",
-    "toastColorsRestored": "Palettenfarben wiederhergestellt!"
+    "toastColorsRestored": "Palettenfarben wiederhergestellt!",
+    "topBarTitle": "Obere Navigationsleiste anzeigen (Pfad und Suche)",
+    "topBarSub": "Nur Desktop. Strg K öffnet die Suche auch bei ausgeblendeter Leiste.",
+    "toastTopBarOn": "Obere Leiste eingeblendet.",
+    "toastTopBarOff": "Obere Leiste ausgeblendet."
   },
   "ui": {
     "nav_mobile_export": "Für Mobilgerät exportieren",
@@ -2652,5 +2656,34 @@
     "sideTip": "Zwischen linker und rechter Seitenleiste wechseln",
     "moreActions": "Weitere Aktionen",
     "moreTitle": "Weitere Optionen"
+  },
+  "bcol": {
+    "menuArchived": "Archivierte Boards / Spalten",
+    "modalTitle": "Archivierte Boards / Spalten",
+    "modalSub": "Archivierte Spalten erscheinen nicht im Board, in der Timeline, im Gantt, im Dashboard oder in Berichten.",
+    "empty": "Keine archivierten Spalten.",
+    "archivedAt": "Archiviert am {date}",
+    "cardsCount": "{count} Karte(n)",
+    "viewCards": "Karten anzeigen",
+    "hideCards": "Karten ausblenden",
+    "restore": "Wiederherstellen",
+    "deleteForever": "Endgültig löschen",
+    "noCards": "Keine Karten in dieser Spalte.",
+    "close": "Schließen",
+    "archiveSection": "Spalte archivieren",
+    "archiveHint": "Die Karten werden mitarchiviert und bleiben samt Anhängen erhalten. Jederzeit wiederherstellbar.",
+    "archiveColumn": "Dieses Board (Spalte) archivieren",
+    "archiveRecreate": "Archivieren und neu mit gleichem Namen anlegen",
+    "confirmArchive": "Spalte „{name}“ archivieren? {count} Karte(n) werden mitarchiviert. Nichts wird gelöscht, Sie können sie später wiederherstellen.",
+    "confirmArchiveRecreate": "Spalte „{name}“ mit {count} Karte(n) archivieren und an derselben Stelle eine neue leere Spalte „{name}“ anlegen? Nichts wird gelöscht.",
+    "toastArchived": "Spalte „{name}“ archiviert ({count} Karten).",
+    "toastRecreated": "Spalte „{name}“ archiviert und leer neu angelegt.",
+    "lastColumn": "Mindestens 1 aktive Spalte im Board behalten.",
+    "confirmDelete1": "Spalte „{name}“ und ihre {count} Karte(n) endgültig löschen?",
+    "confirmDelete2": "Dies kann nicht rückgängig gemacht werden. Endgültiges Löschen bestätigen?",
+    "toastRestored": "Spalte „{name}“ wiederhergestellt.",
+    "toastDeleted": "Spalte „{name}“ endgültig gelöscht.",
+    "viewerOnly": "Projekt nur zur Ansicht freigegeben.",
+    "toastReordered": "Spaltenreihenfolge gespeichert."
   }
 }

@@ -784,7 +784,11 @@
     "toastPaletteApplied": "已应用配色方案！",
     "toastColorSaved": "自定义颜色已保存！",
     "toastInvalidHex": "请输入有效的十六进制颜色代码（例如 #2563EB）。",
-    "toastColorsRestored": "已恢复调色板默认颜色！"
+    "toastColorsRestored": "已恢复调色板默认颜色！",
+    "topBarTitle": "显示顶部导航栏（路径与搜索）",
+    "topBarSub": "仅限桌面端。隐藏导航栏时 Ctrl K 仍可打开搜索。",
+    "toastTopBarOn": "已显示顶部导航栏。",
+    "toastTopBarOff": "已隐藏顶部导航栏。"
   },
   "ui": {
     "nav_mobile_export": "导出到手机",
@@ -2652,5 +2656,34 @@
     "sideTip": "在左侧和右侧边栏之间切换",
     "moreActions": "更多操作",
     "moreTitle": "更多选项"
+  },
+  "bcol": {
+    "menuArchived": "已归档的看板 / 列",
+    "modalTitle": "已归档的看板 / 列",
+    "modalSub": "已归档的列不会出现在看板、时间线、甘特图、仪表盘或报告中。",
+    "empty": "没有已归档的列。",
+    "archivedAt": "归档于 {date}",
+    "cardsCount": "{count} 张卡片",
+    "viewCards": "查看卡片",
+    "hideCards": "隐藏卡片",
+    "restore": "恢复",
+    "deleteForever": "永久删除",
+    "noCards": "此列中没有卡片。",
+    "close": "关闭",
+    "archiveSection": "归档列",
+    "archiveHint": "卡片会一同归档并完整保留（包括附件），可随时恢复。",
+    "archiveColumn": "归档此看板（列）",
+    "archiveRecreate": "归档并创建同名新列",
+    "confirmArchive": "归档列“{name}”？{count} 张卡片将一同归档。不会删除任何内容，之后可以恢复。",
+    "confirmArchiveRecreate": "归档列“{name}”（含 {count} 张卡片），并在原位置创建一个同名的空列“{name}”？不会删除任何内容。",
+    "toastArchived": "列“{name}”已归档（{count} 张卡片）。",
+    "toastRecreated": "列“{name}”已归档并重新创建为空列。",
+    "lastColumn": "看板中至少保留 1 个活动列。",
+    "confirmDelete1": "永久删除列“{name}”及其 {count} 张卡片？",
+    "confirmDelete2": "此操作无法撤销。确认永久删除？",
+    "toastRestored": "列“{name}”已恢复。",
+    "toastDeleted": "列“{name}”已永久删除。",
+    "viewerOnly": "项目仅以查看权限共享。",
+    "toastReordered": "列顺序已保存。"
   }
 }

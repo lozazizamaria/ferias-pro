@@ -1,0 +1,269 @@
+/* ==========================================================================
+   My Plan — v118 (somente desktop >= 1024px; mobile intacto)
+   1. Barra superior (trilha + busca + alternar sidebar) oculta por padrão
+   2. Quadro (Kanban) com 100% da altura útil e scroll horizontal rente à base
+   3. Reordenar colunas arrastando o cabeçalho (feedback + indicador)
+   4. Arquivar colunas + modal "Quadros / Colunas Arquivados" (portal)
+   ========================================================================== */
+
+/* Controles novos só existem no desktop */
+@media (max-width: 1023.98px) {
+  .bcol-desk-only { display: none !important; }
+}
+
+@media (min-width: 1024px) {
+  /* ---------- 1. Barra superior ---------- */
+  html:not([data-topbar="show"]) #appContextBar { display: none !important; }
+
+  /* ---------- 2. Quadro com altura total ---------- */
+  #appMainScroll:has(> #view-pro-board.active),
+  #appMainScroll:has(> #view-personal-board.active) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 8px;
+  }
+  #appMainScroll > #view-pro-board.active,
+  #appMainScroll > #view-personal-board.active {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+    overflow: hidden;
+  }
+  #view-pro-board.active > *:not(.pro-board-scroll),
+  #view-personal-board.active > *:not(.pboard-cols) {
+    flex: 0 0 auto;
+  }
+  #view-pro-board.active > .pro-board-scroll {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 6px;
+  }
+  #view-pro-board.active #proBoard,
+  #view-personal-board.active #personalBoardCols {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    align-items: stretch;
+  }
+  #view-personal-board.active #personalBoardCols {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 6px;
+    margin-bottom: 0;
+  }
+  #proBoard > .pro-col,
+  #personalBoardCols > .pro-col {
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    align-self: stretch;
+  }
+  #proBoard > .pro-col > .pro-col-head,
+  #proBoard > .pro-col > .pro-col-foot,
+  #personalBoardCols > .pro-col > .pro-col-head,
+  #personalBoardCols > .pro-col > .pro-col-foot {
+    flex: 0 0 auto;
+  }
+  #proBoard > .pro-col > .pro-col-body,
+  #personalBoardCols > .pro-col > .pro-col-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* ---------- 3. Reordenar colunas ---------- */
+  #proBoard > .pro-col > .pro-col-head,
+  #personalBoardCols > .pro-col > .pro-col-head {
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  #proBoard > .pro-col > .pro-col-head :is(button, input, select, a),
+  #personalBoardCols > .pro-col > .pro-col-head :is(button, input, select, a) {
+    cursor: pointer;
+  }
+  html.bcol-drag-active,
+  html.bcol-drag-active * {
+    cursor: grabbing !important;
+    user-select: none !important;
+  }
+  .pro-col.bcol-dragging {
+    opacity: 0.55;
+    transform: translateY(-6px) scale(0.985);
+    box-shadow: 0 22px 48px rgba(2, 8, 22, 0.35), 0 0 0 2px color-mix(in oklab, var(--accent) 55%, transparent) !important;
+    transition: transform 0.12s ease, opacity 0.12s ease, box-shadow 0.12s ease;
+    position: relative;
+    z-index: 3;
+  }
+}
+
+/* Indicador vertical do destino (portado para #myplan-portal-root) */
+.bcol-drop-indicator {
+  position: fixed;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 25%, transparent), 0 0 18px color-mix(in oklab, var(--accent) 55%, transparent);
+  pointer-events: none;
+  z-index: var(--z-dropdown, 5000);
+}
+
+/* ---------- 4. Ações de arquivar no modal da coluna ---------- */
+.bcol-archive-box {
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--surface, var(--bg2)) 70%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bcol-archive-box[hidden] { display: none; }
+.bcol-archive-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.84rem;
+}
+.bcol-archive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+.bcol-archive-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+.bcol-archive-actions .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+#btnProArchivedCols,
+#btnPersonalArchivedCols { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+#btnMenuArchivedCols { display: flex; align-items: center; gap: 8px; }
+
+/* ---------- Modal "Quadros / Colunas Arquivados" (portal, fixed, z >= 5000) ---------- */
+.bcol-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dropdown, 5000);
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(2, 8, 22, 0.48);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: bcolFade 0.16s ease;
+}
+@keyframes bcolFade { from { opacity: 0; } to { opacity: 1; } }
+.bcol-modal {
+  width: min(720px, 100%);
+  max-height: min(82vh, 760px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow, 0 20px 50px rgba(0, 0, 0, 0.4));
+  overflow: hidden;
+}
+.bcol-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.bcol-head h2 {
+  margin: 0 0 3px;
+  font-size: 1.05rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bcol-body {
+  padding: 12px 18px 18px;
+  overflow-y: auto;
+  min-height: 0;
+}
+.bcol-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bcol-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--bcol-c, var(--accent));
+  border-radius: 12px;
+  background: var(--surface, var(--bg2));
+}
+.bcol-row-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bcol-dot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bcol-c, var(--accent));
+}
+.bcol-row-txt { display: flex; flex-direction: column; min-width: 0; }
+.bcol-row-txt strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bcol-row-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.bcol-row-actions .btn { display: inline-flex; align-items: center; gap: 5px; }
+.bcol-cards {
+  grid-column: 1 / -1;
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bcol-cards-empty { grid-column: 1 / -1; margin: 4px 0 0; }
+.bcol-card-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+.bcol-card-btn:hover,
+.bcol-card-btn:focus-visible {
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+  border-color: color-mix(in oklab, var(--accent) 30%, transparent);
+  outline: none;
+}
+.bcol-card-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bcol-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 34px 10px;
+  text-align: center;
+}

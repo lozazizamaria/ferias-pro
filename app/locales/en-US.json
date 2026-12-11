@@ -784,7 +784,11 @@
     "toastPaletteApplied": "Color palette applied!",
     "toastColorSaved": "Custom color saved!",
     "toastInvalidHex": "Enter a valid hex code (e.g. #2563EB).",
-    "toastColorsRestored": "Palette colors restored!"
+    "toastColorsRestored": "Palette colors restored!",
+    "topBarTitle": "Show top navigation bar (breadcrumb and search)",
+    "topBarSub": "Desktop only. Ctrl K still opens search while the bar is hidden.",
+    "toastTopBarOn": "Top bar shown.",
+    "toastTopBarOff": "Top bar hidden."
   },
   "ui": {
     "nav_mobile_export": "Export for Mobile",
@@ -2652,5 +2656,34 @@
     "sideTip": "Switch between Left and Right sidebar",
     "moreActions": "More actions",
     "moreTitle": "More options"
+  },
+  "bcol": {
+    "menuArchived": "Archived boards / columns",
+    "modalTitle": "Archived Boards / Columns",
+    "modalSub": "Archived columns don't appear on the board, Timeline, Gantt, Dashboard or reports.",
+    "empty": "No archived columns.",
+    "archivedAt": "Archived on {date}",
+    "cardsCount": "{count} card(s)",
+    "viewCards": "View Cards",
+    "hideCards": "Hide Cards",
+    "restore": "Restore",
+    "deleteForever": "Delete Permanently",
+    "noCards": "No cards in this column.",
+    "close": "Close",
+    "archiveSection": "Archive column",
+    "archiveHint": "Cards go along and are preserved, attachments included. Restore any time.",
+    "archiveColumn": "Archive this board (column)",
+    "archiveRecreate": "Archive and create a new one with the same name",
+    "confirmArchive": "Archive column \"{name}\"? {count} card(s) will be archived with it. Nothing is deleted and you can restore it later.",
+    "confirmArchiveRecreate": "Archive column \"{name}\" with {count} card(s) and create a new empty \"{name}\" column in the same place? Nothing is deleted.",
+    "toastArchived": "Column \"{name}\" archived ({count} cards).",
+    "toastRecreated": "Column \"{name}\" archived and recreated empty.",
+    "lastColumn": "Keep at least 1 active column on the board.",
+    "confirmDelete1": "Permanently delete column \"{name}\" and its {count} card(s)?",
+    "confirmDelete2": "This cannot be undone. Confirm permanent deletion?",
+    "toastRestored": "Column \"{name}\" restored.",
+    "toastDeleted": "Column \"{name}\" permanently deleted.",
+    "viewerOnly": "Project shared as view-only.",
+    "toastReordered": "Column order saved."
   }
 }

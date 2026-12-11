@@ -784,7 +784,11 @@
     "toastPaletteApplied": "Paleta de cores aplicada!",
     "toastColorSaved": "Cor personalizada salva!",
     "toastInvalidHex": "Informe um código hexadecimal válido (ex: #2563EB).",
-    "toastColorsRestored": "Cores da paleta restauradas!"
+    "toastColorsRestored": "Cores da paleta restauradas!",
+    "topBarTitle": "Exibir barra superior de navegação (trilha e busca)",
+    "topBarSub": "Somente desktop. Ctrl K continua abrindo a busca com a barra oculta.",
+    "toastTopBarOn": "Barra superior exibida.",
+    "toastTopBarOff": "Barra superior oculta."
   },
   "ui": {
     "nav_mobile_export": "Exportar para Celular",
@@ -2652,5 +2656,34 @@
     "sideTip": "Alternar entre Lateral Esquerda e Lateral Direita",
     "moreActions": "Mais ações",
     "moreTitle": "Mais opções"
+  },
+  "bcol": {
+    "menuArchived": "Quadros / Colunas arquivados",
+    "modalTitle": "Quadros / Colunas Arquivados",
+    "modalSub": "Colunas arquivadas não aparecem no quadro, na Timeline, no Gantt, no Dashboard nem nos relatórios.",
+    "empty": "Nenhuma coluna arquivada.",
+    "archivedAt": "Arquivada em {date}",
+    "cardsCount": "{count} cartão(ões)",
+    "viewCards": "Ver Cartões",
+    "hideCards": "Ocultar Cartões",
+    "restore": "Restaurar",
+    "deleteForever": "Excluir Permanentemente",
+    "noCards": "Nenhum cartão nesta coluna.",
+    "close": "Fechar",
+    "archiveSection": "Arquivar coluna",
+    "archiveHint": "Os cartões vão junto e ficam preservados, com anexos. Restaure quando quiser.",
+    "archiveColumn": "Arquivar este quadro (coluna)",
+    "archiveRecreate": "Arquivar e criar novo com o mesmo nome",
+    "confirmArchive": "Arquivar a coluna \"{name}\"? {count} cartão(ões) serão arquivados junto. Nada é excluído e você pode restaurar depois.",
+    "confirmArchiveRecreate": "Arquivar a coluna \"{name}\" com {count} cartão(ões) e criar no mesmo lugar uma nova coluna vazia \"{name}\"? Nada é excluído.",
+    "toastArchived": "Coluna \"{name}\" arquivada ({count} cartões).",
+    "toastRecreated": "Coluna \"{name}\" arquivada e recriada vazia.",
+    "lastColumn": "Mantenha ao menos 1 coluna ativa no quadro.",
+    "confirmDelete1": "Excluir permanentemente a coluna \"{name}\" e seus {count} cartão(ões)?",
+    "confirmDelete2": "Esta ação não pode ser desfeita. Confirmar a exclusão definitiva?",
+    "toastRestored": "Coluna \"{name}\" restaurada.",
+    "toastDeleted": "Coluna \"{name}\" excluída permanentemente.",
+    "viewerOnly": "Projeto compartilhado somente para visualização.",
+    "toastReordered": "Ordem das colunas salva."
   }
 }

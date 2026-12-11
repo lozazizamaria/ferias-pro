@@ -784,7 +784,11 @@
     "toastPaletteApplied": "Tavolozza colori applicata!",
     "toastColorSaved": "Colore personalizzato salvato!",
     "toastInvalidHex": "Inserisci un codice esadecimale valido (es. #2563EB).",
-    "toastColorsRestored": "Colori della tavolozza ripristinati!"
+    "toastColorsRestored": "Colori della tavolozza ripristinati!",
+    "topBarTitle": "Mostra barra di navigazione superiore (percorso e ricerca)",
+    "topBarSub": "Solo desktop. Ctrl K apre comunque la ricerca con la barra nascosta.",
+    "toastTopBarOn": "Barra superiore visibile.",
+    "toastTopBarOff": "Barra superiore nascosta."
   },
   "ui": {
     "nav_mobile_export": "Esporta per Mobile",
@@ -2652,5 +2656,34 @@
     "sideTip": "Alterna tra barra laterale sinistra e destra",
     "moreActions": "Altre azioni",
     "moreTitle": "Altre opzioni"
+  },
+  "bcol": {
+    "menuArchived": "Bacheche / Colonne archiviate",
+    "modalTitle": "Bacheche / Colonne Archiviate",
+    "modalSub": "Le colonne archiviate non compaiono nella bacheca, nella Timeline, nel Gantt, nella Dashboard né nei report.",
+    "empty": "Nessuna colonna archiviata.",
+    "archivedAt": "Archiviata il {date}",
+    "cardsCount": "{count} scheda/e",
+    "viewCards": "Vedi Schede",
+    "hideCards": "Nascondi Schede",
+    "restore": "Ripristina",
+    "deleteForever": "Elimina Definitivamente",
+    "noCards": "Nessuna scheda in questa colonna.",
+    "close": "Chiudi",
+    "archiveSection": "Archivia colonna",
+    "archiveHint": "Le schede vengono archiviate insieme e conservate, allegati inclusi. Ripristina quando vuoi.",
+    "archiveColumn": "Archivia questa bacheca (colonna)",
+    "archiveRecreate": "Archivia e crea una nuova con lo stesso nome",
+    "confirmArchive": "Archiviare la colonna \"{name}\"? {count} scheda/e verranno archiviate con essa. Non viene eliminato nulla e potrai ripristinarla.",
+    "confirmArchiveRecreate": "Archiviare la colonna \"{name}\" con {count} scheda/e e creare nello stesso punto una nuova colonna vuota \"{name}\"? Non viene eliminato nulla.",
+    "toastArchived": "Colonna \"{name}\" archiviata ({count} schede).",
+    "toastRecreated": "Colonna \"{name}\" archiviata e ricreata vuota.",
+    "lastColumn": "Mantieni almeno 1 colonna attiva nella bacheca.",
+    "confirmDelete1": "Eliminare definitivamente la colonna \"{name}\" e le sue {count} scheda/e?",
+    "confirmDelete2": "Questa azione è irreversibile. Confermare l'eliminazione definitiva?",
+    "toastRestored": "Colonna \"{name}\" ripristinata.",
+    "toastDeleted": "Colonna \"{name}\" eliminata definitivamente.",
+    "viewerOnly": "Progetto condiviso in sola lettura.",
+    "toastReordered": "Ordine delle colonne salvato."
   }
 }

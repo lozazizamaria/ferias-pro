@@ -95,7 +95,7 @@
   /** Itens do menu original reaproveitados no popover, por seção e nesta ordem. */
   const MENU_SECTIONS = {
     account: ["btnMenuParams", "btnMenuProfile", "btnMenuUserAdmin", "btnMenuAdmin"],
-    project: ["btnShareTrip", "btnPrintReport", "btnMenuMobileExport", "btnMenuAllCards", "btnMenuArchivedCards", "btnMenuSyncDrive", "btnMenuWhatsApp"]
+    project: ["btnShareTrip", "btnPrintReport", "btnMenuMobileExport", "btnMenuAllCards", "btnMenuArchivedCards", "btnMenuArchivedCols", "btnMenuSyncDrive", "btnMenuWhatsApp"]
   };
 
   const pure = { computeMorePosition, computeCreatePosition, resolveSelfNickname, initialsOf, createMenuItems, MENU_SECTIONS, DESK_MIN, POP_W };

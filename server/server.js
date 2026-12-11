@@ -1412,7 +1412,9 @@ function sanitizeLayoutPrefs(raw, prev = {}) {
   const navPos = ["left", "right", "top"].includes(posRaw) ? posRaw : "left";
   const sidebarCollapsed = src.sidebarCollapsed !== undefined ? Boolean(src.sidebarCollapsed) : Boolean(base.sidebarCollapsed);
   const autoCollapseHeavy = src.autoCollapseHeavy !== undefined ? Boolean(src.autoCollapseHeavy) : Boolean(base.autoCollapseHeavy);
-  return { navPos, sidebarCollapsed, autoCollapseHeavy };
+  // v118: barra superior (trilha + busca) no desktop — oculta por padrão
+  const showTopBar = src.showTopBar !== undefined ? Boolean(src.showTopBar) : Boolean(base.showTopBar);
+  return { navPos, sidebarCollapsed, autoCollapseHeavy, showTopBar };
 }
 
 function sanitizeDefaultFilters(raw, prev = {}) {

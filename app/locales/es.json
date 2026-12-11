@@ -784,7 +784,11 @@
     "toastPaletteApplied": "¡Paleta de colores aplicada!",
     "toastColorSaved": "¡Color personalizado guardado!",
     "toastInvalidHex": "Ingresa un código hexadecimal válido (ej: #2563EB).",
-    "toastColorsRestored": "¡Colores de la paleta restaurados!"
+    "toastColorsRestored": "¡Colores de la paleta restaurados!",
+    "topBarTitle": "Mostrar barra superior de navegación (ruta y búsqueda)",
+    "topBarSub": "Solo escritorio. Ctrl K sigue abriendo la búsqueda con la barra oculta.",
+    "toastTopBarOn": "Barra superior visible.",
+    "toastTopBarOff": "Barra superior oculta."
   },
   "ui": {
     "nav_mobile_export": "Exportar para Móvil",
@@ -2652,5 +2656,34 @@
     "sideTip": "Alternar entre barra lateral izquierda y derecha",
     "moreActions": "Más acciones",
     "moreTitle": "Más opciones"
+  },
+  "bcol": {
+    "menuArchived": "Tableros / Columnas archivados",
+    "modalTitle": "Tableros / Columnas Archivados",
+    "modalSub": "Las columnas archivadas no aparecen en el tablero, la Timeline, el Gantt, el Dashboard ni en los informes.",
+    "empty": "No hay columnas archivadas.",
+    "archivedAt": "Archivada el {date}",
+    "cardsCount": "{count} tarjeta(s)",
+    "viewCards": "Ver Tarjetas",
+    "hideCards": "Ocultar Tarjetas",
+    "restore": "Restaurar",
+    "deleteForever": "Eliminar Permanentemente",
+    "noCards": "No hay tarjetas en esta columna.",
+    "close": "Cerrar",
+    "archiveSection": "Archivar columna",
+    "archiveHint": "Las tarjetas se archivan juntas y se conservan, con adjuntos. Restaura cuando quieras.",
+    "archiveColumn": "Archivar este tablero (columna)",
+    "archiveRecreate": "Archivar y crear uno nuevo con el mismo nombre",
+    "confirmArchive": "¿Archivar la columna \"{name}\"? {count} tarjeta(s) se archivarán con ella. No se elimina nada y puedes restaurarla después.",
+    "confirmArchiveRecreate": "¿Archivar la columna \"{name}\" con {count} tarjeta(s) y crear en el mismo lugar una nueva columna vacía \"{name}\"? No se elimina nada.",
+    "toastArchived": "Columna \"{name}\" archivada ({count} tarjetas).",
+    "toastRecreated": "Columna \"{name}\" archivada y recreada vacía.",
+    "lastColumn": "Mantén al menos 1 columna activa en el tablero.",
+    "confirmDelete1": "¿Eliminar permanentemente la columna \"{name}\" y sus {count} tarjeta(s)?",
+    "confirmDelete2": "Esta acción no se puede deshacer. ¿Confirmar la eliminación definitiva?",
+    "toastRestored": "Columna \"{name}\" restaurada.",
+    "toastDeleted": "Columna \"{name}\" eliminada permanentemente.",
+    "viewerOnly": "Proyecto compartido solo para visualización.",
+    "toastReordered": "Orden de las columnas guardado."
   }
 }

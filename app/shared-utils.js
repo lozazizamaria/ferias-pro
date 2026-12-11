@@ -673,7 +673,7 @@
   }
 
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "117";
+  const APP_ASSET_VER = "118";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);
@@ -754,7 +754,7 @@
   }
 
   /* ---------- v102: chaves de projeto dos módulos de gestão (preservadas nas migrações) ---------- */
-  const ENTERPRISE_DATA_KEYS = ["trash", "templates", "automations", "automationLog", "raid", "decisions", "baselines", "bizagi", "bizagiTemplates"];
+  const ENTERPRISE_DATA_KEYS = ["trash", "templates", "automations", "automationLog", "raid", "decisions", "baselines", "bizagi", "bizagiTemplates", "archivedColumns", "archivedPersonalColumns"];
   function carryEnterpriseKeys(src, dst) {
     if (!src || typeof src !== "object" || !dst || typeof dst !== "object") return dst;
     ENTERPRISE_DATA_KEYS.forEach(k => {
