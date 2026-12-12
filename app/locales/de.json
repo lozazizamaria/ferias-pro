@@ -3109,5 +3109,8 @@
       "body": "Verbinden Sie eine eigene Nummer für dieses Projekt und erhalten Sie Nachrichten, Audios und Dokumente direkt im Board. Verfügbar in den Tarifen Pro und Team oder als Add-on."
     },
     "useOtherNumber": "Der Code kommt von der offiziellen Nummer {phone}. Geben Sie hier Ihr persönliches WhatsApp ein, eine andere Nummer."
+  },
+  "profile": {
+    "signedInAs": "Angemeldet als"
   }
 }

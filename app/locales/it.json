@@ -3109,5 +3109,8 @@
       "body": "Collega un numero dedicato a questo progetto e ricevi messaggi, audio e documenti direttamente sulla bacheca. Disponibile nei piani Pro e Team o come add-on."
     },
     "useOtherNumber": "Il codice arriva dal numero ufficiale {phone}. Inserisci qui il tuo WhatsApp personale, diverso da questo."
+  },
+  "profile": {
+    "signedInAs": "Connesso come"
   }
 }

@@ -15110,6 +15110,12 @@ async function refreshProfileSessionsSection() {
 }
 
 function openProfileModal() {
+  {
+    const su = window.FeriasApi?.getUser?.() || {};
+    const sNick = su.nickname?.trim() || su.displayName || su.name || su.email || "";
+    if ($("#profSessionEmail")) $("#profSessionEmail").textContent = su.email || sNick;
+    if ($("#profSessionAvatar")) $("#profSessionAvatar").textContent = String(sNick).trim().split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase();
+  }
   const u = window.FeriasApi.getUser() || {};
   $("#prof-name").value = u.name || "";
   if ($("#prof-nickname")) $("#prof-nickname").value = u.nickname || "";
@@ -15144,6 +15150,7 @@ if ($("#btnRevokeOtherSessions")) {
 
 if ($("#btnOpenProfile")) $("#btnOpenProfile").onclick = openProfileModal;
 $("#btnMenuProfile").onclick = $("#btnParamProfile").onclick = openProfileModal;
+$("#btnProfileLogout").onclick = () => { $("#profileModal")?.close?.(); $("#btnLogout").click(); };
 if ($("#btnSavePerNickname")) {
   $("#btnSavePerNickname").onclick = () => saveNicknameFromSettings($("#perCfgNickname")?.value || "");
 }

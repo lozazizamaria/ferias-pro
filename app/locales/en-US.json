@@ -3109,5 +3109,8 @@
       "body": "Connect a number dedicated to this project and receive messages, audio and documents straight on the board. Available in the Pro and Team plans or as an add-on."
     },
     "useOtherNumber": "The code is sent from the official number {phone}. Enter your personal WhatsApp here, a different number."
+  },
+  "profile": {
+    "signedInAs": "Signed in as"
   }
 }
