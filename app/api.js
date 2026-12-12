@@ -106,6 +106,8 @@
   const billingMe = () => billingCall("/api/billing/me");
   const billingCheckout = payload => billingCall("/api/billing/checkout", "POST", payload);
   const billingSimulate = (id, result) => billingCall(`/api/billing/checkout/${encodeURIComponent(id)}/simulate`, "POST", { result });
+  const billingCheckoutStatus = id => billingCall(`/api/billing/checkout/${encodeURIComponent(id)}`);
+  const billingPortal = () => billingCall("/api/billing/portal", "POST", {});
   const billingTrial = () => billingCall("/api/billing/trial", "POST", {});
   const billingCancel = (resume = false) => billingCall(resume ? "/api/billing/resume" : "/api/billing/cancel", "POST", {});
   const billingSetTeam = members => billingCall("/api/billing/team", "PUT", { members });
@@ -1129,7 +1131,7 @@
     revokeSession,
     adminAudit,
     adminGetSystemSettings,
-    billingPublic, billingMe, billingCheckout, billingSimulate, billingTrial, billingCancel, billingSetTeam,
+    billingPublic, billingMe, billingCheckout, billingSimulate, billingCheckoutStatus, billingPortal, billingTrial, billingCancel, billingSetTeam,
     adminBilling, adminSaveBilling, adminBillingGrant,
     adminSaveSystemSettings,
     adminTestSmtp,

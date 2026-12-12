@@ -2843,7 +2843,10 @@
       "simApprove": "Simuler un paiement accepté",
       "simDecline": "Simuler un paiement refusé",
       "successTitle": "C'est prêt !",
-      "title": "Finaliser l'achat"
+      "title": "Finaliser l'achat",
+      "secure": "Vous serez redirigé vers le paiement sécurisé Stripe pour finaliser le paiement.",
+      "canceled": "Paiement annulé. Rien n’a été débité.",
+      "processing": "Paiement en cours. Votre forfait sera activé dès la confirmation de Stripe."
     },
     "copied": "Lien copié !",
     "copy": "Copier",
@@ -2916,7 +2919,8 @@
       "free": "Forfait gratuit",
       "lifetime": "À vie",
       "renews": "Renouvellement le {date}",
-      "trial": "Essai gratuit jusqu'au {date}"
+      "trial": "Essai gratuit jusqu'au {date}",
+      "pastDue": "Paiement en attente : mettez à jour votre moyen de paiement"
     },
     "storageNudge": "Vous avez utilisé {pct} % de votre stockage. Consultez les options dans Forfaits et crédits.",
     "subtitle": "Commencez gratuitement et ne payez que lorsque vous avez besoin de plus.",
@@ -2946,7 +2950,8 @@
     "upgrade": "Passer au supérieur",
     "viaTeam": "via l'équipe",
     "yearly": "Annuel",
-    "yourPlan": "Votre forfait"
+    "yourPlan": "Votre forfait",
+    "portal": "Gérer le paiement et les factures"
   },
   "rpt": {
     "title": "Rapport complet",

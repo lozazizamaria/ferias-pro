@@ -2843,7 +2843,10 @@
       "simApprove": "Simular pagamento aprovado",
       "simDecline": "Simular pagamento recusado",
       "successTitle": "Tudo pronto!",
-      "title": "Finalizar compra"
+      "title": "Finalizar compra",
+      "secure": "Você será levado ao checkout seguro do Stripe para concluir o pagamento.",
+      "canceled": "Pagamento cancelado. Nada foi cobrado.",
+      "processing": "Pagamento em processamento. Seu plano é liberado assim que o Stripe confirmar."
     },
     "copied": "Link copiado!",
     "copy": "Copiar",
@@ -2916,7 +2919,8 @@
       "free": "Plano gratuito",
       "lifetime": "Vitalício",
       "renews": "Renova em {date}",
-      "trial": "Teste grátis até {date}"
+      "trial": "Teste grátis até {date}",
+      "pastDue": "Pagamento pendente: atualize sua forma de pagamento"
     },
     "storageNudge": "Você já usou {pct}% do seu armazenamento. Veja os planos em Planos e créditos.",
     "subtitle": "Comece grátis e pague só quando precisar de mais.",
@@ -2946,7 +2950,8 @@
     "upgrade": "Fazer upgrade",
     "viaTeam": "via equipe",
     "yearly": "Anual",
-    "yourPlan": "Seu plano"
+    "yourPlan": "Seu plano",
+    "portal": "Gerenciar pagamento e faturas"
   },
   "rpt": {
     "title": "Relatório completo",

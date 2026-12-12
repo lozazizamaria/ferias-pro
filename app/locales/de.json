@@ -2843,7 +2843,10 @@
       "simApprove": "Erfolgreiche Zahlung simulieren",
       "simDecline": "Abgelehnte Zahlung simulieren",
       "successTitle": "Alles bereit!",
-      "title": "Kauf abschließen"
+      "title": "Kauf abschließen",
+      "secure": "Sie werden zum sicheren Stripe-Checkout weitergeleitet, um die Zahlung abzuschließen.",
+      "canceled": "Zahlung abgebrochen. Es wurde nichts berechnet.",
+      "processing": "Zahlung wird verarbeitet. Ihr Tarif wird freigeschaltet, sobald Stripe bestätigt."
     },
     "copied": "Link kopiert!",
     "copy": "Kopieren",
@@ -2916,7 +2919,8 @@
       "free": "Kostenloser Tarif",
       "lifetime": "Lebenslang",
       "renews": "Verlängerung am {date}",
-      "trial": "Kostenloser Test bis {date}"
+      "trial": "Kostenloser Test bis {date}",
+      "pastDue": "Zahlung ausstehend: Aktualisieren Sie Ihre Zahlungsmethode"
     },
     "storageNudge": "Sie haben bereits {pct} % Ihres Speichers genutzt. Optionen finden Sie unter Tarife und Credits.",
     "subtitle": "Kostenlos starten und nur zahlen, wenn Sie mehr brauchen.",
@@ -2946,7 +2950,8 @@
     "upgrade": "Upgraden",
     "viaTeam": "über Team",
     "yearly": "Jährlich",
-    "yourPlan": "Ihr Tarif"
+    "yourPlan": "Ihr Tarif",
+    "portal": "Zahlung und Rechnungen verwalten"
   },
   "rpt": {
     "title": "Vollständiger Bericht",

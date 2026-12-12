@@ -355,9 +355,9 @@ test("API: preços públicos, limite de projetos 402, checkout simulado libera, 
   const fourth = await api(baseUrl, "/api/trips", { method: "POST", cookie, body: { name: "P4", mode: "professional", data: proData() } });
   assert.equal(fourth.resp.status, 201, "Plus libera projetos ilimitados");
 
-  // Teste grátis indisponível para quem já tem plano; webhook sem gateway = 501
+  // Teste grátis indisponível para quem já tem plano; webhook sem chaves do Stripe = 503
   assert.equal((await api(baseUrl, "/api/billing/trial", { method: "POST", cookie, body: {} })).resp.status, 409);
-  assert.equal((await api(baseUrl, "/api/billing/webhook", { method: "POST", body: {} })).resp.status, 501);
+  assert.equal((await api(baseUrl, "/api/billing/webhook", { method: "POST", body: {} })).resp.status, 503);
 
   // Persistência após reiniciar (novo login: a sessão antiga não importa aqui)
   await new Promise(r => setTimeout(r, 300));

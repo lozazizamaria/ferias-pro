@@ -11504,6 +11504,22 @@ async function loadAndRenderAdminVault() {
               </label>
             </div>
           </div>
+
+          <div class="admin-vault-card">
+            <div class="admin-vault-head"><strong><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='2' y='5' width='20' height='14' rx='2'/><line x1='2' y1='10' x2='22' y2='10'/><line x1='6' y1='15' x2='10' y2='15'/></svg> Pagamentos (Stripe)${s.hasStripeSecretKey ? (s.stripeLive ? " · <b>PRODUÇÃO (cobrança real)</b>" : " · modo de teste") : ""}</strong>${srcBadgeHtml(src.stripe)}</div>
+            <div class="admin-vault-fields">
+              <label>STRIPE_SECRET_KEY ${s.hasStripeSecretKey ? `(${esc(s.stripeHint || "Ativa")})` : ""}
+                <input type="password" id="vlt-stripeSecretKey" autocomplete="off" value="${s.vaultHasStripeSecretKey ? "••••••••" : ""}" placeholder="${s.hasStripeSecretKey ? "Ativa — digite apenas para trocar" : "sk_test_... ou rk_test_..."}">
+              </label>
+              <label>STRIPE_WEBHOOK_SECRET ${s.hasStripeWebhookSecret ? "(Ativo)" : ""}
+                <input type="password" id="vlt-stripeWebhookSecret" autocomplete="off" value="${s.vaultHasStripeWebhookSecret ? "••••••••" : ""}" placeholder="whsec_...">
+              </label>
+              <label>URL do webhook (cole no Stripe)
+                <input type="text" readonly value="${esc(s.stripeWebhookUrl || "")}" onclick="this.select()">
+              </label>
+              <p class="muted small" style="margin:0">Eventos: checkout.session.completed, invoice.paid, invoice.payment_failed, customer.subscription.updated, customer.subscription.deleted. Depois desligue o "Checkout simulado" em Planos e cobrança.</p>
+            </div>
+          </div>
         </div>
 
         <div class="inline-actions">
@@ -11553,7 +11569,9 @@ async function loadAndRenderAdminVault() {
           smtpFrom: $("#vlt-smtpFrom").value.trim(),
           resendApiKey: $("#vlt-resendApiKey").value.trim(),
           walletIssuerId: $("#vlt-walletIssuerId").value.trim(),
-          walletSaJson: $("#vlt-walletSaJson").value.trim()
+          walletSaJson: $("#vlt-walletSaJson").value.trim(),
+          stripeSecretKey: $("#vlt-stripeSecretKey").value.trim(),
+          stripeWebhookSecret: $("#vlt-stripeWebhookSecret").value.trim()
         });
         toast("Credenciais salvas com criptografia AES-256-GCM!");
         await loadAndRenderAdminVault();

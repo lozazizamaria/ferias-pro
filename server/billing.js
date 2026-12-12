@@ -210,6 +210,8 @@ function aiActionFor(method, pathname) {
   return m ? m[1] : null;
 }
 
+const STRIPE_GRACE_MS = 3 * 24 * 60 * 60 * 1000;
+
 function install(ctx) {
   const { getDb, saveDb, getAuthUser, sendJson, readBody, isSuperAdminEmail, getUserOwnGeminiKey, findUserByAnyEmail } = ctx;
   const now = () => (ctx.now ? ctx.now() : Date.now());
@@ -274,7 +276,8 @@ function install(ctx) {
   function reconcile(acc) {
     const t = now();
     if (!planById(acc.planId)) acc.planId = "free";
-    if (acc.planId !== "free" && !acc.lifetime && acc.periodEnd && t >= acc.periodEnd) {
+    const stripeGrace = acc.stripeSubscriptionId && !acc.cancelAtPeriodEnd && acc.status !== "trialing" ? STRIPE_GRACE_MS : 0;
+    if (acc.planId !== "free" && !acc.lifetime && acc.periodEnd && t >= acc.periodEnd + stripeGrace) {
       const renewable = acc.status === "active" && !acc.cancelAtPeriodEnd && config().simulatedCheckout && acc.simulated;
       if (renewable) {
         while (acc.periodEnd <= t) {
@@ -288,6 +291,7 @@ function install(ctx) {
         acc.cancelAtPeriodEnd = false;
         acc.seats = 1;
         acc.creditsResetAt = 0;
+        acc.stripeSubscriptionId = "";
       }
     }
     if (t >= (acc.creditsResetAt || 0)) {
@@ -529,8 +533,11 @@ function install(ctx) {
       subscription: {
         planId: own.planId, status: own.status, interval: own.interval, currency: own.currency, seats: own.seats,
         periodEnd: own.periodEnd, cancelAtPeriodEnd: own.cancelAtPeriodEnd, lifetime: own.lifetime, trialUsed: own.trialUsed,
-        simulated: Boolean(own.simulated)
+        simulated: Boolean(own.simulated),
+        gateway: own.gateway || "",
+        pastDue: own.status === "past_due"
       },
+      portal: Boolean(own.stripeCustomerId && gatewayReady()),
       credits: { monthly: Math.max(0, acc.monthlyCredits || 0), bonus: Math.max(0, acc.bonusCredits || 0), balance: balanceOf(acc), resetAt: acc.creditsResetAt, monthlyQuota: ent.plan.limits.aiCreditsMonthly },
       usage: {
         storageBytes: used, storageLimitMb: ent.plan.limits.storageMb,
@@ -547,6 +554,26 @@ function install(ctx) {
   }
 
   /* ---------- Checkout ---------- */
+  const gatewayReady = () => Boolean(ctx.gateway && ctx.gateway.configured());
+  const baseUrl = req => String((ctx.getAppBaseUrl && ctx.getAppBaseUrl(req)) || "").replace(/\/+$/, "");
+  function productName(co) {
+    const plan = co.planId ? planById(co.planId) : null;
+    if (co.kind === "pack") return `My Plan · ${co.credits} AI credits`;
+    if (co.kind === "founder") return `My Plan ${plan ? plan.name : co.planId} · Lifetime`;
+    return `My Plan ${plan ? plan.name : co.planId} · ${co.interval === "year" ? "Annual" : "Monthly"}`;
+  }
+  async function startGatewayCheckout(req, user, co) {
+    const base = baseUrl(req);
+    const out = await ctx.gateway.createCheckout({
+      co, user, plan: co.planId ? planById(co.planId) : null, acc: account(user.id), productName: productName(co),
+      successUrl: `${base}/?billing=success&co=${co.id}`,
+      cancelUrl: `${base}/?billing=cancel&co=${co.id}`
+    });
+    co.gateway = "stripe";
+    co.sessionId = out.sessionId;
+    co.redirectUrl = out.redirectUrl;
+    return co;
+  }
   function priceFor(kind, item, interval, currency, seats) {
     if (kind === "pack") return item.prices[currency];
     if (kind === "founder") return item.prices[currency];
@@ -681,7 +708,8 @@ function install(ctx) {
       },
       accounts: accounts.slice(0, 500),
       recentPayments: b.payments.slice(-50).reverse(),
-      gatewayConfigured: Boolean(ctx.gateway && ctx.gateway.configured())
+      gatewayConfigured: gatewayReady(),
+      gateway: gatewayReady() ? { name: "stripe", live: Boolean(ctx.gateway.liveMode && ctx.gateway.liveMode()) } : null
     };
   }
 
@@ -690,9 +718,9 @@ function install(ctx) {
     if (pathname === "/api/billing/public" && req.method === "GET") {
       return sendJson(res, 200, publicPricing()), true;
     }
-    if (pathname === "/api/billing/webhook" && req.method === "POST") {
-      if (ctx.gateway && ctx.gateway.configured()) {
-        const out = await ctx.gateway.handleWebhook(req, { applyPaidCheckout, store, saveDb });
+    if ((pathname === "/api/billing/webhook" || pathname === "/api/billing/stripe/webhook") && req.method === "POST") {
+      if (ctx.gateway) {
+        const out = await ctx.gateway.handleWebhook(req, { applyPaidCheckout, store, saveDb, account, planById, now });
         return sendJson(res, out.status || 200, out.body || { ok: true }), true;
       }
       return sendJson(res, 501, { ok: false, error: "Gateway de pagamento ainda não configurado." }), true;
@@ -760,8 +788,35 @@ function install(ctx) {
     if (pathname === "/api/billing/checkout" && req.method === "POST") {
       const body = await readBody(req);
       const out = createCheckout(user, body);
+      if (out.status === 201 && out.body.checkout.mode === "gateway") {
+        try {
+          await startGatewayCheckout(req, user, out.body.checkout);
+        } catch (err) {
+          delete store().checkouts[out.body.checkout.id];
+          if (ctx.auditLog) ctx.auditLog("billing.gateway_error", { userId: user.id, detail: String(err.message || err).slice(0, 200) });
+          return sendJson(res, 502, { ok: false, code: "GATEWAY_ERROR", error: "Não foi possível abrir o pagamento agora. Tente novamente em instantes." }), true;
+        }
+      }
       if (out.status === 201) saveDb();
       return sendJson(res, out.status, out.body), true;
+    }
+
+    const coStatus = pathname.match(/^\/api\/billing\/checkout\/(co_[a-f0-9]+)$/);
+    if (coStatus && req.method === "GET") {
+      const co = store().checkouts[coStatus[1]];
+      if (!co || co.userId !== user.id) return sendJson(res, 404, { ok: false, error: "Checkout não encontrado." }), true;
+      return sendJson(res, 200, { ok: true, checkout: { id: co.id, status: co.status, kind: co.kind, planId: co.planId, credits: co.credits }, billing: meView(user) }), true;
+    }
+
+    if (pathname === "/api/billing/portal" && req.method === "POST") {
+      const acc = account(user.id);
+      if (!acc.stripeCustomerId || !gatewayReady()) return sendJson(res, 400, { ok: false, error: "Nenhum pagamento registrado no Stripe." }), true;
+      try {
+        const url = await ctx.gateway.createPortal(acc.stripeCustomerId, `${baseUrl(req)}/?billing=portal`);
+        return sendJson(res, 200, { ok: true, url }), true;
+      } catch {
+        return sendJson(res, 502, { ok: false, code: "GATEWAY_ERROR", error: "Não foi possível abrir o portal de pagamentos agora." }), true;
+      }
     }
 
     const simMatch = pathname.match(/^\/api\/billing\/checkout\/(co_[a-f0-9]+)\/simulate$/);
@@ -803,7 +858,12 @@ function install(ctx) {
     if ((pathname === "/api/billing/cancel" || pathname === "/api/billing/resume") && req.method === "POST") {
       const acc = account(user.id);
       if (acc.planId === "free" || acc.lifetime) return sendJson(res, 400, { ok: false, error: "Nenhuma assinatura recorrente ativa." }), true;
-      acc.cancelAtPeriodEnd = pathname.endsWith("/cancel");
+      const wantCancel = pathname.endsWith("/cancel");
+      if (acc.stripeSubscriptionId && gatewayReady()) {
+        try { await ctx.gateway.setCancelAtPeriodEnd(acc.stripeSubscriptionId, wantCancel); }
+        catch { return sendJson(res, 502, { ok: false, code: "GATEWAY_ERROR", error: "Não foi possível falar com o Stripe agora. Tente novamente." }), true; }
+      }
+      acc.cancelAtPeriodEnd = wantCancel;
       saveDb();
       return sendJson(res, 200, { ok: true, billing: meView(user) }), true;
     }

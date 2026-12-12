@@ -282,6 +282,7 @@
     if (s.lifetime) status = T("billing.st.lifetime", "Vitalício");
     else if (s.planId === "free") status = T("billing.st.free", "Plano gratuito");
     else if (s.status === "trialing") status = T("billing.st.trial", "Teste grátis até {date}", { date: fmtDate(s.periodEnd) });
+    else if (s.pastDue) status = T("billing.st.pastDue", "Pagamento pendente: atualize sua forma de pagamento");
     else if (s.cancelAtPeriodEnd) status = T("billing.st.ends", "Ativo até {date} (não renova)", { date: fmtDate(s.periodEnd) });
     else status = T("billing.st.renews", "Renova em {date}", { date: fmtDate(s.periodEnd) });
     const u = me.usage;
@@ -304,6 +305,7 @@
       ${refInfo ? `<div class="mpb-ref">${SVG(ICO.gift, 18)}<div><strong>${esc(T("billing.refTitle", "Indique e ganhe {n} créditos", { n: refInfo.referrerCredits }))}</strong>
         <span>${esc(T("billing.refBody", "Quem se cadastrar pelo seu link ganha {n} créditos. Indicações: {count}.", { n: refInfo.referredCredits, count: me.referral.count }))}</span>
         <div class="mpb-ref-link"><input readonly value="${esc(refLink)}" data-mpb-ref><button type="button" class="mpb-btn" data-mpb="copy-ref">${SVG(ICO.copy, 14)} ${esc(T("billing.copy", "Copiar"))}</button></div></div></div>` : ""}
+      ${me.portal ? `<div class="mpb-cancel"><button type="button" class="mpb-btn" data-mpb="portal">${SVG(ICO.card, 14)} ${esc(T("billing.portal", "Gerenciar pagamento e faturas"))}</button></div>` : ""}
       ${s.planId !== "free" && !s.lifetime && s.status !== "trialing" ? `<div class="mpb-cancel">${s.cancelAtPeriodEnd
         ? `<button type="button" class="mpb-btn" data-mpb="resume">${esc(T("billing.resume", "Reativar renovação automática"))}</button>`
         : `<button type="button" class="mpb-btn link danger" data-mpb="cancel">${esc(T("billing.cancel", "Cancelar assinatura"))}</button>`}</div>` : ""}`;
@@ -337,7 +339,8 @@
       ${simBanner()}
       <div class="mpb-body mpb-checkout">
         <div class="mpb-summary"><span>${esc(label)}</span><strong>${esc(money(o.amount, cur))}</strong></div>
-        <div class="mpb-methods" role="radiogroup" aria-label="${esc(T("billing.co.method", "Forma de pagamento"))}">
+        ${sim ? "" : `<p class="mpb-note mpb-secure">${SVG(ICO.card, 14)} ${esc(T("billing.co.secure", "Você será levado ao checkout seguro do Stripe para concluir o pagamento."))}</p>`}
+        <div class="mpb-methods" ${sim ? "" : "hidden"} role="radiogroup" aria-label="${esc(T("billing.co.method", "Forma de pagamento"))}">
           ${[["card", ICO.card, T("billing.co.card", "Cartão de crédito")], ["pix", ICO.pix, "Pix"]].map(([v, ic, l]) => `<button type="button" role="radio" aria-checked="${o.method === v}" class="${o.method === v ? "active" : ""}" data-mpb="method" data-method="${v}">${SVG(ic, 18)} ${esc(l)}</button>`).join("")}
         </div>
         ${o.kind === "plan" && o.interval ? `<p class="mpb-note">${esc(T("billing.co.recurring", "Cobrança recorrente. Cancele quando quiser em Minha assinatura."))}</p>` : ""}
@@ -352,7 +355,7 @@
 
   async function startCheckout(order) {
     const res = await api().billingCheckout(order);
-    if (!res.ok) throw new Error(res.error || T("billing.err", "Não foi possível iniciar o pagamento."));
+    if (!res.ok) { dlg?.querySelectorAll("[data-mpb=pay],[data-mpb=sim-pay]").forEach(b => { b.disabled = false; }); throw new Error(res.error || T("billing.err", "Não foi possível iniciar o pagamento.")); }
     if (res.checkout?.redirectUrl) { root.location.href = res.checkout.redirectUrl; return null; }
     return res.checkout;
   }
@@ -430,6 +433,14 @@
       if (act === "cancel" && !root.confirm(T("billing.cancelConfirm", "Cancelar a renovação? Você continua com o plano até o fim do período pago."))) return;
       const r = await api().billingCancel(act === "resume");
       if (r.ok) { state.me = r.billing; renderPlans(); }
+      return;
+    }
+    if (act === "portal") {
+      el.disabled = true;
+      const r = await api().billingPortal();
+      if (r.ok && r.url) { root.location.href = r.url; return; }
+      el.disabled = false;
+      if (root.toast) root.toast(r.error || T("billing.err", "Não foi possível iniciar o pagamento."));
       return;
     }
     if (act === "save-team") {
@@ -525,6 +536,42 @@
     }
   }
 
+  /* ---------- Retorno do checkout do Stripe (?billing=success|cancel|portal) ---------- */
+  async function handleGatewayReturn() {
+    let params;
+    try { params = new URLSearchParams(root.location.search); } catch { return; }
+    const flag = params.get("billing");
+    if (!flag) return;
+    const coId = params.get("co") || "";
+    try {
+      const clean = new URL(root.location.href);
+      ["billing", "co"].forEach(k => clean.searchParams.delete(k));
+      root.history.replaceState(root.history.state, "", clean.pathname + clean.search + clean.hash);
+    } catch {}
+    if (flag === "cancel") { if (root.toast) root.toast(T("billing.co.canceled", "Pagamento cancelado. Nada foi cobrado.")); return; }
+    if (flag === "portal") { loadMe(); return; }
+    if (flag !== "success" || !/^co_[a-f0-9]+$/.test(coId)) return;
+    await loadPricing().catch(() => {});
+    let r = null;
+    for (let i = 0; i < 10; i++) {
+      r = await api().billingCheckoutStatus(coId).catch(() => null);
+      if (!r || !r.ok || r.checkout.status === "paid") break;
+      await new Promise(ok => setTimeout(ok, 1500));
+    }
+    if (!r || !r.ok) return;
+    state.me = r.billing || state.me;
+    updateMenuBadge();
+    reasonCtx = null;
+    if (r.checkout.status !== "paid") {
+      if (root.toast) root.toast(T("billing.co.processing", "Pagamento em processamento. Seu plano é liberado assim que o Stripe confirmar."));
+      return;
+    }
+    const plan = state.pricing?.plans?.find(p => p.id === r.checkout.planId);
+    const msg = r.checkout.kind === "pack" ? T("billing.co.okPack", "{n} créditos adicionados à sua conta.", { n: r.checkout.credits })
+      : T("billing.co.okPlan", "Seu plano {plan} está ativo.", { plan: plan?.name || r.checkout.planId });
+    renderSuccess(msg);
+  }
+
   function boot() {
     wireMenu();
     const A = api();
@@ -532,7 +579,7 @@
       let lastUser = null;
       A.onStatus(info => {
         const id = info.currentUser?.id || null;
-        if (id && id !== lastUser) { lastUser = id; loadPricing().catch(() => {}); loadMe(); }
+        if (id && id !== lastUser) { lastUser = id; loadPricing().catch(() => {}); loadMe(); handleGatewayReturn().catch(() => {}); }
         if (!id) { lastUser = null; state.me = null; updateMenuBadge(); }
       });
     }

@@ -203,3 +203,7 @@
 .bza-table th, .bza-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .mpb-plan ul { align-content: start; }
 .mpb-dialog:has(.mpb-checkout) { width: min(600px, 94vw); }
+
+/* v127: checkout real (Stripe) — escolha de método fica no Stripe */
+.mpb-methods[hidden]{display:none!important}
+.mpb-secure{display:flex;align-items:center;gap:6px}

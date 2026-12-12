@@ -2843,7 +2843,10 @@
       "simApprove": "Simulate approved payment",
       "simDecline": "Simulate declined payment",
       "successTitle": "All set!",
-      "title": "Checkout"
+      "title": "Checkout",
+      "secure": "You will be taken to Stripe secure checkout to complete the payment.",
+      "canceled": "Payment canceled. Nothing was charged.",
+      "processing": "Payment is processing. Your plan unlocks as soon as Stripe confirms it."
     },
     "copied": "Link copied!",
     "copy": "Copy",
@@ -2916,7 +2919,8 @@
       "free": "Free plan",
       "lifetime": "Lifetime",
       "renews": "Renews on {date}",
-      "trial": "Free trial until {date}"
+      "trial": "Free trial until {date}",
+      "pastDue": "Payment pending: update your payment method"
     },
     "storageNudge": "You've used {pct}% of your storage. See the options in Plans & credits.",
     "subtitle": "Start free and pay only when you need more.",
@@ -2946,7 +2950,8 @@
     "upgrade": "Upgrade",
     "viaTeam": "via team",
     "yearly": "Yearly",
-    "yourPlan": "Your plan"
+    "yourPlan": "Your plan",
+    "portal": "Manage payment and invoices"
   },
   "rpt": {
     "title": "Full report",

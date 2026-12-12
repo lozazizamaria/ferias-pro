@@ -2843,7 +2843,10 @@
       "simApprove": "Simula pagamento approvato",
       "simDecline": "Simula pagamento rifiutato",
       "successTitle": "Tutto pronto!",
-      "title": "Completa l'acquisto"
+      "title": "Completa l'acquisto",
+      "secure": "Verrai indirizzato al checkout sicuro di Stripe per completare il pagamento.",
+      "canceled": "Pagamento annullato. Non è stato addebitato nulla.",
+      "processing": "Pagamento in elaborazione. Il piano si attiva appena Stripe lo conferma."
     },
     "copied": "Link copiato!",
     "copy": "Copia",
@@ -2916,7 +2919,8 @@
       "free": "Piano gratuito",
       "lifetime": "A vita",
       "renews": "Si rinnova il {date}",
-      "trial": "Prova gratuita fino al {date}"
+      "trial": "Prova gratuita fino al {date}",
+      "pastDue": "Pagamento in sospeso: aggiorna il metodo di pagamento"
     },
     "storageNudge": "Hai già usato il {pct}% del tuo spazio. Guarda le opzioni in Piani e crediti.",
     "subtitle": "Inizia gratis e paga solo quando ti serve di più.",
@@ -2946,7 +2950,8 @@
     "upgrade": "Passa a un piano superiore",
     "viaTeam": "tramite team",
     "yearly": "Annuale",
-    "yourPlan": "Il tuo piano"
+    "yourPlan": "Il tuo piano",
+    "portal": "Gestisci pagamento e fatture"
   },
   "rpt": {
     "title": "Report completo",

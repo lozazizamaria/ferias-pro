@@ -15,6 +15,7 @@ const IdentityResolver = require("../app/user-identity-resolver.js");
 const Enterprise = require("./enterprise");
 const Bizagi = require("./bizagi");
 const Billing = require("./billing");
+const BillingStripe = require("./billing-stripe");
 const WhatsApp = require("./whatsapp");
 const Identity = require("./identity");
 let APP_VERSION = "58.0.0";
@@ -82,6 +83,8 @@ const SMTP_FROM = (process.env.SMTP_FROM || SMTP_USER || "no-reply@myplan.app").
 const SMTP_SECURE = (process.env.SMTP_SECURE || "").trim().toLowerCase();
 const RESEND_API_KEY = (process.env.RESEND_API_KEY || "").trim();
 const APP_BASE_URL = (process.env.APP_BASE_URL || "").trim().replace(/\/+$/, "");
+const ENV_STRIPE_SECRET_KEY = (process.env.STRIPE_SECRET_KEY || "").trim();
+const ENV_STRIPE_WEBHOOK_SECRET = (process.env.STRIPE_WEBHOOK_SECRET || "").trim();
 const DEFAULT_INBOUND_DOMAIN = (() => {
   try {
     if (APP_BASE_URL) {
@@ -1070,8 +1073,12 @@ function getGlobalConfig() {
   const smtpFrom = cleanVaultFrom || cleanEnvFrom || (smtpUser ? `My Plan <${smtpUser}>` : defaultDomainFrom);
   const resendApiKey = RESEND_API_KEY || decryptSecret(sys.resendApiKeyEnc);
   const appBaseUrl = (APP_BASE_URL || String(sys.appBaseUrl || "").trim()).replace(/\/+$/, "");
+  const stripeSecretKey = ENV_STRIPE_SECRET_KEY || decryptSecret(sys.stripeSecretKeyEnc);
+  const stripeWebhookSecret = ENV_STRIPE_WEBHOOK_SECRET || decryptSecret(sys.stripeWebhookSecretEnc);
 
   return {
+    stripeSecretKey,
+    stripeWebhookSecret,
     googleClientId,
     googleLoginClientId,
     googleClientSecret,
@@ -1094,7 +1101,8 @@ function getGlobalConfig() {
       gmapsKey: ENV_GMAPS_KEY ? "env" : (sys.gmapsKeyEnc ? "vault" : "none"),
       wallet: (ENV_WALLET_ISSUER_ID && envSaRaw) ? "env" : ((sys.walletIssuerId && sys.walletSaJsonEnc) ? "vault" : "none"),
       smtp: SMTP_HOST ? "env" : (sys.smtpHost ? "vault" : "none"),
-      resend: RESEND_API_KEY ? "env" : (sys.resendApiKeyEnc ? "vault" : "none")
+      resend: RESEND_API_KEY ? "env" : (sys.resendApiKeyEnc ? "vault" : "none"),
+      stripe: ENV_STRIPE_SECRET_KEY ? "env" : (sys.stripeSecretKeyEnc ? "vault" : "none")
     }
   };
 }
@@ -4893,7 +4901,15 @@ function getBilling() {
       getDb: () => db, saveDb, getAuthUser, sendJson, readBody, isSuperAdminEmail, findUserByAnyEmail,
       getUserOwnGeminiKey: u => decryptSecret(u?.integrations?.geminiKeyEnc || u?.integrations?.geminiKey),
       auditLog: (action, info) => auditLog(action, info),
-      gateway: null // ponto de extensão: adaptador do gateway real (configured / createCheckout / handleWebhook)
+      getAppBaseUrl,
+      // v128: Stripe (chaves do .env ou do Cofre de Credenciais; nunca registradas em log)
+      gateway: BillingStripe.create({
+        getKeys: () => {
+          const c = getGlobalConfig();
+          return { secretKey: c.stripeSecretKey, webhookSecret: c.stripeWebhookSecret };
+        },
+        log: (action, info) => auditLog(`billing.${action}`, { detail: JSON.stringify(info || {}).slice(0, 200) })
+      })
     });
   }
   return billingApi;
@@ -5903,7 +5919,14 @@ const server = http.createServer(async (req, res) => {
           vaultHasMaps: Boolean(raw.gmapsKeyEnc),
           vaultHasWalletSaJson: Boolean(raw.walletSaJsonEnc),
           vaultHasSmtpPass: Boolean(raw.smtpPassEnc),
-          vaultHasResend: Boolean(raw.resendApiKeyEnc)
+          vaultHasResend: Boolean(raw.resendApiKeyEnc),
+          hasStripeSecretKey: Boolean(sys.stripeSecretKey),
+          stripeHint: sys.stripeSecretKey ? maskKeyHint(sys.stripeSecretKey) : "",
+          stripeLive: /^(sk|rk)_live_/.test(sys.stripeSecretKey || ""),
+          hasStripeWebhookSecret: Boolean(sys.stripeWebhookSecret),
+          vaultHasStripeSecretKey: Boolean(raw.stripeSecretKeyEnc),
+          vaultHasStripeWebhookSecret: Boolean(raw.stripeWebhookSecretEnc),
+          stripeWebhookUrl: `${getAppBaseUrl(req)}/api/billing/stripe/webhook`
         },
         sources: sys.sources
       });
@@ -5916,6 +5939,14 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 403, { ok: false, error: "Apenas o Super Admin principal altera credenciais globais." });
       }
       const body = await readBody(req);
+      if (typeof body.stripeSecretKey === "string" && body.stripeSecretKey.trim() && !isMaskedSecret(body.stripeSecretKey)
+        && !/^(sk|rk)_(test|live)_[A-Za-z0-9]+$/.test(body.stripeSecretKey.trim())) {
+        return sendJson(res, 400, { ok: false, error: "Chave secreta do Stripe inválida (esperado sk_test_…, rk_test_…, sk_live_… ou rk_live_…)." });
+      }
+      if (typeof body.stripeWebhookSecret === "string" && body.stripeWebhookSecret.trim() && !isMaskedSecret(body.stripeWebhookSecret)
+        && !/^whsec_[A-Za-z0-9]+$/.test(body.stripeWebhookSecret.trim())) {
+        return sendJson(res, 400, { ok: false, error: "Segredo do webhook do Stripe inválido (esperado whsec_…)." });
+      }
       db.systemSettings = db.systemSettings || {};
       const sys = db.systemSettings;
 
@@ -5951,6 +5982,8 @@ const server = http.createServer(async (req, res) => {
       setSecret("walletSaJson", "clearWalletSaJson", "walletSaJsonEnc");
       setSecret("smtpPass", "clearSmtpPass", "smtpPassEnc");
       setSecret("resendApiKey", "clearResendApiKey", "resendApiKeyEnc");
+      setSecret("stripeSecretKey", "clearStripeSecretKey", "stripeSecretKeyEnc");
+      setSecret("stripeWebhookSecret", "clearStripeWebhookSecret", "stripeWebhookSecretEnc");
 
       auditLog("admin.credentials_update", { userId: auth.user.id, email: auth.user.email, ip: getClientIp(req), detail: "Cofre de credenciais atualizado (AES-256-GCM)" });
       saveDb();
