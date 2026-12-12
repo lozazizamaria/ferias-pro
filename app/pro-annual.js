@@ -238,6 +238,8 @@
 
   function packSwimlaneEvents(cards, period, gridWidthPx, getTypeColor) {
     const mapped = [];
+    const remPx = (typeof document !== "undefined" && parseFloat(getComputedStyle(document.documentElement).fontSize)) || 16;
+    const labelFont = `600 ${(remPx * 0.72).toFixed(2)}px ${getAnnualFont()}`;
     cards.forEach(card => {
       const sDt = parseIsoDate(card.start || card.end);
       if (!sDt) return;
@@ -257,9 +259,14 @@
       const endPx = startPx + barPx;
 
       const label = String(card.name || card.title || "Sem título").trim();
-      const textW = measureTextPx(label);
-      const fitsInside = barPx >= textW + 10;
-      const effectiveEndPx = fitsInside ? endPx : (endPx + 6 + textW + 8);
+      // mede com a fonte REAL dos rótulos (0.72rem): respeita a preferência de tamanho de fonte do app
+      const textW = measureTextPx(label, labelFont) + 4;
+      const fitsInside = barPx >= textW + 12;
+      // rótulo externo vai à direita; perto do fim da grade vai à esquerda da barra
+      const placeLeft = !fitsInside && (endPx + 8 + textW > gridWidthPx) && (startPx > textW + 10);
+      const occStart = fitsInside ? startPx : placeLeft ? startPx - 6 - textW : startPx;
+      const occEnd = fitsInside ? endPx : placeLeft ? endPx : endPx + 6 + textW;
+      const effectiveEndPx = occEnd;
       const color = card.color || getTypeColor(card.type) || "#2563eb";
       const textColor = contrastTextColor(color);
 
@@ -275,6 +282,9 @@
         endPx,
         textW,
         fitsInside,
+        placeLeft,
+        occStart,
+        occEnd,
         effectiveEndPx,
         color,
         textColor
@@ -284,13 +294,15 @@
     mapped.sort((a, b) => a.startDay - b.startDay || a.endDay - b.endDay || a.label.localeCompare(b.label, "pt-BR"));
 
     const rows = [];
+    const GAP = 12;
     mapped.forEach(ev => {
       let placed = false;
       for (const row of rows) {
-        // Regra estrita: não pode sobrepor datas, nem ser imediatamente colado (endDay + 1), nem colidir com texto externo à direita
-        const noDateTouch = ev.startDay > row.lastEndDay + 1;
-        const noVisualCollide = ev.startPx > row.lastEffectiveEndPx + 6;
-        if (noDateTouch && noVisualCollide) {
+        // Regra estrita: nada de datas sobrepostas/coladas e nenhum texto (à direita OU à esquerda) encostando em outro item da linha
+        const free = row.events.every(o =>
+          (ev.startDay > o.endDay + 1 || ev.endDay < o.startDay - 1) &&
+          (ev.occStart >= o.occEnd + GAP || ev.occEnd + GAP <= o.occStart));
+        if (free) {
           row.events.push(ev);
           row.lastEndDay = ev.endDay;
           row.lastEffectiveEndPx = ev.effectiveEndPx;
@@ -748,7 +760,7 @@
                       ? `${fmtBR(ev.card.start)}${ev.card.end && ev.card.end !== ev.card.start ? ` → ${fmtBR(ev.card.end)}` : ""}`
                       : "";
                     const tip = `${ev.label}${dtStr ? ` (${dtStr})` : ""}`;
-                    const placeLeft = !ev.fitsInside && (ev.endPx + 8 + ev.textW > gridRefPx) && (ev.startPx > ev.textW + 10);
+                    const placeLeft = Boolean(ev.placeLeft);
                     const outStyle = placeLeft
                       ? `right:calc(${(100 - ev.startPct).toFixed(4)}% + 5px);text-align:right;`
                       : `left:calc(${ev.startPct.toFixed(4)}% + ${ev.widthPct.toFixed(4)}% + 5px);`;
