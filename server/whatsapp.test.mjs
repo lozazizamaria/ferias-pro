@@ -599,3 +599,30 @@ test("v134: editar cartão existente pelo WhatsApp (campos, mover, concluir, sub
   for (const n of ["update_card", "edit_subtasks", "delete_card", "restore_card", "manage_lists", "get_card"]) assert.ok(names.includes(n), n);
   assert.match(last.systemInstruction.parts[0].text, /Never say editing is not possible/);
 });
+
+test("v135: resultados trazem link direto do cartão/projeto/arquivo e o prompt manda devolver o link", async () => {
+  const env = makeEnv();
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  const trip = mkTrip(env.db, "t1", "u1");
+  trip.data.activities.push({ id: "ljzw9deq", name: "LBR2", columnId: "c2" });
+  env.db.attachments = { att_1: { id: "att_1", blob: "b", tripId: "t1", activityId: "ljzw9deq", fileName: "LBR2.pdf", mimeType: "application/pdf", size: 3, uploadedAt: 1 } };
+  await linkUser(env, u, "+5561995885522");
+  env.geminiQueue.push({ call: { name: "search_cards", args: { query: "lbr2" } } });
+  env.geminiQueue.push({ call: { name: "search_files", args: { query: "lbr2" } } });
+  env.geminiQueue.push({ call: { name: "project_summary", args: { project_id: "t1" } } });
+  env.geminiQueue.push({ text: "Link: ok" });
+  await env.wa.processEvent(upsert("l1", "5561995885522", "me manda o link do cartão LBR2"));
+  const res = i => env.geminiCalls.at(i).contents.at(-1).parts[0].functionResponse.response.result;
+  const want = /^https:\/\/[^/]+\/\?project=t1&mode=professional&card=ljzw9deq$/;
+  assert.match(res(-3).results[0].link, want);
+  assert.match(res(-2).files[0].card_link, want);
+  assert.match(res(-1).link, /\/\?project=t1&mode=professional$/);
+  assert.match(env.geminiCalls.at(-1).systemInstruction.parts[0].text, /Never say links cannot be generated/);
+
+  // Confirmação automática de cartão criado também leva o link
+  env.geminiQueue.push({ call: { name: "create_card", args: { project_id: "t1", title: "Novo" } } });
+  env.geminiQueue.push({ text: "" });
+  env.geminiQueue.push({ text: "" });
+  await env.wa.processEvent(upsert("l2", "5561995885522", "cria Novo"));
+  assert.match(String(env.sent.at(-1).text), /\/\?project=t1&mode=professional&card=act_/);
+});

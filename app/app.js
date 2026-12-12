@@ -10004,8 +10004,9 @@ async function enterApp() {
   });
 
   // Inicializar Central de Notificações ("Sininho de Aviso") v79
+  let navigateToAppTarget = null; // v135: também usado pelos links diretos (?project=&card=)
   window.MyPlanNotifications?.init({
-    navigateFromNotification: async (n) => {
+    navigateFromNotification: navigateToAppTarget = async (n) => {
       if (!n) return;
       const goneMsg = window.MyPlanI18n?.t?.("notif.item_gone", "Este item não existe mais") || "Este item não existe mais";
       const targetMode = n.targetMode === "personal" ? "personal" : "professional";
@@ -10097,6 +10098,30 @@ async function enterApp() {
       }
     }
   });
+
+  // v135: link direto para cartão / documento (/?project=ID&mode=...&card=CARD_ID ou &doc=DOC_ID)
+  {
+    const linkCard = (urlParams.get("card") || "").trim();
+    const linkDoc = (urlParams.get("doc") || "").trim();
+    if (urlProjectId && (linkCard || linkDoc) && navigateToAppTarget && activeTrip?.id === urlProjectId) {
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.delete("card");
+        u.searchParams.delete("doc");
+        history.replaceState(null, "", u.pathname + (u.search || "") + (u.hash || ""));
+      } catch {}
+      const tm = getTripMode(activeTrip) === "personal" ? "personal" : "professional";
+      setTimeout(() => {
+        navigateToAppTarget({
+          targetMode: tm,
+          projectId: urlProjectId,
+          targetTab: tm === "professional" ? "pro-board" : "gantt",
+          entityType: linkDoc ? "doc" : "card",
+          entityId: linkDoc || linkCard
+        }).catch?.(() => {});
+      }, 350);
+    }
+  }
 
   window.FeriasApi.startPolling(
     () => activeTrip?.id,

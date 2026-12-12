@@ -302,6 +302,13 @@ function install(ctx) {
   const liveActs = trip => (Array.isArray(trip?.data?.activities) ? trip.data.activities : []).filter(a => a && !a.archived && !a.deletedAt);
   const todayIso = () => new Date(now()).toISOString().slice(0, 10);
 
+  /** v135: links diretos que o app abre (projeto, cartão, documento). */
+  function linkTo(trip, extra = {}) {
+    const q = new URLSearchParams({ project: trip.id, mode: tripMode(trip) });
+    for (const [k, v] of Object.entries(extra)) if (v) q.set(k, v);
+    return `${cfg().appUrl}/?${q.toString()}`;
+  }
+
   function projectSummary(trip) {
     const acts = liveActs(trip);
     const today = todayIso();
@@ -319,12 +326,12 @@ function install(ctx) {
       else expense += Number(a.extraCost) || 0;
     }
     return {
-      project_id: trip.id, title: tripTitle(trip), mode: tripMode(trip),
+      project_id: trip.id, title: tripTitle(trip), mode: tripMode(trip), link: linkTo(trip),
       cards_total: acts.length, cards_done: done.length, cards_open: open.length, cards_overdue: overdue.length,
       progress_pct: acts.length ? Math.round(done.length / acts.length * 100) : 0,
       lists: cols.map(c => ({ name: c.title || c.name || c.id, cards: acts.filter(a => a.columnId === c.id).length })),
-      overdue: overdue.slice(0, 8).map(a => ({ title: a.name, end: a.end, assignee: a.assignee || "" })),
-      next_7_days: upcoming.slice(0, 8).map(a => ({ title: a.name, start: a.start, type: a.type || "" })),
+      overdue: overdue.slice(0, 8).map(a => ({ card_id: a.id, title: a.name, end: a.end, assignee: a.assignee || "", link: linkTo(trip, { card: a.id }) })),
+      next_7_days: upcoming.slice(0, 8).map(a => ({ card_id: a.id, title: a.name, start: a.start, type: a.type || "", link: linkTo(trip, { card: a.id }) })),
       finance: { income: Math.round(income * 100) / 100, expense: Math.round(expense * 100) / 100 }
     };
   }
@@ -341,7 +348,7 @@ function install(ctx) {
         out.push({
           project_id: trip.id, project: tripTitle(trip), card_id: a.id, title: a.name,
           list: (cols.find(c => c.id === a.columnId) || {}).title || "", start: a.start || "", end: a.end || "",
-          done: isDone(a), notes: String(a.notes || "").slice(0, 160)
+          done: isDone(a), notes: String(a.notes || "").slice(0, 160), link: linkTo(trip, { card: a.id })
         });
         if (out.length >= 15) return out;
       }
@@ -370,7 +377,8 @@ function install(ctx) {
       if (terms.length && !terms.every(t => hay.includes(t))) continue;
       out.push({
         file_id: a.id, file_name: a.fileName || "", size_kb: Math.round((Number(a.size) || 0) / 1024),
-        mime_type: a.mimeType || "", card_id: a.activityId || "", card: card?.name || "", project_id: trip.id, project: tripTitle(trip)
+        mime_type: a.mimeType || "", card_id: a.activityId || "", card: card?.name || "", project_id: trip.id, project: tripTitle(trip),
+        card_link: card ? linkTo(trip, { card: card.id }) : linkTo(trip)
       });
       if (out.length >= 15) break;
     }
@@ -475,7 +483,7 @@ function install(ctx) {
   function cardView(trip, a) {
     const cols = tripColumns(trip);
     return {
-      card_id: a.id, project_id: trip.id, project: tripTitle(trip), title: a.name, list: (cols.find(c => c.id === a.columnId) || {}).title || "",
+      card_id: a.id, project_id: trip.id, project: tripTitle(trip), link: linkTo(trip, { card: a.id }), title: a.name, list: (cols.find(c => c.id === a.columnId) || {}).title || "",
       start: a.start || "", end: a.end || "", done: isDone(a), priority: a.priority || "", progress: a.progress ?? null,
       assignee: a.assignee || "", tags: a.tags || [], location: a.location || "", amount: a.amount ?? null, type: a.type || "",
       notes: String(a.notes || "").slice(0, 1500),
@@ -615,7 +623,7 @@ function install(ctx) {
       if (succ) { succ.deps = Array.isArray(succ.deps) ? succ.deps : []; if (!succ.deps.some(d => d.id === ref.dep.id)) succ.deps.push(ref.dep); }
     }
     touch(trip, e.card);
-    return { ok: true, restored: e.card.name, card_id: e.card.id };
+    return { ok: true, restored: e.card.name, card_id: e.card.id, link: linkTo(trip, { card: e.card.id }) };
   }
   function manageList(trip, args) {
     const cols = columnsRef(trip);
@@ -833,6 +841,7 @@ function install(ctx) {
     const system = [
       "You are the My Plan Copilot, an assistant inside WhatsApp for the My Plan planner (Personal and Professional projects, Kanban boards with lists and cards).",
       `Today is ${todayIso()}. Always reply in ${label}, unless the user clearly writes in another language.`,
+      "LINKS: every project, card/event and file result has a direct 'link' (or 'card_link') URL that opens it in the My Plan app. Whenever the user asks for a link, URL or 'where to open' something, find it with the tools and paste the exact URL on its own line. Never say links cannot be generated and never invent or alter URLs.",
       "Use the tools to read real data; never invent projects or cards. Keep replies short for WhatsApp (max ~12 lines), plain text with *bold* allowed, no emojis.",
       "When the user asks to create a task/card, call create_card. If the project is ambiguous, ask which one.",
       scope.allowCreate ? "You CAN do everything the app does with cards: edit any field (update_card), move between lists, complete or reopen, change dates, priority, progress, assignee, tags, notes, amount, manage subtasks (edit_subtasks), delete to the Trash (delete_card, restorable 30 days), restore (restore_card) and create/rename lists (manage_lists). Never say editing is not possible. First find the card with search_cards (use get_card for details); if several cards match, ask which one. You may call several tools to do bulk changes. After changing, confirm briefly what changed." : "",
@@ -859,7 +868,7 @@ function install(ctx) {
     const db0 = ctx.getDb();
     const exec = (name, args = {}) => {
       const pick = id => tripsById.get(String(id || "")) || (scope.trips.length === 1 ? scope.trips[0] : null);
-      if (name === "list_projects") return { projects: scope.trips.map(t => ({ project_id: t.id, title: tripTitle(t), mode: tripMode(t), cards: liveActs(t).length })) };
+      if (name === "list_projects") return { projects: scope.trips.map(t => ({ project_id: t.id, title: tripTitle(t), mode: tripMode(t), cards: liveActs(t).length, link: linkTo(t) })) };
       if (name === "project_summary") { const t = pick(args.project_id); return t ? projectSummary(t) : { error: "PROJECT_NOT_FOUND" }; }
       if (name === "search_cards") { const t = args.project_id ? pick(args.project_id) : null; return { results: searchCards(t ? [t] : scope.trips, args.query) }; }
       if (name === "create_card" && scope.allowCreate) {
@@ -875,8 +884,8 @@ function install(ctx) {
         if (Object.keys(extra).length) updateCard(t, r.card, extra, scope.from);
         if (Array.isArray(args.subtasks) && args.subtasks.length) editSubtasks(t, r.card, { add: args.subtasks });
         created.push(r.card.id);
-        createdInfo.push({ title: r.card.name || args.title, list: r.list, project: tripTitle(t) });
-        return { ok: true, card_id: r.card.id, list: r.list, project: tripTitle(t) };
+        createdInfo.push({ title: r.card.name || args.title, list: r.list, project: tripTitle(t), link: linkTo(t, { card: r.card.id }) });
+        return { ok: true, card_id: r.card.id, list: r.list, project: tripTitle(t), link: linkTo(t, { card: r.card.id }) };
       }
       if (name === "search_files") { const t = args.project_id ? pick(args.project_id) : null; return { files: searchFiles(t ? [t] : scope.trips, args.query) }; }
       if (name === "get_card") {
@@ -954,7 +963,7 @@ function install(ctx) {
       });
     }
     if (!reply && createdInfo.length) {
-      reply = createdInfo.map(c => msg(scope.lang, "cardCreated", c)).join("\n");
+      reply = createdInfo.map(c => `${msg(scope.lang, "cardCreated", c)}\n${c.link}`).join("\n");
     }
     if (!reply) throw new Error(`EMPTY_AI_REPLY (${lastInfo})`);
     const userNote = scope.text || `[${scope.media?.kind || "message"}]`;
@@ -1106,7 +1115,7 @@ function install(ctx) {
         const notes = parsed.text.length > first.length ? parsed.text : "";
         const r = createCard(trip, { title, notes, from: digits, media });
         entry.status = "card";
-        await reply(instanceName, digits, msg(lang, "cardCreated", { title: r.card.name, list: r.list, project: tripTitle(trip) }));
+        await reply(instanceName, digits, `${msg(lang, "cardCreated", { title: r.card.name, list: r.list, project: tripTitle(trip) })}\n${linkTo(trip, { card: r.card.id })}`);
       } else {
         entry.status = "stored";
       }
