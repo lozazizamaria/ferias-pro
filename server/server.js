@@ -2720,7 +2720,7 @@ function buildMimeEmail({ from, replyTo = "", to, subject, text, html, signDkim 
   return signDkim ? signMimeWithDkim(raw, fromDomain) : raw;
 }
 
-async function sendSmtpEmail({ host, port, secure, user, pass, from, replyTo = "", to, subject, text, html, connectTimeoutMs = 15000, signDkim = false }) {
+async function sendSmtpEmail({ host, port, secure, user, pass, from, replyTo = "", to, subject, text, html, connectTimeoutMs = 15000, signDkim = false, family = 0 }) {
   const useImplicitTls = secure === "1" || secure === "true" || (secure !== "0" && secure !== "false" && port === 465);
   const allowStartTls = secure !== "0" && secure !== "false";
   const ehloDomain = INBOUND_EMAIL_DOMAIN || "myplan.digitalinpulse.com.br";
@@ -2784,6 +2784,7 @@ async function sendSmtpEmail({ host, port, secure, user, pass, from, replyTo = "
 
   let sock = await new Promise((resolve, reject) => {
     const opts = useImplicitTls ? { host, port, servername: host } : { host, port };
+    if (family === 4 || family === 6) opts.family = family;
     const s = useImplicitTls ? tls.connect(opts, () => resolve(s)) : net.connect(opts, () => resolve(s));
     s.setTimeout(connectTimeoutMs, () => {
       s.destroy(new Error(`Tempo esgotado conectando ao servidor de e-mail (${host}:${port}).`));
@@ -2955,6 +2956,8 @@ async function sendDirectMxEmail({ from, replyTo = "", to, subject, text, html }
         text,
         html,
         connectTimeoutMs: 6000,
+        // v131: o SPF do subdomínio autoriza só o IPv4 da VPS; por IPv6 o Gmail rejeita (5.7.26)
+        family: overrideHost || process.env.DIRECT_MX_IPV6 === "1" ? 0 : 4,
         signDkim: process.env.ENABLE_DKIM === "1" || Boolean(overrideHost) || dkimPublished
       });
       return { transport: "direct-mx", mxHost: mx.exchange };
@@ -2969,7 +2972,7 @@ async function sendDirectMxEmail({ from, replyTo = "", to, subject, text, html }
     throw new Error("A hospedagem bloqueou a porta 25 de saída para entrega direta. Configure uma conta SMTP (porta 465/587) ou Resend API no painel Super Admin.");
   }
   if (/5\.7\.26|SPF|DKIM|unauthenticated/i.test(msg)) {
-    throw new Error(`O servidor ${rcptDomain} exige registro DNS SPF em ${INBOUND_EMAIL_DOMAIN} (TXT: "v=spf1 a mx ~all") ou conta SMTP autenticada no Super Admin.`);
+    throw new Error(`O servidor ${rcptDomain} recusou a mensagem por autenticação (SPF/DKIM) de ${INBOUND_EMAIL_DOMAIN}. Configure uma conta SMTP autenticada no Super Admin. Detalhe: ${msg.replace(/\s+/g, " ").slice(0, 160)}`);
   }
   throw lastErr || new Error(msg);
 }
