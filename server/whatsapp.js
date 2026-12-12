@@ -1,0 +1,952 @@
+"use strict";
+/* ==========================================================================
+   My Plan — Copiloto WhatsApp (v126) via Evolution API v2
+   --------------------------------------------------------------------------
+   1. Copiloto Central: o usuário vincula o próprio WhatsApp (OTP de 6 dígitos,
+      10 min) e conversa com TODOS os seus projetos Pessoal/Profissional pelo
+      número oficial do SaaS (instância master).
+   2. Chip Exclusivo por Projeto (add-on pago): o dono conecta um número
+      dedicado (QR Code); as mensagens recebidas ficam presas àquele projeto.
+   - Dados em db.whatsapp { instances, links, sessions, log, usage, notices }
+     (persistidos no SQLite WAL / db.json pelo storage existente).
+   - Agente Gemini com Function Calling (mesma lista de modelos/fallback do app,
+     chave no header x-goog-api-key, nunca na URL).
+   - Cobrança: WHATSAPP_FREE_INTERACTIONS grátis; depois créditos de IA da
+     monetização v119 (texto 2, mídia 4 — editáveis pelo Super Admin).
+   ========================================================================== */
+const crypto = require("node:crypto");
+const Phone = require("./utils/phone-e164");
+
+const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+const LOG_MAX = 5000;
+const HISTORY_MAX = 12;
+const SESSION_TTL_MS = 6 * 3600 * 1000;
+const NOTICE_TTL_MS = 12 * 3600 * 1000;
+const MEDIA_MAX_BYTES = 15 * 1024 * 1024;
+const LANGS = ["pt-BR", "en-US", "es", "fr", "it", "de", "zh-CN"];
+const WEBHOOK_EVENTS = ["QRCODE_UPDATED", "CONNECTION_UPDATE", "MESSAGES_UPSERT"];
+
+/* ---------- Mensagens do sistema (7 idiomas, sem emojis) ---------- */
+const MSG = {
+  "pt-BR": {
+    otp: "My Plan: seu código de verificação é {code}. Ele vale por 10 minutos. Não compartilhe este código com ninguém.",
+    welcome: "My Plan: WhatsApp vinculado com sucesso. Agora você pode conversar com seus projetos Pessoal e Profissional por texto, áudio, imagem ou PDF. Exemplos: \"resumo do projeto Férias\", \"criar cartão comprar passagens no projeto Férias\".",
+    notLinked: "My Plan: este número ainda não está vinculado a uma conta. No app, abra Meu Perfil & Credenciais > Copiloto WhatsApp para vincular: {url}",
+    paywall: "My Plan: suas {free} interações gratuitas do Copiloto WhatsApp terminaram e o saldo de créditos de IA é insuficiente (necessário: {cost}, saldo: {balance}). Adicione créditos ou mude de plano em {url}",
+    error: "My Plan: não consegui processar sua mensagem agora. Tente novamente em instantes.",
+    noAi: "My Plan: a IA não está configurada nesta conta. Cadastre uma chave Gemini em Meu Perfil & Credenciais ou fale com o administrador.",
+    cardCreated: "My Plan: cartão \"{title}\" criado na lista \"{list}\" do projeto \"{project}\".",
+    unsupported: "My Plan: este tipo de mensagem ainda não é suportado. Envie texto, áudio, imagem ou PDF.",
+    unlinked: "My Plan: este WhatsApp foi desvinculado da sua conta."
+  },
+  "en-US": {
+    otp: "My Plan: your verification code is {code}. It is valid for 10 minutes. Do not share this code with anyone.",
+    welcome: "My Plan: WhatsApp linked successfully. You can now talk to your Personal and Professional projects by text, audio, image or PDF. Examples: \"summary of the Vacation project\", \"create card buy tickets in the Vacation project\".",
+    notLinked: "My Plan: this number is not linked to an account yet. In the app, open My Profile & Credentials > WhatsApp Copilot to link it: {url}",
+    paywall: "My Plan: your {free} free WhatsApp Copilot interactions are used up and your AI credit balance is too low (required: {cost}, balance: {balance}). Add credits or change your plan at {url}",
+    error: "My Plan: I could not process your message right now. Please try again shortly.",
+    noAi: "My Plan: AI is not configured for this account. Add a Gemini key in My Profile & Credentials or contact the administrator.",
+    cardCreated: "My Plan: card \"{title}\" created in list \"{list}\" of project \"{project}\".",
+    unsupported: "My Plan: this message type is not supported yet. Send text, audio, image or PDF.",
+    unlinked: "My Plan: this WhatsApp has been unlinked from your account."
+  },
+  es: {
+    otp: "My Plan: tu código de verificación es {code}. Es válido por 10 minutos. No compartas este código con nadie.",
+    welcome: "My Plan: WhatsApp vinculado correctamente. Ahora puedes conversar con tus proyectos Personal y Profesional por texto, audio, imagen o PDF. Ejemplos: \"resumen del proyecto Vacaciones\", \"crear tarjeta comprar billetes en el proyecto Vacaciones\".",
+    notLinked: "My Plan: este número todavía no está vinculado a una cuenta. En la app, abre Mi Perfil y Credenciales > Copiloto WhatsApp para vincularlo: {url}",
+    paywall: "My Plan: tus {free} interacciones gratuitas del Copiloto WhatsApp se agotaron y el saldo de créditos de IA es insuficiente (necesario: {cost}, saldo: {balance}). Añade créditos o cambia de plan en {url}",
+    error: "My Plan: no pude procesar tu mensaje ahora. Inténtalo de nuevo en unos instantes.",
+    noAi: "My Plan: la IA no está configurada en esta cuenta. Registra una clave Gemini en Mi Perfil y Credenciales o contacta al administrador.",
+    cardCreated: "My Plan: tarjeta \"{title}\" creada en la lista \"{list}\" del proyecto \"{project}\".",
+    unsupported: "My Plan: este tipo de mensaje aún no es compatible. Envía texto, audio, imagen o PDF.",
+    unlinked: "My Plan: este WhatsApp fue desvinculado de tu cuenta."
+  },
+  fr: {
+    otp: "My Plan : votre code de vérification est {code}. Il est valable 10 minutes. Ne partagez ce code avec personne.",
+    welcome: "My Plan : WhatsApp associé avec succès. Vous pouvez maintenant échanger avec vos projets Personnel et Professionnel par texte, audio, image ou PDF. Exemples : \"résumé du projet Vacances\", \"créer une carte acheter les billets dans le projet Vacances\".",
+    notLinked: "My Plan : ce numéro n'est pas encore associé à un compte. Dans l'app, ouvrez Mon Profil et Identifiants > Copilote WhatsApp pour l'associer : {url}",
+    paywall: "My Plan : vos {free} interactions gratuites du Copilote WhatsApp sont épuisées et votre solde de crédits IA est insuffisant (requis : {cost}, solde : {balance}). Ajoutez des crédits ou changez d'offre sur {url}",
+    error: "My Plan : je n'ai pas pu traiter votre message pour le moment. Réessayez dans un instant.",
+    noAi: "My Plan : l'IA n'est pas configurée pour ce compte. Ajoutez une clé Gemini dans Mon Profil et Identifiants ou contactez l'administrateur.",
+    cardCreated: "My Plan : carte \"{title}\" créée dans la liste \"{list}\" du projet \"{project}\".",
+    unsupported: "My Plan : ce type de message n'est pas encore pris en charge. Envoyez du texte, un audio, une image ou un PDF.",
+    unlinked: "My Plan : ce WhatsApp a été dissocié de votre compte."
+  },
+  it: {
+    otp: "My Plan: il tuo codice di verifica è {code}. È valido per 10 minuti. Non condividere questo codice con nessuno.",
+    welcome: "My Plan: WhatsApp collegato correttamente. Ora puoi parlare con i tuoi progetti Personale e Professionale tramite testo, audio, immagine o PDF. Esempi: \"riepilogo del progetto Vacanze\", \"crea scheda comprare biglietti nel progetto Vacanze\".",
+    notLinked: "My Plan: questo numero non è ancora collegato a un account. Nell'app apri Il mio profilo e credenziali > Copilota WhatsApp per collegarlo: {url}",
+    paywall: "My Plan: le tue {free} interazioni gratuite del Copilota WhatsApp sono terminate e il saldo dei crediti IA è insufficiente (necessari: {cost}, saldo: {balance}). Aggiungi crediti o cambia piano su {url}",
+    error: "My Plan: non sono riuscito a elaborare il tuo messaggio. Riprova tra poco.",
+    noAi: "My Plan: l'IA non è configurata per questo account. Aggiungi una chiave Gemini in Il mio profilo e credenziali o contatta l'amministratore.",
+    cardCreated: "My Plan: scheda \"{title}\" creata nella lista \"{list}\" del progetto \"{project}\".",
+    unsupported: "My Plan: questo tipo di messaggio non è ancora supportato. Invia testo, audio, immagine o PDF.",
+    unlinked: "My Plan: questo WhatsApp è stato scollegato dal tuo account."
+  },
+  de: {
+    otp: "My Plan: Ihr Bestätigungscode lautet {code}. Er ist 10 Minuten gültig. Geben Sie diesen Code an niemanden weiter.",
+    welcome: "My Plan: WhatsApp erfolgreich verknüpft. Sie können jetzt per Text, Audio, Bild oder PDF mit Ihren privaten und beruflichen Projekten sprechen. Beispiele: \"Zusammenfassung des Projekts Urlaub\", \"Karte Tickets kaufen im Projekt Urlaub erstellen\".",
+    notLinked: "My Plan: Diese Nummer ist noch mit keinem Konto verknüpft. Öffnen Sie in der App Mein Profil und Zugangsdaten > WhatsApp-Copilot, um sie zu verknüpfen: {url}",
+    paywall: "My Plan: Ihre {free} kostenlosen Interaktionen mit dem WhatsApp-Copiloten sind aufgebraucht und Ihr KI-Guthaben reicht nicht aus (benötigt: {cost}, Guthaben: {balance}). Laden Sie Guthaben auf oder wechseln Sie den Tarif unter {url}",
+    error: "My Plan: Ihre Nachricht konnte gerade nicht verarbeitet werden. Bitte versuchen Sie es gleich noch einmal.",
+    noAi: "My Plan: Für dieses Konto ist keine KI eingerichtet. Hinterlegen Sie einen Gemini-Schlüssel unter Mein Profil und Zugangsdaten oder wenden Sie sich an den Administrator.",
+    cardCreated: "My Plan: Karte \"{title}\" in der Liste \"{list}\" des Projekts \"{project}\" erstellt.",
+    unsupported: "My Plan: Dieser Nachrichtentyp wird noch nicht unterstützt. Senden Sie Text, Audio, Bild oder PDF.",
+    unlinked: "My Plan: Dieses WhatsApp wurde von Ihrem Konto getrennt."
+  },
+  "zh-CN": {
+    otp: "My Plan：您的验证码是 {code}，10 分钟内有效。请勿将此验证码告诉任何人。",
+    welcome: "My Plan：WhatsApp 绑定成功。现在您可以通过文字、语音、图片或 PDF 与您的个人和工作项目对话。例如：“度假项目摘要”、“在度假项目中创建卡片 购买机票”。",
+    notLinked: "My Plan：此号码尚未绑定任何账户。请在应用中打开“我的资料与凭据 > WhatsApp 助手”进行绑定：{url}",
+    paywall: "My Plan：您的 {free} 次 WhatsApp 助手免费互动已用完，AI 点数余额不足（需要：{cost}，余额：{balance}）。请在 {url} 充值点数或更换套餐。",
+    error: "My Plan：暂时无法处理您的消息，请稍后再试。",
+    noAi: "My Plan：此账户尚未配置 AI。请在“我的资料与凭据”中添加 Gemini 密钥，或联系管理员。",
+    cardCreated: "My Plan：已在项目“{project}”的列表“{list}”中创建卡片“{title}”。",
+    unsupported: "My Plan：暂不支持此类消息。请发送文字、语音、图片或 PDF。",
+    unlinked: "My Plan：此 WhatsApp 已与您的账户解除绑定。"
+  }
+};
+const LANG_LABEL = {
+  "pt-BR": "Brazilian Portuguese", "en-US": "English", es: "Spanish", fr: "French", it: "Italian", de: "German", "zh-CN": "Simplified Chinese"
+};
+
+function normLang(l) {
+  const s = String(l || "").trim();
+  if (LANGS.includes(s)) return s;
+  const base = s.split(/[-_]/)[0].toLowerCase();
+  if (base === "pt") return "pt-BR";
+  if (base === "en") return "en-US";
+  if (base === "zh") return "zh-CN";
+  return LANGS.includes(base) ? base : "";
+}
+function msg(lang, key, vars = {}) {
+  const dict = MSG[normLang(lang) || "en-US"] || MSG["en-US"];
+  return String(dict[key] || MSG["en-US"][key] || "").replace(/\{(\w+)\}/g, (m, n) => (vars[n] ?? m));
+}
+const sha256 = s => crypto.createHash("sha256").update(String(s)).digest("hex");
+function safeEqual(a, b) {
+  const x = Buffer.from(String(a || ""));
+  const y = Buffer.from(String(b || ""));
+  return x.length > 0 && x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+function install(ctx) {
+  const env = ctx.env || process.env;
+  const now = () => (ctx.now ? ctx.now() : Date.now());
+  const doFetch = (...a) => (ctx.fetchImpl || globalThis.fetch)(...a);
+  const log = (...a) => (ctx.logger || console).error("[whatsapp]", ...a);
+  const pending = new Set();
+
+  const cfg = () => ({
+    apiUrl: String(env.EVOLUTION_API_URL || "http://127.0.0.1:8080").replace(/\/+$/, ""),
+    globalKey: String(env.EVOLUTION_GLOBAL_KEY || "").trim(),
+    webhookSecret: String(env.EVOLUTION_WEBHOOK_SECRET || env.EVOLUTION_GLOBAL_KEY || "").trim(),
+    master: String(env.WHATSAPP_MASTER_INSTANCE || "myplan_copilot_master").trim(),
+    freeInteractions: Math.max(0, parseInt(env.WHATSAPP_FREE_INTERACTIONS ?? "5", 10) || 0),
+    webhookUrl: String(env.WHATSAPP_WEBHOOK_URL || "").trim(),
+    appUrl: String(env.APP_BASE_URL || "https://myplan.digitalinpulse.com.br").replace(/\/+$/, "")
+  });
+  const configured = () => Boolean(cfg().globalKey);
+  const billing = () => ctx.getBilling();
+
+  function store() {
+    const db = ctx.getDb();
+    if (!db.whatsapp || typeof db.whatsapp !== "object") db.whatsapp = {};
+    const w = db.whatsapp;
+    for (const k of ["instances", "links", "sessions", "log", "usage", "notices"]) {
+      if (!w[k] || typeof w[k] !== "object" || Array.isArray(w[k])) w[k] = {};
+    }
+    return w;
+  }
+  const save = () => ctx.saveDb();
+
+  /* ---------- Cliente Evolution API v2 ---------- */
+  async function evo(method, pathPart, body) {
+    const c = cfg();
+    if (!c.globalKey) throw Object.assign(new Error("WA_NOT_CONFIGURED"), { code: "WA_NOT_CONFIGURED" });
+    const resp = await doFetch(`${c.apiUrl}${pathPart}`, {
+      method,
+      headers: { "Content-Type": "application/json", apikey: c.globalKey },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined
+    });
+    const json = await resp.json().catch(() => null);
+    if (!resp.ok) {
+      const m = json?.response?.message || json?.message || json?.error || `HTTP ${resp.status}`;
+      throw Object.assign(new Error(`Evolution: ${Array.isArray(m) ? m.join("; ") : m}`), { status: resp.status, body: json });
+    }
+    return json;
+  }
+  function webhookUrlFor(req) {
+    const c = cfg();
+    if (c.webhookUrl) return c.webhookUrl;
+    const base = req && ctx.getAppBaseUrl ? ctx.getAppBaseUrl(req) : c.appUrl;
+    return `${String(base || c.appUrl).replace(/\/+$/, "")}/api/webhooks/evolution`;
+  }
+  function webhookConfig(req) {
+    const c = cfg();
+    return { enabled: true, url: webhookUrlFor(req), byEvents: false, base64: true, headers: { apikey: c.webhookSecret }, events: WEBHOOK_EVENTS };
+  }
+  async function sendText(instance, number, text) {
+    return evo("POST", `/message/sendText/${encodeURIComponent(instance)}`, { number: Phone.onlyDigits(number), text: String(text).slice(0, 4000) });
+  }
+  async function evoCreate(name, req) {
+    const w = store();
+    let created = null;
+    try {
+      created = await evo("POST", "/instance/create", {
+        instanceName: name, integration: "WHATSAPP-BAILEYS", qrcode: true, groupsIgnore: true,
+        rejectCall: false, alwaysOnline: false, readMessages: false, syncFullHistory: false,
+        webhook: webhookConfig(req)
+      });
+    } catch (err) {
+      if (!(err.status === 403 || err.status === 409 || /already|in use|existe/i.test(err.message))) throw err;
+    }
+    try { await evo("POST", `/webhook/set/${encodeURIComponent(name)}`, { webhook: webhookConfig(req) }); } catch (err) { log("webhook/set:", err.message); }
+    const inst = w.instances[name];
+    const token = typeof created?.hash === "string" ? created.hash : (created?.hash?.apikey || "");
+    if (inst && token) inst.tokenHash = sha256(token);
+    const qr = created?.qrcode?.base64 || "";
+    if (inst && qr) { inst.qr = qr; inst.qrAt = now(); inst.status = "qr"; }
+    return created;
+  }
+  async function refreshInstance(inst) {
+    if (!configured() || !inst) return inst;
+    try {
+      const st = await evo("GET", `/instance/connectionState/${encodeURIComponent(inst.name)}`);
+      const state = st?.instance?.state || st?.state || "";
+      if (state === "open") {
+        if (inst.status !== "open") inst.connectedAt = now();
+        inst.status = "open";
+        inst.qr = "";
+        if (!inst.phone) {
+          try {
+            const list = await evo("GET", `/instance/fetchInstances?instanceName=${encodeURIComponent(inst.name)}`);
+            const row = Array.isArray(list) ? list[0] : list;
+            inst.phone = Phone.phoneFromJid(row?.ownerJid || row?.instance?.owner || "") || Phone.onlyDigits(row?.number || "") || "";
+          } catch {}
+        }
+      } else {
+        inst.status = inst.qr ? "qr" : (state === "connecting" ? "connecting" : "close");
+        if (!inst.qr || now() - (inst.qrAt || 0) > 35000) {
+          const c = await evo("GET", `/instance/connect/${encodeURIComponent(inst.name)}`);
+          if (c?.base64) { inst.qr = c.base64; inst.qrAt = now(); inst.status = "qr"; }
+        }
+      }
+      inst.updatedAt = now();
+    } catch (err) {
+      inst.lastError = String(err.message || err).slice(0, 200);
+      if (err.status === 404) inst.status = "missing";
+    }
+    return inst;
+  }
+
+  /* ---------- Vínculos e uso ---------- */
+  function linkOf(userId) { return store().links[userId] || null; }
+  function findLinkByPhone(digits) {
+    return Object.values(store().links).find(l => l && l.verified && Phone.samePhone(l.digits, digits)) || null;
+  }
+  function usageOf(userId) {
+    const u = store().usage;
+    if (!u[userId]) u[userId] = { freeUsed: 0, interactions: 0, charged: 0 };
+    return u[userId];
+  }
+  function logHas(id) { return Boolean(id && store().log[id]); }
+  function logPut(entry) {
+    const l = store().log;
+    l[entry.id] = entry;
+    const keys = Object.keys(l);
+    if (keys.length > LOG_MAX) {
+      keys.sort((a, b) => (l[a].ts || 0) - (l[b].ts || 0)).slice(0, keys.length - LOG_MAX).forEach(k => delete l[k]);
+    }
+  }
+
+  /* ---------- Projetos (trips) ---------- */
+  const userTrips = user => Object.values(ctx.getDb().trips || {}).filter(t => t && !t.deletedAt && !t.isDemoTrip && ctx.getTripAccess(t, user));
+  const tripTitle = t => String(t?.data?.title || t?.name || "Projeto");
+  const tripMode = t => (ctx.getTripMode ? ctx.getTripMode(t) : ((t?.mode || t?.data?.mode) === "professional" ? "professional" : "personal"));
+  function tripColumns(trip) {
+    const isPro = tripMode(trip) === "professional";
+    const cols = isPro ? trip.data?.columns : trip.data?.personalColumns;
+    return Array.isArray(cols) && cols.length ? cols : [isPro ? { id: "assuntos", title: "Assuntos" } : { id: "pcol_assuntos", title: "Assuntos" }];
+  }
+  const isDone = a => Boolean(a.completed || a.done || Number(a.progress) >= 100 || a.status === "Concluído" || a.status === "done");
+  const liveActs = trip => (Array.isArray(trip?.data?.activities) ? trip.data.activities : []).filter(a => a && !a.archived && !a.deletedAt);
+  const todayIso = () => new Date(now()).toISOString().slice(0, 10);
+
+  function projectSummary(trip) {
+    const acts = liveActs(trip);
+    const today = todayIso();
+    const in7 = new Date(now() + 7 * 86400000).toISOString().slice(0, 10);
+    const cols = tripColumns(trip);
+    const done = acts.filter(isDone);
+    const open = acts.filter(a => !isDone(a));
+    const overdue = open.filter(a => a.end && a.end < today);
+    const upcoming = open.filter(a => a.start && a.start >= today && a.start <= in7).sort((a, b) => String(a.start).localeCompare(String(b.start)));
+    let income = 0, expense = 0;
+    for (const a of acts) {
+      const v = Number(a.amount) || 0;
+      if (a.finDirection === "income") income += v;
+      else if (a.finDirection === "expense") expense += v;
+      else expense += Number(a.extraCost) || 0;
+    }
+    return {
+      project_id: trip.id, title: tripTitle(trip), mode: tripMode(trip),
+      cards_total: acts.length, cards_done: done.length, cards_open: open.length, cards_overdue: overdue.length,
+      progress_pct: acts.length ? Math.round(done.length / acts.length * 100) : 0,
+      lists: cols.map(c => ({ name: c.title || c.name || c.id, cards: acts.filter(a => a.columnId === c.id).length })),
+      overdue: overdue.slice(0, 8).map(a => ({ title: a.name, end: a.end, assignee: a.assignee || "" })),
+      next_7_days: upcoming.slice(0, 8).map(a => ({ title: a.name, start: a.start, type: a.type || "" })),
+      finance: { income: Math.round(income * 100) / 100, expense: Math.round(expense * 100) / 100 }
+    };
+  }
+
+  function searchCards(trips, query) {
+    const terms = String(query || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/\s+/).filter(Boolean);
+    const out = [];
+    for (const trip of trips) {
+      const cols = tripColumns(trip);
+      for (const a of liveActs(trip)) {
+        const hay = [a.name, a.notes, a.type, a.assignee, a.client, ...(a.tags || []), a.location].filter(Boolean).join(" ")
+          .toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+        if (terms.length && !terms.every(t => hay.includes(t))) continue;
+        out.push({
+          project_id: trip.id, project: tripTitle(trip), card_id: a.id, title: a.name,
+          list: (cols.find(c => c.id === a.columnId) || {}).title || "", start: a.start || "", end: a.end || "",
+          done: isDone(a), notes: String(a.notes || "").slice(0, 160)
+        });
+        if (out.length >= 15) return out;
+      }
+    }
+    return out;
+  }
+
+  function saveMediaAttachment(trip, cardId, media, uploadedBy) {
+    if (!media || !media.base64 || !ctx.storeAttachmentBlob) return null;
+    try {
+      const buf = Buffer.from(media.base64, "base64");
+      if (!buf.length || buf.length > MEDIA_MAX_BYTES) return null;
+      const db = ctx.getDb();
+      const attId = ctx.uid("att_");
+      const ext = (media.mimeType.split("/")[1] || "bin").split(";")[0].replace("jpeg", "jpg").replace("mpeg", "mp3");
+      const fileName = ctx.safeFileName ? ctx.safeFileName(media.fileName || `whatsapp-${media.kind}.${ext}`) : (media.fileName || `whatsapp.${ext}`);
+      const { sha } = ctx.storeAttachmentBlob(buf);
+      db.attachments = db.attachments || {};
+      db.attachments[attId] = { id: attId, blob: sha, tripId: trip.id, activityId: cardId, fileName, mimeType: media.mimeType, size: buf.length, uploadedBy, uploadedAt: now() };
+      return { id: attId, fileName, mimeType: media.mimeType, size: buf.length, uploadedAt: new Date(now()).toISOString() };
+    } catch (err) {
+      log("anexo:", err.message);
+      return null;
+    }
+  }
+
+  /** Cria cartão no projeto (padrão Email-to-Card: 1ª lista do quadro, ou a lista pedida). */
+  function createCard(trip, { title, notes = "", start = "", end = "", listName = "", from = "", media = null }) {
+    if (!trip.data || typeof trip.data !== "object") trip.data = { mode: tripMode(trip), activities: [] };
+    if (!Array.isArray(trip.data.activities)) trip.data.activities = [];
+    const cols = tripColumns(trip);
+    const wanted = String(listName || "").trim().toLowerCase();
+    const col = (wanted && cols.find(c => String(c.title || "").trim().toLowerCase() === wanted)) || cols[0];
+    const t = now();
+    const iso = /^\d{4}-\d{2}-\d{2}$/;
+    const s = iso.test(start) ? start : todayIso();
+    const e = iso.test(end) && end >= s ? end : s;
+    const id = ctx.uid("act_");
+    const stamp = new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    const fullNotes = [String(notes || "").slice(0, 8000), `---\nWhatsApp ${from ? `+${from}` : ""} ${stamp}`.trim()].filter(Boolean).join("\n\n");
+    const att = saveMediaAttachment(trip, id, media, from ? `+${from}` : "whatsapp");
+    const base = {
+      id, name: String(title || "WhatsApp").replace(/\s+/g, " ").trim().slice(0, 160) || "WhatsApp", type: "Tarefa", columnId: col.id,
+      start: s, end: e, notes: fullNotes, subtasks: [], tags: ["WhatsApp"], attachments: att ? [att] : [],
+      source: "whatsapp", inboundFrom: from ? `+${from}` : "", createdAt: t
+    };
+    const card = tripMode(trip) === "professional"
+      ? { ...base, priority: "Média", progress: 0, completed: false, labels: [] }
+      : { ...base, extraCost: 0, tickets: [] };
+    trip.data.activities.unshift(card);
+    trip.updatedAt = t;
+    trip.revision = (trip.revision || 1) + 1;
+    if (ctx.pushNotificationToUser && ctx.getAllTripMemberIds) {
+      for (const uidMember of ctx.getAllTripMemberIds(trip, null)) {
+        try {
+          ctx.pushNotificationToUser(uidMember, {
+            kind: "share", actionKey: "whatsapp_card_created", actorName: from ? `WhatsApp +${from}` : "WhatsApp", actorId: "",
+            entityTitle: card.name, projectId: trip.id, projectTitle: tripTitle(trip), targetMode: tripMode(trip),
+            targetTab: tripMode(trip) === "professional" ? "pro-board" : "personal-board", entityType: "card", entityId: id, section: "card"
+          });
+        } catch {}
+      }
+    }
+    if (ctx.auditLog) ctx.auditLog("whatsapp.card_created", { detail: `Cartão "${card.name}" (${id}) via WhatsApp no projeto ${trip.id}` });
+    return { card, list: col.title || col.id };
+  }
+
+  /* ---------- Mensagem recebida ---------- */
+  function parseIncoming(data) {
+    const raw = data.message || {};
+    let m = raw.ephemeralMessage?.message || raw.viewOnceMessageV2?.message || raw.viewOnceMessage?.message || raw;
+    if (m.documentWithCaptionMessage?.message) m = m.documentWithCaptionMessage.message;
+    const text = String(m.conversation || m.extendedTextMessage?.text || m.imageMessage?.caption || m.documentMessage?.caption || "").trim();
+    let kind = "text", sub = null;
+    if (m.imageMessage) { kind = "image"; sub = m.imageMessage; }
+    else if (m.audioMessage) { kind = "audio"; sub = m.audioMessage; }
+    else if (m.documentMessage) { kind = "document"; sub = m.documentMessage; }
+    else if (!text) kind = "unsupported";
+    let mimeType = String(sub?.mimetype || "").split(";")[0].trim().toLowerCase();
+    if (kind === "audio" && (!mimeType || mimeType === "audio/ogg")) mimeType = "audio/ogg";
+    if (kind === "image" && !mimeType) mimeType = "image/jpeg";
+    if (kind === "document" && !/^(application\/pdf|image\/|text\/plain)/.test(mimeType)) kind = "unsupported";
+    return { text, kind, mimeType, fileName: sub?.fileName || "", inlineBase64: String(raw.base64 || data.base64 || "").replace(/^data:[^,]*,/, "") };
+  }
+  async function loadMedia(instance, data, parsed) {
+    if (!["image", "audio", "document"].includes(parsed.kind)) return null;
+    let b64 = parsed.inlineBase64;
+    let mime = parsed.mimeType;
+    if (!b64) {
+      const r = await evo("POST", `/chat/getBase64FromMediaMessage/${encodeURIComponent(instance)}`, { message: { key: data.key, message: data.message }, convertToMp4: false });
+      b64 = String(r?.base64 || "").replace(/^data:[^,]*,/, "");
+      if (r?.mimetype) mime = String(r.mimetype).split(";")[0].trim().toLowerCase();
+    }
+    if (!b64 || b64.length * 0.75 > MEDIA_MAX_BYTES) return null;
+    return { base64: b64, mimeType: mime || "application/octet-stream", kind: parsed.kind, fileName: parsed.fileName };
+  }
+
+  /* ---------- Agente Gemini com Function Calling ---------- */
+  const TOOL_DECLS = {
+    list_projects: { name: "list_projects", description: "List the user's projects (Personal and Professional) with id, title, mode and number of cards." },
+    project_summary: {
+      name: "project_summary", description: "Executive summary of one project: progress, overdue cards, next 7 days, lists and finance totals.",
+      parameters: { type: "object", properties: { project_id: { type: "string", description: "Project id from list_projects" } }, required: ["project_id"] }
+    },
+    search_cards: {
+      name: "search_cards", description: "Search cards by words in title, notes, tags or assignee. Empty query lists recent cards.",
+      parameters: { type: "object", properties: { query: { type: "string" }, project_id: { type: "string", description: "Optional: restrict to one project" } }, required: ["query"] }
+    },
+    create_card: {
+      name: "create_card", description: "Create a new card (task) in a project. If list_name is omitted the card goes to the first list of the board. Any media the user sent in this message is attached automatically.",
+      parameters: {
+        type: "object",
+        properties: {
+          project_id: { type: "string" }, title: { type: "string" }, notes: { type: "string" },
+          start_date: { type: "string", description: "YYYY-MM-DD" }, end_date: { type: "string", description: "YYYY-MM-DD" },
+          list_name: { type: "string", description: "Optional exact list name" }
+        },
+        required: ["project_id", "title"]
+      }
+    }
+  };
+
+  async function geminiGenerate(apiKey, payload) {
+    const models = [...new Set((ctx.geminiModels ? ctx.geminiModels() : ["gemini-3.8-flash"]).map(m => String(m || "").replace(/^models\//, "").trim()).filter(Boolean))];
+    let lastErr = null;
+    for (const model of models) {
+      const resp = await doFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined
+      });
+      const json = await resp.json().catch(() => null);
+      if (resp.ok) return json;
+      const errMsg = json?.error?.message || `Gemini HTTP ${resp.status}`;
+      lastErr = new Error(errMsg);
+      if ([400, 404, 410].includes(resp.status) && /no longer available|not found|not supported|deprecated|invalid.*model|models\//i.test(errMsg)) continue;
+      throw lastErr;
+    }
+    throw lastErr || new Error("Nenhum modelo Gemini disponível.");
+  }
+
+  /**
+   * @param scope { user, trips, allowCreate, autoCards, lang, media, from, sessionKey, text }
+   */
+  async function runAgent(apiKey, scope) {
+    const w = store();
+    const sess = w.sessions[scope.sessionKey];
+    const history = sess && now() - (sess.updatedAt || 0) < SESSION_TTL_MS ? sess.history || [] : [];
+    const tripsById = new Map(scope.trips.map(t => [t.id, t]));
+    const toolNames = ["project_summary", "search_cards"];
+    if (scope.trips.length > 1) toolNames.unshift("list_projects");
+    if (scope.allowCreate) toolNames.push("create_card");
+    const label = LANG_LABEL[normLang(scope.lang) || "en-US"];
+    const projectLines = scope.trips.slice(0, 40).map(t => `- ${t.id}: ${tripTitle(t)} (${tripMode(t)})`).join("\n");
+    const system = [
+      "You are the My Plan Copilot, an assistant inside WhatsApp for the My Plan planner (Personal and Professional projects, Kanban boards with lists and cards).",
+      `Today is ${todayIso()}. Always reply in ${label}, unless the user clearly writes in another language.`,
+      "Use the tools to read real data; never invent projects or cards. Keep replies short for WhatsApp (max ~12 lines), plain text with *bold* allowed, no emojis.",
+      "When the user asks to create a task/card, call create_card. If the project is ambiguous, ask which one.",
+      "Audio: transcribe and act on the request. Images/PDFs: read the content (tickets, receipts, documents) and use it.",
+      scope.autoCards ? "AUTO-CARDS MODE: whenever the message describes a task, request, booking, document or reminder, create a card for it with a clear title and the useful details in notes." : "",
+      scope.trips.length === 1 ? `This conversation is bound to the single project ${scope.trips[0].id} (${tripTitle(scope.trips[0])}). Use it for every tool call.` : `Projects available:\n${projectLines}`
+    ].filter(Boolean).join("\n");
+
+    const userParts = [];
+    if (scope.text) userParts.push({ text: scope.text });
+    if (scope.media) userParts.push({ inlineData: { mimeType: scope.media.mimeType, data: scope.media.base64 } });
+    if (!userParts.length) userParts.push({ text: "(empty message)" });
+    const contents = [
+      ...history.map(h => ({ role: h.role === "model" ? "model" : "user", parts: [{ text: String(h.text || "").slice(0, 2000) }] })),
+      { role: "user", parts: userParts }
+    ];
+    const created = [];
+    const exec = (name, args = {}) => {
+      const pick = id => tripsById.get(String(id || "")) || (scope.trips.length === 1 ? scope.trips[0] : null);
+      if (name === "list_projects") return { projects: scope.trips.map(t => ({ project_id: t.id, title: tripTitle(t), mode: tripMode(t), cards: liveActs(t).length })) };
+      if (name === "project_summary") { const t = pick(args.project_id); return t ? projectSummary(t) : { error: "PROJECT_NOT_FOUND" }; }
+      if (name === "search_cards") { const t = args.project_id ? pick(args.project_id) : null; return { results: searchCards(t ? [t] : scope.trips, args.query) }; }
+      if (name === "create_card" && scope.allowCreate) {
+        const t = pick(args.project_id);
+        if (!t) return { error: "PROJECT_NOT_FOUND" };
+        if (scope.user && !["owner", "editor", "admin"].includes(ctx.getTripAccess(t, scope.user) || "")) return { error: "READ_ONLY_PROJECT" };
+        const media = created.length ? null : scope.media; // anexa a mídia só no 1º cartão
+        const r = createCard(t, { title: args.title, notes: args.notes, start: args.start_date, end: args.end_date, listName: args.list_name, from: scope.from, media });
+        created.push(r.card.id);
+        return { ok: true, card_id: r.card.id, list: r.list, project: tripTitle(t) };
+      }
+      return { error: "UNKNOWN_TOOL" };
+    };
+
+    let reply = "";
+    for (let round = 0; round < 5; round++) {
+      const resp = await geminiGenerate(apiKey, {
+        systemInstruction: { parts: [{ text: system }] },
+        contents,
+        tools: [{ functionDeclarations: toolNames.map(n => TOOL_DECLS[n]) }],
+        generationConfig: { temperature: 0.3 }
+      });
+      const content = resp?.candidates?.[0]?.content;
+      const parts = Array.isArray(content?.parts) ? content.parts : [];
+      const calls = parts.filter(p => p.functionCall);
+      if (!calls.length) {
+        reply = parts.filter(p => p.text && !p.thought).map(p => p.text).join("\n").trim();
+        break;
+      }
+      contents.push(content); // devolvido intacto (preserva thoughtSignature)
+      contents.push({
+        role: "user",
+        parts: calls.map(p => ({ functionResponse: { name: p.functionCall.name, response: { result: exec(p.functionCall.name, p.functionCall.args || {}) } } }))
+      });
+    }
+    if (!reply) throw new Error("EMPTY_AI_REPLY");
+    const userNote = scope.text || `[${scope.media?.kind || "message"}]`;
+    w.sessions[scope.sessionKey] = {
+      updatedAt: now(),
+      history: [...history, { role: "user", text: userNote }, { role: "model", text: reply }].slice(-HISTORY_MAX)
+    };
+    return { reply: reply.slice(0, 3800), created };
+  }
+
+  /** Gate de cobrança + execução. payer = quem paga (dono do vínculo ou do projeto). */
+  async function chargedAgent(payer, media, scope) {
+    const lang = scope.lang;
+    const creds = ctx.getEffectiveCredentials(payer);
+    const apiKey = String(creds.geminiKey || "").trim();
+    if (!apiKey) return { reply: msg(lang, "noAi"), status: "no_ai" };
+    const bal = billing().balanceFor(payer) || { exempt: false, balance: 0, byok: false };
+    const ownKey = String(ctx.getUserOwnGeminiKey ? ctx.getUserOwnGeminiKey(payer) : "").trim();
+    const byok = Boolean(ownKey) && ownKey === apiKey && bal.byok;
+    const usage = usageOf(payer.id);
+    const c = cfg();
+    const action = media ? "whatsapp-media" : "whatsapp-text";
+    const cost = billing().costOf(action);
+    const free = !bal.exempt && !byok && usage.freeUsed < c.freeInteractions;
+    if (!bal.exempt && !byok && !free && bal.balance < cost) {
+      return { reply: msg(lang, "paywall", { free: c.freeInteractions, cost, balance: bal.balance, url: `${c.appUrl}/?billing=1` }), status: "paywall" };
+    }
+    const out = await runAgent(apiKey, scope);
+    usage.interactions = (usage.interactions || 0) + 1;
+    let charged = 0;
+    if (free) usage.freeUsed += 1;
+    else if (!bal.exempt && !byok) {
+      const r = billing().chargeCredits(payer, action, cost);
+      if (r.ok) { charged = r.charged || 0; usage.charged = (usage.charged || 0) + charged; }
+    }
+    return { reply: out.reply, status: "replied", charged, free, created: out.created };
+  }
+
+  async function reply(instance, digits, text) {
+    try { await sendText(instance, digits, text); } catch (err) { log("envio falhou:", err.message); }
+  }
+
+  async function handleIncoming(instanceName, data) {
+    const w = store();
+    const key = data.key || {};
+    const id = String(key.id || "");
+    if (!id || key.fromMe) return { skipped: "fromMe" };
+    const digits = Phone.phoneFromJid(key.remoteJid, key);
+    if (!digits) return { skipped: "group" };
+    if (logHas(id)) return { skipped: "duplicate" };
+    const entry = { id, instance: instanceName, phone: digits, ts: now(), kind: "", status: "received", userId: "", tripId: "", charged: 0 };
+    logPut(entry);
+    save();
+    const rl = ctx.checkRateLimit ? ctx.checkRateLimit(`wa_in:${digits}`, 30, 10 * 60 * 1000) : { allowed: true };
+    if (!rl.allowed) { entry.status = "rate_limited"; save(); return entry; }
+
+    const parsed = parseIncoming(data);
+    entry.kind = parsed.kind;
+    const inst = w.instances[instanceName];
+    const c = cfg();
+    const isMaster = instanceName === c.master;
+
+    if (isMaster) {
+      const link = findLinkByPhone(digits);
+      if (!link || !ctx.getDb().users[link.userId]) {
+        const last = w.notices[digits] || 0;
+        if (now() - last > NOTICE_TTL_MS) {
+          w.notices[digits] = now();
+          await reply(instanceName, digits, msg(Phone.langForPhone(digits), "notLinked", { url: c.appUrl }));
+        }
+        entry.status = "not_linked";
+        save();
+        return entry;
+      }
+      const user = ctx.getDb().users[link.userId];
+      entry.userId = user.id;
+      const lang = link.lang || Phone.langForPhone(digits);
+      if (parsed.kind === "unsupported") { await reply(instanceName, digits, msg(lang, "unsupported")); entry.status = "unsupported"; save(); return entry; }
+      try {
+        const media = await loadMedia(instanceName, data, parsed);
+        const r = await chargedAgent(user, media, {
+          user, trips: userTrips(user), allowCreate: true, autoCards: false, lang, media, from: digits,
+          sessionKey: `${instanceName}:${digits}`, text: parsed.text
+        });
+        entry.status = r.status;
+        entry.charged = r.charged || 0;
+        await reply(instanceName, digits, r.reply);
+      } catch (err) {
+        log("copiloto:", err.message);
+        entry.status = "error";
+        await reply(instanceName, digits, msg(lang, "error"));
+      }
+      save();
+      return entry;
+    }
+
+    /* Chip exclusivo do projeto */
+    if (!inst || inst.kind !== "project") { entry.status = "unknown_instance"; save(); return entry; }
+    const trip = ctx.getDb().trips[inst.tripId];
+    const owner = trip && ctx.getDb().users[trip.ownerId];
+    if (!trip || !owner || trip.deletedAt) { entry.status = "no_project"; save(); return entry; }
+    entry.tripId = trip.id;
+    const st = inst.settings || {};
+    const allowed = Array.isArray(st.allowedPhones) && st.allowedPhones.length
+      ? st.allowedPhones.some(p => Phone.samePhone(p, digits))
+      : (ctx.getAllTripMemberIds ? ctx.getAllTripMemberIds(trip, null) : [trip.ownerId]).some(uidM => {
+        const l = linkOf(uidM);
+        return l && l.verified && Phone.samePhone(l.digits, digits);
+      });
+    if (!allowed) { entry.status = "not_allowed"; save(); return entry; }
+    const senderLink = findLinkByPhone(digits);
+    const sender = senderLink && ctx.getDb().users[senderLink.userId];
+    const lang = (senderLink && senderLink.lang) || (linkOf(owner.id) || {}).lang || Phone.langForPhone(digits);
+    entry.userId = sender ? sender.id : "";
+    if (parsed.kind === "unsupported") {
+      if (st.aiReplies || st.autoCards) await reply(instanceName, digits, msg(lang, "unsupported"));
+      entry.status = "unsupported"; save(); return entry;
+    }
+    try {
+      const media = await loadMedia(instanceName, data, parsed);
+      if (st.aiReplies) {
+        const r = await chargedAgent(owner, media, {
+          user: null, trips: [trip], allowCreate: true, autoCards: Boolean(st.autoCards), lang, media, from: digits,
+          sessionKey: `${instanceName}:${digits}`, text: parsed.text
+        });
+        entry.status = r.status;
+        entry.charged = r.charged || 0;
+        await reply(instanceName, digits, r.reply);
+      } else if (st.autoCards) {
+        const first = parsed.text.split(/\r?\n/)[0].trim();
+        const title = first.slice(0, 120) || parsed.fileName || `WhatsApp (${parsed.kind})`;
+        const notes = parsed.text.length > first.length ? parsed.text : "";
+        const r = createCard(trip, { title, notes, from: digits, media });
+        entry.status = "card";
+        await reply(instanceName, digits, msg(lang, "cardCreated", { title: r.card.name, list: r.list, project: tripTitle(trip) }));
+      } else {
+        entry.status = "stored";
+      }
+    } catch (err) {
+      log("chip:", err.message);
+      entry.status = "error";
+      if (st.aiReplies || st.autoCards) await reply(instanceName, digits, msg(lang, "error"));
+    }
+    save();
+    return entry;
+  }
+
+  /* ---------- Webhook ---------- */
+  function normEvent(body, pathname) {
+    let ev = String(body?.event || "");
+    if (!ev) ev = String(pathname || "").split("/").pop();
+    return ev.toUpperCase().replace(/[.\-]/g, "_");
+  }
+  function webhookAuthorized(req, body) {
+    const c = cfg();
+    const secrets = [c.webhookSecret, c.globalKey].filter(Boolean);
+    if (!secrets.length) return false;
+    const auth = String(req.headers?.authorization || "");
+    const header = String(req.headers?.apikey || req.headers?.["x-api-key"] || (auth.startsWith("Bearer ") ? auth.slice(7) : "")).trim();
+    if (header && secrets.some(s => safeEqual(header, s))) return true;
+    const bodyKey = String(body?.apikey || "").trim();
+    if (!bodyKey) return false;
+    if (secrets.some(s => safeEqual(bodyKey, s))) return true;
+    const h = sha256(bodyKey);
+    return Object.values(store().instances).some(i => i && i.tokenHash && safeEqual(i.tokenHash, h));
+  }
+
+  async function processEvent(body, pathname = "") {
+    const w = store();
+    const ev = normEvent(body, pathname);
+    const instanceName = String(typeof body?.instance === "string" ? body.instance : (body?.instance?.instanceName || body?.instanceName || "")).trim();
+    if (!instanceName) return { skipped: "no_instance" };
+    const c = cfg();
+    let inst = w.instances[instanceName];
+    if (!inst && instanceName === c.master) {
+      inst = w.instances[instanceName] = { name: instanceName, kind: "master", tripId: "", ownerId: "", status: "close", qr: "", phone: "", settings: {}, createdAt: now() };
+    }
+    const data = body?.data || {};
+    if (ev === "QRCODE_UPDATED") {
+      if (!inst) return { skipped: "unknown_instance" };
+      const qr = data.qrcode?.base64 || data.base64 || "";
+      if (qr) { inst.qr = qr; inst.qrAt = now(); inst.status = "qr"; inst.updatedAt = now(); save(); }
+      return { ok: true, event: ev };
+    }
+    if (ev === "CONNECTION_UPDATE") {
+      if (!inst) return { skipped: "unknown_instance" };
+      const state = String(data.state || "");
+      if (state === "open") {
+        if (inst.status !== "open") inst.connectedAt = now();
+        inst.status = "open";
+        inst.qr = "";
+        inst.phone = Phone.phoneFromJid(data.wuid || body.sender || "") || inst.phone || "";
+      } else if (state === "connecting") {
+        inst.status = inst.qr ? "qr" : "connecting";
+      } else if (state) {
+        inst.status = "close";
+      }
+      inst.updatedAt = now();
+      save();
+      return { ok: true, event: ev, state };
+    }
+    if (ev === "MESSAGES_UPSERT") {
+      const items = Array.isArray(data) ? data : (Array.isArray(data.messages) ? data.messages : [data]);
+      const results = [];
+      for (const it of items) results.push(await handleIncoming(instanceName, it || {}));
+      return { ok: true, event: ev, results };
+    }
+    return { skipped: "event", event: ev };
+  }
+
+  /* ---------- Visões ---------- */
+  function instanceView(inst) {
+    if (!inst) return null;
+    return {
+      name: inst.name, tripId: inst.tripId, status: inst.status || "close", qr: inst.status === "open" ? "" : (inst.qr || ""),
+      phone: inst.phone ? `+${inst.phone}` : "", connectedAt: inst.connectedAt || null, updatedAt: inst.updatedAt || null,
+      settings: { aiReplies: Boolean(inst.settings?.aiReplies), autoCards: Boolean(inst.settings?.autoCards), allowedPhones: (inst.settings?.allowedPhones || []).map(d => `+${d}`) },
+      lastError: inst.lastError || ""
+    };
+  }
+  function statusView(user) {
+    const c = cfg();
+    const link = linkOf(user.id);
+    const master = store().instances[c.master];
+    const usage = usageOf(user.id);
+    const b = billing();
+    return {
+      ok: true,
+      configured: configured(),
+      masterConnected: Boolean(master && master.status === "open"),
+      masterNumber: master && master.status === "open" && master.phone ? `+${master.phone}` : "",
+      link: link && link.verified ? { e164: `+${link.digits}`, verified: true, verifiedAt: link.verifiedAt || null, lang: link.lang || "" } : null,
+      pending: link && link.otp && link.otp.expiresAt > now() ? { e164: `+${link.otp.digits}`, expiresAt: link.otp.expiresAt } : null,
+      free: { limit: c.freeInteractions, used: Math.min(usage.freeUsed || 0, c.freeInteractions) },
+      interactions: usage.interactions || 0,
+      costs: { text: b.costOf("whatsapp-text"), media: b.costOf("whatsapp-media") },
+      chipEnabled: b.hasFeature(user, "whatsappChip"),
+      isSuperAdmin: Boolean(ctx.isSuperAdminEmail && ctx.isSuperAdminEmail(user.email))
+    };
+  }
+  const projectInstanceName = tripId => `myplan_p_${String(tripId).replace(/[^a-zA-Z0-9]/g, "").slice(0, 40)}`;
+
+  /* ---------- Rotas ---------- */
+  async function handle(req, res, pathname) {
+    const send = (status, data) => (ctx.sendJson(res, status, data), true);
+    const fail = (status, code, extra = {}) => send(status, { ok: false, code, error: code, ...extra });
+
+    if (pathname === "/api/webhooks/evolution" || pathname.startsWith("/api/webhooks/evolution/")) {
+      if (req.method !== "POST") return fail(405, "METHOD_NOT_ALLOWED");
+      let body;
+      try { body = await ctx.readBody(req); } catch { return fail(400, "INVALID_BODY"); }
+      if (!cfg().globalKey && !cfg().webhookSecret) return fail(503, "WA_NOT_CONFIGURED");
+      if (!webhookAuthorized(req, body)) return fail(401, "UNAUTHORIZED");
+      send(200, { ok: true });
+      const p = processEvent(body, pathname).catch(err => log("webhook:", err.message)).finally(() => pending.delete(p));
+      pending.add(p);
+      return true;
+    }
+
+    const isAdmin = pathname.startsWith("/api/admin/whatsapp");
+    if (!pathname.startsWith("/api/whatsapp/") && !isAdmin) return false;
+    const auth = ctx.getAuthUser(req);
+    if (!auth) return fail(401, "UNAUTHENTICATED");
+    const user = auth.user;
+    const w = store();
+    const c = cfg();
+
+    if (isAdmin) {
+      if (!ctx.isSuperAdminEmail(user.email)) return fail(403, "SUPER_ADMIN_ONLY");
+      if (pathname !== "/api/admin/whatsapp/master") return false;
+      let inst = w.instances[c.master];
+      if (req.method === "GET") {
+        if (inst) { await refreshInstance(inst); save(); }
+        return send(200, { ok: true, configured: configured(), instance: instanceView(inst) });
+      }
+      if (req.method === "POST") {
+        if (!configured()) return fail(503, "WA_NOT_CONFIGURED");
+        if (!inst) inst = w.instances[c.master] = { name: c.master, kind: "master", tripId: "", ownerId: user.id, status: "close", qr: "", phone: "", settings: {}, createdAt: now() };
+        try { await evoCreate(c.master, req); await refreshInstance(inst); } catch (err) { save(); return fail(502, "EVOLUTION_ERROR", { detail: String(err.message).slice(0, 200) }); }
+        save();
+        if (ctx.auditLog) ctx.auditLog("whatsapp.master_connect", { userId: user.id, email: user.email });
+        return send(200, { ok: true, instance: instanceView(inst) });
+      }
+      if (req.method === "DELETE") {
+        if (inst && configured()) { try { await evo("DELETE", `/instance/logout/${encodeURIComponent(c.master)}`); } catch (err) { log("logout master:", err.message); } }
+        if (inst) { inst.status = "close"; inst.qr = ""; inst.phone = ""; }
+        save();
+        return send(200, { ok: true, instance: instanceView(inst) });
+      }
+      return fail(405, "METHOD_NOT_ALLOWED");
+    }
+
+    if (pathname === "/api/whatsapp/status" && req.method === "GET") return send(200, statusView(user));
+
+    if (pathname === "/api/whatsapp/request-otp" && req.method === "POST") {
+      const body = await ctx.readBody(req);
+      if (!configured()) return fail(503, "WA_NOT_CONFIGURED");
+      const n = Phone.normalizeE164(body.phone || body.number || "", body.dial || body.country || "");
+      if (!n.ok) return fail(400, "INVALID_PHONE");
+      const rlU = ctx.checkRateLimit(`wa_otp_u:${user.id}`, 5, 60 * 60 * 1000);
+      const rlP = ctx.checkRateLimit(`wa_otp_p:${n.digits}`, 3, 10 * 60 * 1000);
+      if (!rlU.allowed || !rlP.allowed) return fail(429, "RATE_LIMIT", { retryAfterSec: Math.max(rlU.retryAfterSec || 0, rlP.retryAfterSec || 0) });
+      const other = Object.values(w.links).find(l => l && l.verified && l.userId !== user.id && Phone.samePhone(l.digits, n.digits));
+      if (other) return fail(409, "PHONE_IN_USE");
+      const lang = normLang(ctx.resolveRequestLang ? ctx.resolveRequestLang(req, body, user) : body.lang) || Phone.langForPhone(n.digits);
+      const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+      const link = w.links[user.id] || (w.links[user.id] = { userId: user.id, digits: "", verified: false, createdAt: now() });
+      link.otp = { digits: n.digits, hash: sha256(`${user.id}:${n.digits}:${code}`), expiresAt: now() + OTP_TTL_MS, attempts: 0, sentAt: now(), lang };
+      try {
+        await sendText(c.master, n.digits, msg(lang, "otp", { code }));
+      } catch (err) {
+        delete link.otp;
+        save();
+        return fail(502, "SEND_FAILED", { detail: String(err.message).slice(0, 160) });
+      }
+      save();
+      if (ctx.auditLog) ctx.auditLog("whatsapp.otp_sent", { userId: user.id, email: user.email, detail: Phone.maskPhone(n.e164) });
+      return send(200, { ok: true, e164: n.e164, expiresAt: link.otp.expiresAt });
+    }
+
+    if (pathname === "/api/whatsapp/verify-otp" && req.method === "POST") {
+      const body = await ctx.readBody(req);
+      const link = w.links[user.id];
+      const otp = link && link.otp;
+      if (!otp) return fail(400, "OTP_NONE");
+      if (otp.expiresAt <= now()) { delete link.otp; save(); return fail(410, "OTP_EXPIRED"); }
+      if (otp.attempts >= OTP_MAX_ATTEMPTS) return fail(429, "OTP_LOCKED");
+      const code = String(body.code || "").replace(/\D/g, "");
+      otp.attempts += 1;
+      if (code.length !== 6 || !safeEqual(sha256(`${user.id}:${otp.digits}:${code}`), otp.hash)) {
+        save();
+        return fail(400, otp.attempts >= OTP_MAX_ATTEMPTS ? "OTP_LOCKED" : "OTP_INVALID", { attemptsLeft: Math.max(0, OTP_MAX_ATTEMPTS - otp.attempts) });
+      }
+      const other = Object.values(w.links).find(l => l && l.verified && l.userId !== user.id && Phone.samePhone(l.digits, otp.digits));
+      if (other) { delete link.otp; save(); return fail(409, "PHONE_IN_USE"); }
+      link.digits = otp.digits;
+      link.lang = otp.lang;
+      link.verified = true;
+      link.verifiedAt = now();
+      delete link.otp;
+      save();
+      if (ctx.auditLog) ctx.auditLog("whatsapp.linked", { userId: user.id, email: user.email, detail: Phone.maskPhone(link.digits) });
+      reply(c.master, link.digits, msg(link.lang, "welcome")).then(() => {});
+      return send(200, statusView(user));
+    }
+
+    if (pathname === "/api/whatsapp/link" && req.method === "DELETE") {
+      const link = w.links[user.id];
+      if (link && link.verified && configured()) reply(c.master, link.digits, msg(link.lang, "unlinked")).then(() => {});
+      delete w.links[user.id];
+      for (const k of Object.keys(w.sessions)) if (link && k.endsWith(`:${link.digits}`)) delete w.sessions[k];
+      save();
+      if (ctx.auditLog) ctx.auditLog("whatsapp.unlinked", { userId: user.id, email: user.email });
+      return send(200, statusView(user));
+    }
+
+    const m = pathname.match(/^\/api\/whatsapp\/instances\/([A-Za-z0-9_-]{1,80})(\/settings)?$/);
+    if (m) {
+      const trip = ctx.getDb().trips[m[1]];
+      if (!trip || trip.deletedAt) return fail(404, "NOT_FOUND");
+      const access = ctx.getTripAccess(trip, user);
+      if (access !== "owner") return fail(403, "NOT_OWNER");
+      const name = projectInstanceName(trip.id);
+      let inst = w.instances[name];
+
+      if (m[2] && req.method === "PUT") {
+        if (!inst) return fail(404, "NOT_FOUND");
+        const body = await ctx.readBody(req);
+        const phones = [];
+        for (const raw of (Array.isArray(body.allowedPhones) ? body.allowedPhones : []).slice(0, 50)) {
+          const n = Phone.normalizeE164(raw, body.dial || "");
+          if (!n.ok) return fail(400, "INVALID_PHONE", { phone: String(raw).slice(0, 30) });
+          if (!phones.includes(n.digits)) phones.push(n.digits);
+        }
+        inst.settings = { aiReplies: Boolean(body.aiReplies), autoCards: Boolean(body.autoCards), allowedPhones: phones };
+        inst.updatedAt = now();
+        save();
+        return send(200, { ok: true, instance: instanceView(inst) });
+      }
+      if (m[2]) return fail(405, "METHOD_NOT_ALLOWED");
+
+      if (req.method === "GET") {
+        if (inst) { await refreshInstance(inst); save(); }
+        return send(200, { ok: true, configured: configured(), chipEnabled: billing().hasFeature(user, "whatsappChip"), instance: instanceView(inst) });
+      }
+      if (req.method === "POST") {
+        if (!billing().hasFeature(user, "whatsappChip")) {
+          const pw = billing().featurePaywall("whatsappChip");
+          return send(pw.status, pw.body);
+        }
+        if (!configured()) return fail(503, "WA_NOT_CONFIGURED");
+        if (!inst) {
+          inst = w.instances[name] = {
+            name, kind: "project", tripId: trip.id, ownerId: user.id, status: "close", qr: "", phone: "",
+            settings: { aiReplies: true, autoCards: true, allowedPhones: [] }, createdAt: now()
+          };
+        }
+        try { await evoCreate(name, req); await refreshInstance(inst); } catch (err) { save(); return fail(502, "EVOLUTION_ERROR", { detail: String(err.message).slice(0, 200) }); }
+        save();
+        if (ctx.auditLog) ctx.auditLog("whatsapp.chip_connect", { userId: user.id, email: user.email, detail: trip.id });
+        return send(200, { ok: true, instance: instanceView(inst) });
+      }
+      if (req.method === "DELETE") {
+        if (inst && configured()) {
+          try { await evo("DELETE", `/instance/logout/${encodeURIComponent(name)}`); } catch (err) { log("logout:", err.message); }
+          try { await evo("DELETE", `/instance/delete/${encodeURIComponent(name)}`); } catch (err) { log("delete:", err.message); }
+        }
+        delete w.instances[name];
+        save();
+        if (ctx.auditLog) ctx.auditLog("whatsapp.chip_removed", { userId: user.id, email: user.email, detail: trip.id });
+        return send(200, { ok: true, instance: null });
+      }
+      return fail(405, "METHOD_NOT_ALLOWED");
+    }
+    return false;
+  }
+
+  return {
+    handle, processEvent, handleIncoming, statusView, createCard, projectSummary, searchCards,
+    whenIdle: () => Promise.all([...pending]), store, msg, webhookAuthorized
+  };
+}
+
+module.exports = { install, MSG, normLang, LANGS };

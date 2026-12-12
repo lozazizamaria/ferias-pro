@@ -1,0 +1,419 @@
+/* ==========================================================================
+   v126 — Copiloto WhatsApp (Evolution API v2): E.164 global, OTP, webhook
+   idempotente, agente Gemini com Function Calling, paywall de créditos,
+   chip exclusivo por projeto (add-on), i18n e integração do servidor.
+   ========================================================================== */
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = path.resolve(__dirname, "..");
+const require = createRequire(import.meta.url);
+const Phone = require(path.join(ROOT_DIR, "server", "utils", "phone-e164.js"));
+const WhatsApp = require(path.join(ROOT_DIR, "server", "whatsapp.js"));
+const Billing = require(path.join(ROOT_DIR, "server", "billing.js"));
+const read = rel => fs.readFileSync(path.join(ROOT_DIR, rel), "utf8");
+
+/* ---------- E.164 ---------- */
+test("E.164: números globais da especificação", () => {
+  for (const [input, dial, e164] of [
+    ["+1 (415) 555-0199", "", "+14155550199"],
+    ["+46 73 637 17 88", "", "+46736371788"],
+    ["00351 912 345 678", "", "+351912345678"],
+    ["+55 (61) 99588-5522", "", "+5561995885522"],
+    ["(61) 99588-5522", "+55", "+5561995885522"],
+    ["073-637 17 88", "+46", "+46736371788"],
+    ["5561995885522", "+55", "+5561995885522"]
+  ]) {
+    const r = Phone.normalizeE164(input, dial);
+    assert.equal(r.ok, true, input);
+    assert.equal(r.e164, e164, input);
+  }
+  assert.equal(Phone.normalizeE164("+123").ok, false, "curto demais");
+  assert.equal(Phone.normalizeE164("+1234567890123456").ok, false, "mais de 15 dígitos");
+  assert.equal(Phone.normalizeE164("").ok, false);
+});
+
+test("E.164: variantes BR 9º dígito, MX 52/521, AR 54/549 e JIDs", () => {
+  assert.ok(Phone.phoneVariants("5561995885522").includes("556195885522"));
+  assert.ok(Phone.phoneVariants("556195885522").includes("5561995885522"));
+  assert.ok(Phone.samePhone("+5561995885522", "556195885522"));
+  assert.ok(Phone.phoneVariants("525512345678").includes("5215512345678"));
+  assert.ok(Phone.phoneVariants("5215512345678").includes("525512345678"));
+  assert.ok(Phone.phoneVariants("541112345678").includes("5491112345678"));
+  assert.ok(Phone.phoneVariants("5491112345678").includes("541112345678"));
+  assert.deepEqual(Phone.phoneVariants("14155550199"), ["14155550199"]);
+  assert.ok(!Phone.samePhone("+46736371788", "+351912345678"));
+  assert.equal(Phone.phoneFromJid("5561995885522@s.whatsapp.net"), "5561995885522");
+  assert.equal(Phone.phoneFromJid("120363000000@g.us"), "");
+  assert.equal(Phone.phoneFromJid("status@broadcast"), "");
+  assert.equal(Phone.phoneFromJid("123@lid", { senderPn: "46736371788@s.whatsapp.net" }), "46736371788");
+  assert.equal(Phone.dialForLang("pt-BR"), "+55");
+  assert.equal(Phone.dialForLang("zh-CN"), "+86");
+  assert.equal(Phone.dialForLang("de"), "+49");
+  assert.equal(Phone.langForPhone("351912345678"), "pt-BR");
+  assert.equal(Phone.langForPhone("14155550199"), "en-US");
+});
+
+/* ---------- Contexto falso ---------- */
+function makeEnv({ freeInteractions = "2", superEmail = "boss@example.test" } = {}) {
+  const db = { users: {}, trips: {}, shares: [], attachments: {}, whatsapp: {} };
+  let clock = Date.parse("2026-12-11T12:00:00Z");
+  let authUser = null;
+  const sent = [];
+  const geminiQueue = [];
+  const geminiCalls = [];
+  const fetchImpl = async (url, opts = {}) => {
+    const body = opts.body ? JSON.parse(opts.body) : null;
+    const res = (status, json) => ({ ok: status < 400, status, json: async () => json });
+    if (url.includes("generativelanguage.googleapis.com")) {
+      assert.ok(!url.includes("key="), "chave Gemini nunca na URL");
+      assert.ok(opts.headers["x-goog-api-key"]);
+      geminiCalls.push(body);
+      const next = geminiQueue.shift() || { text: "ok" };
+      const parts = next.call ? [{ functionCall: next.call, thoughtSignature: "sig" }] : [{ text: next.text }];
+      return res(200, { candidates: [{ content: { role: "model", parts } }] });
+    }
+    if (url.includes("/message/sendText/")) { sent.push({ url, ...body }); return res(201, { key: { id: "out" } }); }
+    if (url.includes("/instance/create")) return res(201, { instance: { instanceName: body.instanceName }, hash: "inst-token-xyz", qrcode: { base64: "data:image/png;base64,QR1" } });
+    if (url.includes("/webhook/set/")) return res(201, {});
+    if (url.includes("/instance/connectionState/")) return res(200, { instance: { state: "connecting" } });
+    if (url.includes("/instance/connect/")) return res(200, { base64: "data:image/png;base64,QR2" });
+    return res(404, { message: "not found" });
+  };
+  const ctxBase = {
+    getDb: () => db, saveDb: () => {}, readBody: async req => req.body || {},
+    getAuthUser: () => (authUser ? { user: authUser } : null),
+    isSuperAdminEmail: e => e === superEmail,
+    findUserByAnyEmail: e => Object.values(db.users).find(u => u.email === e) || null,
+    getUserOwnGeminiKey: () => "",
+    now: () => clock
+  };
+  const billing = Billing.install(ctxBase);
+  const wa = WhatsApp.install({
+    ...ctxBase,
+    env: { EVOLUTION_GLOBAL_KEY: "glob-key", EVOLUTION_API_URL: "http://evo.test", WHATSAPP_FREE_INTERACTIONS: freeInteractions, APP_BASE_URL: "https://app.test" },
+    fetchImpl,
+    sendJson: (res, status, data) => { res.status = status; res.data = data; },
+    getTripAccess: (trip, u) => (trip.ownerId === u.id ? "owner" : null),
+    getEffectiveCredentials: () => ({ geminiKey: "sys-gemini" }),
+    resolveRequestLang: (req, body) => body.lang || "pt-BR",
+    checkRateLimit: () => ({ allowed: true, retryAfterSec: 0 }),
+    getTripMode: t => t.mode,
+    uid: (p = "") => p + Math.random().toString(16).slice(2, 10),
+    getAllTripMemberIds: t => [t.ownerId],
+    getBilling: () => billing,
+    geminiModels: () => ["gemini-test-flash"]
+  });
+  const call = async (method, pathname, body, headers = {}) => {
+    const res = {};
+    const handled = await wa.handle({ method, body, headers }, res, pathname);
+    return { handled, status: res.status, data: res.data };
+  };
+  return {
+    db, wa, billing, sent, geminiQueue, geminiCalls, call,
+    setAuth: u => { authUser = u; }, advance: ms => { clock += ms; }
+  };
+}
+const mkUser = (db, id, email) => (db.users[id] = { id, email, name: id });
+const mkTrip = (db, id, ownerId, mode = "professional") => (db.trips[id] = {
+  id, ownerId, mode, name: `Projeto ${id}`,
+  data: { mode, title: `Projeto ${id}`, columns: [{ id: "c1", title: "A Fazer" }, { id: "c2", title: "Feito" }], personalColumns: [{ id: "p1", title: "Ideias" }], activities: [] }
+});
+const upsert = (id, from, text, extra = {}) => ({
+  event: "messages.upsert", instance: "myplan_copilot_master", apikey: "glob-key",
+  data: { key: { id, remoteJid: `${from}@s.whatsapp.net`, fromMe: false, ...extra }, pushName: "X", message: { conversation: text } }
+});
+const otpFrom = sent => (String(sent.at(-1)?.text || "").match(/\b(\d{6})\b/) || [])[1];
+
+test("OTP: envia no idioma, valida, expira em 10 min e bloqueia número em uso", async () => {
+  const env = makeEnv();
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  env.setAuth(u);
+
+  let r = await env.call("POST", "/api/whatsapp/request-otp", { dial: "+55", number: "(61) 99588-5522", lang: "pt-BR" });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.e164, "+5561995885522");
+  assert.match(env.sent.at(-1).text, /código de verificação é \d{6}.*10 minutos/);
+  assert.equal(env.sent.at(-1).number, "5561995885522");
+  assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(env.sent.at(-1).text), "sem emojis");
+
+  // Expiração
+  env.advance(10 * 60 * 1000 + 1);
+  r = await env.call("POST", "/api/whatsapp/verify-otp", { code: otpFrom(env.sent) });
+  assert.equal(r.status, 410);
+  assert.equal(r.data.code, "OTP_EXPIRED");
+
+  // Novo código em inglês + código errado + correto
+  await env.call("POST", "/api/whatsapp/request-otp", { phone: "+1 415 555 0199", lang: "en-US" });
+  assert.match(env.sent.at(-1).text, /verification code is \d{6}/);
+  r = await env.call("POST", "/api/whatsapp/verify-otp", { code: "000000" === otpFrom(env.sent) ? "111111" : "000000" });
+  assert.equal(r.data.code, "OTP_INVALID");
+  r = await env.call("POST", "/api/whatsapp/verify-otp", { code: otpFrom(env.sent) });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.link.e164, "+14155550199");
+  assert.equal(r.data.free.limit, 2);
+
+  // Outro usuário não pode vincular o mesmo número
+  const u2 = mkUser(env.db, "u2", "bia@example.test");
+  env.setAuth(u2);
+  r = await env.call("POST", "/api/whatsapp/request-otp", { phone: "+14155550199" });
+  assert.equal(r.status, 409);
+  r = await env.call("POST", "/api/whatsapp/request-otp", { phone: "+12" });
+  assert.equal(r.data.code, "INVALID_PHONE");
+
+  // Desvincular
+  env.setAuth(u);
+  r = await env.call("DELETE", "/api/whatsapp/link");
+  assert.equal(r.data.link, null);
+});
+
+async function linkUser(env, user, phone, lang = "pt-BR") {
+  env.setAuth(user);
+  await env.call("POST", "/api/whatsapp/request-otp", { phone, lang });
+  const r = await env.call("POST", "/api/whatsapp/verify-otp", { code: otpFrom(env.sent) });
+  assert.equal(r.status, 200);
+}
+
+test("Webhook: autenticação por apikey, resposta 200 imediata, ignora grupos/fromMe e é idempotente", async () => {
+  const env = makeEnv();
+  let r = await env.call("POST", "/api/webhooks/evolution", { event: "messages.upsert", instance: "x" }, {});
+  assert.equal(r.status, 401);
+  r = await env.call("POST", "/api/webhooks/evolution", { event: "connection.update", instance: "myplan_copilot_master", data: { state: "open", wuid: "5511900000000@s.whatsapp.net" } }, { apikey: "glob-key" });
+  assert.equal(r.status, 200);
+  await env.wa.whenIdle();
+  const master = env.db.whatsapp.instances.myplan_copilot_master;
+  assert.equal(master.status, "open");
+  assert.equal(master.phone, "5511900000000");
+
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  mkTrip(env.db, "t1", "u1");
+  await linkUser(env, u, "+46736371788", "en-US");
+  const sentBefore = env.sent.length;
+
+  assert.deepEqual(await env.wa.processEvent(upsert("g1", "120363", "oi", { remoteJid: "120363@g.us" })), { ok: true, event: "MESSAGES_UPSERT", results: [{ skipped: "group" }] });
+  assert.equal((await env.wa.processEvent(upsert("m0", "46736371788", "eu", { fromMe: true }))).results[0].skipped, "fromMe");
+
+  env.geminiQueue.push({ text: "You have 1 project." });
+  const first = await env.wa.processEvent(upsert("m1", "46736371788", "list my projects"));
+  assert.equal(first.results[0].status, "replied");
+  const dup = await env.wa.processEvent(upsert("m1", "46736371788", "list my projects"));
+  assert.equal(dup.results[0].skipped, "duplicate");
+  assert.equal(env.sent.length, sentBefore + 1, "uma única resposta");
+  assert.equal(env.sent.at(-1).text, "You have 1 project.");
+
+  // Número não vinculado recebe aviso só uma vez (sem spam)
+  await env.wa.processEvent(upsert("n1", "351912345678", "olá"));
+  await env.wa.processEvent(upsert("n2", "351912345678", "olá de novo"));
+  const notices = env.sent.filter(s => s.number === "351912345678");
+  assert.equal(notices.length, 1);
+  assert.match(notices[0].text, /não está vinculado/);
+});
+
+test("Agente: Function Calling cria cartão na 1ª lista e responde; histórico preservado", async () => {
+  const env = makeEnv();
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  const trip = mkTrip(env.db, "t1", "u1");
+  await linkUser(env, u, "+5561995885522");
+  env.geminiQueue.push({ call: { name: "create_card", args: { project_id: "t1", title: "Comprar passagens", notes: "Voo GRU-LIS" } } });
+  env.geminiQueue.push({ text: "Cartão criado no projeto t1." });
+  // O WhatsApp entrega o número antigo sem o 9º dígito: deve casar com o vínculo
+  const out = await env.wa.processEvent(upsert("c1", "556195885522", "crie um cartão comprar passagens"));
+  assert.equal(out.results[0].status, "replied");
+  const card = trip.data.activities[0];
+  assert.equal(card.name, "Comprar passagens");
+  assert.equal(card.columnId, "c1", "primeira lista do quadro");
+  assert.equal(card.source, "whatsapp");
+  assert.ok(card.tags.includes("WhatsApp"));
+  // 2ª chamada ao Gemini devolve o conteúdo do modelo intacto + functionResponse
+  const second = env.geminiCalls[1];
+  assert.ok(second.contents.some(c => c.role === "model" && c.parts[0].thoughtSignature === "sig"));
+  assert.ok(second.contents.some(c => c.parts?.[0]?.functionResponse?.response?.result?.ok));
+  assert.ok(second.tools[0].functionDeclarations.some(d => d.name === "create_card"));
+  const sess = Object.values(env.db.whatsapp.sessions)[0];
+  assert.equal(sess.history.length, 2);
+});
+
+test("Cobrança: interações grátis, depois débito (texto 2, mídia 4) e paywall sem saldo", async () => {
+  const env = makeEnv({ freeInteractions: "1" });
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  mkTrip(env.db, "t1", "u1");
+  await linkUser(env, u, "+5561995885522");
+  assert.equal(env.billing.meView(u).credits.balance, 15);
+
+  env.geminiQueue.push({ text: "r1" });
+  let r = await env.wa.processEvent(upsert("b1", "5561995885522", "resumo"));
+  assert.equal(r.results[0].status, "replied");
+  assert.equal(env.billing.meView(u).credits.balance, 15, "1ª interação grátis");
+
+  env.geminiQueue.push({ text: "r2" });
+  await env.wa.processEvent(upsert("b2", "5561995885522", "resumo de novo"));
+  assert.equal(env.billing.meView(u).credits.balance, 13, "texto custa 2");
+
+  env.geminiQueue.push({ text: "r3" });
+  const img = { event: "messages.upsert", instance: "myplan_copilot_master", data: { key: { id: "b3", remoteJid: "5561995885522@s.whatsapp.net", fromMe: false }, message: { imageMessage: { mimetype: "image/jpeg", caption: "recibo" }, base64: Buffer.from("img").toString("base64") } } };
+  await env.wa.processEvent(img);
+  assert.equal(env.billing.meView(u).credits.balance, 9, "mídia custa 4");
+  assert.ok(env.geminiCalls.at(-1).contents.at(-1).parts.some(p => p.inlineData?.mimeType === "image/jpeg"));
+
+  env.billing.account("u1").bonusCredits = 0;
+  env.billing.account("u1").monthlyCredits = 1;
+  const calls = env.geminiCalls.length;
+  r = await env.wa.processEvent(upsert("b4", "5561995885522", "mais um"));
+  assert.equal(r.results[0].status, "paywall");
+  assert.equal(env.geminiCalls.length, calls, "Gemini não é chamado sem saldo");
+  assert.match(env.sent.at(-1).text, /interações gratuitas.*insuficiente/);
+  assert.equal(env.billing.meView(u).credits.balance, 1);
+});
+
+test("Chip por projeto: add-on pago (402), QR, configurações, telefones permitidos e cartões automáticos", async () => {
+  const env = makeEnv();
+  const owner = mkUser(env.db, "u1", "ana@example.test");
+  const other = mkUser(env.db, "u2", "bia@example.test");
+  const trip = mkTrip(env.db, "t1", "u1", "personal");
+  env.setAuth(other);
+  assert.equal((await env.call("POST", "/api/whatsapp/instances/t1")).status, 403, "só o dono");
+
+  env.setAuth(owner);
+  let r = await env.call("POST", "/api/whatsapp/instances/t1");
+  assert.equal(r.status, 402);
+  assert.equal(r.data.paywall.reason, "WHATSAPP_CHIP");
+
+  env.billing.account("u1").addons = { whatsappChip: true };
+  r = await env.call("POST", "/api/whatsapp/instances/t1");
+  assert.equal(r.status, 200);
+  assert.equal(r.data.instance.status, "qr");
+  assert.match(r.data.instance.qr, /^data:image\/png;base64,/);
+  const name = r.data.instance.name;
+
+  r = await env.call("PUT", "/api/whatsapp/instances/t1/settings", { aiReplies: false, autoCards: true, allowedPhones: ["+351 912 345 678", "+1 415 555 0199"] });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data.instance.settings.allowedPhones, ["+351912345678", "+14155550199"]);
+  r = await env.call("PUT", "/api/whatsapp/instances/t1/settings", { allowedPhones: ["12"] });
+  assert.equal(r.data.code, "INVALID_PHONE");
+  await env.call("PUT", "/api/whatsapp/instances/t1/settings", { aiReplies: false, autoCards: true, allowedPhones: ["+351912345678"] });
+
+  // Webhook autenticado pelo token da instância (body.apikey)
+  const msg = (id, from, text) => ({ event: "messages.upsert", instance: name, apikey: "inst-token-xyz", data: { key: { id, remoteJid: `${from}@s.whatsapp.net` }, message: { conversation: text } } });
+  assert.ok(env.wa.webhookAuthorized({ headers: {} }, msg("z", "1", "")));
+  let out = await env.wa.processEvent(msg("p1", "46736371788", "estranho"));
+  assert.equal(out.results[0].status, "not_allowed");
+  out = await env.wa.processEvent(msg("p2", "351912345678", "Reservar hotel em Lisboa\nde 10 a 15/01"));
+  assert.equal(out.results[0].status, "card");
+  assert.equal(trip.data.activities[0].name, "Reservar hotel em Lisboa");
+  assert.equal(trip.data.activities[0].columnId, "p1", "1ª lista do quadro pessoal");
+  assert.match(env.sent.at(-1).text, /criado na lista "Ideias"/);
+
+  r = await env.call("DELETE", "/api/whatsapp/instances/t1");
+  assert.equal(r.status, 200);
+  assert.equal(env.db.whatsapp.instances[name], undefined);
+});
+
+test("Mensagens do sistema nos 7 idiomas, sem emojis, mesmas chaves", () => {
+  const keys = Object.keys(WhatsApp.MSG["pt-BR"]).sort();
+  assert.deepEqual(WhatsApp.LANGS.sort(), ["de", "en-US", "es", "fr", "it", "pt-BR", "zh-CN"]);
+  for (const lang of WhatsApp.LANGS) {
+    assert.deepEqual(Object.keys(WhatsApp.MSG[lang]).sort(), keys, lang);
+    for (const v of Object.values(WhatsApp.MSG[lang])) assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(v), `${lang}: ${v}`);
+  }
+});
+
+test("Frontend: chaves wa.* nos 7 idiomas, ícones outline 1.75, sem emojis e versão carregada", () => {
+  const js = read("app/whatsapp-copilot.js");
+  const used = [...new Set([...js.matchAll(/T\("(wa\.[a-zA-Z0-9_.]+)"/g)].map(m => m[1]))];
+  assert.ok(used.length > 20);
+  for (const lang of ["pt-BR", "en-US", "es", "fr", "it", "de", "zh-CN"]) {
+    const dict = JSON.parse(read(`app/locales/${lang}.json`));
+    for (const k of used) {
+      const v = k.split(".").reduce((o, p) => (o ? o[p] : undefined), dict);
+      assert.ok(typeof v === "string" && v.length, `${lang}: ${k}`);
+    }
+  }
+  assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(js));
+  for (const m of js.matchAll(/stroke-width="([\d.]+)"/g)) assert.equal(m[1], "1.75");
+  const html = read("app/index.html");
+  assert.match(html, /whatsapp-copilot\.js\?v=\d+/);
+  assert.match(html, /whatsapp\.css\?v=\d+/);
+  assert.ok(fs.existsSync(path.join(ROOT_DIR, "deploy", "evolution-docker-compose.yml")));
+  const compose = read("deploy/evolution-docker-compose.yml");
+  assert.match(compose, /127\.0\.0\.1:8080:8080/);
+  assert.ok(!/AUTHENTICATION_API_KEY=\w{8,}/.test(compose), "sem chave real no compose");
+});
+
+/* ---------- Integração: rotas ligadas no servidor ---------- */
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.on("error", reject);
+    srv.listen(0, "127.0.0.1", () => { const a = srv.address(); srv.close(() => resolve(a.port)); });
+  });
+}
+
+test("API: webhook protegido, status, OTP sem Evolution no ar (502) e chip bloqueado no plano Free (402)", async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "myplan-test-wa-"));
+  const port = await getFreePort();
+  const closedPort = await getFreePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const env = {
+    ...process.env, SKIP_DOTENV: "1", PORT: String(port), HOST: "127.0.0.1", DATA_DIR: tmpDir,
+    MASTER_KEY: "test_master_key_32_chars_minimum_ok!!", INBOUND_SMTP_PORT: "", GEMINI_API_KEY: "",
+    EVOLUTION_GLOBAL_KEY: "test-evo-key", EVOLUTION_API_URL: `http://127.0.0.1:${closedPort}`
+  };
+  const child = spawn(process.execPath, [path.join(ROOT_DIR, "server", "server.js")], { cwd: ROOT_DIR, env, stdio: ["ignore", "pipe", "pipe"] });
+  t.after(async () => {
+    if (child.exitCode === null) {
+      child.kill("SIGTERM");
+      await new Promise(r => { const tm = setTimeout(() => { try { child.kill("SIGKILL"); } catch {} r(); }, 4000); child.once("exit", () => { clearTimeout(tm); r(); }); });
+    }
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+  });
+  const started = Date.now();
+  for (;;) {
+    if (child.exitCode !== null) throw new Error("servidor encerrou");
+    try { if ((await fetch(`${baseUrl}/api/health`)).ok) break; } catch {}
+    if (Date.now() - started > 15000) throw new Error("timeout");
+    await new Promise(r => setTimeout(r, 120));
+  }
+  const api = async (p, { method = "GET", body, headers = {}, cookie } = {}) => {
+    const h = { ...headers };
+    if (cookie) h.Cookie = cookie;
+    if (body) h["Content-Type"] = "application/json";
+    const resp = await fetch(`${baseUrl}${p}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
+    const raw = typeof resp.headers.getSetCookie === "function" ? resp.headers.getSetCookie() : [];
+    return { status: resp.status, json: await resp.json().catch(() => null), cookie: raw.map(c => c.split(";")[0]).join("; ") };
+  };
+
+  assert.equal((await api("/api/webhooks/evolution", { method: "POST", body: { event: "x" } })).status, 401);
+  assert.equal((await api("/api/webhooks/evolution", { method: "POST", body: { event: "connection.update", instance: "myplan_copilot_master", data: { state: "close" } }, headers: { apikey: "test-evo-key" } })).status, 200);
+  assert.equal((await api("/api/whatsapp/status")).status, 401);
+
+  const reg = await api("/api/auth/register", { method: "POST", body: { name: "Wa Teste", email: "wa126@example.com", password: "Cliente!Forte2026" } });
+  assert.equal(reg.status, 201);
+  const cookie = reg.cookie;
+  const st = await api("/api/whatsapp/status", { cookie });
+  assert.equal(st.status, 200);
+  assert.equal(st.json.configured, true);
+  assert.equal(st.json.masterConnected, false);
+  assert.equal(st.json.chipEnabled, false);
+  assert.deepEqual(st.json.costs, { text: 2, media: 4 });
+
+  const otp = await api("/api/whatsapp/request-otp", { method: "POST", cookie, body: { phone: "+5561995885522" } });
+  assert.equal(otp.status, 502);
+  assert.equal(otp.json.code, "SEND_FAILED");
+
+  const trip = await api("/api/trips", { method: "POST", cookie, body: { name: "P", mode: "professional", data: { mode: "professional", activities: [], columns: [] } } });
+  assert.equal(trip.status, 201);
+  const tripId = trip.json.trip?.id || trip.json.id;
+  const chip = await api(`/api/whatsapp/instances/${tripId}`, { method: "POST", cookie });
+  assert.equal(chip.status, 402);
+  assert.equal(chip.json.paywall.reason, "WHATSAPP_CHIP");
+  assert.equal((await api("/api/admin/whatsapp/master", { cookie })).status, 403);
+});

@@ -15,6 +15,7 @@ const IdentityResolver = require("../app/user-identity-resolver.js");
 const Enterprise = require("./enterprise");
 const Bizagi = require("./bizagi");
 const Billing = require("./billing");
+const WhatsApp = require("./whatsapp");
 const Identity = require("./identity");
 let APP_VERSION = "58.0.0";
 try { APP_VERSION = String(require("../package.json").version || APP_VERSION); } catch {}
@@ -4872,6 +4873,22 @@ function getBilling() {
   return billingApi;
 }
 
+let whatsAppRoutes = null;
+function getWhatsApp() {
+  if (!whatsAppRoutes) {
+    whatsAppRoutes = WhatsApp.install({
+      getDb: () => db, saveDb, getAuthUser, getTripAccess, sendJson, readBody, getEffectiveCredentials,
+      getUserOwnGeminiKey: u => decryptSecret(u?.integrations?.geminiKeyEnc || u?.integrations?.geminiKey),
+      resolveRequestLang, checkRateLimit, getClientIp, isSuperAdminEmail, getTripMode, uid, storeAttachmentBlob,
+      safeFileName, pushNotificationToUser, getAllTripMemberIds, getAppBaseUrl,
+      auditLog: (action, info) => auditLog(action, info),
+      getBilling,
+      geminiModels: () => [ENV_GEMINI_MODEL, DEFAULT_GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS]
+    });
+  }
+  return whatsAppRoutes;
+}
+
 let bizagiRoutes = null;
 function getBizagiRoutes() {
   if (!bizagiRoutes) {
@@ -4897,6 +4914,8 @@ const server = http.createServer(async (req, res) => {
       const aiGate = getBilling().aiPrecheck(req, pathname);
       if (aiGate?.gate) return sendJson(res, aiGate.gate.status, aiGate.gate.body);
       if ((pathname.startsWith("/api/billing/") || pathname.startsWith("/api/admin/billing")) && await getBilling().handle(req, res, pathname)) return;
+      /* ---------- COPILOTO WHATSAPP (v126): Evolution API v2 ---------- */
+      if ((pathname.startsWith("/api/whatsapp/") || pathname.startsWith("/api/admin/whatsapp") || pathname.startsWith("/api/webhooks/evolution")) && await getWhatsApp().handle(req, res, pathname)) return;
     }
 
     /* ---------- HEALTH & CONFIG ---------- */

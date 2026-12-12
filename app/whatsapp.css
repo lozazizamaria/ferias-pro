@@ -1,0 +1,79 @@
+/* ==========================================================================
+   My Plan — Copiloto WhatsApp (v126): perfil, seletor de DDI, OTP e chip
+   ========================================================================== */
+.wa-prof-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 10px; min-width: 0; }
+.wa-prof-body > *, .wa-chip-body > * { min-width: 0; }
+.wa-intro { margin: 0; }
+.wa-label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+.wa-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.wa-row > input { flex: 1 1 180px; min-width: 0; }
+.wa-row.wa-end { justify-content: flex-end; margin-top: 4px; }
+.wa-phone-row { display: grid; grid-template-columns: minmax(0, 210px) minmax(0, 1fr); gap: 8px; min-width: 0; }
+.wa-phone-row input { min-width: 0; width: 100%; }
+
+/* Seletor de país pesquisável */
+.wa-cp { position: relative; min-width: 0; }
+.wa-cp-btn {
+  width: 100%; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 9px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface);
+  color: var(--text); font: inherit; font-size: 0.88rem; cursor: pointer; text-align: left;
+}
+.wa-cp-btn:hover { background: var(--surface-hover); }
+.wa-cp-cur { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.wa-cp-pop {
+  position: absolute; z-index: 60; top: calc(100% + 4px); left: 0; width: min(320px, 86vw);
+  background: var(--bg2); border: 1px solid var(--border-strong); border-radius: 12px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); padding: 8px;
+}
+html[data-theme="light"] .wa-cp-pop { background: #fff; box-shadow: 0 14px 40px rgba(15, 23, 42, 0.18); }
+.wa-cp-search { display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid var(--border); border-radius: 9px; color: var(--muted); }
+.wa-cp-search input { border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 8px 0 !important; min-width: 0; flex: 1; color: var(--text); }
+.wa-cp-list { list-style: none; margin: 6px 0 0; padding: 0; max-height: 240px; overflow-y: auto; }
+.wa-cp-list li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 9px; border-radius: 8px; cursor: pointer; font-size: 0.86rem; }
+.wa-cp-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.wa-cp-list li b { color: var(--muted); font-weight: 600; flex: none; }
+.wa-cp-list li:hover, .wa-cp-list li[aria-selected="true"] { background: var(--surface-hover); }
+.wa-cp-list li.wa-cp-empty { cursor: default; color: var(--muted); }
+
+/* OTP, status e avisos */
+.wa-otp { max-width: 170px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.15rem !important; letter-spacing: 0.32em; text-align: center; }
+.wa-linked { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wa-num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.98rem; overflow-wrap: anywhere; }
+.wa-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+.wa-badge.ok { background: rgba(34, 197, 94, 0.14); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.38); }
+html[data-theme="light"] .wa-badge.ok { color: #15803d; }
+.wa-usage { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.8rem; color: var(--muted); }
+.wa-note { display: flex; gap: 8px; align-items: flex-start; padding: 9px 11px; border-radius: 10px; font-size: 0.84rem; background: rgba(245, 181, 68, 0.12); border: 1px solid rgba(245, 181, 68, 0.35); }
+.wa-note.subtle { background: var(--surface); border-color: var(--border); color: var(--muted); }
+.wa-note .mp-ico { flex: none; margin-top: 2px; }
+.wa-err { color: var(--danger); font-size: 0.84rem; }
+.wa-admin { display: grid; gap: 6px; justify-items: start; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--border-strong); }
+
+/* Modal do chip */
+.wa-chip-modal { width: min(560px, 96vw); }
+.wa-chip-modal .modal-head h2 { display: flex; align-items: center; gap: 8px; }
+.wa-chip-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.wa-qr-wrap { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: 14px; align-items: center; }
+.wa-qr { aspect-ratio: 1; width: 100%; max-width: 240px; display: grid; place-items: center; background: #fff; border-radius: 14px; padding: 10px; border: 1px solid var(--border); }
+.wa-qr img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.wa-steps { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--text); }
+.wa-status { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.86rem; color: var(--muted); }
+.wa-dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; animation: waPulse 1.4s ease-in-out infinite; }
+@keyframes waPulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .wa-dot { animation: none; } }
+.wa-toggles { display: grid; gap: 8px; }
+.wa-toggle { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
+.wa-toggle input { margin-top: 3px; flex: none; }
+.wa-toggle span { display: grid; gap: 2px; min-width: 0; }
+.wa-toggle small { font-size: 0.78rem; }
+.wa-phones { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.wa-phone-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--surface-hover); border: 1px solid var(--border); font-size: 0.82rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; max-width: 100%; overflow-wrap: anywhere; }
+.wa-phone-chip button { border: 0; background: transparent; color: var(--muted); cursor: pointer; display: inline-grid; place-items: center; padding: 3px; border-radius: 50%; }
+.wa-phone-chip button:hover { color: var(--danger); background: var(--surface); }
+
+@media (max-width: 560px) {
+  .wa-phone-row { grid-template-columns: minmax(0, 1fr); }
+  .wa-qr-wrap { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .wa-row.wa-end { justify-content: stretch; }
+  .wa-row.wa-end .btn { flex: 1 1 auto; }
+}

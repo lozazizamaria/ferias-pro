@@ -147,7 +147,8 @@
     PROJECT_LIMIT: { ico: ICO.folder, title: ["billing.pw.projectTitle", "Você chegou ao limite de projetos"], body: ["billing.pw.projectBody", "Seu plano permite {limit} projeto(s) deste tipo. Faça upgrade para criar quantos quiser."] },
     COLLAB_LIMIT: { ico: ICO.users, title: ["billing.pw.collabTitle", "Convide mais pessoas"], body: ["billing.pw.collabBody", "Este projeto já tem {used} de {limit} colaboradores do seu plano. Faça upgrade para trabalhar com a equipe toda."] },
     SEATS_LIMIT: { ico: ICO.users, title: ["billing.pw.seatsTitle", "Adicione mais assentos"], body: ["billing.pw.seatsBody", "Seu plano de equipe comporta {limit} membro(s) além de você."] },
-    FEATURE: { ico: ICO.lock, title: ["billing.pw.featureTitle", "Recurso dos planos pagos"], body: ["billing.pw.featureBody", "{feature} está disponível a partir do plano {plan}."] }
+    FEATURE: { ico: ICO.lock, title: ["billing.pw.featureTitle", "Recurso dos planos pagos"], body: ["billing.pw.featureBody", "{feature} está disponível a partir do plano {plan}."] },
+    WHATSAPP_CHIP: { ico: ICO.lock, title: ["wa.pw.title", "Chip WhatsApp exclusivo do projeto"], body: ["wa.pw.body", "Conecte um número dedicado a este projeto e receba mensagens, áudios e documentos direto no quadro. Disponível nos planos Pro e Team ou como add-on."] }
   };
   const FEATURE_NAMES = {
     customLogo: ["billing.f.customLogo", "Logo próprio"],

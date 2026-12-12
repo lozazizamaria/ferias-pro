@@ -36,28 +36,28 @@ function defaultConfig() {
         tagline: "", extraBullets: "",
         prices: { BRL: { month: 0, year: 0 }, USD: { month: 0, year: 0 } },
         limits: { projects: 3, personalProjects: 10, storageMb: 250, collaborators: 2, aiCreditsMonthly: 0 },
-        features: { customLogo: false, bizagiSimulation: false, byok: true }
+        features: { customLogo: false, bizagiSimulation: false, byok: true, whatsappChip: false }
       },
       {
         id: "plus", name: "Plus", active: true, order: 2, highlight: false, perSeat: false, minSeats: 1,
         tagline: "", extraBullets: "",
         prices: { BRL: { month: 14.9, year: 149 }, USD: { month: 3.99, year: 39.9 } },
         limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 5120, collaborators: 5, aiCreditsMonthly: 150 },
-        features: { customLogo: true, bizagiSimulation: true, byok: true }
+        features: { customLogo: true, bizagiSimulation: true, byok: true, whatsappChip: false }
       },
       {
         id: "pro", name: "Pro", active: true, order: 3, highlight: true, perSeat: false, minSeats: 1,
         tagline: "", extraBullets: "",
         prices: { BRL: { month: 29.9, year: 299 }, USD: { month: 7.99, year: 79.9 } },
         limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 20480, collaborators: UNLIMITED, aiCreditsMonthly: 500 },
-        features: { customLogo: true, bizagiSimulation: true, byok: true }
+        features: { customLogo: true, bizagiSimulation: true, byok: true, whatsappChip: true }
       },
       {
         id: "team", name: "Team", active: true, order: 4, highlight: false, perSeat: true, minSeats: 2,
         tagline: "", extraBullets: "",
         prices: { BRL: { month: 24.9, year: 249 }, USD: { month: 6.99, year: 69.9 } },
         limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 51200, collaborators: UNLIMITED, aiCreditsMonthly: 300 },
-        features: { customLogo: true, bizagiSimulation: true, byok: true }
+        features: { customLogo: true, bizagiSimulation: true, byok: true, whatsappChip: true }
       }
     ],
     packs: [
@@ -71,7 +71,8 @@ function defaultConfig() {
       "analyze-activity": 2, "analyze-tickets": 2, "summarize-attachments": 3,
       "improve-minutes": 1, "audio-to-minutes": 3, "generate-slides": 3,
       "travel-journey": 3, "card-presentation": 3, "report-draft": 3, "bizagi": 5,
-      "email-to-card": 1, "project-briefing": 2, "raid-suggest": 2, "ask-project": 1
+      "email-to-card": 1, "project-briefing": 2, "raid-suggest": 2, "ask-project": 1,
+      "whatsapp-text": 2, "whatsapp-media": 4
     },
     trial: { enabled: true, planId: "pro", days: 14, credits: 50 },
     referral: { enabled: true, referrerCredits: 50, referredCredits: 25, maxPerMonth: 20 },
@@ -143,7 +144,8 @@ function sanitizeConfig(input) {
       features: {
         customLogo: bool(ft.customLogo, base.features.customLogo),
         bizagiSimulation: bool(ft.bizagiSimulation, base.features.bizagiSimulation),
-        byok: bool(ft.byok, base.features.byok)
+        byok: bool(ft.byok, base.features.byok),
+        whatsappChip: bool(ft.whatsappChip, Boolean(base.features.whatsappChip))
       }
     });
   }
@@ -321,7 +323,7 @@ function install(ctx) {
     if (!user) return null;
     if (config().exemptSuperAdmin && isSuperAdminEmail(user.email)) {
       const best = [...config().plans].sort((a, b) => b.order - a.order)[0];
-      return { exempt: true, payerId: user.id, plan: { ...best, limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: UNLIMITED, collaborators: UNLIMITED, aiCreditsMonthly: 0 }, features: { customLogo: true, bizagiSimulation: true, byok: true } }, acc: account(user.id), source: "exempt" };
+      return { exempt: true, payerId: user.id, plan: { ...best, limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: UNLIMITED, collaborators: UNLIMITED, aiCreditsMonthly: 0 }, features: { customLogo: true, bizagiSimulation: true, byok: true, whatsappChip: true } }, acc: account(user.id), source: "exempt" };
     }
     const own = account(user.id);
     const ownPlan = planById(own.planId) || freePlan();
@@ -428,6 +430,45 @@ function install(ctx) {
     saveDb();
   }
 
+  /** Débito direto (fora de uma requisição /api/ai, ex.: Copiloto WhatsApp). */
+  function balanceFor(user) {
+    const ent = entitlement(user);
+    return ent ? { exempt: ent.exempt, payerId: ent.payerId, balance: balanceOf(ent.acc), planId: ent.plan.id, byok: Boolean(ent.plan.features.byok) } : null;
+  }
+  function costOf(action) {
+    const costs = config().aiCosts;
+    return Number.isFinite(costs[action]) ? costs[action] : (costs.default ?? 1);
+  }
+  function chargeCredits(user, action, cost) {
+    const ent = entitlement(user);
+    if (!ent) return { ok: false, code: "NO_USER" };
+    if (ent.exempt || !(cost > 0)) return { ok: true, charged: 0 };
+    const acc = ent.acc;
+    if (balanceOf(acc) < cost) return { ok: false, code: "AI_CREDITS", balance: balanceOf(acc), cost };
+    let rest = cost;
+    const fromMonthly = Math.min(rest, Math.max(0, acc.monthlyCredits || 0));
+    acc.monthlyCredits -= fromMonthly;
+    rest -= fromMonthly;
+    acc.bonusCredits = Math.max(0, (acc.bonusCredits || 0) - rest);
+    const b = store();
+    b.ledger.push({ ts: now(), userId: user.id, payerId: ent.payerId, action, credits: cost });
+    if (b.ledger.length > LEDGER_MAX) b.ledger.splice(0, b.ledger.length - LEDGER_MAX);
+    saveDb();
+    return { ok: true, charged: cost, balance: balanceOf(acc) };
+  }
+  /** Recurso liberado pelo plano ou por add-on avulso da conta (ex.: whatsappChip). */
+  function hasFeature(user, feature) {
+    const ent = entitlement(user);
+    if (!ent) return false;
+    if (ent.exempt) return true;
+    if (ent.plan.features && ent.plan.features[feature]) return true;
+    const own = ent.ownAcc || ent.acc;
+    return Boolean(own && own.addons && own.addons[feature]);
+  }
+  function featurePaywall(feature) {
+    return paywall(feature === "whatsappChip" ? "WHATSAPP_CHIP" : "FEATURE_LOCKED", "Recurso disponível como add-on pago.", { feature });
+  }
+
   function onRegister(user, refCode) {
     const acc = account(user.id);
     const cfg = config();
@@ -494,6 +535,7 @@ function install(ctx) {
         personalProjects: counts.personal, personalProjectsLimit: ent.plan.limits.personalProjects,
         collaboratorsLimit: ent.plan.limits.collaborators
       },
+      addons: { ...((own && own.addons) || {}) },
       byokActive: Boolean(String(getUserOwnGeminiKey(user) || "").trim()) && Boolean(ent.plan.features.byok),
       team: { members: own.teamMembers || [], seats: own.seats || 1, ownerId: ent.source === "team" ? ent.payerId : "" },
       referral: { code: own.referralCode, enabled: config().referral.enabled, count: store().referrals.filter(r => r.referrerId === user.id).length },
@@ -680,6 +722,13 @@ function install(ctx) {
         const acc = account(target.id);
         const credits = int(body.credits, 0, -1e6, 1e6);
         if (credits) acc.bonusCredits = Math.max(0, (acc.bonusCredits || 0) + credits);
+        if (body.addons && typeof body.addons === "object") {
+          acc.addons = acc.addons && typeof acc.addons === "object" ? acc.addons : {};
+          for (const [k, v] of Object.entries(body.addons)) {
+            const key = String(k).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32);
+            if (key) acc.addons[key] = Boolean(v);
+          }
+        }
         if (body.planId) {
           const plan = planById(slug(body.planId));
           if (!plan) return sendJson(res, 400, { ok: false, error: "Plano inválido." }), true;
@@ -777,6 +826,7 @@ function install(ctx) {
 
   return {
     handle, aiPrecheck, onAiSuccess, onRegister, entitlement, account, meView, publicPricing,
+    balanceFor, costOf, chargeCredits, hasFeature, featurePaywall,
     checkProjectCreate, checkCollaborator, checkStorage, applyPaidCheckout, adminOverview, store
   };
 }
