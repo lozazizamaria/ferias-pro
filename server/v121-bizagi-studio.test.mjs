@@ -71,7 +71,7 @@ test("editor: painel recolhível, simulação com setas, gravação e cartões",
   assert.match(js, /myplan-bz-insp-collapsed/);
   const css = read("app/bizagi-pro.css");
   assert.match(css, /\.bz-studio\.insp-collapsed:not\(\.bz-fullscreen\) \.bz-body/);
-  assert.match(css, /\.bz-simbar\.is-mini/);
+  assert.match(css, /\.bz-sim-tb \.bz-sim-mini-btn/);
   assert.match(css, /\.bz-inspector \{ grid-template-columns: minmax\(0, 1fr\); overflow-x: hidden; \}/);
 });
 

@@ -2242,6 +2242,8 @@
     closePopover();
     const bar = S.host?.querySelector(".bz-simbar");
     if (bar) { bar.hidden = true; bar.classList.remove("is-mini"); }
+    S.host?.querySelector(".bz-sim-tb")?.remove();
+    S.host?.querySelector(".bz-studio")?.classList.remove("bz-sim-on");
     paint();
   }
   function simAdvance(choice) {
@@ -2373,16 +2375,25 @@
     const cfg = simSettings(hit.d);
     const timingLbl = cfg.mode === "total" ? T("bizagi.sim.timingTotalShort", "{n}s no total", { n: cfg.total }) : T("bizagi.sim.timingEachShort", "{n}s por elemento", { n: cfg.each });
     const recDot = S.rec ? `<span class="bz-rec-dot" title="${esc(T("bizagi.rec.on", "Gravando"))}"></span>` : "";
-    bar.hidden = false;
-    if (S.sim.barHidden) {
-      bar.classList.add("is-mini");
-      bar.innerHTML = `${recDot}
-        <button type="button" class="bz-sim-mini-btn" data-sim="back" ${canBack ? "" : "disabled"} title="${esc(T("bizagi.sim.prev", "Passo anterior (←)"))}" aria-label="${esc(T("bizagi.sim.prev", "Passo anterior (←)"))}">${ico("prev", 16)}</button>
+    S.host.querySelector(".bz-studio")?.classList.add("bz-sim-on");
+    const tbEl = S.host.querySelector(".bz-toolbar");
+    let grp = tbEl ? tbEl.querySelector(".bz-sim-tb") : null;
+    let target = bar;
+    if (S.sim.barHidden && tbEl) {
+      bar.hidden = true;
+      bar.classList.remove("is-mini");
+      bar.innerHTML = "";
+      if (!grp) { grp = document.createElement("div"); grp.className = "bz-tb-group bz-sim-tb"; grp.setAttribute("role", "group"); grp.setAttribute("aria-label", T("bizagi.sim.title", "Simulação")); tbEl.appendChild(grp); }
+      target = grp;
+      grp.innerHTML = `<span class="bz-tb-sep"></span>${recDot}
+        <button type="button" class="bz-tb-btn bz-sim-mini-btn" data-sim="back" ${canBack ? "" : "disabled"} title="${esc(T("bizagi.sim.prev", "Passo anterior (←)"))}" aria-label="${esc(T("bizagi.sim.prev", "Passo anterior (←)"))}">${ico("prev", 16)}</button>
         <span class="bz-sim-mini-step" title="${esc(T("bizagi.sim.step", "Passo {n}", { n: st.steps }))}">${st.steps}</span>
-        <button type="button" class="bz-sim-mini-btn" data-sim="step" ${canNext ? "" : "disabled"} title="${esc(T("bizagi.sim.next", "Próximo passo"))} (→)" aria-label="${esc(T("bizagi.sim.next", "Próximo passo"))}">${ico("next", 16)}</button>
-        <button type="button" class="bz-sim-mini-btn" data-sim="auto" title="${esc(S.sim.auto ? T("bizagi.sim.pause", "Pausar") : T("bizagi.sim.auto", "Automático"))} (${esc(T("bizagi.key.space", "Espaço"))})" aria-label="${esc(S.sim.auto ? T("bizagi.sim.pause", "Pausar") : T("bizagi.sim.auto", "Automático"))}">${ico(S.sim.auto ? "pause" : "play", 15)}</button>
-        <button type="button" class="bz-sim-mini-btn" data-sim="showbar" title="${esc(T("bizagi.sim.showBar", "Mostrar barra (H)"))}" aria-label="${esc(T("bizagi.sim.showBar", "Mostrar barra (H)"))}">${ico("eye", 15)}</button>`;
+        <button type="button" class="bz-tb-btn bz-sim-mini-btn" data-sim="step" ${canNext ? "" : "disabled"} title="${esc(T("bizagi.sim.next", "Próximo passo"))} (→)" aria-label="${esc(T("bizagi.sim.next", "Próximo passo"))}">${ico("next", 16)}</button>
+        <button type="button" class="bz-tb-btn bz-sim-mini-btn" data-sim="auto" title="${esc(S.sim.auto ? T("bizagi.sim.pause", "Pausar") : T("bizagi.sim.auto", "Automático"))} (${esc(T("bizagi.key.space", "Espaço"))})" aria-label="${esc(S.sim.auto ? T("bizagi.sim.pause", "Pausar") : T("bizagi.sim.auto", "Automático"))}">${ico(S.sim.auto ? "pause" : "play", 15)}</button>
+        <button type="button" class="bz-tb-btn bz-sim-mini-btn" data-sim="showbar" title="${esc(T("bizagi.sim.showBar", "Mostrar barra (H)"))}" aria-label="${esc(T("bizagi.sim.showBar", "Mostrar barra (H)"))}">${ico("eye", 15)}</button>`;
     } else {
+      grp?.remove();
+      bar.hidden = false;
       bar.classList.remove("is-mini");
       bar.innerHTML = `<div class="bz-sim-info">
           <b>${recDot}${ico("play", 14)} ${esc(T("bizagi.sim.title", "Simulação"))}</b>
@@ -2403,7 +2414,7 @@
           <button type="button" class="btn ghost small" data-sim="exit">${ico("x", 14)} ${esc(T("bizagi.sim.exit", "Sair"))}</button>
         </div>`;
     }
-    bar.querySelectorAll("[data-sim]").forEach(b => {
+    target.querySelectorAll("[data-sim]").forEach(b => {
       b.onclick = () => {
         const a = b.dataset.sim;
         if (a === "step") simAdvance();
