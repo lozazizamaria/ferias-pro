@@ -166,6 +166,27 @@
     renderProfile();
   }
 
+  /* v138: passo a passo visual e curto da conexão */
+  function stepsHtml(cur, steps, titleKey, titleFb) {
+    return `<p class="nv-steps-title">${esc(T(titleKey, titleFb))}</p>
+      <ol class="nv-steps${cur === 0 ? " is-guide" : ""}">${steps.map(([b, d], i) => {
+        const n = i + 1;
+        const cls = n < cur ? " is-done" : n === cur ? " is-now" : "";
+        return `<li class="nv-step${cls}"><span class="nv-step-n">${n < cur ? SVG(ICO.check, 14) : n}</span><div><b>${esc(b)}</b><span>${esc(d)}</span></div></li>`;
+      }).join("")}</ol>`;
+  }
+  function linkSteps(cur) {
+    return stepsHtml(cur, [
+      [T("wa.step.s1t", "Digite seu número"), T("wa.step.s1", "Escolha o país e digite seu WhatsApp com DDD. Toque em Enviar código.")],
+      [T("wa.step.s2t", "Confirme o código"), T("wa.step.s2", "Ele chega em segundos no seu WhatsApp. Digite os 6 números aqui.")],
+      [T("wa.step.s3t", "Pronto: é só conversar"), T("wa.step.s3", "Mande texto, áudio ou foto para o My Plan e ative os avisos.")]
+    ], "wa.step.title", "Conecte em 1 minuto");
+  }
+  function examplesHtml() {
+    const ex = [T("wa.step.ex1", "Cria um cartão: reunião amanhã às 10h"), T("wa.step.ex2", "O que vence esta semana?"), T("wa.step.ex3", "Manda o calendário anual em imagem")];
+    return `<p class="nv-steps-title">${esc(T("wa.step.tryTitle", "Experimente mandar"))}</p><div class="nv-examples">${ex.map(x => `<span class="nv-example">${esc(x)}</span>`).join("")}</div>`;
+  }
+
   function renderProfile() {
     const body = doc.getElementById("waProfBody");
     const st = prof.status;
@@ -185,6 +206,7 @@
           <span class="wa-badge ok">${SVG(ICO.check, 13)} ${esc(T("wa.linked", "Vinculado"))}</span>
           <b class="wa-num">${esc(st.link.e164)}</b>
         </div>
+        ${examplesHtml()}
         ${usage}
         <div class="wa-row">
           ${wa ? `<a class="btn wa-pill small" href="${esc(wa)}" target="_blank" rel="noopener">${SVG(ICO.external, 14)} ${esc(T("wa.openChat", "Abrir conversa no WhatsApp"))}</a>` : ""}
@@ -192,6 +214,7 @@
         </div>
         ${notifyHtml(st)}`;
     } else if (st.pending) {
+      html += linkSteps(2);
       html += `<p class="small">${esc(T("wa.codeSent", "Enviamos um código de 6 dígitos para {phone} no WhatsApp.", { phone: st.pending.e164 }))}</p>
         <div class="wa-row">
           <input type="text" class="wa-otp" id="waOtpInput" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\\d{6}" placeholder="000000" aria-label="${esc(T("wa.codeLabel", "Código de verificação"))}">
@@ -203,6 +226,7 @@
           <button type="button" class="link-btn small" data-wa="change">${esc(T("wa.changeNumber", "Trocar número"))}</button>
         </div>`;
     } else {
+      html += linkSteps(1);
       html += `<label class="wa-label">${esc(T("wa.phoneLabel", "Seu número de WhatsApp"))}</label>
         <div class="wa-phone-row">
           <div class="wa-cp-host" id="waCpHost"></div>
@@ -476,11 +500,12 @@
     } else if (inst.status !== "open") {
       html = `<div class="wa-qr-wrap">
           <div class="wa-qr">${inst.qr ? `<img alt="${esc(T("wa.chip.qrAlt", "QR Code do WhatsApp"))}" src="${esc(inst.qr)}">` : `<span class="muted small">${esc(T("wa.loading", "Carregando..."))}</span>`}</div>
-          <ol class="wa-steps small">
-            <li>${esc(T("wa.chip.step1", "Abra o WhatsApp no celular do número que será usado."))}</li>
-            <li>${esc(T("wa.chip.step2", "Toque em Configurações > Aparelhos conectados > Conectar um aparelho."))}</li>
-            <li>${esc(T("wa.chip.step3", "Aponte a câmera para este QR Code."))}</li>
-          </ol>
+          <div class="wa-qr-steps">${stepsHtml(0, [
+            [T("wa.step.q1t", "Abra o WhatsApp"), T("wa.chip.step1", "Abra o WhatsApp no celular do número que será usado.")],
+            [T("wa.step.q2t", "Aparelhos conectados"), T("wa.chip.step2", "Toque em Configurações > Aparelhos conectados > Conectar um aparelho.")],
+            [T("wa.step.q3t", "Leia o QR Code"), T("wa.chip.step3", "Aponte a câmera para este QR Code.")],
+            [T("wa.step.q4t", "Aguarde \"Conectado\""), T("wa.step.q4", "Esta janela atualiza sozinha. O QR Code se renova se expirar.")]
+          ], "wa.step.qTitle", "Conecte em 4 passos")}</div>
         </div>
         <p class="wa-status"><span class="wa-dot"></span>${esc(statusLabel(inst.status))}</p>
         <div class="wa-row"><button type="button" class="btn ghost small" data-wa-c="remove">${SVG(ICO.trash, 14)} ${esc(T("wa.chip.cancel", "Cancelar conexão"))}</button></div>`;

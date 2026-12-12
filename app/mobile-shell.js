@@ -148,6 +148,7 @@
     dlg.querySelectorAll("[data-mb-act]").forEach(el => {
       el.onclick = () => { dlg.close(); actions[Number(el.dataset.mbAct)]?.el.click(); };
     });
+    try { window.MyPlanNova?.decorateSheet?.(dlg); } catch { /* visual Nova opcional */ }
     if (!dlg.open) dlg.showModal();
     scheduleRender();
   }

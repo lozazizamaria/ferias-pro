@@ -750,7 +750,8 @@ const APPEARANCE_PALETTES = [
 ];
 
 const UI_STYLE_PRESETS = [
-  { id: "default", nameKey: "appearance.styles.default.name", descKey: "appearance.styles.default.desc", fallbackName: "Padrão (Atual)", fallbackDesc: "Visual original equilibrado do My Plan" },
+  { id: "nova", nameKey: "appearance.styles.nova.name", descKey: "appearance.styles.nova.desc", fallbackName: "Nova (Super App)", fallbackDesc: "Visual premium: WhatsApp em destaque, menu de funções e superfícies modernas", swatches: ["#0b0f1c", "#7c6cff", "#25d366"] },
+  { id: "default", nameKey: "appearance.styles.default.name", descKey: "appearance.styles.default.desc", fallbackName: "Clássico", fallbackDesc: "Visual original equilibrado do My Plan" },
   { id: "organic-bento", nameKey: "appearance.styles.organic-bento.name", descKey: "appearance.styles.organic-bento.desc", fallbackName: "Organic Bento", fallbackDesc: "Cards amplos, menu flutuante e cápsulas suaves" },
   { id: "glassmorphism", nameKey: "appearance.styles.glassmorphism.name", descKey: "appearance.styles.glassmorphism.desc", fallbackName: "Glass Studio", fallbackDesc: "Vidro translúcido, blur ambiental e micro-bordas" },
   { id: "soft-tactile", nameKey: "appearance.styles.soft-tactile.name", descKey: "appearance.styles.soft-tactile.desc", fallbackName: "Soft Skeuo / Tátil 3D", fallbackDesc: "Relevo suave, profundidade física e controles táteis" },
@@ -972,7 +973,7 @@ function createEmptyAppearance() {
       appName: "",
       density: "comfortable",
       ganttDensity: "comfortable",
-      uiStyle: "default",
+      uiStyle: "nova",
       menuOrder: []
     },
     professional: {
@@ -987,9 +988,11 @@ function createEmptyAppearance() {
       appName: "",
       density: "comfortable",
       ganttDensity: "comfortable",
-      uiStyle: "default",
+      uiStyle: "nova",
       menuOrder: []
     },
+    novaV1: true,
+    preNova: null,
     layout: { navPos: "left", sidebarCollapsed: false, autoCollapseHeavy: false, showTopBar: false },
     startup: {
       defaultMode: "last",
@@ -1198,7 +1201,7 @@ function loadAppearanceFromLocal() {
             appName: typeof raw[m].appName === "string" ? raw[m].appName.trim().slice(0, 48) : "",
             density: raw[m].density === "compact" ? "compact" : "comfortable",
             ganttDensity: ALLOWED_GANTT_DENSITIES.includes(raw[m].ganttDensity) ? raw[m].ganttDensity : "comfortable",
-            uiStyle: ALLOWED_UI_STYLES.includes(raw[m].uiStyle) ? raw[m].uiStyle : "default",
+            uiStyle: ALLOWED_UI_STYLES.includes(raw[m].uiStyle) ? raw[m].uiStyle : "nova",
             menuOrder: Array.isArray(raw[m].menuOrder) ? raw[m].menuOrder : []
           };
         }
@@ -1221,8 +1224,52 @@ function loadAppearanceFromLocal() {
           personal: raw.filterSync.personal !== false
         };
       }
+      // v138: visual "Nova" vira o padrão uma única vez; o visual anterior fica
+      // guardado em preNova para voltar com 1 clique em Aparência.
+      appearancePrefs.preNova = sanitizePreNova(raw.preNova);
+      appearancePrefs.novaV1 = raw.novaV1 === true;
+      if (!appearancePrefs.novaV1) migrateAppearanceToNova();
     }
   } catch {}
+}
+
+function sanitizePreNova(v) {
+  if (!v || typeof v !== "object") return null;
+  const out = {};
+  ["personal", "professional"].forEach(m => {
+    const src = v[m] && typeof v[m] === "object" ? v[m] : {};
+    out[m] = {
+      uiStyle: ALLOWED_UI_STYLES.includes(src.uiStyle) ? src.uiStyle : "default",
+      paletteId: typeof src.paletteId === "string" && src.paletteId ? src.paletteId.slice(0, 40) : "default"
+    };
+  });
+  return out;
+}
+
+function migrateAppearanceToNova() {
+  if (appearancePrefs.novaV1) return false;
+  appearancePrefs.preNova = {
+    personal: { uiStyle: appearancePrefs.personal.uiStyle || "default", paletteId: appearancePrefs.personal.paletteId || "default" },
+    professional: { uiStyle: appearancePrefs.professional.uiStyle || "default", paletteId: appearancePrefs.professional.paletteId || "default" }
+  };
+  ["personal", "professional"].forEach(m => {
+    appearancePrefs[m].uiStyle = "nova";
+    if (appearancePrefs[m].paletteId !== "custom") appearancePrefs[m].paletteId = "default";
+  });
+  appearancePrefs.novaV1 = true;
+  return true;
+}
+
+// Volta o estilo e a paleta que cada modo usava antes do visual Nova.
+function restorePreNovaAppearance() {
+  const pre = appearancePrefs.preNova;
+  if (!pre) return false;
+  ["personal", "professional"].forEach(m => {
+    if (!pre[m]) return;
+    appearancePrefs[m].uiStyle = ALLOWED_UI_STYLES.includes(pre[m].uiStyle) && pre[m].uiStyle !== "nova" ? pre[m].uiStyle : "default";
+    appearancePrefs[m].paletteId = pre[m].paletteId || "default";
+  });
+  return true;
 }
 
 function mergeStartupPrefs(src) {
@@ -1258,10 +1305,19 @@ function mergeStartupPrefs(src) {
 function hydrateAppearanceFromUser(user) {
   const srv = user?.appearance;
   if (!srv || typeof srv !== "object") return;
+  const srvNova = srv.novaV1 === true;
+  if (!srvNova && !appearancePrefs.preNova) {
+    appearancePrefs.preNova = sanitizePreNova({ personal: srv.personal, professional: srv.professional });
+  } else if (srv.preNova && !appearancePrefs.preNova) {
+    appearancePrefs.preNova = sanitizePreNova(srv.preNova);
+  }
   ["personal", "professional"].forEach(m => {
     const s = srv[m];
     if (!s || typeof s !== "object") return;
-    if (s.paletteId && s.paletteId !== "default") appearancePrefs[m].paletteId = s.paletteId;
+    if (!srvNova) {
+      // Conta ainda no visual antigo: mantém o Nova (migração única) e só
+      // aproveita o restante das preferências.
+    } else if (s.paletteId && s.paletteId !== "default") appearancePrefs[m].paletteId = s.paletteId;
     else if (s.paletteId === "default" && !appearancePrefs[m].paletteId) appearancePrefs[m].paletteId = "default";
     if (isValidHex6(s.customPrimary)) appearancePrefs[m].customPrimary = s.customPrimary.toLowerCase();
     if (s.customAccent !== undefined) appearancePrefs[m].customAccent = isValidHex6(s.customAccent) ? s.customAccent.toLowerCase() : "";
@@ -1273,9 +1329,20 @@ function hydrateAppearanceFromUser(user) {
     if (typeof s.appName === "string" && s.appName.trim()) appearancePrefs[m].appName = s.appName.trim().slice(0, 48);
     if (s.density === "compact" || s.density === "comfortable") appearancePrefs[m].density = s.density;
     if (ALLOWED_GANTT_DENSITIES.includes(s.ganttDensity)) appearancePrefs[m].ganttDensity = s.ganttDensity;
-    if (ALLOWED_UI_STYLES.includes(s.uiStyle)) appearancePrefs[m].uiStyle = s.uiStyle;
+    if (srvNova && ALLOWED_UI_STYLES.includes(s.uiStyle)) appearancePrefs[m].uiStyle = s.uiStyle;
     if (Array.isArray(s.menuOrder) && s.menuOrder.length) appearancePrefs[m].menuOrder = [...s.menuOrder];
   });
+  if (!srvNova) {
+    ["personal", "professional"].forEach(m => {
+      appearancePrefs[m].uiStyle = "nova";
+      if (appearancePrefs[m].paletteId !== "custom") appearancePrefs[m].paletteId = "default";
+    });
+    appearancePrefs.novaV1 = true;
+    // Grava a migração no servidor uma única vez (vale para os outros aparelhos).
+    if (window.FeriasApi?.isServer?.() && window.FeriasApi?.getUser?.()) {
+      setTimeout(() => window.FeriasApi.savePreferences(appearancePrefs).catch(() => {}), 1500);
+    }
+  }
   if (srv.layout && typeof srv.layout === "object") {
     if (["left", "right", "top"].includes(srv.layout.navPos)) appearancePrefs.layout.navPos = srv.layout.navPos;
     if (srv.layout.sidebarCollapsed !== undefined) appearancePrefs.layout.sidebarCollapsed = Boolean(srv.layout.sidebarCollapsed);
@@ -1604,7 +1671,7 @@ function applyCurrentAppearance() {
   const mode = appMode === "professional" ? "professional" : "personal";
   const cfg = appearancePrefs[mode] || { paletteId: "default", customPrimary: "#2563eb", borderRadius: "rounded", logoDataUrl: "", appName: "", density: "comfortable" };
 
-  const uiStyle = ALLOWED_UI_STYLES.includes(cfg.uiStyle) ? cfg.uiStyle : "default";
+  const uiStyle = ALLOWED_UI_STYLES.includes(cfg.uiStyle) ? cfg.uiStyle : "nova";
   const activeStylePreset = UI_STYLE_PRESETS.find(s => s.id === uiStyle);
 
   let tokens = null;
@@ -1882,7 +1949,7 @@ function renderAppearancePanel(hostEl, mode) {
     </div>
   `).join("");
 
-  const currentUiStyle = ALLOWED_UI_STYLES.includes(cfg.uiStyle) ? cfg.uiStyle : "default";
+  const currentUiStyle = ALLOWED_UI_STYLES.includes(cfg.uiStyle) ? cfg.uiStyle : "nova";
   const activeStyleObj = UI_STYLE_PRESETS.find(s => s.id === currentUiStyle) || UI_STYLE_PRESETS[0];
   const activeStyleName = tr(activeStyleObj.nameKey, activeStyleObj.fallbackName);
   const activeStyleSwatchesHtml = Array.isArray(activeStyleObj.swatches)
@@ -1952,6 +2019,7 @@ function renderAppearancePanel(hostEl, mode) {
         </summary>
         <div class="ui-style-acc-body">
           <div class="ui-style-grid">${uiStyleCardsHtml}</div>
+          ${appearancePrefs.preNova ? `<div class="nv-restore-row"><span class="muted small">${esc(tr("nova.restoreHint", "Prefere como era antes do visual Nova?"))}</span><button type="button" class="btn ghost small" data-nova-restore>${esc(tr("nova.restoreBtn", "Voltar ao visual anterior"))}</button></div>` : ""}
         </div>
       </details>
     </div>
@@ -2115,6 +2183,16 @@ function renderAppearancePanel(hostEl, mode) {
     styleAccEl.addEventListener("toggle", () => {
       uiStyleAccordionOpen[m] = Boolean(styleAccEl.open);
     });
+  }
+
+  const novaRestoreBtn = hostEl.querySelector("[data-nova-restore]");
+  if (novaRestoreBtn) {
+    novaRestoreBtn.onclick = () => {
+      if (!restorePreNovaAppearance()) return;
+      applyCurrentAppearance();
+      persistAppearance(tr("nova.restoredToast", "Visual anterior restaurado."));
+      renderAppearancePanel(hostEl, m);
+    };
   }
 
   // Eventos: Estilos Visuais Pré-Prontos (UI Themes Engine — tempo real)
@@ -10390,7 +10468,7 @@ window.MyPlanAppearanceApi = {
   isDark: () => isDarkTheme(),
   toggleTheme: () => $("#btnTheme")?.click(),
   getLayout: () => ({ ...(appearancePrefs.layout || {}) }),
-  getUiStyle: () => appearancePrefs[appMode === "professional" ? "professional" : "personal"]?.uiStyle || "default",
+  getUiStyle: () => appearancePrefs[appMode === "professional" ? "professional" : "personal"]?.uiStyle || "nova",
   getUiStyles: () => UI_STYLE_PRESETS.map(st => ({
     id: st.id,
     name: window.MyPlanI18n?.t ? window.MyPlanI18n.t(st.nameKey, null, st.fallbackName) : st.fallbackName,

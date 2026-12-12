@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="dark" data-mode="personal" data-nav-pos="left" data-density="comfortable">
+<html lang="pt-BR" data-theme="dark" data-mode="personal" data-nav-pos="left" data-density="comfortable" data-ui-style="nova">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -11,31 +11,117 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="My Plan">
-<link rel="manifest" href="/manifest.webmanifest?v=137">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=137">
-<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=137">
+<link rel="manifest" href="/manifest.webmanifest?v=138">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=138">
+<link rel="icon" id="appFaviconLink" type="image/svg+xml" href="/icons/icon.svg?v=138">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=137">
-<link rel="stylesheet" href="qt-planning.css?v=137">
-<link rel="stylesheet" href="report-studio.css?v=137">
-<link rel="stylesheet" href="pm.css?v=137">
-<link rel="stylesheet" href="desktop-sidebar.css?v=137">
-<link rel="stylesheet" href="board-columns.css?v=137">
-<link rel="stylesheet" href="billing.css?v=137">
-<link rel="stylesheet" href="whatsapp.css?v=137">
+<link rel="stylesheet" href="styles.css?v=138">
+<link rel="stylesheet" href="qt-planning.css?v=138">
+<link rel="stylesheet" href="report-studio.css?v=138">
+<link rel="stylesheet" href="pm.css?v=138">
+<link rel="stylesheet" href="desktop-sidebar.css?v=138">
+<link rel="stylesheet" href="board-columns.css?v=138">
+<link rel="stylesheet" href="billing.css?v=138">
+<link rel="stylesheet" href="whatsapp.css?v=138">
+<link rel="stylesheet" href="nova.css?v=138">
 </head>
 <body>
 <div class="bg-glow" aria-hidden="true"></div>
 
 <!-- TELA DE LOGIN / CADASTRO -->
-<section id="authView" class="auth-view" hidden>
+<section id="authView" class="auth-view nv-landing" hidden>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="nvi-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="nvi-chat" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M8.5 10.5c.5 2 2 3.5 4 4l1.2-1.2 2 .8v1.6c-4.2.4-8-3.4-7.6-7.6h1.6l.8 2z"/></symbol>
+    <symbol id="nvi-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+    <symbol id="nvi-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+    <symbol id="nvi-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="nvi-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z"/></symbol>
+    <symbol id="nvi-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="nvi-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+    <symbol id="nvi-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="nvi-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="nvi-clip" viewBox="0 0 24 24"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></symbol>
+    <symbol id="nvi-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+    <symbol id="nvi-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="nvi-filedown" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></symbol>
+    <symbol id="nvi-sim" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+    <symbol id="nvi-kanban" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 7v7"/><path d="M12 7v4"/><path d="M16 7v9"/></symbol>
+    <symbol id="nvi-gantt" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 7h8"/><path d="M11 12h7"/><path d="M9 17h5"/></symbol>
+    <symbol id="nvi-calendar" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M3 10h18"/><path d="M8 2v4"/><path d="M17 14h-6"/><path d="M13 18H7"/><path d="M7 14h.01"/><path d="M17 18h.01"/></symbol>
+    <symbol id="nvi-map" viewBox="0 0 24 24"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></symbol>
+    <symbol id="nvi-plane" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></symbol>
+    <symbol id="nvi-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="nvi-filetext" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+    <symbol id="nvi-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
+    <symbol id="nvi-flow" viewBox="0 0 24 24"><rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/></symbol>
+    <symbol id="nvi-sparkles" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></symbol>
+    <symbol id="nvi-sync" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="nvi-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></symbol>
+    <symbol id="nvi-mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+    <symbol id="nvi-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="nvi-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="nvi-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="nvi-archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
+    <symbol id="nvi-offline" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></symbol>
+    <symbol id="nvi-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="nvi-briefcase" viewBox="0 0 24 24"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></symbol>
+    <symbol id="nvi-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
+  </svg>
+
+  <header class="nv-lnav" id="nvLandNav">
+    <div class="nv-l-wrap nv-lnav-in">
+      <a class="nv-lbrand" href="#nvTop" aria-label="My Plan"><img src="icons/icon.svg?v=138" alt="" width="32" height="32"><span>My Plan</span></a>
+      <nav class="nv-llinks" aria-label="My Plan">
+        <a href="#nvWhats" data-i18n="nvl.navWhats">WhatsApp</a>
+        <a href="#nvNotify" data-i18n="nvl.navNotify">Notificações</a>
+        <a href="#nvFeatures" data-i18n="nvl.navFeatures">Funções</a>
+        <a href="#nvHow" data-i18n="nvl.navHow">Como funciona</a>
+        <a href="#nvTrust" data-i18n="nvl.navTrust">Segurança</a>
+      </nav>
+      <div class="nv-lnav-act">
+        <button type="button" class="btn ghost small" data-nv-auth="login" data-i18n="nvl.login">Entrar</button>
+        <button type="button" class="btn primary small" data-nv-auth="register" data-i18n="nvl.ctaShort">Criar conta grátis</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="nv-l-wrap">
+    <div class="nv-hero" id="nvTop">
+      <div class="nv-hero-copy">
+        <span class="nv-eyebrow"><span class="nv-eyebrow-dot" aria-hidden="true"></span><span data-i18n="nvl.eyebrow">Novo: Copiloto e notificações no WhatsApp</span></span>
+        <h2 class="nv-h1"><span data-i18n="nvl.h1a">Seu planejamento inteiro.</span> <span class="nv-grad" data-i18n="nvl.h1b">Direto no seu WhatsApp.</span></h2>
+        <p class="nv-lead" data-i18n="nvl.lead">Projetos, viagens, finanças e agenda num só app — e um copiloto no WhatsApp que cria cartões, avisa prazos e envia relatórios para você.</p>
+        <div class="nv-cta-row">
+          <button type="button" class="btn primary" data-nv-auth="register"><span data-i18n="nvl.cta">Começar grátis agora</span><svg class="mp-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-arrow"/></svg></button>
+          <a class="btn ghost" href="#nvWhats"><svg class="mp-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-play"/></svg><span data-i18n="nvl.cta2">Ver como funciona</span></a>
+        </div>
+        <ul class="nv-trust-row">
+          <li><svg class="mp-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-check"/></svg><span data-i18n="nvl.trust1">Grátis para começar</span></li>
+          <li><svg class="mp-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-check"/></svg><span data-i18n="nvl.trust2">Celular e computador</span></li>
+          <li><svg class="mp-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-check"/></svg><span data-i18n="nvl.trust3">7 idiomas</span></li>
+        </ul>
+        <div class="nv-hero-notify" aria-hidden="true">
+          <div class="nv-push">
+            <span class="nv-push-ico"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#nvi-bell"/></svg></span>
+            <div><b data-i18n="nvl.push1t">My Plan · Lembrete</b><span data-i18n="nvl.push1">Em 30 min: Voo GRU → LIS às 08:00. Cartão de embarque anexado.</span></div>
+            <time data-i18n="nvl.now">agora</time>
+          </div>
+          <div class="nv-push">
+            <span class="nv-push-ico"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#nvi-sun"/></svg></span>
+            <div><b data-i18n="nvl.push2t">My Plan · Resumo do dia</b><span data-i18n="nvl.push2">Hoje: 3 tarefas · Amanhã: 2 prazos · 1 atrasada</span></div>
+            <time>08:00</time>
+          </div>
+        </div>
+      </div>
+      <div class="nv-hero-auth" id="nvAuthBox">
   <div class="auth-split">
 
     <!-- PAINEL ESQUERDO: PROPOSTA DE VALOR & CONFIANÇA -->
     <aside class="auth-aside" aria-labelledby="authAsideTitle">
       <div class="auth-aside-brand">
-        <span class="logo" aria-hidden="true"><img src="icons/icon.svg?v=137" alt="" width="30" height="30" class="brand-logo-img"></span>
+        <span class="logo" aria-hidden="true"><img src="icons/icon.svg?v=138" alt="" width="30" height="30" class="brand-logo-img"></span>
         <span class="auth-aside-name">My Plan</span>
       </div>
       <h2 class="auth-aside-title" id="authAsideTitle" data-i18n="auth.asideTitle">Do planejamento estratégico à execução em campo — numa conta só.</h2>
@@ -68,7 +154,7 @@
     <div class="auth-top">
       <div class="brand">
         <span class="logo" aria-hidden="true">
-          <img src="icons/icon.svg?v=137" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
+          <img src="icons/icon.svg?v=138" alt="" width="30" height="30" class="brand-logo-img" id="authBrandLogoImg">
         </span>
         <h1 id="authBrandName">My Plan</h1>
       </div>
@@ -79,6 +165,11 @@
         <a href="/como-usar.html" class="btn ghost small btn-learn-more" data-i18n="auth.learnMore" title="Conheça todos os recursos do My Plan"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg> Saiba mais</a>
         <button type="button" class="btn ghost icon-only" id="authThemeBtn" title="Alternar Dia/Noite"></button>
       </div>
+    </div>
+
+    <div class="nv-auth-greet">
+      <p class="nv-auth-hello" data-i18n="nvl.authHello">Bem-vindo ao My Plan</p>
+      <p class="nv-auth-sub" data-i18n="nvl.authSub">Entre ou crie sua conta grátis em segundos.</p>
     </div>
 
     <div id="authLoginPanel">
@@ -169,6 +260,167 @@
   </div>
 
   </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="nv-sec" id="nvWhats">
+    <div class="nv-l-wrap">
+      <div class="nv-sec-head nv-reveal">
+        <span class="nv-kicker is-wa"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-chat"/></svg><span data-i18n="nvl.waKicker">Copiloto WhatsApp</span></span>
+        <h2 class="nv-h2" data-i18n="nvl.waTitle">Fale com seus projetos como fala com uma pessoa.</h2>
+        <p data-i18n="nvl.waSub">Mande texto, áudio, foto ou PDF. O My Plan entende, cria o cartão no lugar certo e responde com o link.</p>
+      </div>
+      <div class="nv-wa-grid">
+        <div class="nv-phone nv-reveal" aria-hidden="true">
+          <div class="nv-phone-screen">
+            <div class="nv-phone-bar"><img src="icons/icon.svg?v=138" alt=""><div><b>My Plan</b><small data-i18n="nvl.chatStatus">online</small></div></div>
+            <div class="nv-chat">
+              <div class="nv-bub out"><span data-i18n="nvl.chat1">Cria um cartão: reunião com o cliente amanhã às 10h</span><time>09:41</time></div>
+              <div class="nv-bub in"><span class="nv-ok"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#nvi-check"/></svg><span data-i18n="nvl.chat2ok">Cartão criado</span></span><br><span data-i18n="nvl.chat2">Reunião com o cliente — amanhã, 10:00, em Projeto Alfa › A fazer. Aviso 30 min antes.</span><span class="nv-link" data-i18n="nvl.chatLink">Abrir cartão</span><time>09:41</time></div>
+              <div class="nv-bub out"><span class="nv-voice"><svg class="mp-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#nvi-mic"/></svg><span class="nv-voice-bars"><i style="height:8px"></i><i style="height:16px"></i><i style="height:11px"></i><i style="height:20px"></i><i style="height:9px"></i><i style="height:15px"></i><i style="height:22px"></i><i style="height:12px"></i><i style="height:7px"></i><i style="height:17px"></i><i style="height:10px"></i><i style="height:14px"></i></span><span>0:07</span></span><time>09:42</time></div>
+              <div class="nv-bub in"><span data-i18n="nvl.chat4">Aqui está o calendário anual de 2027:</span><span class="nv-mini-cal"><i class="a"></i><i></i><i class="b"></i><i class="b"></i><i></i><i class="c"></i><i></i><i class="d"></i><i></i><i class="a"></i><i class="c"></i><i></i></span><span class="nv-file"><svg class="mp-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#nvi-filedown"/></svg>Calendario_2027.png</span><time>09:42</time></div>
+            </div>
+            <div class="nv-phone-input"><span data-i18n="nvl.chatInput">Mensagem</span><i><svg class="mp-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#nvi-mic"/></svg></i></div>
+          </div>
+        </div>
+        <ul class="nv-feat-list">
+          <li class="nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-send"/></svg></span><div><b data-i18n="nvl.wa1t">Crie e edite por mensagem</b><span data-i18n="nvl.wa1">“Reunião amanhã às 10h” vira um cartão com data, hora e lembrete.</span></div></li>
+          <li class="nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-mic"/></svg></span><div><b data-i18n="nvl.wa2t">Áudio, foto e PDF</b><span data-i18n="nvl.wa2">Mande o áudio ou a foto do ingresso: a IA preenche tudo sozinha.</span></div></li>
+          <li class="nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-search"/></svg></span><div><b data-i18n="nvl.wa3t">Pergunte qualquer coisa</b><span data-i18n="nvl.wa3">Resumos, prazos da semana, buscas e links diretos para cada cartão.</span></div></li>
+          <li class="nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-filedown"/></svg></span><div><b data-i18n="nvl.wa4t">Relatórios na conversa</b><span data-i18n="nvl.wa4">Calendário anual em imagem, relatório Word, planilha e agenda .ics.</span></div></li>
+          <li class="nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-sim"/></svg></span><div><b data-i18n="nvl.wa5t">Número exclusivo por projeto</b><span data-i18n="nvl.wa5">Conecte um chip só para o projeto e transforme mensagens em cartões.</span></div></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="nv-sec" id="nvNotify">
+    <div class="nv-l-wrap nv-notify-grid">
+      <div>
+        <div class="nv-reveal">
+          <span class="nv-kicker is-wa"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-bell"/></svg><span data-i18n="nvl.nfKicker">Notificações no WhatsApp</span></span>
+          <h2 class="nv-h2" data-i18n="nvl.nfTitle">Nada de esquecer prazo. O My Plan te avisa.</h2>
+          <p class="nv-lead" data-i18n="nvl.nfSub">Escolha o que receber e em que horário. Os avisos chegam no WhatsApp com o link e os anexos do cartão.</p>
+        </div>
+        <div class="nv-notify-cards">
+          <div class="nv-ncard nv-reveal"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-sun"/></svg><b data-i18n="nvl.nf1t">Resumo diário</b><span data-i18n="nvl.nf1">Hoje, prazos chegando, atrasados e amanhã — no horário que você escolher.</span></div>
+          <div class="nv-ncard nv-reveal"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-clock"/></svg><b data-i18n="nvl.nf2t">Prazos chegando</b><span data-i18n="nvl.nf2">Aviso com antecedência configurável para cada entrega.</span></div>
+          <div class="nv-ncard nv-reveal"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-alert"/></svg><b data-i18n="nvl.nf3t">Atrasados</b><span data-i18n="nvl.nf3">O que ficou para trás aparece antes de virar problema.</span></div>
+          <div class="nv-ncard nv-reveal"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-clip"/></svg><b data-i18n="nvl.nf4t">Lembrete antes do evento</b><span data-i18n="nvl.nf4">Reunião ou voo? Chega o link, o local e até o cartão de embarque.</span></div>
+        </div>
+      </div>
+      <div class="nv-lock nv-reveal" aria-hidden="true">
+        <div class="nv-lock-time"><b>07:58</b><small data-i18n="nvl.lockDay">Hoje</small></div>
+        <div class="nv-stack">
+          <div class="nv-push"><span class="nv-push-ico"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#nvi-sun"/></svg></span><div><b data-i18n="nvl.push2t">My Plan · Resumo do dia</b><span data-i18n="nvl.push2">Hoje: 3 tarefas · Amanhã: 2 prazos · 1 atrasada</span></div><time>08:00</time></div>
+          <div class="nv-push"><span class="nv-push-ico"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#nvi-plane"/></svg></span><div><b data-i18n="nvl.push1t">My Plan · Lembrete</b><span data-i18n="nvl.push1">Em 30 min: Voo GRU → LIS às 08:00. Cartão de embarque anexado.</span></div><time>07:30</time></div>
+          <div class="nv-push"><span class="nv-push-ico"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href="#nvi-clock"/></svg></span><div><b data-i18n="nvl.push3t">My Plan · Prazo amanhã</b><span data-i18n="nvl.push3">Entregar relatório trimestral — toque para abrir o cartão.</span></div><time data-i18n="nvl.yesterday">ontem</time></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="nv-sec" id="nvFeatures">
+    <div class="nv-l-wrap">
+      <div class="nv-sec-head nv-reveal">
+        <span class="nv-kicker" data-i18n="nvl.fKicker">Tudo num só lugar</span>
+        <h2 class="nv-h2" data-i18n="nvl.fTitle">Um super app para planejar e executar.</h2>
+        <p data-i18n="nvl.fSub">Do primeiro rascunho ao relatório final: cada ferramenta conversa com as outras.</p>
+      </div>
+      <div class="nv-fgrid">
+        <div class="nv-fcard is-wa nv-reveal"><span class="nv-tag" data-i18n="nvl.new">Novo</span><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-chat"/></svg></span><b data-i18n="nvl.f1t">Copiloto WhatsApp</b><span data-i18n="nvl.f1">Crie, edite e consulte cartões conversando.</span></div>
+        <div class="nv-fcard is-wa nv-reveal"><span class="nv-tag" data-i18n="nvl.new">Novo</span><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-bell"/></svg></span><b data-i18n="nvl.f2t">Notificações no WhatsApp</b><span data-i18n="nvl.f2">Resumo diário, prazos, atrasados e lembretes com anexos.</span></div>
+        <div class="nv-fcard nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-kanban"/></svg></span><b data-i18n="nvl.f3t">Quadros Kanban</b><span data-i18n="nvl.f3">Listas, etiquetas, responsáveis, checklists e anexos.</span></div>
+        <div class="nv-fcard nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-gantt"/></svg></span><b data-i18n="nvl.f4t">Timeline e Gantt</b><span data-i18n="nvl.f4">Cronograma visual de todas as etapas, com botão Hoje.</span></div>
+        <div class="nv-fcard nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-calendar"/></svg></span><b data-i18n="nvl.f5t">Calendário anual</b><span data-i18n="nvl.f5">O ano inteiro numa tela, pronto para imprimir ou enviar como imagem.</span></div>
+        <div class="nv-fcard nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-map"/></svg></span><b data-i18n="nvl.f6t">Mapa e rotas</b><span data-i18n="nvl.f6">Cidades, trajetos e paradas no Google Maps.</span></div>
+        <div class="nv-fcard nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-plane"/></svg></span><b data-i18n="nvl.f7t">Viagens</b><span data-i18n="nvl.f7">Voos, hotéis e deslocamentos organizados por cidade.</span></div>
+        <div class="nv-fcard nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-wallet"/></svg></span><b data-i18n="nvl.f8t">Financeiro</b><span data-i18n="nvl.f8">Orçamento, despesas e divisão de contas entre pessoas.</span></div>
+        <div class="nv-fcard nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-filetext"/></svg></span><b data-i18n="nvl.f9t">Atas com IA</b><span data-i18n="nvl.f9">Reuniões viram atas e tarefas em minutos.</span></div>
+        <div class="nv-fcard nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-chart"/></svg></span><b data-i18n="nvl.f10t">Relatórios executivos</b><span data-i18n="nvl.f10">Word, PDF e Excel com um clique.</span></div>
+        <div class="nv-fcard nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-flow"/></svg></span><b data-i18n="nvl.f11t">Fluxogramas</b><span data-i18n="nvl.f11">Processos desenhados no padrão BPMN.</span></div>
+        <div class="nv-fcard is-ai nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-sparkles"/></svg></span><b data-i18n="nvl.f12t">Planejar com IA</b><span data-i18n="nvl.f12">Fale, fotografe ou cole um texto: a IA monta o plano.</span></div>
+        <div class="nv-fcard nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-sync"/></svg></span><b data-i18n="nvl.f13t">Google Agenda automático</b><span data-i18n="nvl.f13">Tudo sincronizado sozinho, inclusive exclusões.</span></div>
+        <div class="nv-fcard nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-ticket"/></svg></span><b data-i18n="nvl.f14t">Carteira digital</b><span data-i18n="nvl.f14">Passes na Carteira do Google e da Apple com QR Code.</span></div>
+        <div class="nv-fcard nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-mail"/></svg></span><b data-i18n="nvl.f15t">E-mail vira cartão</b><span data-i18n="nvl.f15">Encaminhe confirmações e elas entram no quadro.</span></div>
+        <div class="nv-fcard nv-reveal"><span class="nv-fi"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-users"/></svg></span><b data-i18n="nvl.f16t">Colaboração</b><span data-i18n="nvl.f16">Convide pessoas, defina responsáveis e compartilhe.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="nv-sec" id="nvHow">
+    <div class="nv-l-wrap">
+      <div class="nv-sec-head nv-reveal">
+        <span class="nv-kicker" data-i18n="nvl.hKicker">Comece em minutos</span>
+        <h2 class="nv-h2" data-i18n="nvl.hTitle">Três passos e pronto.</h2>
+      </div>
+      <div class="nv-how-grid">
+        <div class="nv-how-card nv-reveal"><b data-i18n="nvl.h1t">Crie sua conta grátis</b><span data-i18n="nvl.h1">Com e-mail ou Google. Um exemplo pronto já aparece para você explorar.</span></div>
+        <div class="nv-how-card nv-reveal"><b data-i18n="nvl.h2t">Conecte seu WhatsApp</b><span data-i18n="nvl.h2">Digite seu número, receba um código de 6 dígitos e confirme. Leva 1 minuto.</span></div>
+        <div class="nv-how-card nv-reveal"><b data-i18n="nvl.h3t">Planeje e receba avisos</b><span data-i18n="nvl.h3">Crie pelo app ou pelo WhatsApp e ative as notificações que quiser.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="nv-sec" id="nvModes">
+    <div class="nv-l-wrap">
+      <div class="nv-sec-head nv-reveal">
+        <span class="nv-kicker" data-i18n="nvl.mKicker">Duas vidas, uma conta</span>
+        <h2 class="nv-h2" data-i18n="nvl.mTitle">Pessoal e Profissional, separados e sincronizados.</h2>
+        <p data-i18n="nvl.mSub">Troque de modo com um clique. Cada um com seus projetos, menus e cores.</p>
+      </div>
+      <div class="nv-modes-grid">
+        <div class="nv-mode nv-reveal">
+          <span class="nv-fi" style="display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:rgba(124,108,255,0.16);color:#a5b4fc"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-home"/></svg></span>
+          <h3 data-i18n="nvl.mPt">Modo Pessoal</h3>
+          <p data-i18n="nvl.mP">Viagens, finanças da casa, divisão de despesas e checklists da família.</p>
+          <div class="nv-chips"><span data-i18n="nav.tabs.gantt">Cronograma</span><span data-i18n="nav.tabs.personal-map">Mapa</span><span data-i18n="nav.tabs.finance">Financeiro</span><span data-i18n="nav.tabs.splitwise">Dividir Despesas</span><span data-i18n="nav.tabs.personal-board">Quadros</span><span data-i18n="nav.tabs.checklist">Checklist</span></div>
+        </div>
+        <div class="nv-mode is-pro nv-reveal">
+          <span class="nv-fi" style="display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:rgba(59,130,246,0.18);color:#93c5fd"><svg class="mp-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-briefcase"/></svg></span>
+          <h3 data-i18n="nvl.mBt">Modo Profissional</h3>
+          <p data-i18n="nvl.mB">Projetos, entregas, atas, controle e relatórios executivos para equipes.</p>
+          <div class="nv-chips"><span data-i18n="nav.tabs.pro-board">Quadro</span><span data-i18n="nav.tabs.pro-gantt">Timeline</span><span data-i18n="nav.tabs.pro-travels">Viagens</span><span data-i18n="nav.tabs.pro-control">Controle</span><span data-i18n="nav.tabs.pro-docs">Documentos</span><span data-i18n="nav.tabs.pro-reports">Relatórios</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="nv-sec" id="nvTrust">
+    <div class="nv-l-wrap">
+      <div class="nv-sec-head nv-reveal">
+        <span class="nv-kicker" data-i18n="nvl.tKicker">Segurança de verdade</span>
+        <h2 class="nv-h2" data-i18n="nvl.tTitle">Seus dados protegidos de ponta a ponta.</h2>
+      </div>
+      <div class="nv-trust-grid">
+        <div class="nv-tcard nv-reveal"><svg class="mp-ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-lock"/></svg><b data-i18n="nvl.t1t">Criptografia AES-256-GCM</b><span data-i18n="nvl.t1">Chaves e integrações guardadas num cofre criptografado.</span></div>
+        <div class="nv-tcard nv-reveal"><svg class="mp-ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-shield"/></svg><b data-i18n="nvl.t2t">Sessão blindada</b><span data-i18n="nvl.t2">Cookie HttpOnly, limite de tentativas e tokens com hash.</span></div>
+        <div class="nv-tcard nv-reveal"><svg class="mp-ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-archive"/></svg><b data-i18n="nvl.t3t">Backups verificados</b><span data-i18n="nvl.t3">Cópias compactadas com verificação de integridade SHA-256.</span></div>
+        <div class="nv-tcard nv-reveal"><svg class="mp-ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-filedown"/></svg><b data-i18n="nvl.t4t">Seus dados são seus</b><span data-i18n="nvl.t4">Exporte tudo em JSON, Excel ou .ics quando quiser.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="nv-final">
+    <div class="nv-l-wrap">
+      <div class="nv-final-box nv-reveal">
+        <h2 class="nv-h2" data-i18n="nvl.finalTitle">Seu próximo plano começa agora.</h2>
+        <p data-i18n="nvl.finalSub">Crie sua conta grátis, conecte seu WhatsApp e deixe o My Plan cuidar dos lembretes.</p>
+        <div class="nv-cta-row">
+          <button type="button" class="btn primary" data-nv-auth="register"><span data-i18n="nvl.finalCta">Criar conta grátis</span><svg class="mp-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#nvi-arrow"/></svg></button>
+          <button type="button" class="btn ghost" data-nv-auth="login" data-i18n="nvl.finalLogin">Já tenho conta</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="nv-lfoot">
+    <div class="nv-l-wrap">
+      <span>© 2026 My Plan · <span data-i18n="nvl.footTag">Planejamento pessoal e profissional.</span></span>
+      <span><a href="/como-usar.html" data-i18n="nvl.footHow">Como usar</a></span>
+    </div>
+  </footer>
 </section>
 
 <!-- APLICATIVO PRINCIPAL -->
@@ -178,7 +430,7 @@
       <div class="brand-group">
         <div class="brand">
           <span class="logo" id="appBrandLogoWrap" aria-hidden="true">
-            <img src="icons/icon.svg?v=137" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
+            <img src="icons/icon.svg?v=138" alt="" width="30" height="30" class="brand-logo-img" id="appBrandLogoImg">
           </span>
           <h1 id="appBrand"><span id="appBrandName">My Plan</span> <span class="brand-mode-tag" id="brandModeTag" data-i18n="nav.modePersonal">Pessoal</span></h1>
           <button type="button" class="btn ghost icon-only sb-collapse-btn" id="btnSidebarCollapse" title="Recolher/expandir barra lateral" aria-label="Recolher ou expandir barra lateral" aria-expanded="true">
@@ -6154,47 +6406,48 @@
 <input type="file" id="fileXlsx" accept=".xlsx,.xls" hidden>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="i18n.js?v=137"></script>
-<script src="portal-layer.js?v=137"></script>
-<script src="shared-utils.js?v=137"></script>
-<script src="save-feedback.js?v=137"></script>
-<script src="user-identity-resolver.js?v=137"></script>
-<script src="user-associations-ui.js?v=137"></script>
-<script src="travel-engine.js?v=137"></script>
-<script src="qt-planning-engine.js?v=137"></script>
-<script src="qt-planning-f39.js?v=137"></script>
-<script src="report-studio.js?v=137"></script>
-<script src="vehicles.js?v=137"></script>
-<script src="countries.js?v=137"></script>
-<script src="data.js?v=137"></script>
-<script src="maps.js?v=137"></script>
-<script src="calendar.js?v=137"></script>
-<script src="drive.js?v=137"></script>
-<script src="report.js?v=137"></script>
-<script src="report-sections.js?v=137"></script>
-<script src="api.js?v=137"></script>
-<script src="billing.js?v=137"></script>
-<script src="whatsapp-copilot.js?v=137"></script>
-<script src="gcal-auto.js?v=137"></script>
-<script src="storage-meter.js?v=137"></script>
-<script src="billing-admin.js?v=137"></script>
-<script src="minutes.js?v=137"></script>
-<script src="pro-annual.js?v=137"></script>
-<script src="checklists.js?v=137"></script>
-<script src="pro-bi.js?v=137"></script>
-<script src="actions-log.js?v=137"></script>
-<script src="card-relations.js?v=137"></script>
-<script src="user-admin.js?v=137"></script>
-<script src="board-columns.js?v=137"></script>
-<script src="pro.js?v=137"></script>
-<script src="personal-map.js?v=137"></script>
-<script src="splitwise.js?v=137"></script>
-<script src="journey.js?v=137"></script>
-<script src="mobile-export.js?v=137"></script>
-<script src="notifications.js?v=137"></script>
-<script src="doc-editor.js?v=137"></script>
-<script src="app.js?v=137"></script>
-<script src="desktop-sidebar.js?v=137"></script>
-<script src="event-hovercard.js?v=137"></script>
+<script src="i18n.js?v=138"></script>
+<script src="portal-layer.js?v=138"></script>
+<script src="shared-utils.js?v=138"></script>
+<script src="save-feedback.js?v=138"></script>
+<script src="user-identity-resolver.js?v=138"></script>
+<script src="user-associations-ui.js?v=138"></script>
+<script src="travel-engine.js?v=138"></script>
+<script src="qt-planning-engine.js?v=138"></script>
+<script src="qt-planning-f39.js?v=138"></script>
+<script src="report-studio.js?v=138"></script>
+<script src="vehicles.js?v=138"></script>
+<script src="countries.js?v=138"></script>
+<script src="data.js?v=138"></script>
+<script src="maps.js?v=138"></script>
+<script src="calendar.js?v=138"></script>
+<script src="drive.js?v=138"></script>
+<script src="report.js?v=138"></script>
+<script src="report-sections.js?v=138"></script>
+<script src="api.js?v=138"></script>
+<script src="billing.js?v=138"></script>
+<script src="whatsapp-copilot.js?v=138"></script>
+<script src="gcal-auto.js?v=138"></script>
+<script src="nova.js?v=138"></script>
+<script src="storage-meter.js?v=138"></script>
+<script src="billing-admin.js?v=138"></script>
+<script src="minutes.js?v=138"></script>
+<script src="pro-annual.js?v=138"></script>
+<script src="checklists.js?v=138"></script>
+<script src="pro-bi.js?v=138"></script>
+<script src="actions-log.js?v=138"></script>
+<script src="card-relations.js?v=138"></script>
+<script src="user-admin.js?v=138"></script>
+<script src="board-columns.js?v=138"></script>
+<script src="pro.js?v=138"></script>
+<script src="personal-map.js?v=138"></script>
+<script src="splitwise.js?v=138"></script>
+<script src="journey.js?v=138"></script>
+<script src="mobile-export.js?v=138"></script>
+<script src="notifications.js?v=138"></script>
+<script src="doc-editor.js?v=138"></script>
+<script src="app.js?v=138"></script>
+<script src="desktop-sidebar.js?v=138"></script>
+<script src="event-hovercard.js?v=138"></script>
 </body>
 </html>

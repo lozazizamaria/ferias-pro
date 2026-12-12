@@ -1402,7 +1402,7 @@ function sanitizeModeAppearance(raw, prev = {}) {
   const density = densRaw === "compact" ? "compact" : "comfortable";
   const uiStyleRaw = typeof src.uiStyle === "string" ? src.uiStyle.trim().toLowerCase() : (base.uiStyle || "default");
   const ALLOWED_UI_STYLES = [
-    "default", "organic-bento", "glassmorphism", "soft-tactile", "executive-precision", "editorial-swiss",
+    "nova", "default", "organic-bento", "glassmorphism", "soft-tactile", "executive-precision", "editorial-swiss",
     "enigma", "remada", "nota", "nordic-mist", "mono-atelier"
   ];
   const uiStyle = ALLOWED_UI_STYLES.includes(uiStyleRaw) ? uiStyleRaw : "default";
@@ -1496,6 +1496,20 @@ function sanitizeFilterSyncPrefs(raw, prev = {}) {
   };
 }
 
+// v138: visual "Nova" — marca a migração única e guarda o estilo/paleta
+// anteriores de cada modo para o botão "Voltar ao visual anterior".
+function sanitizePreNovaPrefs(raw, prev) {
+  const src = raw && typeof raw === "object" ? raw : (prev && typeof prev === "object" ? prev : null);
+  if (!src) return null;
+  const pick = v => {
+    const o = v && typeof v === "object" ? v : {};
+    const st = typeof o.uiStyle === "string" ? o.uiStyle.trim().toLowerCase().slice(0, 40) : "default";
+    const pal = typeof o.paletteId === "string" ? o.paletteId.trim().slice(0, 40) : "default";
+    return { uiStyle: /^[a-z0-9-]+$/.test(st) ? st : "default", paletteId: /^[A-Za-z0-9_-]+$/.test(pal) ? pal : "default" };
+  };
+  return { personal: pick(src.personal), professional: pick(src.professional) };
+}
+
 function sanitizeAppearancePrefs(raw, prev = {}) {
   const src = raw && typeof raw === "object" ? raw : {};
   const base = prev && typeof prev === "object" ? prev : {};
@@ -1504,7 +1518,9 @@ function sanitizeAppearancePrefs(raw, prev = {}) {
     professional: sanitizeModeAppearance(src.professional, base.professional),
     layout: sanitizeLayoutPrefs(src.layout, base.layout),
     startup: sanitizeStartupPrefs(src.startup, base.startup),
-    filterSync: sanitizeFilterSyncPrefs(src.filterSync, base.filterSync)
+    filterSync: sanitizeFilterSyncPrefs(src.filterSync, base.filterSync),
+    novaV1: src.novaV1 !== undefined ? src.novaV1 === true : base.novaV1 === true,
+    preNova: sanitizePreNovaPrefs(src.preNova, base.preNova)
   };
 }
 
