@@ -10469,9 +10469,10 @@ if ($("#resetForm")) {
     try {
       await window.FeriasApi.resetPassword(activeResetToken, newPw, confPw);
       activeResetToken = "";
-      try { history.replaceState(null, "", location.pathname + location.hash); } catch {}
       toast("Senha redefinida com sucesso!");
-      await enterApp();
+      // v131: a redefinição encerra as sessões antigas; recarrega do zero com a sessão nova
+      // (antes o app reaproveitava o estado da sessão revogada e os planejamentos apareciam vazios até o F5)
+      setTimeout(() => location.replace(location.pathname + location.hash), 600);
     } catch (err) {
       fb.className = "auth-error";
       fb.textContent = err.message || "Não foi possível redefinir a senha.";
