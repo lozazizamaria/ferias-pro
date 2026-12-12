@@ -261,7 +261,8 @@
       "compact": "Compact",
       "ultra": "Ultra-Clean",
       "applied": "Schedule density: {name}"
-    }
+    },
+    "focusClear": "All dates (no focus)"
   },
   "annual": {
     "title": "Annual Weekly Calendar",

@@ -19,6 +19,57 @@
   function isoOf(d) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
+  /** v133: injeta o botão Hoje (com menu de períodos) logo após `anchor` na barra do Gantt. */
+  function mountTodayButton(anchor, scope, onPick) {
+    if (!anchor || !anchor.parentNode) return null;
+    const sc = normScope(scope);
+    const hostId = `${anchor.id || "gantt"}TodayHost`;
+    let host = document.getElementById(hostId);
+    if (!host) {
+      host = document.createElement("div");
+      host.id = hostId;
+      host.className = "pm-dd-host pa-today-host gantt-today-host";
+      anchor.parentNode.insertBefore(host, anchor.nextSibling);
+    }
+    const key = TODAY_FOCUS_OPTS.includes(todayFocusByScope[sc]) ? todayFocusByScope[sc] : "";
+    const tt = (k, fb) => tAnn(k, null, fb);
+    host.innerHTML = `<button type="button" class="btn ghost small pa-today-btn${key ? " is-active" : ""}" data-gt-role="btn" aria-haspopup="menu" aria-expanded="false" aria-pressed="${key ? "true" : "false"}">${ICO_TODAY}<span>${escHtml(tt("annual.today", "Today"))}${key ? ` · ${escHtml(tt("annual.focus_" + key, key))}` : ""}</span></button>
+      <div class="pm-dd-menu pa-today-menu" data-gt-role="menu" role="menu" hidden>
+        ${TODAY_FOCUS_OPTS.map(k => `<button type="button" role="menuitemradio" aria-checked="${k === key}" class="${k === key ? "is-active" : ""}" data-gt-key="${k}">${escHtml(tt("annual.focus_" + k, k))}</button>`).join("")}
+        <button type="button" role="menuitemradio" aria-checked="${!key}" class="pa-today-clear" data-gt-key="">${escHtml(tt("gantt.focusClear", "All dates (no focus)"))}</button>
+      </div>`;
+    const btn = host.querySelector("[data-gt-role='btn']");
+    const menu = host.querySelector("[data-gt-role='menu']");
+    btn.onclick = e => {
+      e.stopPropagation();
+      const open = menu.hidden;
+      menu.hidden = !open;
+      btn.setAttribute("aria-expanded", String(open));
+    };
+    if (!host._gtOutside) {
+      host._gtOutside = ev => {
+        const m = host.querySelector("[data-gt-role='menu']");
+        const b = host.querySelector("[data-gt-role='btn']");
+        if (m && b && !m.hidden && !b.contains(ev.target) && !m.contains(ev.target)) { m.hidden = true; b.setAttribute("aria-expanded", "false"); }
+      };
+      document.addEventListener("click", host._gtOutside);
+    }
+    menu.querySelectorAll("[data-gt-key]").forEach(b => {
+      b.onclick = () => {
+        menu.hidden = true;
+        btn.setAttribute("aria-expanded", "false");
+        const k = b.dataset.gtKey || "";
+        todayFocusByScope[sc] = k;
+        if (k) setSelectedYear(new Date().getFullYear(), sc);
+        onPick?.(k, computeTodayFocusRange(k));
+      };
+    });
+    return host;
+  }
+  function escHtml(v) {
+    return String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
   function computeTodayFocusRange(key, base = new Date()) {
     const t = new Date(base.getFullYear(), base.getMonth(), base.getDate());
     const add = days => { const d = new Date(t); d.setDate(d.getDate() + days); return d; };
@@ -1160,6 +1211,13 @@
     setYear: (y, scope = "pro") => setSelectedYear(y, scope),
     getYear: (scope = "pro") => getSelectedYear(scope),
     setFitEvents: (v, scope = "pro") => setFitEvents(v, scope),
-    getFitEvents: (scope = "pro") => getFitEvents(scope)
+    getFitEvents: (scope = "pro") => getFitEvents(scope),
+    // v133: foco "Hoje" compartilhado entre Calendário Anual e Gantt
+    TODAY_FOCUS_OPTS,
+    getTodayFocus: (scope = "pro") => (TODAY_FOCUS_OPTS.includes(todayFocusByScope[normScope(scope)]) ? todayFocusByScope[normScope(scope)] : ""),
+    setTodayFocus: (key, scope = "pro") => { todayFocusByScope[normScope(scope)] = TODAY_FOCUS_OPTS.includes(key) ? key : ""; },
+    getTodayFocusRange: (scope = "pro") => computeTodayFocusRange(todayFocusByScope[normScope(scope)] || ""),
+    computeTodayFocusRange,
+    mountTodayButton
   };
 })();

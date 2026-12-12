@@ -261,7 +261,8 @@
       "compact": "Kompakt",
       "ultra": "Ultra-Clean",
       "applied": "Zeitplandichte: {name}"
-    }
+    },
+    "focusClear": "Alle Daten (kein Fokus)"
   },
   "annual": {
     "title": "Jahreskalender nach Kalenderwochen",

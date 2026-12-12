@@ -80,6 +80,7 @@ let ganttMode = "gantt";
 let ganttZoom = window.innerWidth < 720 ? 50 : 48;
 let ganttFitEvents = false;
 let ganttZoomBeforeFit = null;
+let ganttZoomBeforeToday = null; // v133: zoom anterior ao foco "Hoje"
 let ganttSlimRail = window.innerWidth < 720;
 let checklistFilter = "";
 let financeFilter = "all";
@@ -4696,15 +4697,17 @@ function renderUnifiedStatusBar(barEl, allUnified, visibleUnified, onRefresh) {
 }
 
 function buildGanttScale(rows, zoomPx, isMobile, opts = {}) {
-  const fitToEvents = Boolean(opts?.fitToEvents);
+  // v133: foco "Hoje" — janela fixa [from, to] em vez da faixa dos cartões
+  const focusRange = opts?.range && /^\d{4}-\d{2}-\d{2}$/.test(opts.range.from || "") && /^\d{4}-\d{2}-\d{2}$/.test(opts.range.to || "") ? opts.range : null;
+  const fitToEvents = Boolean(opts?.fitToEvents) || Boolean(focusRange);
   const isWeekOnly = Number(zoomPx) < 22; // Abaixo de 44% (50px = 100%)
   const todayDt = new Date();
   todayDt.setHours(0, 0, 0, 0);
   const todayISO = fmtISO(todayDt);
   const currentWeekKey = getIsoWeekInfo(todayDt).key;
 
-  const minS = rows.reduce((m, a) => (a.start && a.start < m ? a.start : m), rows[0].start);
-  const maxS = rows.reduce((m, a) => ((a.end || a.start) > m ? (a.end || a.start) : m), rows[0].end || rows[0].start);
+  const minS = focusRange ? focusRange.from : rows.reduce((m, a) => (a.start && a.start < m ? a.start : m), rows[0].start);
+  const maxS = focusRange ? focusRange.to : rows.reduce((m, a) => ((a.end || a.start) > m ? (a.end || a.start) : m), rows[0].end || rows[0].start);
 
   const formatMonthLabel = (mIdx, year, widthPx) => {
     if (widthPx < 24) return MON_ABBR[mIdx][0];
@@ -4716,8 +4719,8 @@ function buildGanttScale(rows, zoomPx, isMobile, opts = {}) {
   if (isWeekOnly) {
     const dataMinMon = getIsoWeekMonday(parseD(minS));
     const dataMaxMon = getIsoWeekMonday(parseD(maxS));
-    const padWeeksBefore = fitToEvents ? 1 : 0;
-    const padWeeksAfter = fitToEvents ? 1 : 2;
+    const padWeeksBefore = focusRange ? 0 : fitToEvents ? 1 : 0;
+    const padWeeksAfter = focusRange ? 0 : fitToEvents ? 1 : 2;
     const paddedMinMon = new Date(dataMinMon.getTime() - padWeeksBefore * 7 * DAY + 3600e3);
     paddedMinMon.setHours(0, 0, 0, 0);
     const dataSpanWeeks = Math.max(3, Math.round((dataMaxMon.getTime() - paddedMinMon.getTime()) / (7 * DAY)) + 1 + padWeeksAfter);
@@ -4816,7 +4819,8 @@ function buildGanttScale(rows, zoomPx, isMobile, opts = {}) {
         const sMon = getIsoWeekMonday(parseD(a.start));
         const eMon = getIsoWeekMonday(parseD(a.end || a.start));
         const off = Math.max(0, Math.round((sMon.getTime() - minMon.getTime()) / (7 * DAY)));
-        const endOff = Math.max(off, Math.round((eMon.getTime() - minMon.getTime()) / (7 * DAY)));
+        let endOff = Math.max(off, Math.round((eMon.getTime() - minMon.getTime()) / (7 * DAY)));
+        if (focusRange) endOff = Math.min(endOff, weeksCount - 1);
         const span = Math.max(1, endOff - off + 1);
         const minBar = Math.min(24, Math.max(11, colW - 3));
         return { off, span, barW: Math.max(minBar, span * colW - 4), unitDays: 7 };
@@ -4825,9 +4829,9 @@ function buildGanttScale(rows, zoomPx, isMobile, opts = {}) {
   }
 
   const DW = Number(zoomPx);
-  const padBefore = fitToEvents ? 3 : 2;
+  const padBefore = focusRange ? 0 : fitToEvents ? 3 : 2;
   const minTs = parseD(minS).getTime() - padBefore * DAY;
-  const trailingDays = fitToEvents ? 4 : (isMobile ? 10 : 14);
+  const trailingDays = focusRange ? 1 : fitToEvents ? 4 : (isMobile ? 10 : 14);
   const nCols = Math.max(5, Math.round((parseD(maxS) - minTs) / DAY) + trailingDays);
   const dates = [];
   for (let i = 0; i < nCols; i++) {
@@ -4913,8 +4917,13 @@ function buildGanttScale(rows, zoomPx, isMobile, opts = {}) {
     colMeta,
     baseTs: minTs,
     locateBar(a) {
-      const off = Math.round((parseD(a.start) - minTs) / DAY);
-      const len = days(a);
+      let off = Math.round((parseD(a.start) - minTs) / DAY);
+      let len = days(a);
+      if (focusRange) {
+        // Recorta a barra à janela do foco (cartões que começam antes ou terminam depois)
+        if (off < 0) { len += off; off = 0; }
+        len = Math.max(1, Math.min(len, nCols - off));
+      }
       return { off, span: len, barW: Math.max(12, len * DW - 6), unitDays: 1 };
     }
   };
@@ -5026,6 +5035,9 @@ function renderGantt(allSorted) {
     $("#btnGanttFitEvents").hidden = ganttMode === "timeline";
     $("#btnGanttFitEvents").setAttribute("aria-pressed", String(Boolean(ganttFitEvents)));
     $("#btnGanttFitEvents").classList.toggle("is-active", Boolean(ganttFitEvents));
+    // v133: botão Hoje no Gantt (o Calendário Anual tem o seu próprio na barra dele)
+    const todayHost = window.MyPlanProAnnual?.mountTodayButton?.($("#btnGanttFitEvents"), "personal", onPersonalGanttTodayPick);
+    if (todayHost) todayHost.hidden = ganttMode !== "gantt";
   }
   if ($("#btnPrintGantt")) $("#btnPrintGantt").hidden = ganttMode === "annual";
 
@@ -5051,6 +5063,9 @@ function renderGantt(allSorted) {
     renderUnifiedStatusBar($("#ganttUnifiedBar"), [], [], null);
     s = applyPersonalFilters(allSorted);
   }
+  // v133: foco "Hoje" — só os cartões que cruzam a janela escolhida
+  const personalTodayRange = ganttMode === "gantt" ? window.MyPlanProAnnual?.getTodayFocusRange?.("personal") : null;
+  if (personalTodayRange) s = s.filter(a => a && a.start && (a.end || a.start) >= personalTodayRange.from && a.start <= personalTodayRange.to);
 
   wrap.hidden = ganttMode !== "gantt";
   tlWrap.hidden = ganttMode !== "timeline";
@@ -5129,7 +5144,7 @@ function renderGantt(allSorted) {
     return;
   }
 
-  const scale = buildGanttScale(s, ganttZoom, window.innerWidth < 720, { fitToEvents: ganttFitEvents });
+  const scale = buildGanttScale(s, ganttZoom, window.innerWidth < 720, { fitToEvents: ganttFitEvents, range: personalTodayRange });
   const DW = scale.colW;
   const n = scale.nCols;
   const nameW = ganttSlimRail ? 54 : (window.innerWidth < 720 ? 156 : (scale.isYearView && DW <= 18 ? 205 : 265));
@@ -12916,9 +12931,36 @@ function bindGanttEmptyCellClick(gridEl, wrapEl, onCreateAtDate) {
   });
 }
 
+/** v133: escolha no botão Hoje do Gantt pessoal (mesmo estado do Calendário Anual). */
+function onPersonalGanttTodayPick(key, range) {
+  const wrap = $("#ganttWrap");
+  if (key && ganttFitEvents) {
+    ganttFitEvents = false;
+    window.MyPlanProAnnual?.setFitEvents?.(false, "personal");
+    if (Number.isFinite(ganttZoomBeforeFit)) { ganttZoom = ganttZoomBeforeFit; ganttZoomBeforeFit = null; }
+  }
+  if (key && range) {
+    if (!Number.isFinite(ganttZoomBeforeToday)) ganttZoomBeforeToday = ganttZoom;
+    const nameW = ganttSlimRail ? 54 : (window.innerWidth < 720 ? 156 : 265);
+    const nDays = Math.max(2, Math.round((parseD(range.to) - parseD(range.from)) / DAY) + 1);
+    const avail = Math.max(240, (wrap ? wrap.clientWidth : window.innerWidth) - nameW - 24);
+    ganttZoom = Math.max(2.5, Math.min(94, Math.floor((avail / nDays) * 10) / 10));
+  } else if (!key && Number.isFinite(ganttZoomBeforeToday)) {
+    ganttZoom = ganttZoomBeforeToday;
+    ganttZoomBeforeToday = null;
+  }
+  updateGanttZoomReadout();
+  renderGantt(sorted());
+  if (wrap) wrap.scrollTo({ left: 0, behavior: "smooth" });
+}
+
 function togglePersonalGanttFitEvents() {
   const nextVal = !ganttFitEvents;
   ganttFitEvents = nextVal;
+  if (ganttFitEvents && window.MyPlanProAnnual?.getTodayFocus?.("personal")) {
+    window.MyPlanProAnnual.setTodayFocus("", "personal");
+    if (Number.isFinite(ganttZoomBeforeToday)) { ganttZoom = ganttZoomBeforeToday; ganttZoomBeforeToday = null; }
+  }
   if (ganttMode === "annual") {
     window.MyPlanProAnnual?.setFitEvents?.(ganttFitEvents, "personal");
     renderGantt(sorted());

@@ -261,7 +261,8 @@
       "compact": "紧凑",
       "ultra": "超简洁",
       "applied": "日程密度：{name}"
-    }
+    },
+    "focusClear": "全部日期（不聚焦）"
   },
   "annual": {
     "title": "年度周视图日历",

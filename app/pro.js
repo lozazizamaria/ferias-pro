@@ -93,6 +93,7 @@
   let proGanttZoom = window.innerWidth < 720 ? 42 : 48;
   let proGanttFitEvents = false;
   let proGanttZoomBeforeFit = null;
+  let proGanttZoomBeforeToday = null; // v133: zoom anterior ao foco "Hoje"
   let proGanttSlimRail = window.innerWidth < 720;
   const collapsedGanttGroups = new Set();
 
@@ -2444,8 +2445,35 @@
     wrap.scrollLeft = 0;
   }
 
+  /** v133: escolha no botão Hoje do Gantt (mesmo estado do Calendário Anual). */
+  function onProGanttTodayPick(key, range) {
+    const wrap = $("#proGanttWrap");
+    if (key && proGanttFitEvents) {
+      proGanttFitEvents = false;
+      window.MyPlanProAnnual?.setFitEvents?.(false, "pro");
+      if (Number.isFinite(proGanttZoomBeforeFit)) { proGanttZoom = proGanttZoomBeforeFit; proGanttZoomBeforeFit = null; }
+    }
+    if (key && range) {
+      if (!Number.isFinite(proGanttZoomBeforeToday)) proGanttZoomBeforeToday = proGanttZoom;
+      const nameW = proGanttSlimRail ? 54 : (window.innerWidth < 720 ? 156 : 265);
+      const nDays = Math.max(2, Math.round((core.parseD(range.to) - core.parseD(range.from)) / core.DAY) + 1);
+      const avail = Math.max(240, (wrap ? wrap.clientWidth : window.innerWidth) - nameW - 24);
+      proGanttZoom = Math.max(2.5, Math.min(94, Math.floor((avail / nDays) * 10) / 10));
+    } else if (!key && Number.isFinite(proGanttZoomBeforeToday)) {
+      proGanttZoom = proGanttZoomBeforeToday;
+      proGanttZoomBeforeToday = null;
+    }
+    updateProZoomReadout();
+    renderProGantt();
+    if (wrap) wrap.scrollTo({ left: 0, behavior: "smooth" });
+  }
+
   function toggleProGanttFitEvents() {
     proGanttFitEvents = !proGanttFitEvents;
+    if (proGanttFitEvents && window.MyPlanProAnnual?.getTodayFocus?.("pro")) {
+      window.MyPlanProAnnual.setTodayFocus("", "pro");
+      if (Number.isFinite(proGanttZoomBeforeToday)) { proGanttZoom = proGanttZoomBeforeToday; proGanttZoomBeforeToday = null; }
+    }
     if (proGanttMode === "annual") {
       window.MyPlanProAnnual?.setFitEvents?.(proGanttFitEvents, "pro");
       renderProGantt();
@@ -2505,6 +2533,9 @@
       $("#btnProGanttFitEvents").hidden = proGanttMode === "timeline";
       $("#btnProGanttFitEvents").setAttribute("aria-pressed", String(Boolean(proGanttFitEvents)));
       $("#btnProGanttFitEvents").classList.toggle("is-active", Boolean(proGanttFitEvents));
+      // v133: botão Hoje no Gantt (o Calendário Anual tem o seu próprio na barra dele)
+      const todayHost = window.MyPlanProAnnual?.mountTodayButton?.($("#btnProGanttFitEvents"), "pro", onProGanttTodayPick);
+      if (todayHost) todayHost.hidden = proGanttMode !== "gantt";
     }
     if ($("#btnProPrintGantt")) $("#btnProPrintGantt").hidden = proGanttMode === "annual";
     updateProDepsBtnState();
@@ -2532,6 +2563,9 @@
       core.renderUnifiedStatusBar?.($("#proGanttUnifiedBar"), [], [], null);
       s = getFilteredProGanttRows(allSorted);
     }
+    // v133: foco "Hoje" — só os cartões que cruzam a janela escolhida
+    const proTodayRange = proGanttMode === "gantt" ? window.MyPlanProAnnual?.getTodayFocusRange?.("pro") : null;
+    if (proTodayRange) s = s.filter(a => a && a.start && (a.end || a.start) >= proTodayRange.from && a.start <= proTodayRange.to);
 
     updateProZoomReadout();
     const annualWrap = $("#proAnnualWrap");
@@ -2591,7 +2625,7 @@
       return;
     }
 
-    const scale = core.buildGanttScale(s, proGanttZoom, window.innerWidth < 720, { fitToEvents: proGanttFitEvents });
+    const scale = core.buildGanttScale(s, proGanttZoom, window.innerWidth < 720, { fitToEvents: proGanttFitEvents, range: proTodayRange });
     const DW = scale.colW;
     const n = scale.nCols;
     const nameW = proGanttSlimRail ? 54 : (window.innerWidth < 720 ? 156 : (scale.isYearView && DW <= 18 ? 205 : 265));

@@ -261,7 +261,8 @@
       "compact": "Compatta",
       "ultra": "Ultra-Clean",
       "applied": "Densità del cronoprogramma: {name}"
-    }
+    },
+    "focusClear": "Tutte le date (senza focus)"
   },
   "annual": {
     "title": "Calendario Annuale per Settimane",
