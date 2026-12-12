@@ -1296,6 +1296,7 @@
     "act_share_declined": "{actor} hat die Einladung zu {project} abgelehnt",
     "act_share_left": "{actor} hat das geteilte Projekt {project} verlassen",
     "act_email_card_created": "Neue Karte per E-Mail erhalten: {entity} (von {actor})",
+    "act_email_card_rejected": "E-Mail von {actor} im Projekt {project} blockiert: Absender nicht berechtigt. Erlauben Sie ihn unter Einstellungen > Integrationen > Email-to-Card.",
     "act_deletion_requested": "{actor} hat die Löschung von {project} beantragt (10 Tage Frist)",
     "act_deletion_accepted": "{actor} hat die Löschung von {project} genehmigt",
     "act_deletion_rejected": "{actor} hat die Löschung abgelehnt und {project} behalten"

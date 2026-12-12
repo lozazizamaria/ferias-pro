@@ -1296,6 +1296,7 @@
     "act_share_declined": "{actor} declined the invite to {project}",
     "act_share_left": "{actor} left the shared project {project}",
     "act_email_card_created": "New card received by email: {entity} (from {actor})",
+    "act_email_card_rejected": "Email from {actor} blocked in project {project}: sender not authorized. Allow it in Settings > Integrations > Email-to-Card.",
     "act_deletion_requested": "{actor} requested deletion of {project} (10-day window)",
     "act_deletion_accepted": "{actor} approved deletion of {project}",
     "act_deletion_rejected": "{actor} declined deletion and kept {project}"

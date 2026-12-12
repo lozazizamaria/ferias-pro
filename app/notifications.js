@@ -67,7 +67,8 @@
       case "share_accepted": return "checkCircle";
       case "share_declined":
       case "share_left": return "users";
-      case "email_card_created": return "mail";
+      case "email_card_created":
+      case "email_card_rejected": return "mail";
       case "doc_created":
       case "doc_edited": return "fileText";
       case "deletion_requested":
@@ -109,6 +110,7 @@
       share_declined: t("notif.act_share_declined", "{actor} recusou o convite para o projeto {project}"),
       share_left: t("notif.act_share_left", "{actor} saiu do projeto compartilhado {project}"),
       email_card_created: t("notif.act_email_card_created", "Novo cartão recebido por e-mail: {entity} (de {actor})"),
+      email_card_rejected: t("notif.act_email_card_rejected", "E-mail de {actor} bloqueado no projeto {project}: remetente não autorizado. Libere-o em Configurações > Integrações > Email-to-Card."),
       deletion_requested: t("notif.act_deletion_requested", "{actor} solicitou a exclusão do projeto {project} (prazo de 10 dias)"),
       deletion_accepted: t("notif.act_deletion_accepted", "{actor} aprovou a exclusão do projeto {project}"),
       deletion_rejected: t("notif.act_deletion_rejected", "{actor} recusou a exclusão e manteve o projeto {project}"),

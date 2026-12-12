@@ -1296,6 +1296,7 @@
     "act_share_declined": "{actor} rechazó la invitación al proyecto {project}",
     "act_share_left": "{actor} salió del proyecto compartido {project}",
     "act_email_card_created": "Nueva tarjeta recibida por correo: {entity} (de {actor})",
+    "act_email_card_rejected": "Correo de {actor} bloqueado en el proyecto {project}: remitente no autorizado. Autorízalo en Configuración > Integraciones > Email-to-Card.",
     "act_deletion_requested": "{actor} solicitó la eliminación de {project} (plazo de 10 días)",
     "act_deletion_accepted": "{actor} aprobó la eliminación de {project}",
     "act_deletion_rejected": "{actor} rechazó la eliminación y mantuvo {project}"

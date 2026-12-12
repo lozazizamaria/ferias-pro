@@ -1296,6 +1296,7 @@
     "act_share_declined": "{actor} 拒绝了项目 {project} 的邀请",
     "act_share_left": "{actor} 退出了共享项目 {project}",
     "act_email_card_created": "通过邮件收到新卡片：{entity}（来自 {actor}）",
+    "act_email_card_rejected": "来自 {actor} 的邮件在项目 {project} 中被拦截：发件人未获授权。请在 设置 > 集成 > Email-to-Card 中允许该发件人。",
     "act_deletion_requested": "{actor} 请求删除项目 {project}（10 天保护期）",
     "act_deletion_accepted": "{actor} 批准删除了项目 {project}",
     "act_deletion_rejected": "{actor} 拒绝删除并保留了项目 {project}"

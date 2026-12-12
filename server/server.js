@@ -203,7 +203,8 @@ function emptyDb() {
     qtPlanningF39: null,
     userAssociations: [],
     emailVerifications: {},
-    billing: {}
+    billing: {},
+    whatsapp: {}
   };
 }
 
@@ -3401,9 +3402,16 @@ function getTripAllowedSenderEmails(trip) {
     if (!u) return;
     getLinkedUserIdentitySet(u, trip).emails.forEach(e => emails.add(String(e || "").trim().toLowerCase()));
   };
-  addUser(db.users[trip.ownerId]);
+  const owner = db.users[trip.ownerId];
+  addUser(owner);
+  // v125: e-mails secundários que o próprio dono cadastrou (mesmo antes de verificar) valem para os projetos DELE.
+  (Array.isArray(owner?.secondaryEmails) ? owner.secondaryEmails : []).forEach(se => {
+    const e = String(se?.email || se || "").trim().toLowerCase();
+    if (e) emails.add(e);
+  });
   (db.shares || []).forEach(s => {
-    if (!s || s.tripId !== trip.id || s.status !== "accepted") return;
+    // Convites pendentes também valem: o dono escolheu esse endereço para o projeto. Recusados não.
+    if (!s || s.tripId !== trip.id || (s.status !== "accepted" && s.status !== "pending")) return;
     if (s.targetEmail) emails.add(String(s.targetEmail).trim().toLowerCase());
     if (s.targetUserId) addUser(db.users[s.targetUserId]);
   });
@@ -3443,6 +3451,22 @@ function processInboundEmailPayload(rawPayload, { forcedTripId = "", envelopeFro
       auditLog("email_to_card.rejected_sender", {
         detail: `Remetente não autorizado (${extractEmailAddress(norm.from) || "desconhecido"}) para o projeto ${trip.id}`
       });
+      // v125: o bloqueio deixa de ser silencioso — o dono recebe um aviso no sininho.
+      pushNotificationToUser(trip.ownerId, {
+        kind: "share",
+        actionKey: "email_card_rejected",
+        actorName: extractEmailAddress(senderForCheck) || String(norm.from || ""),
+        actorId: "",
+        entityTitle: norm.subject || "",
+        projectId: trip.id,
+        projectTitle: String(trip.data?.title || trip.name || ""),
+        targetMode: getTripMode(trip),
+        targetTab: "settings",
+        entityType: "project",
+        entityId: trip.id,
+        section: "settings"
+      });
+      saveDb();
       return { ok: false, status: 403, error: "Remetente não autorizado para este projeto." };
     }
     const rl = checkRateLimit(`inbound_trip:${trip.id}`, INBOUND_MAX_CARDS_PER_HOUR, 60 * 60 * 1000);
@@ -3459,7 +3483,8 @@ function processInboundEmailPayload(rawPayload, { forcedTripId = "", envelopeFro
   const cols = mode === "professional"
     ? (Array.isArray(trip.data.columns) && trip.data.columns.length ? trip.data.columns : [{ id: "assuntos", title: "Assuntos" }])
     : (Array.isArray(trip.data.personalColumns) && trip.data.personalColumns.length ? trip.data.personalColumns : [{ id: "pcol_assuntos", title: "Assuntos" }]);
-  const targetCol = (trip.inboundListId && cols.find(c => c && c.id === trip.inboundListId)) || cols[0];
+  // Padrão: 1ª lista ativa da esquerda no Quadro. Uma lista escolhida que foi arquivada/excluída volta para a 1ª.
+  const targetCol = (trip.inboundListId && cols.find(c => c && c.id === trip.inboundListId)) || cols.find(c => c && c.id) || cols[0];
   const targetColId = targetCol ? targetCol.id : "";
 
   const now = Date.now();
@@ -3531,6 +3556,7 @@ function processInboundEmailPayload(rawPayload, { forcedTripId = "", envelopeFro
         name: cardTitle,
         type: "Tarefa",
         columnId: targetColId,
+        personalColId: targetColId,
         start: todayIso,
         end: todayIso,
         notes,
