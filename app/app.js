@@ -10121,6 +10121,15 @@ async function enterApp() {
         }).catch?.(() => {});
       }, 350);
     }
+    // v136: link do WhatsApp para autorizar a sincronização automática com o Google Agenda (?gcal=1)
+    if (urlParams.get("gcal") && activeTrip) {
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.delete("gcal");
+        history.replaceState(null, "", u.pathname + (u.search || "") + (u.hash || ""));
+      } catch {}
+      setTimeout(() => { try { openSmartCalendarModal(); } catch {} }, 600);
+    }
   }
 
   window.FeriasApi.startPolling(
@@ -12197,6 +12206,7 @@ async function executeSmartCalendarSync() {
     const isLocalHost = location.hostname === "127.0.0.1" || location.hostname === "localhost";
 
     body.innerHTML = `
+      <div class="gmaps-key-panel" style="margin-top:0" id="gcalAutoHost"></div>
       ${feedUrl ? `
         <div class="gmaps-key-panel" style="margin-top:0">
           <strong>1⃣ Assinar Calendário Exclusivo (${esc(dedicatedCalName)})</strong>
@@ -12229,6 +12239,7 @@ async function executeSmartCalendarSync() {
         </div>
       </details>`;
 
+    window.MyPlanGcalAuto?.render($("#gcalAutoHost"), activeTrip?.id || "");
     const copyBtn = $("#btnCopyCalFeed");
     if (copyBtn && feedUrl) {
       copyBtn.onclick = async () => {

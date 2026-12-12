@@ -3119,7 +3119,27 @@
       "title": "项目专属 WhatsApp 号码",
       "body": "为此项目连接专用号码，消息、语音和文档将直接进入看板。包含在 Pro 和 Team 套餐中，或作为附加功能购买。"
     },
-    "useOtherNumber": "验证码将由官方号码 {phone} 发送。请在此输入您的个人 WhatsApp，需与官方号码不同。"
+    "useOtherNumber": "验证码将由官方号码 {phone} 发送。请在此输入您的个人 WhatsApp，需与官方号码不同。",
+    "nf": {
+      "title": "WhatsApp 通知",
+      "desc": "My Plan 会自动向您的 WhatsApp 发送消息，并附带卡片链接和附件。",
+      "enable": "开启通知",
+      "daily": "每日摘要",
+      "dailyHint": "今天、截止日期、逾期和明天。",
+      "time": "时间",
+      "due": "提前几天提醒截止日期",
+      "overdue": "包含逾期卡片",
+      "events": "定时事件前提醒",
+      "eventsHint": "会议、航班、登机：附带卡片链接以及地点或会议链接。",
+      "minutes": "提前分钟数",
+      "files": "随提醒发送卡片附件",
+      "filesHint": "例如登机牌、门票、会议议程（最多 3 个文件）。",
+      "tz": "时区",
+      "projects": "项目",
+      "allProjects": "我的全部项目",
+      "save": "保存通知设置",
+      "saved": "通知设置已保存。"
+    }
   },
   "profile": {
     "signedInAs": "当前登录账户"
@@ -3138,5 +3158,30 @@
     "docs": "文档编辑器",
     "data": "其他数据",
     "otherProjects": "账户中的其他项目"
+  },
+  "gcal": {
+    "auto": {
+      "title": "自动同步（推荐）",
+      "loading": "加载中...",
+      "desc": "此项目中的任何更改（在应用中、通过 WhatsApp 或由协作者）都会在约 1 分钟内自动应用到专属的 Google 日历：创建、日期、时间和删除。",
+      "notConfigured": "此服务器暂不可用：管理员需要在凭据保险库中添加 Google Client Secret。",
+      "noRefresh": "Google 未返回永久授权。请在 myaccount.google.com/permissions 移除 My Plan 的访问权限后重新连接。",
+      "scope": "未授予 Google 日历权限。请重新连接并勾选日历选项。",
+      "revoked": "Google 日历访问权限已被撤销。请重新连接。",
+      "error": "无法完成 Google 日历操作，请重试。",
+      "connect": "连接 Google 日历并同步此项目",
+      "privacy": "My Plan 只访问它自己创建的日历。您可以随时断开连接。",
+      "toggle": "自动同步此项目",
+      "toggleHint": "在您的 Google 账户中创建“My Plan · 项目名称”日历。",
+      "connected": "Google 已连接",
+      "lastSync": "上次同步：{when}",
+      "syncNow": "立即同步",
+      "disconnect": "断开 Google",
+      "connectedToast": "Google 日历已连接，开始同步。",
+      "syncedToast": "Google 日历：新建 {c}，更新 {u}，删除 {d}。",
+      "disconnectConfirm": "断开 Google 日历？已创建的日历会保留在您的账户中，但不再更新。",
+      "onToast": "已开启自动同步。",
+      "offToast": "已关闭自动同步。"
+    }
   }
 }

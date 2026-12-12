@@ -3119,7 +3119,27 @@
       "title": "Numéro WhatsApp dédié au projet",
       "body": "Connectez un numéro dédié à ce projet et recevez messages, audios et documents directement sur le tableau. Disponible dans les offres Pro et Team ou en option."
     },
-    "useOtherNumber": "Le code est envoyé depuis le numéro officiel {phone}. Saisissez ici votre WhatsApp personnel, différent de celui-ci."
+    "useOtherNumber": "Le code est envoyé depuis le numéro officiel {phone}. Saisissez ici votre WhatsApp personnel, différent de celui-ci.",
+    "nf": {
+      "title": "Notifications WhatsApp",
+      "desc": "My Plan envoie des messages automatiques sur votre WhatsApp, avec les liens et pièces jointes des cartes.",
+      "enable": "Activer les notifications",
+      "daily": "Résumé quotidien",
+      "dailyHint": "Aujourd'hui, échéances, retards et demain.",
+      "time": "Heure",
+      "due": "Alerte d'échéance à l'avance (jours)",
+      "overdue": "Inclure les cartes en retard",
+      "events": "Rappel avant les événements horodatés",
+      "eventsHint": "Réunions, vols, embarquements : avec le lien de la carte et le lieu ou lien de la réunion.",
+      "minutes": "Minutes avant",
+      "files": "Envoyer les pièces jointes de la carte avec le rappel",
+      "filesHint": "Ex. : carte d'embarquement, billet, ordre du jour (jusqu'à 3 fichiers).",
+      "tz": "Fuseau horaire",
+      "projects": "Projets",
+      "allProjects": "Tous mes projets",
+      "save": "Enregistrer les notifications",
+      "saved": "Notifications enregistrées."
+    }
   },
   "profile": {
     "signedInAs": "Connecté en tant que"
@@ -3138,5 +3158,30 @@
     "docs": "Éditeur de documents",
     "data": "Autres données",
     "otherProjects": "Autres projets du compte"
+  },
+  "gcal": {
+    "auto": {
+      "title": "Synchronisation automatique (recommandé)",
+      "loading": "Chargement...",
+      "desc": "Chaque modification de ce projet (dans l'app, par WhatsApp ou par des collaborateurs) est appliquée automatiquement à son propre agenda Google en 1 minute environ : création, dates, heures et suppressions.",
+      "notConfigured": "Indisponible sur ce serveur : l'administrateur doit enregistrer le Client Secret Google dans le Coffre des identifiants.",
+      "noRefresh": "Google n'a pas renvoyé d'autorisation permanente. Retirez l'accès de My Plan sur myaccount.google.com/permissions et reconnectez-vous.",
+      "scope": "L'autorisation Google Agenda n'a pas été accordée. Reconnectez-vous et cochez l'option Agenda.",
+      "revoked": "L'accès à Google Agenda a été révoqué. Reconnectez-vous.",
+      "error": "Impossible de terminer avec Google Agenda. Réessayez.",
+      "connect": "Connecter Google Agenda et synchroniser ce projet",
+      "privacy": "My Plan n'accède qu'aux agendas qu'il crée. Vous pouvez vous déconnecter à tout moment.",
+      "toggle": "Synchroniser ce projet automatiquement",
+      "toggleHint": "Crée l'agenda \"My Plan · nom du projet\" dans votre compte Google.",
+      "connected": "Google connecté",
+      "lastSync": "Dernière synchronisation : {when}",
+      "syncNow": "Synchroniser maintenant",
+      "disconnect": "Déconnecter Google",
+      "connectedToast": "Google Agenda connecté. La synchronisation a commencé.",
+      "syncedToast": "Google Agenda : {c} créés, {u} mis à jour, {d} supprimés.",
+      "disconnectConfirm": "Déconnecter Google Agenda ? Les agendas déjà créés restent dans votre compte mais ne sont plus mis à jour.",
+      "onToast": "Synchronisation automatique activée.",
+      "offToast": "Synchronisation automatique désactivée."
+    }
   }
 }

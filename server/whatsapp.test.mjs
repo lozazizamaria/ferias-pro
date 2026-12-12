@@ -626,3 +626,113 @@ test("v135: resultados trazem link direto do cartão/projeto/arquivo e o prompt 
   await env.wa.processEvent(upsert("l2", "5561995885522", "cria Novo"));
   assert.match(String(env.sent.at(-1).text), /\/\?project=t1&mode=professional&card=act_/);
 });
+
+test("v136: exporta calendário anual/relatório/planilha, notificações proativas e boas-vindas", async () => {
+  const env = makeEnv();
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  const trip = mkTrip(env.db, "t1", "u1");
+  trip.data.activities.push(
+    { id: "a1", name: "LBR2", type: "Viagem", start: "2026-12-11", end: "2026-12-20", columnId: "c1" },
+    { id: "a2", name: "Reunião", type: "Reunião", start: "2026-12-11", startTime: "10:00", location: "https://meet.test/x", columnId: "c1" },
+    { id: "a3", name: "Relatório", type: "Entrega", start: "2026-12-01", end: "2026-12-12", columnId: "c1" },
+    { id: "a4", name: "Velho", type: "Tarefa", start: "2026-11-01", end: "2026-11-05", columnId: "c1" }
+  );
+  env.db.attachments = { att_1: { id: "att_1", blob: "s0", tripId: "t1", activityId: "a2", fileName: "pauta.pdf", mimeType: "application/pdf", size: 3, uploadedAt: 1 } };
+  env.blobs.set("s0", Buffer.from("pdf"));
+  await env.wa.processEvent({ event: "connection.update", instance: "myplan_copilot_master", apikey: "glob-key", data: { state: "open", wuid: "5511900000000@s.whatsapp.net" } });
+  await linkUser(env, u, "+5561995885522");
+  assert.match(String(env.sent.at(-1).text), /Exportações[\s\S]*Lembretes[\s\S]*Google Agenda/, "boas-vindas com as funcionalidades");
+
+  // Exportações pelo agente: arquivos gerados vão como mídia depois do texto
+  env.geminiQueue.push({ call: { name: "export_file", args: { project_id: "t1", kind: "annual_calendar", year: 2026 } } });
+  env.geminiQueue.push({ call: { name: "export_file", args: { project_id: "t1", kind: "report" } } });
+  env.geminiQueue.push({ call: { name: "export_file", args: { project_id: "t1", kind: "spreadsheet" } } });
+  env.geminiQueue.push({ text: "Enviando os arquivos." });
+  const before = env.media.length;
+  await env.wa.processEvent(upsert("x1", "5561995885522", "me manda o calendário anual em png, o relatório e a planilha"));
+  const files = env.media.slice(before);
+  assert.equal(files.length, 3);
+  assert.match(files[0].fileName, /\.(png|svg)$/);
+  assert.equal(files[1].fileName.endsWith(".docx"), true);
+  assert.equal(files[2].mimetype, "text/csv");
+  assert.match(Buffer.from(files[2].media, "base64").toString("utf8"), /LBR2/);
+  const sys = env.geminiCalls.at(-1).systemInstruction.parts[0].text;
+  assert.match(sys, /Never say you cannot access the app screen/);
+  assert.match(sys, /Never say proactive notifications are not supported/);
+
+  // Notificações: ligar pelo WhatsApp, resumo diário no horário e lembrete antes da reunião com anexo
+  env.geminiQueue.push({ call: { name: "notification_settings", args: { action: "update", daily_time: "08:00", event_minutes: 30 } } });
+  env.geminiQueue.push({ text: "Notificações ativadas." });
+  await env.wa.processEvent(upsert("x2", "5561995885522", "ativar notificações"));
+  assert.equal(env.db.whatsapp.links.u1.notify.enabled, true);
+  // 12:00Z = 09:00 em São Paulo: passou das 08:00 → resumo do dia (uma vez só)
+  let sentBefore = env.sent.length;
+  await env.wa.notifyTick();
+  const digest = env.sent.slice(sentBefore).map(m => m.text).join("\n");
+  assert.match(digest, /Hoje[\s\S]*LBR2/);
+  assert.match(digest, /Prazo em 1 dia[\s\S]*Relatório/);
+  assert.match(digest, /Atrasados[\s\S]*Velho/);
+  assert.match(digest, /card=a1/);
+  sentBefore = env.sent.length;
+  await env.wa.notifyTick();
+  assert.equal(env.sent.length, sentBefore, "resumo não se repete no mesmo dia");
+  // 12:35Z = 09:35 SP: reunião das 10:00 entra na janela de 30 min
+  env.advance(35 * 60000);
+  const mediaBefore = env.media.length;
+  await env.wa.notifyTick();
+  assert.match(String(env.sent.at(-1).text), /lembrete: \*Reunião\* começa às 10:00[\s\S]*meet\.test[\s\S]*card=a2/);
+  assert.equal(env.media.length, mediaBefore + 1, "anexo do cartão enviado junto");
+  await env.wa.notifyTick();
+  assert.equal(env.media.length, mediaBefore + 1, "lembrete não se repete");
+
+  // Rota do app: status traz as preferências e PUT altera
+  env.setAuth(u);
+  let r = await env.call("GET", "/api/whatsapp/status");
+  assert.equal(r.data.notify.dailyTime, "08:00");
+  r = await env.call("PUT", "/api/whatsapp/notify", { enabled: false, dailyTime: "25:99", dueDays: 3 });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.notify.enabled, false);
+  assert.equal(r.data.notify.dailyTime, "08:00", "horário inválido ignorado");
+  assert.equal(r.data.notify.dueDays, 3);
+
+  // Boas-vindas única para quem já estava vinculado antes da v136
+  delete env.db.whatsapp.links.u1.welcomedAt;
+  env.geminiQueue.push({ text: "Oi!" });
+  sentBefore = env.sent.length;
+  await env.wa.processEvent(upsert("x3", "5561995885522", "oi"));
+  const out = env.sent.slice(sentBefore).map(m => m.text);
+  assert.equal(out.length, 2);
+  assert.match(out[0], /Exportações/);
+  for (const lang of WhatsApp.LANGS) assert.deepEqual(Object.keys(WhatsApp.NOTIFY[lang]).sort(), Object.keys(WhatsApp.NOTIFY["pt-BR"]).sort(), lang);
+});
+
+test("v136: calendário anual em SVG respeita tipos ocultos e Google Agenda calcula eventos do projeto", () => {
+  const X = require(path.join(ROOT_DIR, "server", "wa-exports.js"));
+  const Gcal = require(path.join(ROOT_DIR, "server", "gcal-sync.js"));
+  const trip = {
+    id: "t9", mode: "professional",
+    data: {
+      mode: "professional", title: "F-39", columns: [{ id: "c1", title: "A Fazer" }],
+      params: { annualHiddenTypes: ["Marco"] },
+      activities: [
+        { id: "a1", name: "LBR2 & <teste>", type: "Viagem", start: "2027-03-02", end: "2027-03-20", columnId: "c1" },
+        { id: "a2", name: "Oculto", type: "Marco", start: "2027-04-01", columnId: "c1" },
+        { id: "a3", name: "Reunião", type: "Reunião", start: "2027-05-05", startTime: "14:30", columnId: "c1" }
+      ]
+    }
+  };
+  const r = X.annualSvg(trip, { year: 2027, lang: "en-US" });
+  assert.match(r.svg, /^<\?xml/);
+  assert.match(r.svg, /LBR2 &amp; &lt;teste&gt;/);
+  assert.ok(!r.svg.includes("Oculto"));
+  assert.match(r.svg, />MAR</);
+  assert.equal(r.events, 2);
+  const g = Gcal.install({ getDb: () => ({}), saveDb: () => {}, getTripAccess: () => "owner", appUrl: () => "https://app.test", getGoogleOAuth: () => ({}) });
+  assert.equal(g.available(), false);
+  const ev = g.desiredEvents(trip, "America/Sao_Paulo");
+  assert.equal(ev.size, 3);
+  assert.deepEqual(ev.get("mp_a1").payload.end, { date: "2027-03-21" });
+  assert.equal(ev.get("mp_a3").payload.start.dateTime, "2027-05-05T14:30:00");
+  assert.equal(ev.get("mp_a3").payload.end.dateTime, "2027-05-05T15:30:00");
+  assert.match(ev.get("mp_a1").payload.description, /card=a1/);
+});

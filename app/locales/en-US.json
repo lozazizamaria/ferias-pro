@@ -3119,7 +3119,27 @@
       "title": "Dedicated project WhatsApp number",
       "body": "Connect a number dedicated to this project and receive messages, audio and documents straight on the board. Available in the Pro and Team plans or as an add-on."
     },
-    "useOtherNumber": "The code is sent from the official number {phone}. Enter your personal WhatsApp here, a different number."
+    "useOtherNumber": "The code is sent from the official number {phone}. Enter your personal WhatsApp here, a different number.",
+    "nf": {
+      "title": "WhatsApp notifications",
+      "desc": "My Plan sends automatic messages to your WhatsApp, with card links and attachments.",
+      "enable": "Turn on notifications",
+      "daily": "Daily summary",
+      "dailyHint": "Today, deadlines, overdue and tomorrow.",
+      "time": "Time",
+      "due": "Deadline alert in advance (days)",
+      "overdue": "Include overdue cards",
+      "events": "Reminder before timed events",
+      "eventsHint": "Meetings, flights, boarding: includes the card link and the place or meeting link.",
+      "minutes": "Minutes before",
+      "files": "Send the card attachments with the reminder",
+      "filesHint": "E.g. boarding pass, ticket, meeting agenda (up to 3 files).",
+      "tz": "Time zone",
+      "projects": "Projects",
+      "allProjects": "All my projects",
+      "save": "Save notifications",
+      "saved": "Notifications saved."
+    }
   },
   "profile": {
     "signedInAs": "Signed in as"
@@ -3138,5 +3158,30 @@
     "docs": "Document editor",
     "data": "Other data",
     "otherProjects": "Other projects in the account"
+  },
+  "gcal": {
+    "auto": {
+      "title": "Automatic sync (recommended)",
+      "loading": "Loading...",
+      "desc": "Every change in this project (in the app, via WhatsApp or by collaborators) is applied automatically to its own Google calendar within about 1 minute: creation, dates, times and deletions.",
+      "notConfigured": "Unavailable on this server: the administrator must add the Google Client Secret in the Credentials Vault.",
+      "noRefresh": "Google did not return a permanent authorization. Remove My Plan's access at myaccount.google.com/permissions and connect again.",
+      "scope": "Google Calendar permission was not granted. Connect again and tick the Calendar option.",
+      "revoked": "Google Calendar access was revoked. Connect again.",
+      "error": "Could not complete with Google Calendar. Please try again.",
+      "connect": "Connect Google Calendar and sync this project",
+      "privacy": "My Plan only accesses the calendars it creates. You can disconnect at any time.",
+      "toggle": "Sync this project automatically",
+      "toggleHint": "Creates the calendar \"My Plan · project name\" in your Google account.",
+      "connected": "Google connected",
+      "lastSync": "Last sync: {when}",
+      "syncNow": "Sync now",
+      "disconnect": "Disconnect Google",
+      "connectedToast": "Google Calendar connected. Sync has started.",
+      "syncedToast": "Google Calendar: {c} created, {u} updated, {d} removed.",
+      "disconnectConfirm": "Disconnect Google Calendar? Calendars already created stay in your account but stop being updated.",
+      "onToast": "Automatic sync turned on.",
+      "offToast": "Automatic sync turned off."
+    }
   }
 }

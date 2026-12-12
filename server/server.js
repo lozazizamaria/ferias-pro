@@ -17,6 +17,7 @@ const Bizagi = require("./bizagi");
 const Billing = require("./billing");
 const BillingStripe = require("./billing-stripe");
 const WhatsApp = require("./whatsapp");
+const GcalSync = require("./gcal-sync");
 const Identity = require("./identity");
 let APP_VERSION = "58.0.0";
 try { APP_VERSION = String(require("../package.json").version || APP_VERSION); } catch {}
@@ -4933,10 +4934,29 @@ function getWhatsApp() {
       },
       auditLog: (action, info) => auditLog(action, info),
       getBilling,
-      geminiModels: () => [ENV_GEMINI_MODEL, DEFAULT_GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS]
+      geminiModels: () => [ENV_GEMINI_MODEL, DEFAULT_GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS],
+      // v136: exportações (.ics) e sincronização automática com o Google Agenda
+      buildTripIcs,
+      getGcal: () => getGcal()
     });
   }
   return whatsAppRoutes;
+}
+
+let gcalRoutes = null;
+function getGcal() {
+  if (!gcalRoutes) {
+    gcalRoutes = GcalSync.install({
+      getDb: () => db, saveDb, getAuthUser, getTripAccess, getTripMode, sendJson, readBody, encryptSecret, decryptSecret,
+      auditLog: (action, info) => auditLog(action, info),
+      appUrl: () => (getGlobalConfig().appBaseUrl || "https://myplan.digitalinpulse.com.br"),
+      getGoogleOAuth: () => {
+        const sys = getGlobalConfig();
+        return { clientId: sys.googleClientId, clientSecret: sys.googleClientSecret };
+      }
+    });
+  }
+  return gcalRoutes;
 }
 
 let bizagiRoutes = null;
@@ -4966,6 +4986,7 @@ const server = http.createServer(async (req, res) => {
       if ((pathname.startsWith("/api/billing/") || pathname.startsWith("/api/admin/billing")) && await getBilling().handle(req, res, pathname)) return;
       /* ---------- COPILOTO WHATSAPP (v126): Evolution API v2 ---------- */
       if ((pathname.startsWith("/api/whatsapp/") || pathname.startsWith("/api/admin/whatsapp") || pathname.startsWith("/api/webhooks/evolution")) && await getWhatsApp().handle(req, res, pathname)) return;
+      if (pathname.startsWith("/api/gcal/") && await getGcal().handle(req, res, pathname, url)) return;
     }
 
     /* ---------- HEALTH & CONFIG ---------- */
@@ -9150,6 +9171,12 @@ function runSchedulerTick() {
     }
     pruneRateLimits();
     if (dirty) saveDb();
+
+    // v136: notificações proativas pelo WhatsApp e sincronização automática com o Google Agenda
+    if (process.env.DISABLE_BACKGROUND_JOBS !== "1") {
+      try { getWhatsApp().notifyTick().catch(() => {}); } catch {}
+      try { getGcal().tick().catch(() => {}); } catch {}
+    }
 
     if (BACKUP_INTERVAL_HOURS > 0 && Object.keys(db.users || {}).length > 0) {
       const existing = listBackups();

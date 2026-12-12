@@ -32,7 +32,8 @@
     plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
     trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
     alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
-    external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'
+    external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'
   };
   const LANG_ISO = { "pt-BR": "BR", "en-US": "US", es: "ES", fr: "FR", it: "IT", de: "DE", "zh-CN": "CN" };
   const LANG_DIAL = { "pt-BR": "+55", "en-US": "+1", es: "+34", fr: "+33", it: "+39", de: "+49", "zh-CN": "+86" };
@@ -188,7 +189,8 @@
         <div class="wa-row">
           ${wa ? `<a class="btn wa-pill small" href="${esc(wa)}" target="_blank" rel="noopener">${SVG(ICO.external, 14)} ${esc(T("wa.openChat", "Abrir conversa no WhatsApp"))}</a>` : ""}
           <button type="button" class="btn ghost small" data-wa="unlink">${SVG(ICO.unlink, 14)} ${esc(T("wa.unlink", "Desvincular"))}</button>
-        </div>`;
+        </div>
+        ${notifyHtml(st)}`;
     } else if (st.pending) {
       html += `<p class="small">${esc(T("wa.codeSent", "Enviamos um código de 6 dígitos para {phone} no WhatsApp.", { phone: st.pending.e164 }))}</p>
         <div class="wa-row">
@@ -242,6 +244,62 @@
     }
   }
 
+  /* v136: notificações proativas pelo WhatsApp */
+  function tzList(cur) {
+    let list = [];
+    try { list = Intl.supportedValuesOf ? Intl.supportedValuesOf("timeZone") : []; } catch {}
+    if (!list.length) list = ["America/Sao_Paulo", "America/Manaus", "America/New_York", "Europe/Lisbon", "Europe/Madrid", "Europe/Paris", "Europe/Berlin", "Europe/Rome", "Asia/Shanghai", "UTC"];
+    if (cur && !list.includes(cur)) list.unshift(cur);
+    return list;
+  }
+  function notifyHtml(st) {
+    const n = st.notify;
+    if (!n) return "";
+    const projects = Array.isArray(st.projects) ? st.projects : [];
+    const sel = new Set(n.projects || []);
+    const tz = n.tz || (Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo");
+    const toggle = (id, on, title, hint) => `<label class="wa-toggle"><input type="checkbox" id="${id}" ${on ? "checked" : ""}><span><b>${esc(title)}</b>${hint ? `<small class="muted">${esc(hint)}</small>` : ""}</span></label>`;
+    return `<div class="wa-notify" id="waNotify">
+        <b class="wa-notify-h">${SVG(ICO.bell, 15)} ${esc(T("wa.nf.title", "Notificações pelo WhatsApp"))}</b>
+        <p class="muted small" style="margin:0">${esc(T("wa.nf.desc", "O My Plan manda mensagens automáticas para o seu WhatsApp, com links e anexos dos cartões."))}</p>
+        ${toggle("waNfOn", n.enabled, T("wa.nf.enable", "Ativar notificações"), "")}
+        <fieldset class="wa-nf-body" ${n.enabled ? "" : "disabled"}>
+          <div class="wa-nf-row">${toggle("waNfDaily", n.dailyOn, T("wa.nf.daily", "Resumo diário"), T("wa.nf.dailyHint", "Hoje, prazos, atrasados e amanhã."))}
+            <label class="wa-nf-field"><span>${esc(T("wa.nf.time", "Horário"))}</span><input type="time" id="waNfTime" value="${esc(n.dailyTime || "08:00")}"></label></div>
+          <div class="wa-nf-row"><span class="wa-nf-lbl">${esc(T("wa.nf.due", "Avisar prazo com antecedência de (dias)"))}</span>
+            <input type="number" id="waNfDue" min="0" max="30" value="${Number(n.dueDays) || 0}" aria-label="${esc(T("wa.nf.due", "Avisar prazo com antecedência de (dias)"))}"></div>
+          ${toggle("waNfOverdue", n.overdueOn, T("wa.nf.overdue", "Incluir cartões atrasados"), "")}
+          <div class="wa-nf-row">${toggle("waNfEvents", n.eventsOn, T("wa.nf.events", "Lembrete antes de eventos com horário"), T("wa.nf.eventsHint", "Reuniões, voos, embarques: vai o link do cartão e o local ou link da reunião."))}
+            <label class="wa-nf-field"><span>${esc(T("wa.nf.minutes", "Minutos antes"))}</span><input type="number" id="waNfMin" min="5" max="1440" value="${Number(n.eventMinutes) || 30}"></label></div>
+          ${toggle("waNfFiles", n.eventFiles, T("wa.nf.files", "Enviar anexos do cartão junto com o lembrete"), T("wa.nf.filesHint", "Ex.: cartão de embarque, ingresso, pauta da reunião (até 3 arquivos)."))}
+          <label class="wa-nf-field wide"><span>${esc(T("wa.nf.tz", "Fuso horário"))}</span><select id="waNfTz">${tzList(tz).map(z => `<option value="${esc(z)}" ${z === tz ? "selected" : ""}>${esc(z)}</option>`).join("")}</select></label>
+          <div class="wa-nf-projects">
+            <span class="wa-nf-lbl">${esc(T("wa.nf.projects", "Projetos"))}</span>
+            ${toggle("waNfAll", !sel.size, T("wa.nf.allProjects", "Todos os meus projetos"), "")}
+            <div class="wa-nf-list" ${sel.size ? "" : "hidden"}>${projects.map(p => `<label class="wa-nf-proj"><input type="checkbox" data-nf-proj="${esc(p.id)}" ${sel.has(p.id) ? "checked" : ""}><span>${esc(p.title)}</span></label>`).join("")}</div>
+          </div>
+        </fieldset>
+        <div class="wa-row wa-end"><button type="button" class="btn primary small" data-wa="nf-save">${SVG(ICO.check, 14)} ${esc(T("wa.nf.save", "Salvar notificações"))}</button></div>
+      </div>`;
+  }
+  async function saveNotify(btn) {
+    const v = id => doc.getElementById(id);
+    const all = v("waNfAll")?.checked;
+    const body = {
+      enabled: Boolean(v("waNfOn")?.checked), dailyOn: Boolean(v("waNfDaily")?.checked), dailyTime: v("waNfTime")?.value || "08:00",
+      dueDays: Number(v("waNfDue")?.value) || 0, overdueOn: Boolean(v("waNfOverdue")?.checked), eventsOn: Boolean(v("waNfEvents")?.checked),
+      eventMinutes: Number(v("waNfMin")?.value) || 30, eventFiles: Boolean(v("waNfFiles")?.checked), tz: v("waNfTz")?.value || "",
+      projects: all ? [] : [...doc.querySelectorAll("#waNotify [data-nf-proj]:checked")].map(el => el.dataset.nfProj)
+    };
+    btn.disabled = true;
+    const r = await call("/api/whatsapp/notify", { method: "PUT", body });
+    btn.disabled = false;
+    if (!r.ok) return showProfErr(errorText(r.data.code));
+    prof.status = r.data;
+    renderProfile();
+    toast(T("wa.nf.saved", "Notificações salvas."));
+  }
+
   function showProfErr(text) {
     const el = doc.getElementById("waProfErr");
     if (!el) return;
@@ -291,6 +349,8 @@
       renderProfile();
     } else if (action === "master") {
       openChipModal({ master: true });
+    } else if (action === "nf-save") {
+      saveNotify(btn);
     }
   }
 
@@ -515,6 +575,11 @@
       const p = e.target.closest("#waProfBody [data-wa]");
       if (p) { e.preventDefault(); onProfileAction(p.dataset.wa, p); return; }
       if (e.target.closest("[data-wa-chip-open]")) { e.preventDefault(); openChipModal(); }
+    });
+    doc.addEventListener("change", e => {
+      const id = e.target && e.target.id;
+      if (id === "waNfOn") { const fs = doc.querySelector("#waNotify .wa-nf-body"); if (fs) fs.disabled = !e.target.checked; }
+      if (id === "waNfAll") { const l = doc.querySelector("#waNotify .wa-nf-list"); if (l) l.hidden = e.target.checked; }
     });
     doc.addEventListener("keydown", e => {
       if (e.key === "Enter" && e.target && e.target.id === "waOtpInput") { e.preventDefault(); doc.querySelector('#waProfBody [data-wa="verify"]')?.click(); }

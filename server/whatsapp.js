@@ -31,7 +31,7 @@ const WEBHOOK_EVENTS = ["QRCODE_UPDATED", "CONNECTION_UPDATE", "MESSAGES_UPSERT"
 const MSG = {
   "pt-BR": {
     otp: "My Plan: seu código de verificação é {code}. Ele vale por 10 minutos. Não compartilhe este código com ninguém.",
-    welcome: "My Plan: WhatsApp vinculado com sucesso. Agora você pode conversar com seus projetos Pessoal e Profissional por texto, áudio, imagem ou PDF. Exemplos: \"resumo do projeto Férias\", \"criar cartão comprar passagens no projeto Férias\".",
+    welcome: "My Plan: WhatsApp vinculado! Eu sou o seu Copiloto. O que posso fazer por aqui:\n\n*1. Projetos e cartões* - resumos, busca e criação, edição, conclusão, subtarefas, listas e lixeira.\n*2. Áudio, foto e PDF* - mande um bilhete, comprovante ou recado de voz e eu crio ou preencho o cartão.\n*3. Arquivos* - peço e envio os anexos dos seus cartões, ou anexo o que você me mandar.\n*4. Links diretos* - qualquer projeto, cartão ou evento abre no app com um toque.\n*5. Exportações* - calendário anual em imagem (PNG), relatório Word e planilha dos cartões.\n*6. Lembretes* - resumo diário, prazos e aviso antes de reuniões e embarques, com links e anexos. Diga \"ativar notificações\".\n*7. Google Agenda* - sincronização automática dos projetos.\n\nExperimente: \"o que tenho para hoje?\", \"resumo do projeto Férias\", \"me manda o calendário anual em PNG\".",
     notLinked: "My Plan: este número ainda não está vinculado a uma conta. No app, abra Meu Perfil & Credenciais > Copiloto WhatsApp para vincular: {url}",
     paywall: "My Plan: suas {free} interações gratuitas do Copiloto WhatsApp terminaram e o saldo de créditos de IA é insuficiente (necessário: {cost}, saldo: {balance}). Adicione créditos ou mude de plano em {url}",
     error: "My Plan: não consegui processar sua mensagem agora. Tente novamente em instantes.",
@@ -43,7 +43,7 @@ const MSG = {
   },
   "en-US": {
     otp: "My Plan: your verification code is {code}. It is valid for 10 minutes. Do not share this code with anyone.",
-    welcome: "My Plan: WhatsApp linked successfully. You can now talk to your Personal and Professional projects by text, audio, image or PDF. Examples: \"summary of the Vacation project\", \"create card buy tickets in the Vacation project\".",
+    welcome: "My Plan: WhatsApp linked! I am your Copilot. Here is what I can do:\n\n*1. Projects and cards* - summaries, search and creation, editing, completing, subtasks, lists and trash.\n*2. Audio, photo and PDF* - send a ticket, receipt or voice note and I create or fill in the card.\n*3. Files* - I send the attachments of your cards, or attach what you send me.\n*4. Direct links* - any project, card or event opens in the app with one tap.\n*5. Exports* - annual calendar as an image (PNG), Word report and card spreadsheet.\n*6. Reminders* - daily summary, deadlines and alerts before meetings and boarding, with links and attachments. Say \"turn on notifications\".\n*7. Google Calendar* - automatic sync of your projects.\n\nTry: \"what do I have today?\", \"summary of the Vacation project\", \"send me the annual calendar as PNG\".",
     notLinked: "My Plan: this number is not linked to an account yet. In the app, open My Profile & Credentials > WhatsApp Copilot to link it: {url}",
     paywall: "My Plan: your {free} free WhatsApp Copilot interactions are used up and your AI credit balance is too low (required: {cost}, balance: {balance}). Add credits or change your plan at {url}",
     error: "My Plan: I could not process your message right now. Please try again shortly.",
@@ -55,7 +55,7 @@ const MSG = {
   },
   es: {
     otp: "My Plan: tu código de verificación es {code}. Es válido por 10 minutos. No compartas este código con nadie.",
-    welcome: "My Plan: WhatsApp vinculado correctamente. Ahora puedes conversar con tus proyectos Personal y Profesional por texto, audio, imagen o PDF. Ejemplos: \"resumen del proyecto Vacaciones\", \"crear tarjeta comprar billetes en el proyecto Vacaciones\".",
+    welcome: "My Plan: ¡WhatsApp vinculado! Soy tu Copiloto. Esto es lo que puedo hacer:\n\n*1. Proyectos y tarjetas* - resúmenes, búsqueda y creación, edición, conclusión, subtareas, listas y papelera.\n*2. Audio, foto y PDF* - envía un billete, recibo o nota de voz y creo o completo la tarjeta.\n*3. Archivos* - te envío los adjuntos de tus tarjetas o adjunto lo que me mandes.\n*4. Enlaces directos* - cualquier proyecto, tarjeta o evento se abre en la app con un toque.\n*5. Exportaciones* - calendario anual en imagen (PNG), informe Word y hoja de cálculo de tarjetas.\n*6. Recordatorios* - resumen diario, plazos y avisos antes de reuniones y embarques, con enlaces y adjuntos. Di \"activar notificaciones\".\n*7. Google Calendar* - sincronización automática de los proyectos.\n\nPrueba: \"¿qué tengo hoy?\", \"resumen del proyecto Vacaciones\", \"envíame el calendario anual en PNG\".",
     notLinked: "My Plan: este número todavía no está vinculado a una cuenta. En la app, abre Mi Perfil y Credenciales > Copiloto WhatsApp para vincularlo: {url}",
     paywall: "My Plan: tus {free} interacciones gratuitas del Copiloto WhatsApp se agotaron y el saldo de créditos de IA es insuficiente (necesario: {cost}, saldo: {balance}). Añade créditos o cambia de plan en {url}",
     error: "My Plan: no pude procesar tu mensaje ahora. Inténtalo de nuevo en unos instantes.",
@@ -67,7 +67,7 @@ const MSG = {
   },
   fr: {
     otp: "My Plan : votre code de vérification est {code}. Il est valable 10 minutes. Ne partagez ce code avec personne.",
-    welcome: "My Plan : WhatsApp associé avec succès. Vous pouvez maintenant échanger avec vos projets Personnel et Professionnel par texte, audio, image ou PDF. Exemples : \"résumé du projet Vacances\", \"créer une carte acheter les billets dans le projet Vacances\".",
+    welcome: "My Plan : WhatsApp associé ! Je suis votre Copilote. Voici ce que je peux faire :\n\n*1. Projets et cartes* - résumés, recherche et création, modification, clôture, sous-tâches, listes et corbeille.\n*2. Audio, photo et PDF* - envoyez un billet, un reçu ou un message vocal et je crée ou complète la carte.\n*3. Fichiers* - j'envoie les pièces jointes de vos cartes ou j'ajoute ce que vous m'envoyez.\n*4. Liens directs* - tout projet, carte ou événement s'ouvre dans l'app en un geste.\n*5. Exports* - calendrier annuel en image (PNG), rapport Word et tableur des cartes.\n*6. Rappels* - résumé quotidien, échéances et alertes avant réunions et embarquements, avec liens et pièces jointes. Dites \"activer les notifications\".\n*7. Google Agenda* - synchronisation automatique des projets.\n\nEssayez : \"qu'est-ce que j'ai aujourd'hui ?\", \"résumé du projet Vacances\", \"envoie-moi le calendrier annuel en PNG\".",
     notLinked: "My Plan : ce numéro n'est pas encore associé à un compte. Dans l'app, ouvrez Mon Profil et Identifiants > Copilote WhatsApp pour l'associer : {url}",
     paywall: "My Plan : vos {free} interactions gratuites du Copilote WhatsApp sont épuisées et votre solde de crédits IA est insuffisant (requis : {cost}, solde : {balance}). Ajoutez des crédits ou changez d'offre sur {url}",
     error: "My Plan : je n'ai pas pu traiter votre message pour le moment. Réessayez dans un instant.",
@@ -79,7 +79,7 @@ const MSG = {
   },
   it: {
     otp: "My Plan: il tuo codice di verifica è {code}. È valido per 10 minuti. Non condividere questo codice con nessuno.",
-    welcome: "My Plan: WhatsApp collegato correttamente. Ora puoi parlare con i tuoi progetti Personale e Professionale tramite testo, audio, immagine o PDF. Esempi: \"riepilogo del progetto Vacanze\", \"crea scheda comprare biglietti nel progetto Vacanze\".",
+    welcome: "My Plan: WhatsApp collegato! Sono il tuo Copilota. Ecco cosa posso fare:\n\n*1. Progetti e schede* - riepiloghi, ricerca e creazione, modifica, completamento, sottoattività, liste e cestino.\n*2. Audio, foto e PDF* - invia un biglietto, una ricevuta o un vocale e creo o compilo la scheda.\n*3. File* - ti invio gli allegati delle schede o allego ciò che mi mandi.\n*4. Link diretti* - ogni progetto, scheda o evento si apre nell'app con un tocco.\n*5. Esportazioni* - calendario annuale come immagine (PNG), report Word e foglio delle schede.\n*6. Promemoria* - riepilogo giornaliero, scadenze e avvisi prima di riunioni e imbarchi, con link e allegati. Scrivi \"attiva notifiche\".\n*7. Google Calendar* - sincronizzazione automatica dei progetti.\n\nProva: \"cosa ho oggi?\", \"riepilogo del progetto Vacanze\", \"mandami il calendario annuale in PNG\".",
     notLinked: "My Plan: questo numero non è ancora collegato a un account. Nell'app apri Il mio profilo e credenziali > Copilota WhatsApp per collegarlo: {url}",
     paywall: "My Plan: le tue {free} interazioni gratuite del Copilota WhatsApp sono terminate e il saldo dei crediti IA è insufficiente (necessari: {cost}, saldo: {balance}). Aggiungi crediti o cambia piano su {url}",
     error: "My Plan: non sono riuscito a elaborare il tuo messaggio. Riprova tra poco.",
@@ -91,7 +91,7 @@ const MSG = {
   },
   de: {
     otp: "My Plan: Ihr Bestätigungscode lautet {code}. Er ist 10 Minuten gültig. Geben Sie diesen Code an niemanden weiter.",
-    welcome: "My Plan: WhatsApp erfolgreich verknüpft. Sie können jetzt per Text, Audio, Bild oder PDF mit Ihren privaten und beruflichen Projekten sprechen. Beispiele: \"Zusammenfassung des Projekts Urlaub\", \"Karte Tickets kaufen im Projekt Urlaub erstellen\".",
+    welcome: "My Plan: WhatsApp verknüpft! Ich bin Ihr Copilot. Das kann ich hier für Sie tun:\n\n*1. Projekte und Karten* - Zusammenfassungen, Suche und Erstellung, Bearbeitung, Abschluss, Unteraufgaben, Listen und Papierkorb.\n*2. Audio, Foto und PDF* - senden Sie ein Ticket, einen Beleg oder eine Sprachnachricht und ich lege die Karte an oder fülle sie aus.\n*3. Dateien* - ich sende die Anhänge Ihrer Karten oder hänge an, was Sie mir schicken.\n*4. Direktlinks* - jedes Projekt, jede Karte und jedes Ereignis öffnet sich mit einem Tipp in der App.\n*5. Exporte* - Jahreskalender als Bild (PNG), Word-Bericht und Kartentabelle.\n*6. Erinnerungen* - Tageszusammenfassung, Fristen und Hinweise vor Meetings und Boarding, mit Links und Anhängen. Schreiben Sie \"Benachrichtigungen aktivieren\".\n*7. Google Kalender* - automatische Synchronisierung der Projekte.\n\nProbieren Sie: \"Was habe ich heute?\", \"Zusammenfassung des Projekts Urlaub\", \"schick mir den Jahreskalender als PNG\".",
     notLinked: "My Plan: Diese Nummer ist noch mit keinem Konto verknüpft. Öffnen Sie in der App Mein Profil und Zugangsdaten > WhatsApp-Copilot, um sie zu verknüpfen: {url}",
     paywall: "My Plan: Ihre {free} kostenlosen Interaktionen mit dem WhatsApp-Copiloten sind aufgebraucht und Ihr KI-Guthaben reicht nicht aus (benötigt: {cost}, Guthaben: {balance}). Laden Sie Guthaben auf oder wechseln Sie den Tarif unter {url}",
     error: "My Plan: Ihre Nachricht konnte gerade nicht verarbeitet werden. Bitte versuchen Sie es gleich noch einmal.",
@@ -103,7 +103,7 @@ const MSG = {
   },
   "zh-CN": {
     otp: "My Plan：您的验证码是 {code}，10 分钟内有效。请勿将此验证码告诉任何人。",
-    welcome: "My Plan：WhatsApp 绑定成功。现在您可以通过文字、语音、图片或 PDF 与您的个人和工作项目对话。例如：“度假项目摘要”、“在度假项目中创建卡片 购买机票”。",
+    welcome: "My Plan：WhatsApp 绑定成功！我是您的助手，可以帮您：\n\n*1. 项目和卡片* - 摘要、搜索与创建、编辑、完成、子任务、列表和回收站。\n*2. 语音、照片和 PDF* - 发送票据、收据或语音，我来创建或填写卡片。\n*3. 文件* - 发送卡片附件，或把您发来的文件附加到卡片。\n*4. 直达链接* - 任何项目、卡片或事件一点即可在应用中打开。\n*5. 导出* - 年度日历图片（PNG）、Word 报告和卡片表格。\n*6. 提醒* - 每日摘要、截止日期以及会议和登机前的提醒，附带链接和附件。发送“开启通知”即可。\n*7. Google 日历* - 项目自动同步。\n\n试试：“我今天有什么安排？”、“度假项目摘要”、“把年度日历以 PNG 发给我”。",
     notLinked: "My Plan：此号码尚未绑定任何账户。请在应用中打开“我的资料与凭据 > WhatsApp 助手”进行绑定：{url}",
     paywall: "My Plan：您的 {free} 次 WhatsApp 助手免费互动已用完，AI 点数余额不足（需要：{cost}，余额：{balance}）。请在 {url} 充值点数或更换套餐。",
     error: "My Plan：暂时无法处理您的消息，请稍后再试。",
@@ -117,6 +117,18 @@ const MSG = {
 const LANG_LABEL = {
   "pt-BR": "Brazilian Portuguese", "en-US": "English", es: "Spanish", fr: "French", it: "Italian", de: "German", "zh-CN": "Simplified Chinese"
 };
+
+/* ---------- v136: textos das notificações proativas (7 idiomas, sem emojis) ---------- */
+const NOTIFY = {
+  "pt-BR": { title: "My Plan - seu dia {date}", today: "Hoje", due: "Prazo em {n} dia(s)", overdue: "Atrasados", tomorrow: "Amanhã", more: "...e mais {n}", soon: "My Plan - lembrete: *{title}* começa às {time}.", project: "Projeto", place: "Local / link", files: "Anexos do cartão a seguir." },
+  "en-US": { title: "My Plan - your day {date}", today: "Today", due: "Due in {n} day(s)", overdue: "Overdue", tomorrow: "Tomorrow", more: "...and {n} more", soon: "My Plan - reminder: *{title}* starts at {time}.", project: "Project", place: "Place / link", files: "Card attachments below." },
+  es: { title: "My Plan - tu día {date}", today: "Hoy", due: "Vence en {n} día(s)", overdue: "Atrasadas", tomorrow: "Mañana", more: "...y {n} más", soon: "My Plan - recordatorio: *{title}* empieza a las {time}.", project: "Proyecto", place: "Lugar / enlace", files: "Adjuntos de la tarjeta a continuación." },
+  fr: { title: "My Plan - votre journée {date}", today: "Aujourd'hui", due: "Échéance dans {n} jour(s)", overdue: "En retard", tomorrow: "Demain", more: "...et {n} de plus", soon: "My Plan - rappel : *{title}* commence à {time}.", project: "Projet", place: "Lieu / lien", files: "Pièces jointes de la carte ci-dessous." },
+  it: { title: "My Plan - la tua giornata {date}", today: "Oggi", due: "Scadenza tra {n} giorno/i", overdue: "In ritardo", tomorrow: "Domani", more: "...e altri {n}", soon: "My Plan - promemoria: *{title}* inizia alle {time}.", project: "Progetto", place: "Luogo / link", files: "Allegati della scheda qui sotto." },
+  de: { title: "My Plan - Ihr Tag {date}", today: "Heute", due: "Fällig in {n} Tag(en)", overdue: "Überfällig", tomorrow: "Morgen", more: "...und {n} weitere", soon: "My Plan - Erinnerung: *{title}* beginnt um {time}.", project: "Projekt", place: "Ort / Link", files: "Anhänge der Karte folgen." },
+  "zh-CN": { title: "My Plan - 您的日程 {date}", today: "今天", due: "{n} 天后到期", overdue: "已逾期", tomorrow: "明天", more: "……还有 {n} 项", soon: "My Plan 提醒：*{title}* 将于 {time} 开始。", project: "项目", place: "地点 / 链接", files: "卡片附件如下。" }
+};
+const NOTIFY_DEFAULTS = { enabled: false, dailyOn: true, dailyTime: "08:00", dueDays: 1, overdueOn: true, eventsOn: true, eventMinutes: 30, eventFiles: true, tz: "America/Sao_Paulo", projects: [] };
 
 function normLang(l) {
   const s = String(l || "").trim();
@@ -161,7 +173,7 @@ function install(ctx) {
     const db = ctx.getDb();
     if (!db.whatsapp || typeof db.whatsapp !== "object") db.whatsapp = {};
     const w = db.whatsapp;
-    for (const k of ["instances", "links", "sessions", "log", "usage", "notices"]) {
+    for (const k of ["instances", "links", "sessions", "log", "usage", "notices", "sent"]) {
       if (!w[k] || typeof w[k] !== "object" || Array.isArray(w[k])) w[k] = {};
     }
     return w;
@@ -392,7 +404,7 @@ function install(ctx) {
     return "document";
   }
   async function sendFile(instance, number, meta, caption = "") {
-    const buf = ctx.readAttachmentFile ? ctx.readAttachmentFile(meta) : null;
+    const buf = meta.buffer || (ctx.readAttachmentFile ? ctx.readAttachmentFile(meta) : null);
     if (!buf || !buf.length) throw new Error("FILE_UNAVAILABLE");
     if (buf.length > SEND_MAX_BYTES) throw new Error("FILE_TOO_LARGE");
     const to = await resolveNumber(instance, number);
@@ -787,6 +799,37 @@ function install(ctx) {
       name: "manage_lists", description: "Lists (columns) of a project board: action 'show' lists them with card counts, 'create' adds a list (name), 'rename' renames list name to new_name.",
       parameters: { type: "object", properties: { project_id: { type: "string" }, action: { type: "string", description: "show, create or rename" }, name: { type: "string" }, new_name: { type: "string" } }, required: ["action"] }
     },
+    export_file: {
+      name: "export_file",
+      description: "Generate a file from a project and send it in this chat. kind: 'annual_calendar' (the Timeline > Annual calendar, as a PNG image), 'report' (Word .docx project report with summary, overdue, next 30 days, annual calendar and cards by list), 'spreadsheet' (CSV of all cards, opens in Excel/Google Sheets) or 'ics' (calendar file to import). Use year or from_date/to_date for the annual calendar period, fit_events=true to fit the period to the cards.",
+      parameters: {
+        type: "object",
+        properties: {
+          project_id: { type: "string" }, kind: { type: "string", description: "annual_calendar, report, spreadsheet or ics" },
+          year: { type: "number" }, from_date: { type: "string", description: "YYYY-MM-DD" }, to_date: { type: "string", description: "YYYY-MM-DD" }, fit_events: { type: "boolean" }
+        },
+        required: ["project_id", "kind"]
+      }
+    },
+    notification_settings: {
+      name: "notification_settings",
+      description: "Show or change the user's proactive WhatsApp notifications (sent by My Plan without the user asking): daily summary at daily_time (today, deadlines, overdue, tomorrow, with links), deadline alerts due_days before, reminders event_minutes before timed events/meetings/boardings with the card link, meeting link and attachments. action 'show' or 'update'. projects = list of project_ids (empty = all).",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", description: "show or update" }, enabled: { type: "boolean" }, daily: { type: "boolean" }, daily_time: { type: "string", description: "HH:MM" },
+          due_days: { type: "number", description: "0-30, 0 turns deadline alerts off" }, overdue: { type: "boolean" }, events: { type: "boolean" },
+          event_minutes: { type: "number", description: "5-1440" }, event_files: { type: "boolean" }, timezone: { type: "string", description: "IANA zone, e.g. America/Sao_Paulo" },
+          projects: { type: "array", items: { type: "string" } }
+        },
+        required: ["action"]
+      }
+    },
+    google_calendar_sync: {
+      name: "google_calendar_sync",
+      description: "Automatic Google Calendar sync of a project: every change in My Plan (create, edit, move dates, delete) is applied to a dedicated Google calendar within about a minute. action 'status', 'enable', 'disable' or 'sync_now'. If Google is not connected yet, give the user the returned connect_link (one-time authorization in the app).",
+      parameters: { type: "object", properties: { project_id: { type: "string" }, action: { type: "string", description: "status, enable, disable or sync_now" } }, required: ["action"] }
+    },
     create_card: {
       name: "create_card", description: "Create a new card (task) in a project. If list_name is omitted the card goes to the first list of the board. Any media the user sent in this message is attached automatically.",
       parameters: {
@@ -832,7 +875,8 @@ function install(ctx) {
     const sess = w.sessions[scope.sessionKey];
     const history = sess && now() - (sess.updatedAt || 0) < SESSION_TTL_MS ? sess.history || [] : [];
     const tripsById = new Map(scope.trips.map(t => [t.id, t]));
-    const toolNames = ["project_summary", "search_cards", "get_card", "search_files", "send_file"];
+    const toolNames = ["project_summary", "search_cards", "get_card", "search_files", "send_file", "export_file"];
+    if (scope.user) toolNames.push("notification_settings", "google_calendar_sync");
     if (scope.trips.length > 1) toolNames.unshift("list_projects");
     if (scope.allowCreate) toolNames.push("create_card", "update_card", "edit_subtasks", "delete_card", "restore_card", "manage_lists");
     if (scope.allowCreate && scope.media) toolNames.push("attach_to_card");
@@ -846,6 +890,9 @@ function install(ctx) {
       "When the user asks to create a task/card, call create_card. If the project is ambiguous, ask which one.",
       scope.allowCreate ? "You CAN do everything the app does with cards: edit any field (update_card), move between lists, complete or reopen, change dates, priority, progress, assignee, tags, notes, amount, manage subtasks (edit_subtasks), delete to the Trash (delete_card, restorable 30 days), restore (restore_card) and create/rename lists (manage_lists). Never say editing is not possible. First find the card with search_cards (use get_card for details); if several cards match, ask which one. You may call several tools to do bulk changes. After changing, confirm briefly what changed." : "",
       "Audio: transcribe and act on the request. Images/PDFs: read the content (tickets, receipts, documents) and use it.",
+      "EXPORTS: you CAN generate and send files: the Timeline annual calendar as a PNG image, a Word report, a CSV spreadsheet of cards and an .ics calendar file. Call export_file (kind annual_calendar, report, spreadsheet or ics). Never say you cannot access the app screen or export.",
+      scope.user ? "NOTIFICATIONS: you CAN turn on proactive WhatsApp notifications (daily summary, deadlines, overdue, reminders before meetings/boardings with links and attachments) with notification_settings. They are also configurable in the app at My Profile > WhatsApp Copilot. Never say proactive notifications are not supported." : "",
+      scope.user ? "GOOGLE CALENDAR: you CAN turn on automatic Google Calendar sync per project with google_calendar_sync (changes in My Plan are applied to Google Calendar automatically, deletions included). Never say it is not possible." : "",
       "Files: you CAN send stored project files to the user. When asked for a file/document/attachment, call search_files and then send_file with the right file_id (several files allowed, max 5). Never say you cannot send files.",
       scope.media && scope.allowCreate ? "The user attached a file in this message. If they ask to attach/save it to an existing card, find the card with search_cards and call attach_to_card; if they ask for a new card, create_card attaches it automatically." : "",
       scope.autoCards ? "AUTO-CARDS MODE: whenever the message describes a task, request, booking, document or reminder, create a card for it with a clear title and the useful details in notes." : "",
@@ -866,7 +913,7 @@ function install(ctx) {
     const filesToSend = [];
     let mediaUsed = false;
     const db0 = ctx.getDb();
-    const exec = (name, args = {}) => {
+    const exec = async (name, args = {}) => {
       const pick = id => tripsById.get(String(id || "")) || (scope.trips.length === 1 ? scope.trips[0] : null);
       if (name === "list_projects") return { projects: scope.trips.map(t => ({ project_id: t.id, title: tripTitle(t), mode: tripMode(t), cards: liveActs(t).length, link: linkTo(t) })) };
       if (name === "project_summary") { const t = pick(args.project_id); return t ? projectSummary(t) : { error: "PROJECT_NOT_FOUND" }; }
@@ -916,6 +963,36 @@ function install(ctx) {
         if (!filesToSend.some(f => f.meta.id === meta.id)) filesToSend.push({ meta, caption: String(args.caption || "") });
         return { ok: true, queued: meta.fileName, note: "The file will be delivered right after your text reply." };
       }
+      if (name === "export_file") {
+        const t = pick(args.project_id);
+        if (!t) return { error: "PROJECT_NOT_FOUND" };
+        if (filesToSend.length >= 5) return { error: "MAX_5_FILES_PER_MESSAGE" };
+        try {
+          const file = exportFile(t, args, scope.lang);
+          filesToSend.push({ meta: { id: `gen_${filesToSend.length}`, fileName: file.fileName, mimeType: file.mimeType, size: file.buffer.length, buffer: file.buffer }, caption: file.caption || "" });
+          return { ok: true, queued: file.fileName, format: file.format || "", events: file.events, note: "The file will be delivered right after your text reply. Do not paste file contents." };
+        } catch (err) {
+          log("export:", err.message);
+          return { error: "EXPORT_FAILED" };
+        }
+      }
+      if (name === "notification_settings" && scope.user) return notifySettingsTool(scope.user, args, scope.trips);
+      if (name === "google_calendar_sync" && scope.user) {
+        const g = ctx.getGcal ? ctx.getGcal() : null;
+        const t = pick(args.project_id);
+        if (!g || !g.available()) return { error: "GOOGLE_SYNC_NOT_CONFIGURED_ON_SERVER", note: "Tell the user the administrator must add the Google OAuth Client Secret in the Credentials Vault first." };
+        const st = g.statusFor(scope.user, t ? t.id : "");
+        const action = String(args.action || "status");
+        if (action === "status") return { connected: st.connected && !st.revoked, synced_projects: st.projects.map(id => tripTitle(tripsById.get(id) || { name: id })), project: st.project, connect_link: t ? linkTo(t, { gcal: "1" }) : `${cfg().appUrl}/?gcal=1` };
+        if (!t) return { error: "PROJECT_NOT_FOUND" };
+        if (!st.connected || st.revoked) return { error: "GOOGLE_NOT_CONNECTED", connect_link: linkTo(t, { gcal: "1" }), note: "Send this link: the user authorizes Google once in the app and the project starts syncing automatically." };
+        if (action === "sync_now") {
+          try { const r = await g.syncProject(scope.user.id, t.id); return { ok: true, ...r }; } catch (err) { return { error: "GOOGLE_SYNC_FAILED", detail: String(err.message).slice(0, 120) }; }
+        }
+        const r = g.setProject(scope.user, t, action !== "disable");
+        if (r.ok && r.enabled) g.syncProject(scope.user.id, t.id).catch(() => {});
+        return { ...r, project: tripTitle(t) };
+      }
       if (name === "attach_to_card" && scope.allowCreate && scope.media) {
         if (mediaUsed) return { error: "MEDIA_ALREADY_ATTACHED" };
         const t = pick(args.project_id) || scope.trips.find(tr => cardOf(tr, String(args.card_id || "")));
@@ -957,10 +1034,9 @@ function install(ctx) {
         continue;
       }
       contents.push(content); // devolvido intacto (preserva thoughtSignature)
-      contents.push({
-        role: "user",
-        parts: calls.map(p => ({ functionResponse: { name: p.functionCall.name, response: { result: exec(p.functionCall.name, p.functionCall.args || {}) } } }))
-      });
+      const responses = [];
+      for (const p of calls) responses.push({ functionResponse: { name: p.functionCall.name, response: { result: await exec(p.functionCall.name, p.functionCall.args || {}) } } });
+      contents.push({ role: "user", parts: responses });
     }
     if (!reply && createdInfo.length) {
       reply = createdInfo.map(c => `${msg(scope.lang, "cardCreated", c)}\n${c.link}`).join("\n");
@@ -972,6 +1048,202 @@ function install(ctx) {
       history: [...history, { role: "user", text: userNote }, { role: "model", text: reply }].slice(-HISTORY_MAX)
     };
     return { reply: reply.slice(0, 3800), created, changed: [...changedTrips], files: filesToSend };
+  }
+
+  /* ---------- v136: exportações (calendário anual PNG, relatório, planilha, .ics) ---------- */
+  function exportFile(trip, args, lang) {
+    const X = require("./wa-exports");
+    const kind = String(args.kind || "").toLowerCase();
+    const opts = { lang, nowMs: now(), year: args.year, from: args.from_date, to: args.to_date, fit: Boolean(args.fit_events) };
+    if (/annual|calend.*anual|png|image|timeline/.test(kind)) {
+      const f = X.annualFile(trip, opts);
+      return { ...f, caption: `${tripTitle(trip)} - ${f.period}` };
+    }
+    if (/report|docx|word|relat/.test(kind)) {
+      const a = X.annualFile(trip, opts);
+      return { ...X.reportDocx(trip, { ...opts, annualPng: a.format === "png" ? a.buffer : null }), format: "docx" };
+    }
+    if (/sheet|csv|excel|planilha|spread/.test(kind)) return { ...X.cardsCsv(trip, { lang, linkOf: c => linkTo(trip, { card: c.id }) }), format: "csv" };
+    if (/ics|ical/.test(kind) && ctx.buildTripIcs) {
+      return { buffer: Buffer.from(ctx.buildTripIcs(trip), "utf8"), mimeType: "text/calendar", fileName: `${tripTitle(trip).replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 50) || "MyPlan"}.ics`, format: "ics" };
+    }
+    throw new Error(`UNKNOWN_EXPORT_KIND ${kind}`);
+  }
+
+  /* ---------- v136: notificações proativas pelo WhatsApp ---------- */
+  const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+  function validTz(tz) {
+    try { new Intl.DateTimeFormat("en-US", { timeZone: String(tz) }); return true; } catch { return false; }
+  }
+  function notifyOf(link) {
+    return { ...NOTIFY_DEFAULTS, ...(link && link.notify && typeof link.notify === "object" ? link.notify : {}) };
+  }
+  function applyNotify(link, input) {
+    const cur = notifyOf(link);
+    const n = { ...cur };
+    const b = (k, v) => { if (typeof v === "boolean") n[k] = v; };
+    b("enabled", input.enabled); b("dailyOn", input.dailyOn ?? input.daily); b("overdueOn", input.overdueOn ?? input.overdue);
+    b("eventsOn", input.eventsOn ?? input.events); b("eventFiles", input.eventFiles ?? input.event_files);
+    const time = String(input.dailyTime ?? input.daily_time ?? "").trim();
+    if (HHMM.test(time)) n.dailyTime = time;
+    const dd = input.dueDays ?? input.due_days;
+    if (dd != null && dd !== "" && Number.isFinite(Number(dd))) n.dueDays = Math.max(0, Math.min(30, Math.round(Number(dd))));
+    const em = input.eventMinutes ?? input.event_minutes;
+    if (em != null && em !== "" && Number.isFinite(Number(em))) n.eventMinutes = Math.max(5, Math.min(1440, Math.round(Number(em))));
+    const tz = String(input.tz ?? input.timezone ?? "").trim();
+    if (tz && validTz(tz)) n.tz = tz;
+    if (Array.isArray(input.projects)) n.projects = input.projects.map(String).filter(Boolean).slice(0, 100);
+    link.notify = n;
+    return n;
+  }
+  function notifyView(n, trips) {
+    const titles = new Map((trips || []).map(t => [t.id, tripTitle(t)]));
+    return {
+      enabled: n.enabled, daily: n.dailyOn, daily_time: n.dailyTime, due_days: n.dueDays, overdue: n.overdueOn,
+      events: n.eventsOn, event_minutes: n.eventMinutes, event_files: n.eventFiles, timezone: n.tz,
+      projects: n.projects.length ? n.projects.map(id => titles.get(id) || id) : "all"
+    };
+  }
+  function notifySettingsTool(user, args, trips) {
+    const link = linkOf(user.id);
+    if (!link || !link.verified) return { error: "WHATSAPP_NOT_LINKED" };
+    if (String(args.action || "show") !== "update") return { settings: notifyView(notifyOf(link), trips), app_path: "My Profile > WhatsApp Copilot > Notifications" };
+    const input = { ...args };
+    if (input.enabled === undefined && Object.keys(args).some(k => k !== "action")) input.enabled = true;
+    if (Array.isArray(args.projects)) input.projects = args.projects.filter(id => trips.some(t => t.id === id));
+    const n = applyNotify(link, input);
+    save();
+    return { ok: true, settings: notifyView(n, trips) };
+  }
+  function localParts(ms, tz) {
+    const parts = {};
+    for (const p of new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(ms))) parts[p.type] = p.value;
+    const hh = parts.hour === "24" ? "00" : parts.hour;
+    return { date: `${parts.year}-${parts.month}-${parts.day}`, hm: `${hh}:${parts.minute}`, mins: Number(hh) * 60 + Number(parts.minute) };
+  }
+  /** "YYYY-MM-DD" + "HH:MM" no fuso tz → epoch ms. */
+  function zonedEpoch(date, time, tz) {
+    const [y, m, d] = date.split("-").map(Number);
+    const [h, mi] = time.split(":").map(Number);
+    const guess = Date.UTC(y, m - 1, d, h, mi);
+    const lp = localParts(guess, tz);
+    const [ly, lm, ld] = lp.date.split("-").map(Number);
+    const asUtc = Date.UTC(ly, lm - 1, ld, Math.floor(lp.mins / 60), lp.mins % 60);
+    return guess - (asUtc - guess);
+  }
+  const addDaysIso = (iso, n) => { const dt = new Date(`${iso}T00:00:00Z`); dt.setUTCDate(dt.getUTCDate() + n); return dt.toISOString().slice(0, 10); };
+  function sentOnce(key) {
+    const s = store().sent;
+    if (s[key]) return false;
+    s[key] = now();
+    return true;
+  }
+  function pruneSent() {
+    const s = store().sent;
+    const lim = now() - 4 * 86400000;
+    for (const k of Object.keys(s)) if (s[k] < lim) delete s[k];
+  }
+  function instanceForTrip(trip) {
+    const inst = store().instances[projectInstanceName(trip.id)];
+    return inst && inst.status === "open" ? inst.name : cfg().master;
+  }
+  function cardLine(trip, a, withTime = true) {
+    const t = withTime && /^\d{2}:\d{2}/.test(String(a.startTime || "")) ? `${String(a.startTime).slice(0, 5)} ` : "";
+    return `- ${t}${a.name || "-"} (${tripTitle(trip)})\n  ${linkTo(trip, { card: a.id })}`;
+  }
+  function buildDigest(trips, n, today, lang) {
+    const L = NOTIFY[normLang(lang) || "en-US"] || NOTIFY["en-US"];
+    const tomorrow = addDaysIso(today, 1);
+    const dueDay = n.dueDays > 0 ? addDaysIso(today, n.dueDays) : "";
+    const sec = { today: [], due: [], overdue: [], tomorrow: [] };
+    for (const trip of trips) {
+      for (const a of liveActs(trip)) {
+        if (isDone(a)) continue;
+        const end = a.end || a.start || "";
+        if (a.start && a.start <= today && end >= today) sec.today.push([trip, a]);
+        else if (a.start === tomorrow) sec.tomorrow.push([trip, a]);
+        if (dueDay && a.end && a.end === dueDay && a.end !== a.start) sec.due.push([trip, a]);
+        if (n.overdueOn && a.end && a.end < today) sec.overdue.push([trip, a]);
+      }
+    }
+    const byTime = (x, y) => String(x[1].startTime || "99").localeCompare(String(y[1].startTime || "99"));
+    const block = (label, list, max, links = true) => {
+      if (!list.length) return "";
+      const lines = list.slice(0, max).map(([t, a]) => (links ? cardLine(t, a) : `- ${a.name || "-"} (${tripTitle(t)}, ${a.end})`));
+      if (list.length > max) lines.push(L.more.replace("{n}", list.length - max));
+      return `*${label}* (${list.length})\n${lines.join("\n")}`;
+    };
+    const parts = [
+      block(L.today, sec.today.sort(byTime), 8),
+      block(L.due.replace("{n}", n.dueDays), sec.due, 6),
+      block(L.overdue, sec.overdue.sort((x, y) => String(x[1].end).localeCompare(String(y[1].end))), 5, false),
+      block(L.tomorrow, sec.tomorrow.sort(byTime), 6)
+    ].filter(Boolean);
+    if (!parts.length) return "";
+    return `${L.title.replace("{date}", today.split("-").reverse().join("/"))}\n\n${parts.join("\n\n")}`.slice(0, 3900);
+  }
+  function cardFiles(trip, a) {
+    const metas = Object.values(ctx.getDb().attachments || {}).filter(m => m && m.tripId === trip.id && m.activityId === a.id && (Number(m.size) || 0) <= SEND_MAX_BYTES);
+    return metas.sort((x, y) => (y.uploadedAt || 0) - (x.uploadedAt || 0)).slice(0, 3);
+  }
+  let notifyRunning = false;
+  /** Chamado pelo agendador do servidor (a cada minuto). */
+  async function notifyTick() {
+    if (notifyRunning || !configured()) return { skipped: true };
+    const master = store().instances[cfg().master];
+    if (!master || master.status !== "open") return { skipped: "master_offline" };
+    notifyRunning = true;
+    const sent = [];
+    try {
+      pruneSent();
+      const db = ctx.getDb();
+      for (const link of Object.values(store().links)) {
+        const n = notifyOf(link);
+        if (!link || !link.verified || !n.enabled) continue;
+        const user = db.users?.[link.userId];
+        if (!user) continue;
+        const lang = link.lang || Phone.langForPhone(link.digits);
+        let trips = userTrips(user);
+        if (n.projects.length) trips = trips.filter(t => n.projects.includes(t.id));
+        const tz = validTz(n.tz) ? n.tz : "America/Sao_Paulo";
+        const lp = localParts(now(), tz);
+        if (n.dailyOn && lp.mins >= Number(n.dailyTime.slice(0, 2)) * 60 + Number(n.dailyTime.slice(3)) && lp.mins < 23 * 60 + 59) {
+          if (sentOnce(`d:${link.userId}:${lp.date}`)) {
+            const text = buildDigest(trips, n, lp.date, lang);
+            if (text) { await reply(cfg().master, link.digits, text); sent.push(`daily:${link.userId}`); }
+          }
+        }
+        if (n.eventsOn) {
+          const L = NOTIFY[normLang(lang) || "en-US"] || NOTIFY["en-US"];
+          for (const trip of trips) {
+            for (const a of liveActs(trip)) {
+              const st = String(a.startTime || "").slice(0, 5);
+              if (!a.start || !/^\d{2}:\d{2}$/.test(st) || isDone(a)) continue;
+              if (a.start < addDaysIso(lp.date, -1) || a.start > addDaysIso(lp.date, 2)) continue;
+              const at = zonedEpoch(a.start, st, tz);
+              const lead = n.eventMinutes * 60000;
+              if (now() < at - lead || now() >= at) continue;
+              if (!sentOnce(`e:${link.userId}:${trip.id}:${a.id}:${a.start}T${st}`)) continue;
+              const files = n.eventFiles ? cardFiles(trip, a) : [];
+              const lines = [L.soon.replace("{title}", a.name || "-").replace("{time}", st), `${L.project}: ${tripTitle(trip)}`];
+              if (a.location) lines.push(`${L.place}: ${a.location}`);
+              lines.push(linkTo(trip, { card: a.id }));
+              if (files.length) lines.push(L.files);
+              const inst = instanceForTrip(trip);
+              await reply(inst, link.digits, lines.join("\n"));
+              for (const meta of files) { try { await sendFile(inst, link.digits, meta); } catch (err) { log("lembrete anexo:", err.message); } }
+              sent.push(`event:${a.id}`);
+            }
+          }
+        }
+      }
+      save();
+    } catch (err) {
+      log("notificações:", err.message);
+    } finally {
+      notifyRunning = false;
+    }
+    return { sent };
   }
 
   /** Gate de cobrança + execução. payer = quem paga (dono do vínculo ou do projeto). */
@@ -1049,6 +1321,11 @@ function install(ctx) {
       const user = ctx.getDb().users[link.userId];
       entry.userId = user.id;
       const lang = link.lang || Phone.langForPhone(digits);
+      if (!link.welcomedAt) {
+        link.welcomedAt = now();
+        save();
+        await reply(instanceName, digits, msg(lang, "welcome"));
+      }
       if (parsed.kind === "unsupported") { await reply(instanceName, digits, msg(lang, "unsupported")); entry.status = "unsupported"; save(); return entry; }
       const stopTyping = startTyping(instanceName, digits, data);
       try {
@@ -1213,6 +1490,8 @@ function install(ctx) {
       masterConnected: Boolean(master && master.status === "open"),
       masterNumber: master && master.status === "open" && master.phone ? `+${master.phone}` : "",
       link: link && link.verified ? { e164: `+${link.digits}`, verified: true, verifiedAt: link.verifiedAt || null, lang: link.lang || "" } : null,
+      notify: link && link.verified ? notifyOf(link) : null,
+      projects: link && link.verified ? userTrips(user).slice(0, 200).map(t => ({ id: t.id, title: tripTitle(t), mode: tripMode(t) })) : [],
       pending: link && link.otp && link.otp.expiresAt > now() ? { e164: `+${link.otp.digits}`, expiresAt: link.otp.expiresAt } : null,
       free: { limit: c.freeInteractions, used: Math.min(usage.freeUsed || 0, c.freeInteractions) },
       interactions: usage.interactions || 0,
@@ -1322,10 +1601,26 @@ function install(ctx) {
       link.lang = otp.lang;
       link.verified = true;
       link.verifiedAt = now();
+      link.welcomedAt = now();
       delete link.otp;
       save();
       if (ctx.auditLog) ctx.auditLog("whatsapp.linked", { userId: user.id, email: user.email, detail: Phone.maskPhone(link.digits) });
       reply(c.master, link.digits, msg(link.lang, "welcome")).then(() => {});
+      return send(200, statusView(user));
+    }
+
+    if (pathname === "/api/whatsapp/notify" && req.method === "PUT") {
+      const body = await ctx.readBody(req);
+      const link = w.links[user.id];
+      if (!link || !link.verified) return fail(409, "NOT_LINKED");
+      if (body.tz && !validTz(body.tz)) delete body.tz;
+      if (Array.isArray(body.projects)) {
+        const own = new Set(userTrips(user).map(t => t.id));
+        body.projects = body.projects.filter(id => own.has(String(id)));
+      }
+      applyNotify(link, body);
+      save();
+      if (ctx.auditLog) ctx.auditLog("whatsapp.notify_settings", { userId: user.id, email: user.email, detail: link.notify.enabled ? "on" : "off" });
       return send(200, statusView(user));
     }
 
@@ -1401,9 +1696,9 @@ function install(ctx) {
   }
 
   return {
-    handle, processEvent, handleIncoming, statusView, createCard, projectSummary, searchCards,
+    handle, processEvent, handleIncoming, statusView, createCard, projectSummary, searchCards, notifyTick, exportFile, buildDigest,
     whenIdle: () => Promise.all([...pending]), store, msg, webhookAuthorized
   };
 }
 
-module.exports = { install, MSG, normLang, LANGS };
+module.exports = { install, MSG, NOTIFY, normLang, LANGS };

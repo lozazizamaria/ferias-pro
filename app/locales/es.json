@@ -3119,7 +3119,27 @@
       "title": "Número de WhatsApp exclusivo del proyecto",
       "body": "Conecta un número dedicado a este proyecto y recibe mensajes, audios y documentos directamente en el tablero. Disponible en los planes Pro y Team o como complemento."
     },
-    "useOtherNumber": "El código llega desde el número oficial {phone}. Introduce aquí tu WhatsApp personal, distinto de ese."
+    "useOtherNumber": "El código llega desde el número oficial {phone}. Introduce aquí tu WhatsApp personal, distinto de ese.",
+    "nf": {
+      "title": "Notificaciones por WhatsApp",
+      "desc": "My Plan envía mensajes automáticos a tu WhatsApp, con enlaces y adjuntos de las tarjetas.",
+      "enable": "Activar notificaciones",
+      "daily": "Resumen diario",
+      "dailyHint": "Hoy, plazos, atrasadas y mañana.",
+      "time": "Hora",
+      "due": "Avisar plazos con antelación de (días)",
+      "overdue": "Incluir tarjetas atrasadas",
+      "events": "Recordatorio antes de eventos con hora",
+      "eventsHint": "Reuniones, vuelos, embarques: incluye el enlace de la tarjeta y el lugar o enlace de la reunión.",
+      "minutes": "Minutos antes",
+      "files": "Enviar los adjuntos de la tarjeta con el recordatorio",
+      "filesHint": "Ej.: tarjeta de embarque, entrada, orden del día (hasta 3 archivos).",
+      "tz": "Zona horaria",
+      "projects": "Proyectos",
+      "allProjects": "Todos mis proyectos",
+      "save": "Guardar notificaciones",
+      "saved": "Notificaciones guardadas."
+    }
   },
   "profile": {
     "signedInAs": "Conectado como"
@@ -3138,5 +3158,30 @@
     "docs": "Editor de documentos",
     "data": "Otros datos",
     "otherProjects": "Otros proyectos de la cuenta"
+  },
+  "gcal": {
+    "auto": {
+      "title": "Sincronización automática (recomendado)",
+      "loading": "Cargando...",
+      "desc": "Todo lo que cambie en este proyecto (en la app, por WhatsApp o por colaboradores) se aplica solo en un calendario propio de Google Calendar en aproximadamente 1 minuto: creación, fechas, horas y eliminaciones.",
+      "notConfigured": "No disponible en este servidor: el administrador debe registrar el Client Secret de Google en la Bóveda de Credenciales.",
+      "noRefresh": "Google no devolvió la autorización permanente. Quita el acceso de My Plan en myaccount.google.com/permissions y conecta de nuevo.",
+      "scope": "No se concedió el permiso de Google Calendar. Conecta de nuevo y marca la opción del calendario.",
+      "revoked": "Se revocó el acceso a Google Calendar. Conecta de nuevo.",
+      "error": "No se pudo completar con Google Calendar. Inténtalo de nuevo.",
+      "connect": "Conectar Google Calendar y sincronizar este proyecto",
+      "privacy": "My Plan solo accede a los calendarios que él mismo crea. Puedes desconectar cuando quieras.",
+      "toggle": "Sincronizar este proyecto automáticamente",
+      "toggleHint": "Crea el calendario \"My Plan · nombre del proyecto\" en tu cuenta de Google.",
+      "connected": "Google conectado",
+      "lastSync": "Última sincronización: {when}",
+      "syncNow": "Sincronizar ahora",
+      "disconnect": "Desconectar Google",
+      "connectedToast": "Google Calendar conectado. La sincronización ha comenzado.",
+      "syncedToast": "Google Calendar: {c} creados, {u} actualizados, {d} eliminados.",
+      "disconnectConfirm": "¿Desconectar Google Calendar? Los calendarios ya creados siguen en tu cuenta, pero dejan de actualizarse.",
+      "onToast": "Sincronización automática activada.",
+      "offToast": "Sincronización automática desactivada."
+    }
   }
 }

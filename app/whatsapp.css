@@ -101,3 +101,27 @@ html[data-theme="light"] .wa-badge.ok { color: #15803d; }
 @media (max-width: 560px) {
   .storage-meter .sm-proj { margin-left: 0; width: 100%; }
 }
+
+/* v136: notificações proativas pelo WhatsApp */
+.wa-notify { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2, var(--surface)); min-width: 0; }
+.wa-notify-h { display: flex; align-items: center; gap: 6px; }
+.wa-nf-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.wa-nf-body:disabled { opacity: 0.55; }
+.wa-nf-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.wa-nf-row > .wa-toggle { flex: 1 1 260px; min-width: 0; }
+.wa-nf-field { display: grid; gap: 2px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
+.wa-nf-field.wide select { max-width: 100%; }
+.wa-nf-lbl { font-size: 0.82rem; font-weight: 600; flex: 1 1 200px; min-width: 0; }
+.wa-notify input[type="time"], .wa-notify input[type="number"], .wa-notify select {
+  background: var(--bg); color: var(--text-strong); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font: inherit; min-width: 0;
+}
+.wa-notify input[type="number"] { width: 84px; }
+.wa-nf-projects { display: grid; gap: 6px; min-width: 0; }
+.wa-nf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; max-height: 180px; overflow: auto; }
+.wa-nf-proj { display: flex; gap: 6px; align-items: center; font-size: 0.82rem; min-width: 0; }
+.wa-nf-proj span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* v136: sincronização automática com o Google Agenda */
+.gcal-auto { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.gcal-auto-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.85rem; }
+.gcal-auto .wa-badge { white-space: nowrap; }
