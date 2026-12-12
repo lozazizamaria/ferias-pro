@@ -120,13 +120,13 @@ const LANG_LABEL = {
 
 /* ---------- v136: textos das notificações proativas (7 idiomas, sem emojis) ---------- */
 const NOTIFY = {
-  "pt-BR": { title: "My Plan - seu dia {date}", today: "Hoje", due: "Prazo em {n} dia(s)", overdue: "Atrasados", tomorrow: "Amanhã", more: "...e mais {n}", soon: "My Plan - lembrete: *{title}* começa às {time}.", project: "Projeto", place: "Local / link", files: "Anexos do cartão a seguir." },
-  "en-US": { title: "My Plan - your day {date}", today: "Today", due: "Due in {n} day(s)", overdue: "Overdue", tomorrow: "Tomorrow", more: "...and {n} more", soon: "My Plan - reminder: *{title}* starts at {time}.", project: "Project", place: "Place / link", files: "Card attachments below." },
-  es: { title: "My Plan - tu día {date}", today: "Hoy", due: "Vence en {n} día(s)", overdue: "Atrasadas", tomorrow: "Mañana", more: "...y {n} más", soon: "My Plan - recordatorio: *{title}* empieza a las {time}.", project: "Proyecto", place: "Lugar / enlace", files: "Adjuntos de la tarjeta a continuación." },
-  fr: { title: "My Plan - votre journée {date}", today: "Aujourd'hui", due: "Échéance dans {n} jour(s)", overdue: "En retard", tomorrow: "Demain", more: "...et {n} de plus", soon: "My Plan - rappel : *{title}* commence à {time}.", project: "Projet", place: "Lieu / lien", files: "Pièces jointes de la carte ci-dessous." },
-  it: { title: "My Plan - la tua giornata {date}", today: "Oggi", due: "Scadenza tra {n} giorno/i", overdue: "In ritardo", tomorrow: "Domani", more: "...e altri {n}", soon: "My Plan - promemoria: *{title}* inizia alle {time}.", project: "Progetto", place: "Luogo / link", files: "Allegati della scheda qui sotto." },
-  de: { title: "My Plan - Ihr Tag {date}", today: "Heute", due: "Fällig in {n} Tag(en)", overdue: "Überfällig", tomorrow: "Morgen", more: "...und {n} weitere", soon: "My Plan - Erinnerung: *{title}* beginnt um {time}.", project: "Projekt", place: "Ort / Link", files: "Anhänge der Karte folgen." },
-  "zh-CN": { title: "My Plan - 您的日程 {date}", today: "今天", due: "{n} 天后到期", overdue: "已逾期", tomorrow: "明天", more: "……还有 {n} 项", soon: "My Plan 提醒：*{title}* 将于 {time} 开始。", project: "项目", place: "地点 / 链接", files: "卡片附件如下。" }
+  "pt-BR": { empty: "Nada agendado para hoje, sem prazos nem atrasos. Bom dia!", title: "My Plan - seu dia {date}", today: "Hoje", due: "Prazo em {n} dia(s)", overdue: "Atrasados", tomorrow: "Amanhã", more: "...e mais {n}", soon: "My Plan - lembrete: *{title}* começa às {time}.", project: "Projeto", place: "Local / link", files: "Anexos do cartão a seguir." },
+  "en-US": { empty: "Nothing scheduled today, no deadlines or overdue items. Have a good day!", title: "My Plan - your day {date}", today: "Today", due: "Due in {n} day(s)", overdue: "Overdue", tomorrow: "Tomorrow", more: "...and {n} more", soon: "My Plan - reminder: *{title}* starts at {time}.", project: "Project", place: "Place / link", files: "Card attachments below." },
+  es: { empty: "Nada programado para hoy, sin plazos ni atrasos. ¡Buen día!", title: "My Plan - tu día {date}", today: "Hoy", due: "Vence en {n} día(s)", overdue: "Atrasadas", tomorrow: "Mañana", more: "...y {n} más", soon: "My Plan - recordatorio: *{title}* empieza a las {time}.", project: "Proyecto", place: "Lugar / enlace", files: "Adjuntos de la tarjeta a continuación." },
+  fr: { empty: "Rien de prévu aujourd'hui, ni échéance ni retard. Bonne journée !", title: "My Plan - votre journée {date}", today: "Aujourd'hui", due: "Échéance dans {n} jour(s)", overdue: "En retard", tomorrow: "Demain", more: "...et {n} de plus", soon: "My Plan - rappel : *{title}* commence à {time}.", project: "Projet", place: "Lieu / lien", files: "Pièces jointes de la carte ci-dessous." },
+  it: { empty: "Niente in programma oggi, nessuna scadenza o ritardo. Buona giornata!", title: "My Plan - la tua giornata {date}", today: "Oggi", due: "Scadenza tra {n} giorno/i", overdue: "In ritardo", tomorrow: "Domani", more: "...e altri {n}", soon: "My Plan - promemoria: *{title}* inizia alle {time}.", project: "Progetto", place: "Luogo / link", files: "Allegati della scheda qui sotto." },
+  de: { empty: "Heute nichts geplant, keine Fristen oder Überfälliges. Einen schönen Tag!", title: "My Plan - Ihr Tag {date}", today: "Heute", due: "Fällig in {n} Tag(en)", overdue: "Überfällig", tomorrow: "Morgen", more: "...und {n} weitere", soon: "My Plan - Erinnerung: *{title}* beginnt um {time}.", project: "Projekt", place: "Ort / Link", files: "Anhänge der Karte folgen." },
+  "zh-CN": { empty: "今天没有安排，也没有到期或逾期事项。祝您愉快！", title: "My Plan - 您的日程 {date}", today: "今天", due: "{n} 天后到期", overdue: "已逾期", tomorrow: "明天", more: "……还有 {n} 项", soon: "My Plan 提醒：*{title}* 将于 {time} 开始。", project: "项目", place: "地点 / 链接", files: "卡片附件如下。" }
 };
 const NOTIFY_DEFAULTS = { enabled: false, dailyOn: true, dailyTime: "08:00", dueDays: 1, overdueOn: true, eventsOn: true, eventMinutes: 30, eventFiles: true, tz: "America/Sao_Paulo", projects: [] };
 
@@ -801,14 +801,25 @@ function install(ctx) {
     },
     export_file: {
       name: "export_file",
-      description: "Generate a file from a project and send it in this chat. kind: 'annual_calendar' (the Timeline > Annual calendar, as a PNG image), 'report' (Word .docx project report with summary, overdue, next 30 days, annual calendar and cards by list), 'spreadsheet' (CSV of all cards, opens in Excel/Google Sheets) or 'ics' (calendar file to import). Use year or from_date/to_date for the annual calendar period, fit_events=true to fit the period to the cards.",
+      description: "Generate a file from one project (project_id) or several/all projects (project_ids, or project_id 'all') and send it in this chat. kind: 'annual_calendar' (Timeline annual calendar image, by type lanes), 'gantt' (Gantt chart image, one row per card), 'monthly_calendar' (month grid image), 'report' (Word .docx), 'spreadsheet' (CSV of cards) or 'ics'. Calendars show only WEEKS by default (no day numbers); set show_days=true ONLY when the user asks for days. Apply every filter the user dictates (types, lists, tags, assignee, priority, status, query, card date range filter_from/filter_to). Period: year, or from_date/to_date (or fit_events to fit the cards); for monthly_calendar use month (1-12) + year.",
       parameters: {
         type: "object",
         properties: {
-          project_id: { type: "string" }, kind: { type: "string", description: "annual_calendar, report, spreadsheet or ics" },
-          year: { type: "number" }, from_date: { type: "string", description: "YYYY-MM-DD" }, to_date: { type: "string", description: "YYYY-MM-DD" }, fit_events: { type: "boolean" }
+          project_id: { type: "string", description: "a project id, or 'all'" },
+          project_ids: { type: "array", items: { type: "string" }, description: "several projects in one image" },
+          kind: { type: "string", description: "annual_calendar, gantt, monthly_calendar, report, spreadsheet or ics" },
+          year: { type: "number" }, month: { type: "number", description: "1-12, for monthly_calendar" },
+          from_date: { type: "string", description: "YYYY-MM-DD, start of the displayed period" }, to_date: { type: "string", description: "YYYY-MM-DD, end of the displayed period" },
+          fit_events: { type: "boolean" }, show_days: { type: "boolean", description: "true only if the user asks to show days" },
+          types: { type: "array", items: { type: "string" }, description: "card types, e.g. Viagem, Reunião, Voo" },
+          lists: { type: "array", items: { type: "string" }, description: "list/column names" },
+          tags: { type: "array", items: { type: "string" } },
+          assignee: { type: "string" }, priority: { type: "string" },
+          status: { type: "string", description: "all, open, done, overdue or upcoming" },
+          query: { type: "string", description: "text contained in card name/notes/location" },
+          filter_from: { type: "string", description: "YYYY-MM-DD, only cards touching this range" }, filter_to: { type: "string", description: "YYYY-MM-DD" }
         },
-        required: ["project_id", "kind"]
+        required: ["kind"]
       }
     },
     notification_settings: {
@@ -890,7 +901,7 @@ function install(ctx) {
       "When the user asks to create a task/card, call create_card. If the project is ambiguous, ask which one.",
       scope.allowCreate ? "You CAN do everything the app does with cards: edit any field (update_card), move between lists, complete or reopen, change dates, priority, progress, assignee, tags, notes, amount, manage subtasks (edit_subtasks), delete to the Trash (delete_card, restorable 30 days), restore (restore_card) and create/rename lists (manage_lists). Never say editing is not possible. First find the card with search_cards (use get_card for details); if several cards match, ask which one. You may call several tools to do bulk changes. After changing, confirm briefly what changed." : "",
       "Audio: transcribe and act on the request. Images/PDFs: read the content (tickets, receipts, documents) and use it.",
-      "EXPORTS: you CAN generate and send files: the Timeline annual calendar as a PNG image, a Word report, a CSV spreadsheet of cards and an .ics calendar file. Call export_file (kind annual_calendar, report, spreadsheet or ics). Never say you cannot access the app screen or export.",
+      "EXPORTS: you CAN generate and send files with export_file: calendar images (annual_calendar = annual calendar by type lanes, gantt = Gantt chart, monthly_calendar = month grid), a Word report, a CSV spreadsheet and an .ics file, for one project, several or all projects. When the user asks for \"the calendar\" without saying which, send annual_calendar of the current year with weeks only (show_days false). Turn every filter the user dictates (type, list, tag, assignee, priority, status, text, period) into export_file arguments; only show day numbers when asked. Never say you cannot access the app screen or that a calendar type or filter is not possible.",
       scope.user ? "NOTIFICATIONS: you CAN turn on proactive WhatsApp notifications (daily summary, deadlines, overdue, reminders before meetings/boardings with links and attachments) with notification_settings. They are also configurable in the app at My Profile > WhatsApp Copilot. Never say proactive notifications are not supported." : "",
       scope.user ? "GOOGLE CALENDAR: you CAN turn on automatic Google Calendar sync per project with google_calendar_sync (changes in My Plan are applied to Google Calendar automatically, deletions included). Never say it is not possible." : "",
       "Files: you CAN send stored project files to the user. When asked for a file/document/attachment, call search_files and then send_file with the right file_id (several files allowed, max 5). Never say you cannot send files.",
@@ -964,13 +975,17 @@ function install(ctx) {
         return { ok: true, queued: meta.fileName, note: "The file will be delivered right after your text reply." };
       }
       if (name === "export_file") {
-        const t = pick(args.project_id);
-        if (!t) return { error: "PROJECT_NOT_FOUND" };
+        // v139: vários projetos (ou todos) numa única imagem/planilha
+        const ids = Array.isArray(args.project_ids) && args.project_ids.length ? args.project_ids
+          : (String(args.project_id || "").toLowerCase() === "all" || (!args.project_id && scope.trips.length > 1) ? scope.trips.map(x => x.id) : [args.project_id || (scope.trips[0] && scope.trips[0].id)]);
+        const chosen = ids.map(id => pick(id)).filter(Boolean);
+        if (!chosen.length) return { error: "PROJECT_NOT_FOUND" };
+        const t = chosen.length === 1 ? chosen[0] : mergedTrip(chosen);
         if (filesToSend.length >= 5) return { error: "MAX_5_FILES_PER_MESSAGE" };
         try {
           const file = exportFile(t, args, scope.lang);
           filesToSend.push({ meta: { id: `gen_${filesToSend.length}`, fileName: file.fileName, mimeType: file.mimeType, size: file.buffer.length, buffer: file.buffer }, caption: file.caption || "" });
-          return { ok: true, queued: file.fileName, format: file.format || "", events: file.events, note: "The file will be delivered right after your text reply. Do not paste file contents." };
+          return { ok: true, queued: file.fileName, format: file.format || "", events: file.events, period: file.period || "", note: "The file will be delivered right after your text reply. Do not paste file contents." };
         } catch (err) {
           log("export:", err.message);
           return { error: "EXPORT_FAILED" };
@@ -1051,19 +1066,48 @@ function install(ctx) {
   }
 
   /* ---------- v136: exportações (calendário anual PNG, relatório, planilha, .ics) ---------- */
+  /** v139: projeto virtual que junta os cartões de vários projetos (nome do projeto vira prefixo). */
+  function mergedTrip(trips) {
+    const pro = trips.every(t => tripMode(t) === "professional");
+    const activities = [];
+    for (const t of trips) {
+      for (const a of liveActs(t)) {
+        const cols = (pro ? t.data?.columns : (tripMode(t) === "professional" ? t.data?.columns : t.data?.personalColumns)) || [];
+        const col = cols.find(c => c.id === (tripMode(t) === "professional" ? a.columnId : (a.personalColId || a.columnId)));
+        activities.push({ ...a, _project: tripTitle(t), _list: col ? col.title : "" });
+      }
+    }
+    return { id: "all", mode: pro ? "professional" : "personal", name: "My Plan", data: { title: "My Plan", mode: pro ? "professional" : "personal", activities, params: {} } };
+  }
   function exportFile(trip, args, lang) {
     const X = require("./wa-exports");
     const kind = String(args.kind || "").toLowerCase();
-    const opts = { lang, nowMs: now(), year: args.year, from: args.from_date, to: args.to_date, fit: Boolean(args.fit_events) };
-    if (/annual|calend.*anual|png|image|timeline/.test(kind)) {
+    const filter = {
+      types: args.types, lists: args.lists, tags: args.tags, assignee: args.assignee, priority: args.priority,
+      status: args.status, query: args.query, from: args.filter_from, to: args.filter_to
+    };
+    const hasFilter = Object.values(filter).some(v => (Array.isArray(v) ? v.length : v != null && String(v).trim() !== "" && String(v).toLowerCase() !== "all"));
+    const opts = {
+      lang, nowMs: now(), year: args.year, month: args.month, from: args.from_date, to: args.to_date, fit: Boolean(args.fit_events),
+      showDays: args.show_days === true, filter: hasFilter ? filter : null, filterLabel: hasFilter ? X.filterLabel(filter) : ""
+    };
+    if (/gantt/.test(kind)) {
+      const f = X.ganttFile(trip, opts);
+      return { ...f, caption: `${tripTitle(trip)} - Gantt - ${f.period}` };
+    }
+    if (/month|mensal|mes\b|mês/.test(kind)) {
+      const f = X.monthFile(trip, opts);
+      return { ...f, caption: `${tripTitle(trip)} - ${f.period}` };
+    }
+    if (/annual|calend.*anual|png|image|timeline|calend/.test(kind)) {
       const f = X.annualFile(trip, opts);
       return { ...f, caption: `${tripTitle(trip)} - ${f.period}` };
     }
     if (/report|docx|word|relat/.test(kind)) {
       const a = X.annualFile(trip, opts);
-      return { ...X.reportDocx(trip, { ...opts, annualPng: a.format === "png" ? a.buffer : null }), format: "docx" };
+      return { ...X.reportDocx(trip, { ...opts, filter: null, annualPng: a.format === "png" ? a.buffer : null }), format: "docx" };
     }
-    if (/sheet|csv|excel|planilha|spread/.test(kind)) return { ...X.cardsCsv(trip, { lang, linkOf: c => linkTo(trip, { card: c.id }) }), format: "csv" };
+    if (/sheet|csv|excel|planilha|spread/.test(kind)) return { ...X.cardsCsv(trip, { lang, nowMs: now(), filter: opts.filter, linkOf: c => (trip.id === "all" ? "" : linkTo(trip, { card: c.id })) }), format: "csv" };
     if (/ics|ical/.test(kind) && ctx.buildTripIcs) {
       return { buffer: Buffer.from(ctx.buildTripIcs(trip), "utf8"), mimeType: "text/calendar", fileName: `${tripTitle(trip).replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 50) || "MyPlan"}.ics`, format: "ics" };
     }
@@ -1095,6 +1139,13 @@ function install(ctx) {
     if (Array.isArray(input.projects)) n.projects = input.projects.map(String).filter(Boolean).slice(0, 100);
     link.notify = n;
     return n;
+  }
+  /** v139: Super Admin lê/altera as notificações de qualquer usuário vinculado. */
+  function adminNotify(userId, input) {
+    const link = linkOf(userId);
+    if (!link) return { linked: false };
+    if (input && typeof input === "object") { applyNotify(link, input); save(); }
+    return { linked: true, verified: Boolean(link.verified), phone: link.digits || "", notify: notifyOf(link) };
   }
   function notifyView(n, trips) {
     const titles = new Map((trips || []).map(t => [t.id, tripTitle(t)]));
@@ -1132,12 +1183,6 @@ function install(ctx) {
     return guess - (asUtc - guess);
   }
   const addDaysIso = (iso, n) => { const dt = new Date(`${iso}T00:00:00Z`); dt.setUTCDate(dt.getUTCDate() + n); return dt.toISOString().slice(0, 10); };
-  function sentOnce(key) {
-    const s = store().sent;
-    if (s[key]) return false;
-    s[key] = now();
-    return true;
-  }
   function pruneSent() {
     const s = store().sent;
     const lim = now() - 4 * 86400000;
@@ -1179,19 +1224,41 @@ function install(ctx) {
       block(L.overdue, sec.overdue.sort((x, y) => String(x[1].end).localeCompare(String(y[1].end))), 5, false),
       block(L.tomorrow, sec.tomorrow.sort(byTime), 6)
     ].filter(Boolean);
-    if (!parts.length) return "";
+    if (!parts.length) return `${L.title.replace("{date}", today.split("-").reverse().join("/"))}\n\n${L.empty}`;
     return `${L.title.replace("{date}", today.split("-").reverse().join("/"))}\n\n${parts.join("\n\n")}`.slice(0, 3900);
   }
   function cardFiles(trip, a) {
     const metas = Object.values(ctx.getDb().attachments || {}).filter(m => m && m.tripId === trip.id && m.activityId === a.id && (Number(m.size) || 0) <= SEND_MAX_BYTES);
     return metas.sort((x, y) => (y.uploadedAt || 0) - (x.uploadedAt || 0)).slice(0, 3);
   }
+  /* v139: reenvio com espera (2, 4, 8... min, máx. 6 tentativas) quando a Evolution recusa/oscila. */
+  const notifyFails = new Map();
+  function retryOk(key) {
+    const f = notifyFails.get(key);
+    return !f || (f.n < 6 && now() >= f.next);
+  }
+  function markFail(key) {
+    const f = notifyFails.get(key) || { n: 0, next: 0 };
+    f.n += 1; f.next = now() + Math.min(60, 2 ** f.n) * 60000;
+    notifyFails.set(key, f);
+  }
+  async function trySend(instance, digits, text) {
+    try { await sendText(instance, digits, text); return true; } catch (err) { log("notificação falhou:", err.message); return false; }
+  }
   let notifyRunning = false;
   /** Chamado pelo agendador do servidor (a cada minuto). */
   async function notifyTick() {
     if (notifyRunning || !configured()) return { skipped: true };
     const master = store().instances[cfg().master];
-    if (!master || master.status !== "open") return { skipped: "master_offline" };
+    if (!master) return { skipped: "master_missing" };
+    if (master.status !== "open") {
+      // v139: o status em cache pode ficar preso em "connecting"/"close" após uma reconexão sem webhook;
+      // confere o estado real na Evolution (no máximo a cada 5 min) antes de desistir.
+      if (now() - (master.checkedAt || 0) < 300000) return { skipped: "master_offline" };
+      master.checkedAt = now();
+      try { await refreshInstance(master); } catch {}
+      if (master.status !== "open") { save(); return { skipped: "master_offline" }; }
+    }
     notifyRunning = true;
     const sent = [];
     try {
@@ -1207,11 +1274,14 @@ function install(ctx) {
         if (n.projects.length) trips = trips.filter(t => n.projects.includes(t.id));
         const tz = validTz(n.tz) ? n.tz : "America/Sao_Paulo";
         const lp = localParts(now(), tz);
-        if (n.dailyOn && lp.mins >= Number(n.dailyTime.slice(0, 2)) * 60 + Number(n.dailyTime.slice(3)) && lp.mins < 23 * 60 + 59) {
-          if (sentOnce(`d:${link.userId}:${lp.date}`)) {
-            const text = buildDigest(trips, n, lp.date, lang);
-            if (text) { await reply(cfg().master, link.digits, text); sent.push(`daily:${link.userId}`); }
-          }
+        const target = Number(n.dailyTime.slice(0, 2)) * 60 + Number(n.dailyTime.slice(3));
+        // v139: a chave inclui o horário (mudar o horário rearma o envio do dia), a janela é de 3 h
+        // (sem disparo "atrasado" ao ligar tarde) e só marca como enviado se a Evolution aceitar.
+        const dKey = `d:${link.userId}:${lp.date}:${n.dailyTime}`;
+        if (n.dailyOn && lp.mins >= target && lp.mins < target + 180 && !store().sent[dKey] && retryOk(dKey)) {
+          const text = buildDigest(trips, n, lp.date, lang);
+          if (await trySend(cfg().master, link.digits, text)) { store().sent[dKey] = now(); sent.push(`daily:${link.userId}`); }
+          else markFail(dKey);
         }
         if (n.eventsOn) {
           const L = NOTIFY[normLang(lang) || "en-US"] || NOTIFY["en-US"];
@@ -1223,14 +1293,16 @@ function install(ctx) {
               const at = zonedEpoch(a.start, st, tz);
               const lead = n.eventMinutes * 60000;
               if (now() < at - lead || now() >= at) continue;
-              if (!sentOnce(`e:${link.userId}:${trip.id}:${a.id}:${a.start}T${st}`)) continue;
+              const eKey = `e:${link.userId}:${trip.id}:${a.id}:${a.start}T${st}`;
+              if (store().sent[eKey] || !retryOk(eKey)) continue;
               const files = n.eventFiles ? cardFiles(trip, a) : [];
               const lines = [L.soon.replace("{title}", a.name || "-").replace("{time}", st), `${L.project}: ${tripTitle(trip)}`];
               if (a.location) lines.push(`${L.place}: ${a.location}`);
               lines.push(linkTo(trip, { card: a.id }));
               if (files.length) lines.push(L.files);
               const inst = instanceForTrip(trip);
-              await reply(inst, link.digits, lines.join("\n"));
+              if (!(await trySend(inst, link.digits, lines.join("\n")))) { markFail(eKey); continue; }
+              store().sent[eKey] = now();
               for (const meta of files) { try { await sendFile(inst, link.digits, meta); } catch (err) { log("lembrete anexo:", err.message); } }
               sent.push(`event:${a.id}`);
             }
@@ -1696,7 +1768,7 @@ function install(ctx) {
   }
 
   return {
-    handle, processEvent, handleIncoming, statusView, createCard, projectSummary, searchCards, notifyTick, exportFile, buildDigest,
+    handle, processEvent, handleIncoming, statusView, createCard, projectSummary, searchCards, notifyTick, exportFile, buildDigest, adminNotify,
     whenIdle: () => Promise.all([...pending]), store, msg, webhookAuthorized
   };
 }

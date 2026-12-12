@@ -676,6 +676,17 @@ test("v136: exporta calendário anual/relatório/planilha, notificações proati
   sentBefore = env.sent.length;
   await env.wa.notifyTick();
   assert.equal(env.sent.length, sentBefore, "resumo não se repete no mesmo dia");
+  // v139: mudar o horário rearma o resumo do dia (antes ficava bloqueado até o dia seguinte)
+  env.wa.adminNotify("u1", { dailyTime: "09:00" });
+  await env.wa.notifyTick();
+  assert.equal(env.sent.length, sentBefore + 1, "novo horário dispara o resumo de novo");
+  assert.match(String(env.sent.at(-1).text), /Hoje[\s\S]*LBR2/);
+  // horário de 3 h atrás ou mais não dispara retroativo
+  env.wa.adminNotify("u1", { dailyTime: "05:30" });
+  sentBefore = env.sent.length;
+  await env.wa.notifyTick();
+  assert.equal(env.sent.length, sentBefore, "fora da janela de 3 h não envia");
+  env.wa.adminNotify("u1", { dailyTime: "08:00" });
   // 12:35Z = 09:35 SP: reunião das 10:00 entra na janela de 30 min
   env.advance(35 * 60000);
   const mediaBefore = env.media.length;

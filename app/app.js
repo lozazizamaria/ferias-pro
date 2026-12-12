@@ -11366,11 +11366,19 @@ function renderAdminSubView(precomputedOv) {
           ${u.sharedWithUserCount ? `<span class="pill">${u.sharedWithUserCount} compart.</span>` : ""}
           <span class="pill">${u.totalActivitiesCount} ativ.</span>
           <span class="muted small">Acesso: ${fmtDateTimeBR(u.lastLoginAt)}</span>
+          ${adminCache?.isSuperAdmin ? `<button type="button" class="btn ghost small" data-adm-edit="${esc(u.id)}" title="${esc(window.MyPlanI18n?.t?.("ape.editProfile") || "")}" aria-label="${esc(window.MyPlanI18n?.t?.("ape.editProfile") || "")}">${window.MyPlanAdminProfile?.ICON?.edit || ""}</button>` : ""}
+          ${adminCache?.isSuperAdmin && !u.isSuperAdmin ? `<button type="button" class="btn ghost small" data-adm-imp="${esc(u.id)}" title="${esc(window.MyPlanI18n?.t?.("ape.impersonate") || "")}" aria-label="${esc(window.MyPlanI18n?.t?.("ape.impersonate") || "")}">${window.MyPlanAdminProfile?.ICON?.login || ""}</button>` : ""}
           <span class="btn ghost small"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z'/><circle cx='12' cy='12' r='3'/></svg> Abrir</span>
         </div>
       </div>`;
     }).join("")}</div>`;
 
+    box.querySelectorAll("[data-adm-edit]").forEach(b => {
+      b.onclick = e => { e.stopPropagation(); window.MyPlanAdminProfile?.openEditor(b.dataset.admEdit, () => loadAndRenderAdmin()); };
+    });
+    box.querySelectorAll("[data-adm-imp]").forEach(b => {
+      b.onclick = e => { e.stopPropagation(); const usr = adminCache.users.find(x => x.id === b.dataset.admImp); window.MyPlanAdminProfile?.impersonate(usr); };
+    });
     box.querySelectorAll("[data-adm-uid]").forEach(row => {
       row.onclick = () => openAdminUserModal(row.dataset.admUid);
       row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openAdminUserModal(row.dataset.admUid); } };
@@ -11932,6 +11940,8 @@ async function openAdminUserModal(userId, focusTripId = null) {
           ${u.hasPassword ? `<span class="admin-badge pw"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='7.5' cy='15.5' r='5.5'/><path d='m21 2-9.6 9.6'/><path d='m15.5 7.5 3 3L22 7l-3-3'/></svg> Com Senha</span>` : `<span class="admin-badge">Sem senha (só Google)</span>`}
         </div>
         <div class="inline-actions">
+          ${isSuper ? `<button type="button" class="btn ghost small" id="btnAdmModalEditProfile">${window.MyPlanAdminProfile?.ICON?.edit || ""} ${esc(window.MyPlanI18n?.t?.("ape.editProfile") || "Editar perfil")}</button>` : ""}
+          ${isSuper && !u.isSuperAdmin && u.id !== me?.id ? `<button type="button" class="btn ghost small" id="btnAdmModalImpersonate">${window.MyPlanAdminProfile?.ICON?.login || ""} ${esc(window.MyPlanI18n?.t?.("ape.impersonate") || "Entrar como usuário")}</button>` : ""}
           ${isSuper && !u.isSuperAdmin ? `
             <button type="button" class="btn ghost small" id="btnAdmModalDelegate">${u.isAdmin ? "Revogar Admin" : "Tornar Admin"}</button>
             ${u.id !== me?.id ? `<button type="button" class="btn danger-ghost small" id="btnAdmModalDeleteUser"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg> Excluir Usuário</button>` : ""}
@@ -11963,6 +11973,15 @@ async function openAdminUserModal(userId, focusTripId = null) {
     body.querySelectorAll("[data-admu-print]").forEach(b => {
       b.onclick = () => printAdminTripReport(b.dataset.admuPrint);
     });
+    if ($("#btnAdmModalEditProfile")) {
+      $("#btnAdmModalEditProfile").onclick = () => window.MyPlanAdminProfile?.openEditor(u.id, async () => {
+        await loadAndRenderAdmin();
+        await openAdminUserModal(u.id, focusTripId);
+      });
+    }
+    if ($("#btnAdmModalImpersonate")) {
+      $("#btnAdmModalImpersonate").onclick = () => window.MyPlanAdminProfile?.impersonate(u);
+    }
     if ($("#btnAdmModalDelegate")) {
       $("#btnAdmModalDelegate").onclick = async () => {
         try {

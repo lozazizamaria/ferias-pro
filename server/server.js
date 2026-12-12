@@ -886,7 +886,7 @@ function hashSessionToken(rawToken) {
   return crypto.createHash("sha256").update(String(rawToken || "")).digest("hex");
 }
 
-function createSession(userId, req) {
+function createSession(userId, req, extra = null) {
   const token = crypto.randomBytes(48).toString("base64url");
   const sidHash = hashSessionToken(token);
   const now = Date.now();
@@ -902,6 +902,11 @@ function createSession(userId, req) {
     ip: getClientIp(req),
     userAgent: String(req?.headers?.["user-agent"] || "").slice(0, 140)
   };
+  // v139: sessão "entrar como usuário" do Super Admin (curta, sem renovação, marcada com quem entrou)
+  if (extra && extra.impersonatorId) {
+    db.sessions[sidHash].impersonatorId = extra.impersonatorId;
+    db.sessions[sidHash].expiresAt = now + (extra.ttlMs || 2 * 3600 * 1000);
+  }
   saveDb();
   return token;
 }
@@ -955,12 +960,12 @@ function getAuthUser(req) {
   const user = db.users[sess.userId];
   if (!user) return null;
   // Sliding expiration: renova sessão ativa no máximo a cada 5 min sem I/O excessivo
-  if (now - (sess.lastSeenAt || sess.createdAt || 0) > 5 * 60 * 1000) {
+  if (!sess.impersonatorId && now - (sess.lastSeenAt || sess.createdAt || 0) > 5 * 60 * 1000) {
     sess.lastSeenAt = now;
     sess.expiresAt = now + SESSION_TTL_MS;
     saveDb();
   }
-  return { user, sid, sidKey: sessKey };
+  return { user, sid, sidKey: sessKey, impersonatorId: sess.impersonatorId || null };
 }
 
 /* ---------- RATE LIMITING & AUDIT LOGS ---------- */
@@ -1190,6 +1195,11 @@ function buildAdminUserSummary(u) {
     whatsappCountry: u.whatsappCountry || "+55",
     whatsappNumber: u.whatsappNumber || "",
     whatsappFull: u.whatsappFull || "",
+    nickname: u.nickname || "",
+    militaryRank: u.militaryRank || "",
+    militaryWarName: u.militaryWarName || "",
+    militaryOrg: u.militaryOrg || "",
+    timezone: u.timezone || "",
     createdAt: u.createdAt || null,
     lastLoginAt: u.lastLoginAt || u.createdAt || null,
     ownTripsCount: ownTrips.length,
@@ -2025,6 +2035,10 @@ function publicUser(u) {
     whatsappCountry: u.whatsappCountry || "+55",
     whatsappNumber: u.whatsappNumber || "",
     whatsappFull: u.whatsappFull || "",
+    militaryRank: u.militaryRank || "",
+    militaryWarName: u.militaryWarName || "",
+    militaryOrg: u.militaryOrg || "",
+    timezone: u.timezone || "",
     appearance: sanitizeAppearancePrefs(u.appearance),
     i18n: sanitizeI18nPrefs(u.i18n),
     integrations: {
@@ -2044,6 +2058,66 @@ function publicUser(u) {
       personalDriveFolderUrl: String(u.integrations?.personalDriveFolderUrl || "")
     }
   };
+}
+
+/** v139: campos de perfil editáveis (PUT /api/auth/profile e edição completa do Super Admin). */
+function isValidTimeZone(tz) {
+  try { new Intl.DateTimeFormat("en-US", { timeZone: String(tz) }); return true; } catch { return false; }
+}
+function applyProfileFields(u, body) {
+  if (typeof body.name === "string" && body.name.trim()) u.name = body.name.trim().slice(0, 80);
+  if (body.nickname !== undefined) {
+    // Conta unificada: o apelido é compartilhado — alterar em uma conta
+    // atualiza TODAS as contas vinculadas (vínculo simétrico).
+    const nick = String(body.nickname ?? "").trim().slice(0, 40);
+    const members = identity().membersOf(u.id);
+    Identity.applyGroupNickname(members.length ? members : [u], nick, Date.now());
+    u.nickname = nick;
+    u.nicknameUpdatedAt = Date.now();
+    invalidateIdentityCache();
+  }
+  if (typeof body.email === "string") {
+    const nextEmail = body.email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) return { status: 400, error: "Informe um e-mail válido." };
+    const conflict = Object.values(db.users).find(other => other.id !== u.id && other.email === nextEmail);
+    if (conflict) return { status: 409, error: "Este e-mail já está em uso por outra conta." };
+    u.email = nextEmail;
+    linkSharesForUser(u);
+  }
+  if (body.age !== undefined) {
+    const rawAge = String(body.age ?? "").trim();
+    u.age = rawAge ? Math.max(1, Math.min(120, parseInt(rawAge, 10) || 0)) || "" : "";
+  }
+  if (body.doc !== undefined) u.doc = String(body.doc || "").trim().slice(0, 40);
+  if (body.emergencyContact !== undefined) u.emergencyContact = String(body.emergencyContact || "").trim().slice(0, 120);
+  if (body.cep !== undefined) u.cep = String(body.cep || "").trim().slice(0, 20);
+  if (body.address !== undefined) u.address = String(body.address || "").trim().slice(0, 180);
+  if (body.city !== undefined) u.city = String(body.city || "").trim().slice(0, 80);
+  if (body.state !== undefined) u.state = String(body.state || "").trim().toUpperCase().slice(0, 10);
+  if (body.whatsappCountry !== undefined || body.whatsappNumber !== undefined) {
+    const dial = String(body.whatsappCountry || u.whatsappCountry || "+55").trim();
+    const raw = String(body.whatsappNumber || "").trim();
+    if (!raw) {
+      u.whatsappCountry = dial;
+      u.whatsappNumber = "";
+      u.whatsappFull = "";
+    } else {
+      const v = validateServerWhatsApp(dial, raw);
+      if (!v.valid) return { status: 400, error: v.error };
+      u.whatsappCountry = v.dial;
+      u.whatsappNumber = v.localDigits;
+      u.whatsappFull = v.full;
+    }
+  }
+  if (body.militaryRank !== undefined) u.militaryRank = String(body.militaryRank || "").trim().slice(0, 60);
+  if (body.militaryWarName !== undefined) u.militaryWarName = String(body.militaryWarName || "").trim().slice(0, 60);
+  if (body.militaryOrg !== undefined) u.militaryOrg = String(body.militaryOrg || "").trim().slice(0, 120);
+  if (body.timezone !== undefined) {
+    const tz = String(body.timezone || "").trim();
+    if (tz && !isValidTimeZone(tz)) return { status: 400, error: "Fuso horário inválido." };
+    u.timezone = tz;
+  }
+  return null;
 }
 
 function linkSharesForUser(user) {
@@ -5174,7 +5248,22 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/api/auth/me" && req.method === "GET") {
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
-      return sendJson(res, 200, { ok: true, user: publicUser(auth.user) });
+      const meUser = publicUser(auth.user);
+      const imp = auth.impersonatorId ? db.users[auth.impersonatorId] : null;
+      if (imp) meUser.impersonatedBy = { id: imp.id, name: imp.name || "" };
+      return sendJson(res, 200, { ok: true, user: meUser });
+    }
+
+    // v139: volta da sessão "entrar como usuário" para a conta do Super Admin
+    if (pathname === "/api/auth/impersonate/stop" && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const admin = auth.impersonatorId ? db.users[auth.impersonatorId] : null;
+      if (!admin || !isSuperAdminEmail(admin.email)) return sendJson(res, 400, { ok: false, error: "Esta sessão não é de personificação." });
+      delete db.sessions[auth.sidKey];
+      setSessionCookie(req, res, createSession(admin.id, req));
+      auditLog("admin.impersonate_stop", { userId: admin.id, ip: getClientIp(req), detail: `Saiu da conta ${auth.user.id}` });
+      return sendJson(res, 200, { ok: true, user: publicUser(admin) });
     }
 
     if (pathname === "/api/auth/sessions" && req.method === "GET") {
@@ -5363,54 +5452,8 @@ const server = http.createServer(async (req, res) => {
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const body = await readBody(req);
       const u = auth.user;
-      if (typeof body.name === "string" && body.name.trim()) u.name = body.name.trim().slice(0, 80);
-      if (body.nickname !== undefined) {
-        // Conta unificada: o apelido é compartilhado — alterar em uma conta
-        // atualiza TODAS as contas vinculadas (vínculo simétrico).
-        const nick = String(body.nickname ?? "").trim().slice(0, 40);
-        const members = identity().membersOf(u.id);
-        Identity.applyGroupNickname(members.length ? members : [u], nick, Date.now());
-        u.nickname = nick;
-        u.nicknameUpdatedAt = Date.now();
-        invalidateIdentityCache();
-      }
-      if (typeof body.email === "string") {
-        const nextEmail = body.email.trim().toLowerCase();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
-          return sendJson(res, 400, { ok: false, error: "Informe um e-mail válido." });
-        }
-        const conflict = Object.values(db.users).find(other => other.id !== u.id && other.email === nextEmail);
-        if (conflict) {
-          return sendJson(res, 409, { ok: false, error: "Este e-mail já está em uso por outra conta." });
-        }
-        u.email = nextEmail;
-        linkSharesForUser(u);
-      }
-      if (body.age !== undefined) {
-        const rawAge = String(body.age ?? "").trim();
-        u.age = rawAge ? Math.max(1, Math.min(120, parseInt(rawAge, 10) || 0)) || "" : "";
-      }
-      if (body.doc !== undefined) u.doc = String(body.doc || "").trim().slice(0, 40);
-      if (body.emergencyContact !== undefined) u.emergencyContact = String(body.emergencyContact || "").trim().slice(0, 120);
-      if (body.cep !== undefined) u.cep = String(body.cep || "").trim().slice(0, 20);
-      if (body.address !== undefined) u.address = String(body.address || "").trim().slice(0, 180);
-      if (body.city !== undefined) u.city = String(body.city || "").trim().slice(0, 80);
-      if (body.state !== undefined) u.state = String(body.state || "").trim().toUpperCase().slice(0, 10);
-      if (body.whatsappCountry !== undefined || body.whatsappNumber !== undefined) {
-        const dial = String(body.whatsappCountry || u.whatsappCountry || "+55").trim();
-        const raw = String(body.whatsappNumber || "").trim();
-        if (!raw) {
-          u.whatsappCountry = dial;
-          u.whatsappNumber = "";
-          u.whatsappFull = "";
-        } else {
-          const v = validateServerWhatsApp(dial, raw);
-          if (!v.valid) return sendJson(res, 400, { ok: false, error: v.error });
-          u.whatsappCountry = v.dial;
-          u.whatsappNumber = v.localDigits;
-          u.whatsappFull = v.full;
-        }
-      }
+      const perr = applyProfileFields(u, body || {});
+      if (perr) return sendJson(res, perr.status, { ok: false, error: perr.error });
       saveDb();
       return sendJson(res, 200, { ok: true, user: publicUser(u) });
     }
@@ -5769,6 +5812,59 @@ const server = http.createServer(async (req, res) => {
         trips: tripsList,
         shares: sharesList
       });
+    }
+
+    /* v139: Super Admin edita qualquer campo da conta e entra como o usuário com um clique */
+    const adminProfileMatch = pathname.match(/^\/api\/admin\/users\/([a-zA-Z0-9_]+)\/(profile|impersonate)$/);
+    if (adminProfileMatch) {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      if (auth.impersonatorId || !isSuperAdminEmail(auth.user.email)) {
+        return sendJson(res, 403, { ok: false, error: "Apenas o Super Admin pode editar perfis e entrar como usuário." });
+      }
+      const target = db.users[adminProfileMatch[1]];
+      if (!target) return sendJson(res, 404, { ok: false, error: "Usuário não encontrado." });
+      const action = adminProfileMatch[2];
+      const wa = () => { try { return getWhatsApp(); } catch { return null; } };
+      const view = () => ({
+        ...publicUser(target),
+        notify: wa()?.adminNotify ? wa().adminNotify(target.id) : { linked: false },
+        activeSessions: Object.values(db.sessions || {}).filter(x => x && x.userId === target.id && x.expiresAt > Date.now() && !x.impersonatorId).length
+      });
+      if (action === "profile" && req.method === "GET") return sendJson(res, 200, { ok: true, profile: view() });
+      if (action === "profile" && req.method === "PUT") {
+        const body = (await readBody(req)) || {};
+        const perr = applyProfileFields(target, body);
+        if (perr) return sendJson(res, perr.status, { ok: false, error: perr.error });
+        if (body.i18n && typeof body.i18n === "object") target.i18n = sanitizeI18nPrefs(body.i18n, target.i18n);
+        if (typeof body.avatar === "string") {
+          const av = body.avatar.trim();
+          if (av && !/^https:\/\//i.test(av)) return sendJson(res, 400, { ok: false, error: "Foto: use uma URL https." });
+          target.avatar = av.slice(0, 2000);
+        }
+        if (typeof body.isDemo === "boolean" && !isSuperAdminEmail(target.email)) target.isDemo = body.isDemo;
+        if (typeof body.newPassword === "string" && body.newPassword) {
+          const pwCheck = validateStrongPassword(body.newPassword);
+          if (!pwCheck.valid) return sendJson(res, 400, { ok: false, error: pwCheck.error });
+          target.passwordHash = hashPassword(body.newPassword);
+        }
+        const w = wa();
+        if (w?.adminNotify) {
+          if (body.notify && typeof body.notify === "object") w.adminNotify(target.id, { ...body.notify, ...(target.timezone && !body.notify.tz ? { tz: target.timezone } : {}) });
+          else if (body.timezone) w.adminNotify(target.id, { tz: target.timezone });
+        }
+        const revoked = body.revokeSessions === true ? revokeUserSessions(target.id) : 0;
+        auditLog("admin.user_edit", { userId: auth.user.id, ip: getClientIp(req), detail: `Editou o perfil da conta ${target.id}` });
+        saveDb();
+        return sendJson(res, 200, { ok: true, profile: view(), revoked });
+      }
+      if (action === "impersonate" && req.method === "POST") {
+        if (target.id === auth.user.id) return sendJson(res, 400, { ok: false, error: "Você já está na sua própria conta." });
+        setSessionCookie(req, res, createSession(target.id, req, { impersonatorId: auth.user.id, ttlMs: 2 * 3600 * 1000 }));
+        auditLog("admin.impersonate", { userId: auth.user.id, ip: getClientIp(req), detail: `Entrou como a conta ${target.id}` });
+        return sendJson(res, 200, { ok: true, user: { ...publicUser(target), impersonatedBy: { id: auth.user.id, name: auth.user.name || "" } } });
+      }
+      return sendJson(res, 405, { ok: false, error: "Método não permitido." });
     }
 
     const adminUserMatch = pathname.match(/^\/api\/admin\/users\/([a-zA-Z0-9_]+)$/);
