@@ -19885,3 +19885,42 @@ html[data-theme="dark"] .subtask-bizagi-tag { color: #93c5fd; background: rgba(1
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ===== v137: retorno visual de salvamento (save-feedback.js) ===== */
+.mp-save-bar {
+  position: fixed; inset: 0 0 auto 0; width: 100%; height: 3px; margin: 0; padding: 0;
+  border: 0; background: transparent; overflow: hidden; z-index: var(--z-toast, 8000);
+  opacity: 0; transition: opacity .2s; pointer-events: none;
+}
+.mp-save-bar.on { opacity: 1; }
+.mp-save-bar-fill {
+  position: absolute; top: 0; left: -40%; width: 40%; height: 100%;
+  background: var(--accent, #4f6bff); border-radius: 0 3px 3px 0;
+  animation: mpSaveBar 1.1s ease-in-out infinite;
+}
+@keyframes mpSaveBar { 0% { left: -40%; } 100% { left: 100%; } }
+.toast[popover] {
+  inset: auto auto 24px 50%; margin: 0; overflow: visible; width: max-content;
+  height: auto; max-width: min(92vw, 560px);
+}
+body.mb-shell .toast[popover] { bottom: calc(84px + env(safe-area-inset-bottom)); }
+#toast.toast-error, .toast.toast-error { border-left: 4px solid var(--danger, #dc2626) !important; border-color: var(--danger, #dc2626); color: var(--danger, #dc2626) !important; font-weight: 600; }
+#toast.toast-ok, .toast.toast-ok { border-left: 4px solid var(--success, #16a34a) !important; border-color: var(--success, #16a34a); }
+button.mp-saving { pointer-events: none; opacity: .85; }
+button.mp-saving::before {
+  content: ""; display: inline-block; flex: 0 0 auto; width: .9em; height: .9em; margin-right: 6px; vertical-align: -2px;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: mpSpin .7s linear infinite;
+}
+button.mp-saving > svg { display: none; }
+@keyframes mpSpin { to { transform: rotate(360deg); } }
+button.mp-save-ok { box-shadow: 0 0 0 2px var(--success, #16a34a); transition: box-shadow .2s; }
+button.mp-save-err { box-shadow: 0 0 0 2px var(--danger, #dc2626); transition: box-shadow .2s; }
+.field-invalid, input.field-invalid, select.field-invalid, textarea.field-invalid {
+  border-color: var(--danger, #dc2626) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger, #dc2626) 22%, transparent) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mp-save-bar-fill { animation-duration: 2.4s; }
+  button.mp-saving::before { animation-duration: 1.6s; }
+}

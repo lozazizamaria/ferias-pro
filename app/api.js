@@ -759,7 +759,7 @@
       return { ok: true, user: currentUser };
     }
     const r = await req("/api/auth/profile", { method: "PUT", body: JSON.stringify(payload) });
-    if (!r.ok) throw new Error(r.data?.error || "Erro ao salvar perfil.");
+    if (!r.ok) throw new Error(r.data?.error || (window.MyPlanSaveFeedback?.friendlyError ? window.MyPlanSaveFeedback.friendlyError(r.status, "") : "Erro ao salvar perfil."));
     currentUser = r.data.user;
     notify();
     return r.data;

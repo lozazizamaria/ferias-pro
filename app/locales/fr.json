@@ -3183,5 +3183,15 @@
       "onToast": "Synchronisation automatique activée.",
       "offToast": "Synchronisation automatique désactivée."
     }
+  },
+  "saveFb": {
+    "saving": "Enregistrement...",
+    "ok": "Enregistré avec succès.",
+    "network": "Pas de connexion au serveur. Vérifiez votre connexion internet et réessayez.",
+    "session": "Votre session a expiré. Reconnectez-vous pour enregistrer.",
+    "tooLarge": "Le contenu est trop volumineux pour être envoyé.",
+    "rate": "Trop de tentatives d’affilée. Patientez un peu et réessayez.",
+    "server": "Le serveur redémarre ou est indisponible. Patientez quelques secondes et réessayez.",
+    "generic": "Impossible d’enregistrer. Réessayez."
   }
 }

@@ -15282,35 +15282,46 @@ $("#prof-waNumber").addEventListener("input", () => {
   $("#prof-waError").hidden = true;
 });
 
+// Mostra o erro do perfil junto ao campo certo: destaca o campo, rola até a
+// mensagem e repete num aviso flutuante (visível mesmo com a janela rolada).
+function profFieldError(message, fieldSel) {
+  const errEl = $("#prof-waError");
+  document.querySelectorAll("#profileForm .field-invalid").forEach(el => { el.classList.remove("field-invalid"); el.removeAttribute("aria-invalid"); });
+  const field = fieldSel ? $(fieldSel) : null;
+  if (field) {
+    field.classList.add("field-invalid");
+    field.setAttribute("aria-invalid", "true");
+    field.addEventListener("input", () => { field.classList.remove("field-invalid"); field.removeAttribute("aria-invalid"); }, { once: true });
+  }
+  errEl.textContent = message;
+  errEl.hidden = false;
+  try { (field || errEl).scrollIntoView({ behavior: "smooth", block: "center" }); } catch {}
+  if (field) { try { field.focus({ preventScroll: true }); } catch {} }
+  if (window.MyPlanSaveFeedback?.showToast) window.MyPlanSaveFeedback.showToast(message, "error");
+  else toast(message);
+  return false;
+}
+// Mapeia a mensagem do servidor para o campo do perfil a corrigir.
+function profFieldFromError(msg) {
+  const m = String(msg || "").toLowerCase();
+  if (/e-?mail/.test(m)) return "#prof-email";
+  if (/whats|telefone|phone|ddd|dígito|digito|número|numero/.test(m)) return "#prof-waNumber";
+  if (/nome|name/.test(m)) return "#prof-name";
+  return null;
+}
+
 async function saveProfileAndCredentials() {
   const name = $("#prof-name").value.trim();
   const email = ($("#prof-email")?.value || "").trim().toLowerCase();
   const dial = $("#prof-waCountry").value;
   const rawWa = $("#prof-waNumber").value.trim();
-  const errEl = $("#prof-waError");
-  errEl.hidden = true;
+  $("#prof-waError").hidden = true;
 
-  if (!name) {
-    errEl.textContent = "Informe seu nome completo.";
-    errEl.hidden = false;
-    return false;
-  }
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    errEl.textContent = "Informe um e-mail válido.";
-    errEl.hidden = false;
-    return false;
-  }
-  if (!rawWa) {
-    errEl.textContent = "O telefone / WhatsApp é obrigatório no perfil.";
-    errEl.hidden = false;
-    return false;
-  }
+  if (!name) return profFieldError("Informe seu nome completo (campo Nome completo).", "#prof-name");
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return profFieldError("Informe um e-mail válido no campo E-mail.", "#prof-email");
+  if (!rawWa) return profFieldError("O campo Telefone / WhatsApp é obrigatório.", "#prof-waNumber");
   const check = window.FeriasCountries.validateWhatsApp(dial, rawWa);
-  if (!check.valid) {
-    errEl.textContent = check.error;
-    errEl.hidden = false;
-    return false;
-  }
+  if (!check.valid) return profFieldError(`Telefone / WhatsApp: ${check.error}`, "#prof-waNumber");
 
   await window.FeriasApi.updateProfile({
     name,
@@ -15337,16 +15348,29 @@ async function saveProfileAndCredentials() {
   return true;
 }
 
+// Enter num campo de outra seção do perfil (notificações e Copiloto WhatsApp,
+// e-mails secundários, senha...) não pode disparar "Salvar Perfil" sem querer.
+$("#profileForm").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  const t = e.target;
+  if (t && t.tagName === "INPUT" && t.closest("details")) e.preventDefault();
+});
+
 $("#profileForm").onsubmit = async e => {
   e.preventDefault();
+  const btn = e.submitter || $("#profileForm").querySelector('.modal-actions [type="submit"]');
+  if (btn?.disabled) return;
+  if (btn) btn.disabled = true;
   try {
     const ok = await saveProfileAndCredentials();
     if (!ok) return;
     $("#profileModal").close();
     toast("Perfil e WhatsApp salvos!");
   } catch (err) {
-    $("#prof-waError").textContent = err.message || err;
-    $("#prof-waError").hidden = false;
+    const msg = String(err?.message || err || "Erro ao salvar perfil.");
+    profFieldError(msg, profFieldFromError(msg));
+  } finally {
+    if (btn) btn.disabled = false;
   }
 };
 

@@ -3183,5 +3183,15 @@
       "onToast": "Automatic sync turned on.",
       "offToast": "Automatic sync turned off."
     }
+  },
+  "saveFb": {
+    "saving": "Saving...",
+    "ok": "Saved successfully.",
+    "network": "No connection to the server. Check your internet and try again.",
+    "session": "Your session has expired. Sign in again to save.",
+    "tooLarge": "The content is too large to send.",
+    "rate": "Too many attempts in a row. Wait a moment and try again.",
+    "server": "The server is restarting or unavailable. Wait a few seconds and try again.",
+    "generic": "Could not save. Please try again."
   }
 }

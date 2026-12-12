@@ -3183,5 +3183,15 @@
       "onToast": "Sincronização automática ligada.",
       "offToast": "Sincronização automática desligada."
     }
+  },
+  "saveFb": {
+    "saving": "Salvando...",
+    "ok": "Salvo com sucesso.",
+    "network": "Sem conexão com o servidor. Confira sua internet e tente de novo.",
+    "session": "Sua sessão expirou. Entre de novo para salvar.",
+    "tooLarge": "O conteúdo é grande demais para ser enviado.",
+    "rate": "Muitas tentativas seguidas. Aguarde um pouco e tente de novo.",
+    "server": "O servidor está reiniciando ou indisponível. Aguarde alguns segundos e tente de novo.",
+    "generic": "Não foi possível salvar. Tente novamente."
   }
 }

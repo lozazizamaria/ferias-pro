@@ -3183,5 +3183,15 @@
       "onToast": "Automatische Synchronisierung aktiviert.",
       "offToast": "Automatische Synchronisierung deaktiviert."
     }
+  },
+  "saveFb": {
+    "saving": "Wird gespeichert...",
+    "ok": "Erfolgreich gespeichert.",
+    "network": "Keine Verbindung zum Server. Prüfe deine Internetverbindung und versuche es erneut.",
+    "session": "Deine Sitzung ist abgelaufen. Melde dich erneut an, um zu speichern.",
+    "tooLarge": "Der Inhalt ist zu groß zum Senden.",
+    "rate": "Zu viele Versuche hintereinander. Warte kurz und versuche es erneut.",
+    "server": "Der Server startet neu oder ist nicht erreichbar. Warte einige Sekunden und versuche es erneut.",
+    "generic": "Speichern nicht möglich. Bitte erneut versuchen."
   }
 }

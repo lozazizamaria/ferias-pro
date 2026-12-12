@@ -305,6 +305,7 @@
     if (!el) return;
     el.hidden = !text;
     el.textContent = text || "";
+    if (text) { try { el.scrollIntoView({ behavior: "smooth", block: "center" }); } catch {} }
   }
 
   async function onProfileAction(action, btn) {
