@@ -19840,3 +19840,18 @@ html[data-theme="dark"] .subtask-bizagi-tag { color: #93c5fd; background: rgba(1
 @media (max-width: 768px) {
   body.mb-shell .app-main-wrap > main { padding-bottom: 14px; }
 }
+
+/* ---------- v123: Importar Planejamento ---------- */
+#planImportModal { width: min(520px, 94vw); }
+.plan-import-dest { border: 1px solid var(--line, rgba(148,163,184,.35)); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; min-width: 0; margin: 0; }
+.plan-import-dest legend { padding: 0 6px; font-size: .82rem; color: var(--muted); }
+.plan-import-dest label { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid var(--line, rgba(148,163,184,.35)); border-radius: 10px; cursor: pointer; min-width: 0; flex-direction: row; }
+.plan-import-dest label:has(input:checked) { border-color: var(--accent, #2563eb); background: color-mix(in srgb, var(--accent, #2563eb) 10%, transparent); }
+.plan-import-dest input { margin-top: 3px; flex: 0 0 auto; }
+.plan-import-dest span { display: grid; gap: 2px; min-width: 0; }
+.plan-import-dest small { color: var(--muted); font-size: .76rem; }
+#newTripModal #nt-importBtn { font-size: .85rem; }
+@media (max-width: 480px) { .plan-import-dest { grid-template-columns: minmax(0, 1fr); } #newTripModal .modal-actions { flex-wrap: wrap; } }
+#planImportModal .plan-import-dest label { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; }
+#planImportModal .plan-import-dest input[type=radio] { width: 18px; height: 18px; min-width: 18px; padding: 0; margin: 2px 0 0; flex: 0 0 18px; box-shadow: none; }
+#planImportModal form { min-width: 0; }

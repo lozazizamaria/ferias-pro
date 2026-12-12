@@ -2471,6 +2471,8 @@ const MENU_ITEM_PRO_ICONS = {
   btnExportIcs: "calendar",
   btnExportXlsx: "download",
   btnExportJson: "save",
+  btnImportPlan: "upload",
+  "nt-importBtn": "upload",
   btnImportJson: "upload",
   btnImportXlsx: "upload",
   btnRenameTrip: "edit",
@@ -15444,6 +15446,116 @@ $("#fileJson").onchange = async e => {
     save("Backup restaurado");
   } catch { toast("Arquivo JSON inválido"); }
   e.target.value = "";
+};
+/* ---------- v123: Importar Planejamento (.json) — cria um planejamento NOVO, Pessoal ou Profissional ---------- */
+const planImportT = (k, fb, vars) => (window.MyPlanI18n ? window.MyPlanI18n.t(k, vars || null, fb) : String(fb).replace(/\{(\w+)\}/g, (_, x) => (vars && vars[x] != null ? vars[x] : "")));
+/** Aceita o Backup (.json) do próprio app ({ activities, ... }) ou um planejamento completo ({ name, mode, data }). */
+function parsePlanImportFile(raw) {
+  let obj = raw;
+  if (obj && typeof obj === "object" && !Array.isArray(obj.activities) && obj.data && typeof obj.data === "object") {
+    obj = { ...obj.data, mode: obj.data.mode || obj.mode, title: obj.data.title || obj.name };
+  }
+  if (!obj || typeof obj !== "object" || !Array.isArray(obj.activities)) return null;
+  const fileMode = obj.mode === "professional" ? "professional" : obj.mode === "personal" ? "personal" : "";
+  const hints = ["columns", "bizagi", "clients", "proSettings"].some(k => obj[k] != null);
+  return { data: obj, fileMode: fileMode || (hints ? "professional" : ""), title: String(obj.title || "").trim() };
+}
+/** Converte o conteúdo para o modo de destino (cartões, checklist e campos comuns são mantidos). */
+function buildImportedPlanData(parsed, name, targetMode) {
+  const src = JSON.parse(JSON.stringify(parsed.data));
+  const sameMode = (parsed.fileMode || targetMode) === targetMode;
+  if (targetMode === "professional") {
+    let data;
+    if (sameMode && window.MyPlanPro?.migrateProState) data = window.MyPlanPro.migrateProState({ ...src, mode: "professional" });
+    else {
+      data = window.createBlankProData ? window.createBlankProData(name) : { mode: "professional", title: name, activities: [], checklist: [] };
+      const colIds = new Set((data.columns || []).map(c => c.id));
+      const firstCol = data.columns?.[0]?.id || "todo";
+      data.activities = src.activities.map((a, i) => ({ ...a, columnId: colIds.has(a.columnId) ? a.columnId : firstCol, order: Number.isFinite(a.order) ? a.order : i }));
+      if (Array.isArray(src.checklist)) data.checklist = src.checklist;
+      if (window.MyPlanPro?.migrateProState) data = window.MyPlanPro.migrateProState(data);
+    }
+    data.mode = "professional";
+    data.title = name;
+    return data;
+  }
+  let data;
+  if (sameMode) data = migrateState({ ...src, mode: "personal" });
+  else {
+    const base = window.createBlankTripData ? window.createBlankTripData(name, null) : { title: name, activities: [] };
+    base.activities = src.activities.map(a => { const { columnId, ...rest } = a; return rest; });
+    if (Array.isArray(src.checklist)) base.checklist = src.checklist;
+    data = migrateState(base);
+  }
+  data.mode = "personal";
+  data.title = name;
+  return data;
+}
+function openPlanImportDialog(parsed, fileName) {
+  const P = planImportT;
+  const n = parsed.data.activities.length;
+  const suggested = parsed.fileMode || appMode;
+  const defName = (parsed.title || String(fileName || "").replace(/\.json$/i, "") || P("planImport.defaultName", "Planejamento importado")).slice(0, 120);
+  const ico = '<svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>';
+  const dlg = document.createElement("dialog");
+  dlg.id = "planImportModal";
+  dlg.innerHTML = `<form method="dialog" class="plan-import-form">
+    <div class="modal-head"><h2>${ico} ${esc(P("planImport.title", "Importar Planejamento"))}</h2>
+      <button type="button" class="icon-btn modal-close" data-pi-cancel aria-label="${esc(P("planImport.cancel", "Cancelar"))}"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+    <p class="muted small plan-import-summary">${esc(P("planImport.summary", "Arquivo \"{file}\": {n} cartão(ões)/atividade(s).", { file: fileName || "", n }))}${parsed.fileMode ? " " + esc(parsed.fileMode === "professional" ? P("planImport.fromPro", "Exportado do modo Profissional.") : P("planImport.fromPersonal", "Exportado do modo Pessoal.")) : ""}</p>
+    <div class="form-grid">
+      <label class="span2"><span>${esc(P("planImport.name", "Nome do novo planejamento"))}</span><input data-pi-name required maxlength="120" value="${esc(defName)}"></label>
+      <fieldset class="span2 plan-import-dest"><legend>${esc(P("planImport.dest", "Salvar em"))}</legend>
+        <label><input type="radio" name="piMode" value="personal" ${suggested === "personal" ? "checked" : ""}> <span><b>${esc(P("planImport.personal", "Pessoal"))}</b><small>${esc(P("planImport.personalHint", "Viagens, férias e agenda pessoal"))}</small></span></label>
+        <label><input type="radio" name="piMode" value="professional" ${suggested === "professional" ? "checked" : ""}> <span><b>${esc(P("planImport.pro", "Profissional"))}</b><small>${esc(P("planImport.proHint", "Projetos, Quadro, Gantt e Bizagi"))}</small></span></label>
+      </fieldset>
+      <p class="span2 muted small" data-pi-warn hidden>${esc(P("planImport.convert", "O arquivo é de outro modo: os cartões, datas e o checklist serão convertidos; recursos exclusivos do modo de origem podem ficar de fora."))}</p>
+      <p class="span2 muted small">${esc(P("planImport.note", "Será criado um planejamento novo — o atual não é alterado."))}</p>
+    </div>
+    <div class="modal-actions"><span class="spacer"></span>
+      <button type="button" class="btn ghost" data-pi-cancel>${esc(P("planImport.cancel", "Cancelar"))}</button>
+      <button type="submit" class="btn primary" data-pi-ok>${esc(P("planImport.go", "Importar"))}</button></div>
+  </form>`;
+  document.body.appendChild(dlg);
+  const warn = dlg.querySelector("[data-pi-warn]");
+  const updWarn = () => { const m = dlg.querySelector('input[name="piMode"]:checked')?.value; warn.hidden = !parsed.fileMode || parsed.fileMode === m; };
+  dlg.querySelectorAll('input[name="piMode"]').forEach(r => { r.onchange = updWarn; });
+  updWarn();
+  dlg.querySelectorAll("[data-pi-cancel]").forEach(b => { b.onclick = () => dlg.close(); });
+  dlg.addEventListener("close", () => setTimeout(() => dlg.remove(), 0));
+  dlg.querySelector("form").onsubmit = async ev => {
+    ev.preventDefault();
+    const name = dlg.querySelector("[data-pi-name]").value.trim();
+    if (!name) return;
+    const targetMode = dlg.querySelector('input[name="piMode"]:checked')?.value === "professional" ? "professional" : "personal";
+    const okBtn = dlg.querySelector("[data-pi-ok]");
+    okBtn.disabled = true;
+    okBtn.textContent = P("planImport.going", "Importando...");
+    try {
+      const data = buildImportedPlanData(parsed, name, targetMode);
+      const created = await window.FeriasApi.createTrip(name, data, targetMode === "personal" ? (window.FeriasMaps?.getKey?.() || "") : "", targetMode);
+      dlg.close();
+      if (appMode !== targetMode) await setAppMode(targetMode, { skipLoad: true });
+      await refreshTripsAndLoad(created.id);
+      toast(P("planImport.done", "Planejamento \"{name}\" importado com {n} cartão(ões)!", { name, n: data.activities?.length || 0 }));
+    } catch (err) {
+      okBtn.disabled = false;
+      okBtn.textContent = P("planImport.go", "Importar");
+      toast(err?.message || P("planImport.fail", "Não foi possível importar o planejamento."));
+    }
+  };
+  dlg.showModal();
+}
+if ($("#btnImportPlan")) $("#btnImportPlan").onclick = () => $("#filePlanImport").click();
+if ($("#nt-importBtn")) $("#nt-importBtn").onclick = () => { $("#newTripModal").close(); $("#filePlanImport").click(); };
+if ($("#filePlanImport")) $("#filePlanImport").onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  let parsed = null;
+  try { parsed = parsePlanImportFile(JSON.parse(await f.text())); } catch { parsed = null; }
+  if (!parsed) return toast(planImportT("planImport.invalid", "Arquivo JSON inválido: use um Backup (.json) exportado pelo My Plan."));
+  openPlanImportDialog(parsed, f.name);
 };
 $("#fileXlsx").onchange = async e => {
   const f = e.target.files[0];

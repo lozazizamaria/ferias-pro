@@ -197,7 +197,8 @@
       "importXlsx": "导入表格",
       "renameTrip": "重命名当前计划",
       "deleteTrip": "删除当前计划",
-      "logout": "退出登录"
+      "logout": "退出登录",
+      "importPlan": "导入计划（.json）"
     },
     "breadcrumb": {
       "switchMode": "切换模式",
@@ -2988,5 +2989,26 @@
     "search": "在 {n} 个图标中搜索...",
     "searchLabel": "搜索图标",
     "none": "未找到图标。"
+  },
+  "planImport": {
+    "title": "导入计划",
+    "defaultName": "已导入的计划",
+    "summary": "文件“{file}”：{n} 张卡片/活动。",
+    "fromPro": "从专业模式导出。",
+    "fromPersonal": "从个人模式导出。",
+    "name": "新计划名称",
+    "dest": "保存到",
+    "personal": "个人",
+    "personalHint": "旅行、假期和个人日程",
+    "pro": "专业",
+    "proHint": "项目、看板、甘特图和 Bizagi",
+    "convert": "该文件来自另一模式：卡片、日期和清单将被转换；原模式的专属功能可能不会保留。",
+    "note": "将创建一个新计划，当前计划不会被修改。",
+    "cancel": "取消",
+    "go": "导入",
+    "going": "正在导入...",
+    "done": "计划“{name}”已导入，共 {n} 张卡片！",
+    "fail": "无法导入计划。",
+    "invalid": "JSON 文件无效：请使用 My Plan 导出的备份（.json）。"
   }
 }

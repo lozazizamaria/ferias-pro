@@ -197,7 +197,8 @@
       "importXlsx": "Tabelle importieren",
       "renameTrip": "Projekt umbenennen",
       "deleteTrip": "Projekt löschen",
-      "logout": "Abmelden"
+      "logout": "Abmelden",
+      "importPlan": "Planung importieren (.json)"
     },
     "breadcrumb": {
       "switchMode": "Modus wechseln",
@@ -2988,5 +2989,26 @@
     "search": "{n} Symbole durchsuchen...",
     "searchLabel": "Symbol suchen",
     "none": "Kein Symbol gefunden."
+  },
+  "planImport": {
+    "title": "Planung importieren",
+    "defaultName": "Importierte Planung",
+    "summary": "Datei \"{file}\": {n} Karte(n)/Aktivität(en).",
+    "fromPro": "Aus dem Profi-Modus exportiert.",
+    "fromPersonal": "Aus dem persönlichen Modus exportiert.",
+    "name": "Name der neuen Planung",
+    "dest": "Speichern in",
+    "personal": "Persönlich",
+    "personalHint": "Reisen, Urlaub und persönlicher Kalender",
+    "pro": "Profi",
+    "proHint": "Projekte, Board, Gantt und Bizagi",
+    "convert": "Die Datei stammt aus dem anderen Modus: Karten, Daten und Checkliste werden umgewandelt; modusspezifische Funktionen können wegfallen.",
+    "note": "Es wird eine neue Planung erstellt – die aktuelle bleibt unverändert.",
+    "cancel": "Abbrechen",
+    "go": "Importieren",
+    "going": "Wird importiert...",
+    "done": "Planung \"{name}\" mit {n} Karte(n) importiert!",
+    "fail": "Die Planung konnte nicht importiert werden.",
+    "invalid": "Ungültige JSON-Datei: Verwenden Sie ein von My Plan exportiertes Backup (.json)."
   }
 }

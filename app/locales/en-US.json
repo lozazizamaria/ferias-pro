@@ -197,7 +197,8 @@
       "importXlsx": "Import spreadsheet",
       "renameTrip": "Rename current plan",
       "deleteTrip": "Delete current plan",
-      "logout": "Sign out"
+      "logout": "Sign out",
+      "importPlan": "Import plan (.json)"
     },
     "breadcrumb": {
       "switchMode": "Switch mode",
@@ -2988,5 +2989,26 @@
     "search": "Search {n} icons...",
     "searchLabel": "Search icon",
     "none": "No icon found."
+  },
+  "planImport": {
+    "title": "Import Plan",
+    "defaultName": "Imported plan",
+    "summary": "File \"{file}\": {n} card(s)/activity(ies).",
+    "fromPro": "Exported from Professional mode.",
+    "fromPersonal": "Exported from Personal mode.",
+    "name": "New plan name",
+    "dest": "Save to",
+    "personal": "Personal",
+    "personalHint": "Trips, vacations and personal agenda",
+    "pro": "Professional",
+    "proHint": "Projects, Board, Gantt and Bizagi",
+    "convert": "The file is from the other mode: cards, dates and checklist will be converted; features exclusive to the original mode may be left out.",
+    "note": "A new plan will be created — the current one is not changed.",
+    "cancel": "Cancel",
+    "go": "Import",
+    "going": "Importing...",
+    "done": "Plan \"{name}\" imported with {n} card(s)!",
+    "fail": "Could not import the plan.",
+    "invalid": "Invalid JSON file: use a Backup (.json) exported by My Plan."
   }
 }

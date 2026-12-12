@@ -197,7 +197,8 @@
       "importXlsx": "Importar planilha original",
       "renameTrip": "Renomear planejamento atual",
       "deleteTrip": "Excluir planejamento atual",
-      "logout": "Sair da conta"
+      "logout": "Sair da conta",
+      "importPlan": "Importar planejamento (.json)"
     },
     "breadcrumb": {
       "switchMode": "Alternar modo",
@@ -2988,5 +2989,26 @@
     "search": "Buscar entre {n} ícones...",
     "searchLabel": "Buscar ícone",
     "none": "Nenhum ícone encontrado."
+  },
+  "planImport": {
+    "title": "Importar Planejamento",
+    "defaultName": "Planejamento importado",
+    "summary": "Arquivo \"{file}\": {n} cartão(ões)/atividade(s).",
+    "fromPro": "Exportado do modo Profissional.",
+    "fromPersonal": "Exportado do modo Pessoal.",
+    "name": "Nome do novo planejamento",
+    "dest": "Salvar em",
+    "personal": "Pessoal",
+    "personalHint": "Viagens, férias e agenda pessoal",
+    "pro": "Profissional",
+    "proHint": "Projetos, Quadro, Gantt e Bizagi",
+    "convert": "O arquivo é de outro modo: os cartões, datas e o checklist serão convertidos; recursos exclusivos do modo de origem podem ficar de fora.",
+    "note": "Será criado um planejamento novo — o atual não é alterado.",
+    "cancel": "Cancelar",
+    "go": "Importar",
+    "going": "Importando...",
+    "done": "Planejamento \"{name}\" importado com {n} cartão(ões)!",
+    "fail": "Não foi possível importar o planejamento.",
+    "invalid": "Arquivo JSON inválido: use um Backup (.json) exportado pelo My Plan."
   }
 }
