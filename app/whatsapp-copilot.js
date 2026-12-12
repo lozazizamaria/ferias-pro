@@ -59,6 +59,7 @@
       WA_NOT_CONFIGURED: T("wa.err.notConfigured", "O Copiloto WhatsApp ainda não foi ativado neste servidor."),
       INVALID_PHONE: T("wa.err.invalidPhone", "Número inválido. Confira o DDI e o número completo."),
       PHONE_IN_USE: T("wa.err.phoneInUse", "Este número já está vinculado a outra conta."),
+      SAME_AS_MASTER: T("wa.err.sameAsMaster", "Este é o número oficial do My Plan. Vincule o seu WhatsApp pessoal, um número diferente do oficial."),
       RATE_LIMIT: T("wa.err.rateLimit", "Muitas tentativas. Aguarde alguns minutos e tente de novo."),
       OTP_NONE: T("wa.err.otpNone", "Peça um novo código primeiro."),
       OTP_EXPIRED: T("wa.err.otpExpired", "O código expirou. Peça um novo código."),
@@ -210,6 +211,7 @@
         </div>
         ${usage}`;
       if (!st.masterConnected) html += `<div class="wa-note">${SVG(ICO.alert, 15)}<span>${esc(T("wa.masterOffline", "O número oficial do My Plan está desconectado no momento. O envio do código pode falhar."))}</span></div>`;
+      else if (st.masterNumber) html += `<p class="muted small" style="margin:0">${esc(T("wa.useOtherNumber", "O código chega pelo número oficial {phone}. Informe aqui o seu WhatsApp pessoal, diferente dele.", { phone: st.masterNumber }))}</p>`;
     }
     html += `<div class="wa-err" id="waProfErr" hidden></div>`;
     if (st.isSuperAdmin) {
@@ -324,7 +326,11 @@
     dlg.className = "wa-chip-modal";
     dlg.innerHTML = `<div class="modal-head"><h2 class="wa-chip-h"></h2><button type="button" class="icon-btn modal-close" data-wa-x aria-label="${esc(T("wa.close", "Fechar"))}">${SVG(ICO.close, 14)}</button></div><div class="wa-chip-body"></div>`;
     doc.body.appendChild(dlg);
-    dlg.addEventListener("close", () => { clearInterval(chip.timer); chip.timer = null; });
+    dlg.addEventListener("close", () => {
+      clearInterval(chip.timer);
+      chip.timer = null;
+      if (chip.master && doc.getElementById("profWaCopilotDetails")?.open) loadProfile();
+    });
     dlg.addEventListener("click", e => {
       if (e.target.closest("[data-wa-x]")) return dlg.close();
       const b = e.target.closest("[data-wa-c]");

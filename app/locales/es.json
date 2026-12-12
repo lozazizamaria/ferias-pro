@@ -3026,7 +3026,8 @@
       "notOwner": "Solo el dueño del proyecto puede configurar el número.",
       "evolution": "El servidor de WhatsApp no respondió. Inténtalo de nuevo en unos instantes.",
       "generic": "No se pudo completar. Inténtalo de nuevo.",
-      "codeLength": "Escribe los 6 dígitos del código."
+      "codeLength": "Escribe los 6 dígitos del código.",
+      "sameAsMaster": "Este es el número oficial de My Plan. Vincula tu WhatsApp personal, un número distinto del oficial."
     },
     "country": {
       "search": "Buscar país o prefijo",
@@ -3099,6 +3100,7 @@
     "pw": {
       "title": "Número de WhatsApp exclusivo del proyecto",
       "body": "Conecta un número dedicado a este proyecto y recibe mensajes, audios y documentos directamente en el tablero. Disponible en los planes Pro y Team o como complemento."
-    }
+    },
+    "useOtherNumber": "El código llega desde el número oficial {phone}. Introduce aquí tu WhatsApp personal, distinto de ese."
   }
 }

@@ -437,7 +437,10 @@ function install(ctx) {
   }
   function costOf(action) {
     const costs = config().aiCosts;
-    return Number.isFinite(costs[action]) ? costs[action] : (costs.default ?? 1);
+    if (Number.isFinite(costs[action])) return costs[action];
+    // Configuração salva antes da ação existir: usa o custo padrão da ação
+    const def = defaultConfig().aiCosts;
+    return Number.isFinite(def[action]) ? def[action] : (costs.default ?? 1);
   }
   function chargeCredits(user, action, cost) {
     const ent = entitlement(user);

@@ -3026,7 +3026,8 @@
       "notOwner": "Apenas o dono do projeto pode configurar o chip.",
       "evolution": "O servidor do WhatsApp não respondeu. Tente novamente em instantes.",
       "generic": "Não foi possível concluir. Tente novamente.",
-      "codeLength": "Digite os 6 dígitos do código."
+      "codeLength": "Digite os 6 dígitos do código.",
+      "sameAsMaster": "Este é o número oficial do My Plan. Vincule o seu WhatsApp pessoal, um número diferente do oficial."
     },
     "country": {
       "search": "Buscar país ou DDI",
@@ -3099,6 +3100,7 @@
     "pw": {
       "title": "Chip WhatsApp exclusivo do projeto",
       "body": "Conecte um número dedicado a este projeto e receba mensagens, áudios e documentos direto no quadro. Disponível nos planos Pro e Team ou como add-on."
-    }
+    },
+    "useOtherNumber": "O código chega pelo número oficial {phone}. Informe aqui o seu WhatsApp pessoal, diferente dele."
   }
 }

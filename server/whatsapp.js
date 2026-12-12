@@ -188,8 +188,28 @@ function install(ctx) {
     const c = cfg();
     return { enabled: true, url: webhookUrlFor(req), byEvents: false, base64: true, headers: { apikey: c.webhookSecret }, events: WEBHOOK_EVENTS };
   }
+  /* Brasil/México/Argentina: o WhatsApp registra muitas contas sem o 9º dígito (ou com 521/549).
+     Pergunta à Evolution qual variante existe antes de enviar. */
+  const jidCache = new Map();
+  async function resolveNumber(instance, number) {
+    const d = Phone.onlyDigits(number);
+    const vars = Phone.phoneVariants(d);
+    if (vars.length < 2) return d;
+    const hit = jidCache.get(d);
+    if (hit && hit.exp > now()) return hit.digits;
+    try {
+      const r = await evo("POST", `/chat/whatsappNumbers/${encodeURIComponent(instance)}`, { numbers: vars });
+      const found = (Array.isArray(r) ? r : []).find(x => x && x.exists && x.jid);
+      const digits = (found && Phone.phoneFromJid(found.jid)) || d;
+      jidCache.set(d, { digits, exp: now() + 24 * 3600 * 1000 });
+      return digits;
+    } catch {
+      return d;
+    }
+  }
   async function sendText(instance, number, text) {
-    return evo("POST", `/message/sendText/${encodeURIComponent(instance)}`, { number: Phone.onlyDigits(number), text: String(text).slice(0, 4000) });
+    const to = await resolveNumber(instance, number);
+    return evo("POST", `/message/sendText/${encodeURIComponent(instance)}`, { number: to, text: String(text).slice(0, 4000) });
   }
   async function evoCreate(name, req) {
     const w = store();
@@ -830,6 +850,8 @@ function install(ctx) {
       if (!rlU.allowed || !rlP.allowed) return fail(429, "RATE_LIMIT", { retryAfterSec: Math.max(rlU.retryAfterSec || 0, rlP.retryAfterSec || 0) });
       const other = Object.values(w.links).find(l => l && l.verified && l.userId !== user.id && Phone.samePhone(l.digits, n.digits));
       if (other) return fail(409, "PHONE_IN_USE");
+      const masterInst = w.instances[c.master];
+      if (masterInst && masterInst.phone && Phone.samePhone(masterInst.phone, n.digits)) return fail(409, "SAME_AS_MASTER");
       const lang = normLang(ctx.resolveRequestLang ? ctx.resolveRequestLang(req, body, user) : body.lang) || Phone.langForPhone(n.digits);
       const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
       const link = w.links[user.id] || (w.links[user.id] = { userId: user.id, digits: "", verified: false, createdAt: now() });

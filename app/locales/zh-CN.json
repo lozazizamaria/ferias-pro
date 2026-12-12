@@ -3026,7 +3026,8 @@
       "notOwner": "只有项目所有者可以配置该号码。",
       "evolution": "WhatsApp 服务器没有响应。请稍后再试。",
       "generic": "无法完成。请重试。",
-      "codeLength": "请输入 6 位验证码。"
+      "codeLength": "请输入 6 位验证码。",
+      "sameAsMaster": "这是 My Plan 的官方号码。请绑定您的个人 WhatsApp，即与官方号码不同的号码。"
     },
     "country": {
       "search": "搜索国家或区号",
@@ -3099,6 +3100,7 @@
     "pw": {
       "title": "项目专属 WhatsApp 号码",
       "body": "为此项目连接专用号码，消息、语音和文档将直接进入看板。包含在 Pro 和 Team 套餐中，或作为附加功能购买。"
-    }
+    },
+    "useOtherNumber": "验证码将由官方号码 {phone} 发送。请在此输入您的个人 WhatsApp，需与官方号码不同。"
   }
 }

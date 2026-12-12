@@ -81,6 +81,7 @@ function makeEnv({ freeInteractions = "2", superEmail = "boss@example.test" } = 
       const parts = next.call ? [{ functionCall: next.call, thoughtSignature: "sig" }] : [{ text: next.text }];
       return res(200, { candidates: [{ content: { role: "model", parts } }] });
     }
+    if (url.includes("/chat/whatsappNumbers/")) return res(200, body.numbers.map(n => ({ number: n, exists: n === "556188887777", jid: `${n}@s.whatsapp.net` })));
     if (url.includes("/message/sendText/")) { sent.push({ url, ...body }); return res(201, { key: { id: "out" } }); }
     if (url.includes("/instance/create")) return res(201, { instance: { instanceName: body.instanceName }, hash: "inst-token-xyz", qrcode: { base64: "data:image/png;base64,QR1" } });
     if (url.includes("/webhook/set/")) return res(201, {});
@@ -416,4 +417,28 @@ test("API: webhook protegido, status, OTP sem Evolution no ar (502) e chip bloqu
   assert.equal(chip.status, 402);
   assert.equal(chip.json.paywall.reason, "WHATSAPP_CHIP");
   assert.equal((await api("/api/admin/whatsapp/master", { cookie })).status, 403);
+});
+
+test("v127: número oficial não pode ser vinculado, 9º dígito resolvido no envio e custo padrão com config antiga", async () => {
+  const env = makeEnv();
+  await env.wa.processEvent({ event: "connection.update", instance: "myplan_copilot_master", data: { state: "open", wuid: "556193750472@s.whatsapp.net" } });
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  env.setAuth(u);
+  let r = await env.call("POST", "/api/whatsapp/request-otp", { dial: "+55", number: "(61) 99375-0472" });
+  assert.equal(r.status, 409);
+  assert.equal(r.data.code, "SAME_AS_MASTER");
+  assert.equal(env.sent.length, 0);
+
+  r = await env.call("POST", "/api/whatsapp/request-otp", { dial: "+55", number: "(61) 98888-7777" });
+  assert.equal(r.status, 200);
+  assert.equal(env.sent.at(-1).number, "556188887777", "envia para a variante que existe no WhatsApp");
+  assert.equal(r.data.e164, "+5561988887777");
+
+  // Config salva antes da v126 (sem as ações whatsapp-*): usa os custos padrão 2 e 4
+  const cfg = env.billing.store().config;
+  delete cfg.aiCosts["whatsapp-text"];
+  delete cfg.aiCosts["whatsapp-media"];
+  assert.equal(env.billing.costOf("whatsapp-text"), 2);
+  assert.equal(env.billing.costOf("whatsapp-media"), 4);
+  assert.deepEqual(env.wa.statusView(u).costs, { text: 2, media: 4 });
 });

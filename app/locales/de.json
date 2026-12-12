@@ -3026,7 +3026,8 @@
       "notOwner": "Nur der Projektinhaber kann die Nummer einrichten.",
       "evolution": "Der WhatsApp-Server hat nicht geantwortet. Bitte gleich noch einmal versuchen.",
       "generic": "Konnte nicht abgeschlossen werden. Bitte erneut versuchen.",
-      "codeLength": "Geben Sie die 6 Ziffern des Codes ein."
+      "codeLength": "Geben Sie die 6 Ziffern des Codes ein.",
+      "sameAsMaster": "Das ist die offizielle My-Plan-Nummer. Verknüpfen Sie Ihr persönliches WhatsApp, eine andere Nummer als die offizielle."
     },
     "country": {
       "search": "Land oder Vorwahl suchen",
@@ -3099,6 +3100,7 @@
     "pw": {
       "title": "Eigene WhatsApp-Nummer für das Projekt",
       "body": "Verbinden Sie eine eigene Nummer für dieses Projekt und erhalten Sie Nachrichten, Audios und Dokumente direkt im Board. Verfügbar in den Tarifen Pro und Team oder als Add-on."
-    }
+    },
+    "useOtherNumber": "Der Code kommt von der offiziellen Nummer {phone}. Geben Sie hier Ihr persönliches WhatsApp ein, eine andere Nummer."
   }
 }
