@@ -175,7 +175,7 @@
     const lbl = byId("sbUserNick");
     if (ini) ini.textContent = initialsOf(nick);
     if (lbl) lbl.textContent = nick;
-    const tip = t("nav.menu.profile", "Meu Perfil & Credenciais");
+    const tip = u ? t("nav.menu.profile", "Meu Perfil & Credenciais") : t("auth.goLogin", "Entrar / Criar conta");
     chip.title = `${nick} — ${tip}`;
     chip.setAttribute("aria-label", `${nick} — ${tip}`);
     chip.dataset.sbTip = nick;
@@ -458,7 +458,11 @@
     e.stopImmediatePropagation();
     if (menuBtn) { if (morePop) closeAll(); else openMore(); return; }
     if (createBtn) { if (createPop) closeAll(); else openCreate(); return; }
-    if (userBtn) { closeAll(); byId("btnMenuProfile")?.click(); }
+    if (userBtn) {
+      closeAll();
+      if (!root.FeriasApi?.getUser?.() && root.MyPlanOpenLogin) { root.MyPlanOpenLogin(); return; }
+      byId("btnMenuProfile")?.click();
+    }
   }
   function onPointerDown(e) {
     if (!isOpen()) return;

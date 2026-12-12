@@ -108,7 +108,9 @@
     "pillar2": "Déplacements et contrôle automatisé",
     "pillar3": "Comptes rendus par IA et rapports de direction",
     "pillar4": "Mode Professionnel + Mode Personnel",
-    "securitySeal": "Session protégée par un cookie HttpOnly et un coffre d'identifiants chiffré (AES-256-GCM)."
+    "securitySeal": "Session protégée par un cookie HttpOnly et un coffre d'identifiants chiffré (AES-256-GCM).",
+    "goLogin": "Se connecter / Créer un compte",
+    "serverUnavailable": "Serveur indisponible. Vérifiez votre connexion et réessayez."
   },
   "nav": {
     "modePersonal": "Personnel",

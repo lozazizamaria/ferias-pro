@@ -108,7 +108,9 @@
     "pillar2": "Viagens & Controle Automatizado",
     "pillar3": "Atas com IA & Relatórios Executivos",
     "pillar4": "Modo Profissional + Modo Pessoal",
-    "securitySeal": "Sessão protegida com cookie HttpOnly e cofre de credenciais criptografado (AES-256-GCM)."
+    "securitySeal": "Sessão protegida com cookie HttpOnly e cofre de credenciais criptografado (AES-256-GCM).",
+    "goLogin": "Entrar / Criar conta",
+    "serverUnavailable": "Servidor indisponível. Verifique sua conexão e tente novamente."
   },
   "nav": {
     "modePersonal": "Pessoal",

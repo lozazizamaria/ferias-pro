@@ -108,7 +108,9 @@
     "pillar2": "差旅与自动化管控",
     "pillar3": "AI 纪要与高管报告",
     "pillar4": "专业模式 + 个人模式",
-    "securitySeal": "会话采用 HttpOnly Cookie 保护，凭据保存在加密保险库中（AES-256-GCM）。"
+    "securitySeal": "会话采用 HttpOnly Cookie 保护，凭据保存在加密保险库中（AES-256-GCM）。",
+    "goLogin": "登录 / 创建账户",
+    "serverUnavailable": "服务器不可用。请检查网络连接后重试。"
   },
   "nav": {
     "modePersonal": "个人",

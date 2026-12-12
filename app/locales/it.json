@@ -108,7 +108,9 @@
     "pillar2": "Viaggi e controllo automatizzato",
     "pillar3": "Verbali con IA e report esecutivi",
     "pillar4": "Modalità Professionale + Modalità Personale",
-    "securitySeal": "Sessione protetta con cookie HttpOnly e cassaforte delle credenziali cifrata (AES-256-GCM)."
+    "securitySeal": "Sessione protetta con cookie HttpOnly e cassaforte delle credenziali cifrata (AES-256-GCM).",
+    "goLogin": "Accedi / Crea account",
+    "serverUnavailable": "Server non disponibile. Controlla la connessione e riprova."
   },
   "nav": {
     "modePersonal": "Personale",

@@ -108,7 +108,9 @@
     "pillar2": "Reisen & automatisierte Kontrolle",
     "pillar3": "KI-Protokolle & Management-Reports",
     "pillar4": "Profi-Modus + Privat-Modus",
-    "securitySeal": "Sitzung mit HttpOnly-Cookie geschützt, Zugangsdaten im verschlüsselten Tresor (AES-256-GCM)."
+    "securitySeal": "Sitzung mit HttpOnly-Cookie geschützt, Zugangsdaten im verschlüsselten Tresor (AES-256-GCM).",
+    "goLogin": "Anmelden / Konto erstellen",
+    "serverUnavailable": "Server nicht erreichbar. Prüfe deine Verbindung und versuche es erneut."
   },
   "nav": {
     "modePersonal": "Privat",

@@ -108,7 +108,9 @@
     "pillar2": "Travel & Automated Control",
     "pillar3": "AI Minutes & Executive Reports",
     "pillar4": "Professional Mode + Personal Mode",
-    "securitySeal": "Session protected with an HttpOnly cookie and an encrypted credential vault (AES-256-GCM)."
+    "securitySeal": "Session protected with an HttpOnly cookie and an encrypted credential vault (AES-256-GCM).",
+    "goLogin": "Sign in / Create account",
+    "serverUnavailable": "Server unavailable. Check your connection and try again."
   },
   "nav": {
     "modePersonal": "Personal",

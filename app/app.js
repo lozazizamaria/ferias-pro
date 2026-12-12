@@ -9874,13 +9874,31 @@ function updateUserMenu() {
     box.innerHTML = `<strong>${esc(shownName)}${roleTag}</strong><span>${esc(u.email)}</span>`;
     $("#btnLogout").hidden = false;
   } else {
-    box.innerHTML = `<strong>Modo Offline</strong><span>Somente este aparelho</span>`;
+    const offT = (k, f) => window.MyPlanI18n?.t?.(k, f) || f;
+    box.innerHTML = `<button type="button" class="menu-login-btn" id="btnMenuGoLogin"><strong>${esc(offT("dsb.offline", "Modo Offline"))}</strong><span>${esc(offT("auth.goLogin", "Entrar / Criar conta"))}</span></button>`;
+    $("#btnMenuGoLogin").onclick = () => openLoginScreen();
     $("#btnLogout").hidden = true;
   }
   syncNicknameInputs();
   updateAdminMenuVisibility();
   window.MyPlanDeskSidebar?.refresh?.();
 }
+
+/* Sai do Modo Offline e abre a tela de Login/Cadastro (re-checa o servidor). */
+async function openLoginScreen() {
+  const cfg = await window.FeriasApi.initServer();
+  if (cfg.user) { location.reload(); return; }
+  if (!cfg.serverAvailable) {
+    toast(window.MyPlanI18n?.t?.("auth.serverUnavailable", "Servidor indisponível. Verifique sua conexão e tente novamente.") || "Servidor indisponível.");
+    return;
+  }
+  $("#appShell").hidden = true;
+  $("#authView").hidden = false;
+  showAuthPanel("login");
+  setupGoogleSignInButton(cfg.googleClientId);
+  window.scrollTo(0, 0);
+}
+window.MyPlanOpenLogin = openLoginScreen;
 
 async function enterApp() {
   $("#authView").hidden = true;

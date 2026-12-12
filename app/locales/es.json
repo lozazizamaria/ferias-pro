@@ -108,7 +108,9 @@
     "pillar2": "Viajes y control automatizado",
     "pillar3": "Actas con IA e informes ejecutivos",
     "pillar4": "Modo Profesional + Modo Personal",
-    "securitySeal": "Sesión protegida con cookie HttpOnly y bóveda de credenciales cifrada (AES-256-GCM)."
+    "securitySeal": "Sesión protegida con cookie HttpOnly y bóveda de credenciales cifrada (AES-256-GCM).",
+    "goLogin": "Iniciar sesión / Crear cuenta",
+    "serverUnavailable": "Servidor no disponible. Verifica tu conexión e inténtalo de nuevo."
   },
   "nav": {
     "modePersonal": "Personal",
