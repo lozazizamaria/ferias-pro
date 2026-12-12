@@ -2873,6 +2873,25 @@ function writeMailAuditFile({ to, subject, transport, status, error = "" }) {
   } catch {}
 }
 
+/** v127: assina com DKIM automaticamente quando a chave pública do seletor está publicada no DNS. */
+let dkimDnsCache = { ok: false, exp: 0 };
+async function isDkimPublishedInDns() {
+  if (process.env.ENABLE_DKIM === "0") return false;
+  const now = Date.now();
+  if (dkimDnsCache.exp > now) return dkimDnsCache.ok;
+  let ok = false;
+  try {
+    const dkim = ensureDkimKeypair();
+    if (dkim && INBOUND_EMAIL_DOMAIN) {
+      const recs = await dns.resolveTxt(`${dkim.selector || "myplan"}._domainkey.${INBOUND_EMAIL_DOMAIN}`);
+      const joined = recs.map(r => r.join("")).join(" ").replace(/\s+/g, "");
+      ok = joined.includes(`p=${dkim.publicKeyB64}`);
+    }
+  } catch {}
+  dkimDnsCache = { ok, exp: now + (ok ? 3600 : 600) * 1000 };
+  return ok;
+}
+
 async function sendDirectMxEmail({ from, replyTo = "", to, subject, text, html }) {
   const rcptAddr = extractEmailAddress(to);
   const atIdx = rcptAddr.lastIndexOf("@");
@@ -2911,6 +2930,7 @@ async function sendDirectMxEmail({ from, replyTo = "", to, subject, text, html }
   }
 
   const directFrom = `My Plan <no-reply@${INBOUND_EMAIL_DOMAIN}>`;
+  const dkimPublished = overrideHost ? false : await isDkimPublishedInDns();
   let lastErr = null;
   for (const mx of mxTargets) {
     try {
@@ -2927,7 +2947,7 @@ async function sendDirectMxEmail({ from, replyTo = "", to, subject, text, html }
         text,
         html,
         connectTimeoutMs: 6000,
-        signDkim: process.env.ENABLE_DKIM === "1" || Boolean(overrideHost)
+        signDkim: process.env.ENABLE_DKIM === "1" || Boolean(overrideHost) || dkimPublished
       });
       return { transport: "direct-mx", mxHost: mx.exchange };
     } catch (err) {
@@ -2948,6 +2968,7 @@ async function sendDirectMxEmail({ from, replyTo = "", to, subject, text, html }
 
 async function sendTransactionalEmail({ to, subject, text, html, replyTo = "" }) {
   const sys = getGlobalConfig();
+  let primaryError = null;
   if (sys.resendApiKey) {
     try {
       const payload = {
@@ -2974,7 +2995,8 @@ async function sendTransactionalEmail({ to, subject, text, html, replyTo = "" })
       return { transport: "resend" };
     } catch (err) {
       writeMailAuditFile({ to, subject, transport: "resend", status: "failed", error: err.message });
-      throw err;
+      if (!sys.smtpHost && (process.env.DISABLE_DIRECT_MX === "1")) throw err;
+      primaryError = primaryError || err; // v127: tenta o próximo transporte em vez de perder o e-mail
     }
   }
 
@@ -2997,7 +3019,8 @@ async function sendTransactionalEmail({ to, subject, text, html, replyTo = "" })
       return { transport: "smtp" };
     } catch (err) {
       writeMailAuditFile({ to, subject, transport: "smtp", status: "failed", error: err.message });
-      throw err;
+      if (process.env.DISABLE_DIRECT_MX === "1") throw err;
+      primaryError = primaryError || err; // v127: SMTP fora do ar não impede a entrega direta
     }
   }
 
@@ -3018,14 +3041,17 @@ async function sendTransactionalEmail({ to, subject, text, html, replyTo = "" })
 
   if (process.env.DISABLE_DIRECT_MX !== "1") {
     try {
-      const mxRes = await sendDirectMxEmail({ from: sys.smtpFrom, replyTo, to, subject, text, html });
-      writeMailAuditFile({ to, subject, transport: `direct-mx (${mxRes.mxHost})`, status: "sent" });
-      return { transport: "direct-mx" };
+      // Na contingência (SMTP/Resend falhou) usa o remetente do próprio subdomínio, cujo SPF autoriza o IP da VPS
+      const mxFrom = primaryError ? "" : sys.smtpFrom;
+      const mxRes = await sendDirectMxEmail({ from: mxFrom, replyTo, to, subject, text, html });
+      writeMailAuditFile({ to, subject, transport: `direct-mx (${mxRes.mxHost})${primaryError ? " fallback" : ""}`, status: "sent" });
+      return { transport: primaryError ? "direct-mx-fallback" : "direct-mx" };
     } catch (err) {
       writeMailAuditFile({ to, subject, transport: "direct-mx", status: "failed", error: err.message });
-      throw err;
+      throw primaryError ? new Error(`${primaryError.message} | contingência: ${err.message}`) : err;
     }
   }
+  if (primaryError) throw primaryError;
 
   writeMailAuditFile({ to, subject, transport: "none", status: "not_configured" });
   throw new Error("EMAIL_NOT_CONFIGURED");
