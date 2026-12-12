@@ -447,6 +447,201 @@ function install(ctx) {
     }
   }
 
+  /* ---------- v134: edição completa pelo WhatsApp ---------- */
+  const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const PRIORITIES = { critica: "Crítica", critical: "Crítica", alta: "Alta", high: "Alta", media: "Média", medium: "Média", baixa: "Baixa", low: "Baixa" };
+  function touch(trip, card) {
+    const t = now();
+    if (card) card.updatedAt = t;
+    trip.updatedAt = t;
+    trip.revision = (trip.revision || 1) + 1;
+  }
+  function columnsRef(trip) {
+    if (!trip.data || typeof trip.data !== "object") trip.data = { mode: tripMode(trip), activities: [] };
+    const key = tripMode(trip) === "professional" ? "columns" : "personalColumns";
+    if (!Array.isArray(trip.data[key]) || !trip.data[key].length) trip.data[key] = tripColumns(trip).map(c => ({ ...c }));
+    return trip.data[key];
+  }
+  function findList(trip, name) {
+    const w = normTxt(name).trim();
+    if (!w) return null;
+    const cols = tripColumns(trip);
+    return cols.find(c => normTxt(c.title || c.name || c.id).trim() === w) || cols.find(c => normTxt(c.title || c.name || "").includes(w)) || null;
+  }
+  function doneColumn(trip) {
+    const id = String(trip.data?.params?.doneColumnId || "");
+    return id ? tripColumns(trip).find(c => c.id === id) || null : null;
+  }
+  function cardView(trip, a) {
+    const cols = tripColumns(trip);
+    return {
+      card_id: a.id, project_id: trip.id, project: tripTitle(trip), title: a.name, list: (cols.find(c => c.id === a.columnId) || {}).title || "",
+      start: a.start || "", end: a.end || "", done: isDone(a), priority: a.priority || "", progress: a.progress ?? null,
+      assignee: a.assignee || "", tags: a.tags || [], location: a.location || "", amount: a.amount ?? null, type: a.type || "",
+      notes: String(a.notes || "").slice(0, 1500),
+      subtasks: (a.subtasks || []).map((st, i) => ({ n: i + 1, text: st.text || st.title || "", done: Boolean(st.done) })),
+      attachments: (a.attachments || []).map(x => x.fileName).filter(Boolean)
+    };
+  }
+  function setDone(trip, a, done) {
+    const doneCol = doneColumn(trip);
+    if (done) {
+      if (isDone(a)) return;
+      if (!doneCol || a.columnId !== doneCol.id) a.prevColumnId = a.columnId;
+      a.prevProgress = Number(a.progress) < 100 ? (Number(a.progress) || 0) : 0;
+      a.completed = true;
+      if (tripMode(trip) === "professional") a.progress = 100;
+      if (doneCol) a.columnId = doneCol.id;
+    } else {
+      a.completed = false;
+      a.done = false;
+      if (a.status === "Concluído" || a.status === "done") a.status = "";
+      if (tripMode(trip) === "professional") a.progress = a.prevProgress != null && a.prevProgress < 100 ? a.prevProgress : 0;
+      if (doneCol && a.columnId === doneCol.id) {
+        const back = tripColumns(trip).find(c => c.id === a.prevColumnId && c.id !== doneCol.id) || tripColumns(trip).find(c => c.id !== doneCol.id);
+        if (back) a.columnId = back.id;
+      }
+    }
+  }
+  /** Atualiza campos de um cartão existente. Só mexe no que veio em args. */
+  function updateCard(trip, a, args, from) {
+    const changed = [];
+    const str = v => (v == null ? null : String(v));
+    if (str(args.title) && args.title.trim()) { a.name = args.title.replace(/\s+/g, " ").trim().slice(0, 160); changed.push("title"); }
+    if (str(args.notes) != null && args.notes !== "") { a.notes = String(args.notes).slice(0, 8000); changed.push("notes"); }
+    if (str(args.append_notes) && args.append_notes.trim()) {
+      const stamp = new Date(now()).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+      a.notes = [String(a.notes || ""), `${String(args.append_notes).slice(0, 4000)}\n— WhatsApp ${from ? `+${from}` : ""} ${stamp}`.trim()].filter(Boolean).join("\n\n").slice(0, 12000);
+      changed.push("notes");
+    }
+    if (ISO_DATE.test(args.start_date || "")) { a.start = args.start_date; if (!a.end || a.end < a.start) a.end = a.start; changed.push("start"); }
+    if (ISO_DATE.test(args.end_date || "")) { a.end = args.end_date < (a.start || args.end_date) ? a.start : args.end_date; if (!a.start) a.start = a.end; changed.push("end"); }
+    if (args.clear_dates === true) { a.start = ""; a.end = ""; changed.push("dates"); }
+    if (str(args.list_name) && args.list_name.trim()) {
+      const col = findList(trip, args.list_name);
+      if (!col) return { error: "LIST_NOT_FOUND", lists: tripColumns(trip).map(c => c.title || c.id) };
+      if (a.columnId !== col.id) {
+        a.columnId = col.id;
+        a.order = liveActs(trip).filter(x => x.columnId === col.id && x.id !== a.id).length;
+        const dc = doneColumn(trip);
+        if (dc && col.id === dc.id) setDone(trip, a, true);
+        else if (dc && isDone(a) && a.completed) { a.completed = false; if (tripMode(trip) === "professional" && Number(a.progress) >= 100) a.progress = 0; }
+      }
+      changed.push("list");
+    }
+    if (str(args.priority) && args.priority.trim()) {
+      const p = PRIORITIES[normTxt(args.priority).trim()];
+      if (!p) return { error: "INVALID_PRIORITY", allowed: ["Crítica", "Alta", "Média", "Baixa"] };
+      a.priority = p; changed.push("priority");
+    }
+    if (args.progress != null && args.progress !== "" && Number.isFinite(Number(args.progress))) {
+      a.progress = Math.max(0, Math.min(100, Math.round(Number(args.progress))));
+      if (a.progress >= 100) setDone(trip, a, true); else if (a.completed) a.completed = false;
+      changed.push("progress");
+    }
+    if (str(args.assignee) != null && args.assignee !== "") { a.assignee = args.assignee === "-" ? "" : String(args.assignee).slice(0, 120); changed.push("assignee"); }
+    if (str(args.location) != null && args.location !== "") { a.location = args.location === "-" ? "" : String(args.location).slice(0, 300); changed.push("location"); }
+    if (str(args.type) && args.type.trim()) { a.type = String(args.type).slice(0, 60); changed.push("type"); }
+    if (args.amount != null && args.amount !== "" && Number.isFinite(Number(args.amount))) {
+      const v = Math.round(Number(args.amount) * 100) / 100;
+      if (tripMode(trip) === "professional" || a.finDirection) {
+        a.amount = Math.abs(v);
+        if (args.amount_direction === "income" || args.amount_direction === "expense") a.finDirection = args.amount_direction;
+        else if (!a.finDirection) a.finDirection = v < 0 ? "income" : "expense";
+      } else a.extraCost = Math.abs(v);
+      changed.push("amount");
+    }
+    const tagList = v => (Array.isArray(v) ? v : String(v || "").split(",")).map(x => String(x).trim()).filter(Boolean);
+    if (args.add_tags) { a.tags = [...new Set([...(a.tags || []), ...tagList(args.add_tags)])].slice(0, 30); changed.push("tags"); }
+    if (args.remove_tags) { const rm = new Set(tagList(args.remove_tags).map(normTxt)); a.tags = (a.tags || []).filter(t => !rm.has(normTxt(t))); changed.push("tags"); }
+    if (typeof args.done === "boolean") { setDone(trip, a, args.done); changed.push("done"); }
+    if (!changed.length) return { error: "NOTHING_TO_CHANGE" };
+    touch(trip, a);
+    if (ctx.auditLog) ctx.auditLog("whatsapp.card_updated", { detail: `Cartão "${a.name}" (${a.id}) editado via WhatsApp no projeto ${trip.id}: ${[...new Set(changed)].join(", ")}` });
+    return { ok: true, changed: [...new Set(changed)], card: cardView(trip, a) };
+  }
+  function editSubtasks(trip, a, args) {
+    if (!Array.isArray(a.subtasks)) a.subtasks = [];
+    const done = [];
+    const pickIdx = ref => {
+      const n = Number(ref);
+      if (Number.isInteger(n) && n >= 1 && n <= a.subtasks.length) return n - 1;
+      const w = normTxt(ref).trim();
+      return w ? a.subtasks.findIndex(st => normTxt(st.text || st.title || "").includes(w)) : -1;
+    };
+    const list = v => (Array.isArray(v) ? v : v == null || v === "" ? [] : [v]).map(x => String(x).trim()).filter(Boolean);
+    for (const text of list(args.add)) { a.subtasks.push({ id: ctx.uid("st_"), text: text.slice(0, 200), done: false }); done.push(`+${text}`); }
+    for (const ref of list(args.check)) { const i = pickIdx(ref); if (i >= 0) { a.subtasks[i].done = true; done.push(`✓${i + 1}`); } }
+    for (const ref of list(args.uncheck)) { const i = pickIdx(ref); if (i >= 0) { a.subtasks[i].done = false; done.push(`○${i + 1}`); } }
+    const rmIdx = list(args.remove).map(pickIdx).filter(i => i >= 0).sort((x, y) => y - x);
+    for (const i of [...new Set(rmIdx)]) { a.subtasks.splice(i, 1); done.push(`-${i + 1}`); }
+    if (!done.length) return { error: "NOTHING_TO_CHANGE", subtasks: cardView(trip, a).subtasks };
+    touch(trip, a);
+    return { ok: true, card: a.name, subtasks: cardView(trip, a).subtasks };
+  }
+  function trashCard(trip, cardId, from) {
+    const acts = trip.data?.activities;
+    const idx = Array.isArray(acts) ? acts.findIndex(x => x && x.id === cardId) : -1;
+    if (idx < 0) return { error: "CARD_NOT_FOUND" };
+    const [card] = acts.splice(idx, 1);
+    if (!Array.isArray(trip.data.trash)) trip.data.trash = [];
+    const entry = { id: `tr_${now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, kind: "card", card, deletedAt: new Date(now()).toISOString(), deletedBy: from ? `WhatsApp +${from}` : "WhatsApp", columnId: String(card.columnId || "") };
+    for (const x of acts) {
+      if (!x || !Array.isArray(x.deps)) continue;
+      const keep = x.deps.filter(d => String(d?.id) !== String(cardId));
+      if (keep.length !== x.deps.length) {
+        entry.depRefs = entry.depRefs || [];
+        x.deps.filter(d => String(d?.id) === String(cardId)).forEach(d => entry.depRefs.push({ succId: x.id, dep: { ...d } }));
+        x.deps = keep;
+      }
+    }
+    trip.data.trash.unshift(entry);
+    touch(trip, null);
+    if (ctx.auditLog) ctx.auditLog("whatsapp.card_trashed", { detail: `Cartão "${card.name}" (${card.id}) movido para a lixeira via WhatsApp no projeto ${trip.id}` });
+    return { ok: true, trashed: card.name, restorable_days: 30 };
+  }
+  function restoreCard(trip, query) {
+    const tr = Array.isArray(trip.data?.trash) ? trip.data.trash : [];
+    const w = normTxt(query).trim();
+    const i = tr.findIndex(e => e && e.kind === "card" && e.card && (e.card.id === query || (w && normTxt(e.card.name).includes(w))));
+    if (i < 0) return { error: "NOT_IN_TRASH", trash: tr.filter(e => e?.kind === "card").slice(0, 10).map(e => e.card?.name) };
+    const [e] = tr.splice(i, 1);
+    if (!Array.isArray(trip.data.activities)) trip.data.activities = [];
+    const cols = tripColumns(trip);
+    if (!cols.some(c => c.id === e.card.columnId)) e.card.columnId = cols[0].id;
+    trip.data.activities.unshift(e.card);
+    for (const ref of e.depRefs || []) {
+      const succ = trip.data.activities.find(x => x && x.id === ref.succId);
+      if (succ) { succ.deps = Array.isArray(succ.deps) ? succ.deps : []; if (!succ.deps.some(d => d.id === ref.dep.id)) succ.deps.push(ref.dep); }
+    }
+    touch(trip, e.card);
+    return { ok: true, restored: e.card.name, card_id: e.card.id };
+  }
+  function manageList(trip, args) {
+    const cols = columnsRef(trip);
+    const action = String(args.action || "");
+    if (action === "create") {
+      const title = String(args.name || "").trim().slice(0, 80);
+      if (!title) return { error: "NAME_REQUIRED" };
+      if (findList(trip, title)) return { error: "LIST_EXISTS" };
+      const isPro = tripMode(trip) === "professional";
+      cols.push({ id: ctx.uid(isPro ? "col_" : "pcol_"), title });
+      touch(trip, null);
+      return { ok: true, created: title, lists: cols.map(c => c.title || c.id) };
+    }
+    if (action === "rename") {
+      const col = findList(trip, args.name);
+      const nn = String(args.new_name || "").trim().slice(0, 80);
+      if (!col) return { error: "LIST_NOT_FOUND", lists: cols.map(c => c.title || c.id) };
+      if (!nn) return { error: "NEW_NAME_REQUIRED" };
+      const real = cols.find(c => c.id === col.id);
+      if (real) real.title = nn;
+      touch(trip, null);
+      return { ok: true, renamed: nn, lists: cols.map(c => c.title || c.id) };
+    }
+    return { ok: true, lists: cols.map(c => ({ name: c.title || c.id, cards: liveActs(trip).filter(a => a.columnId === c.id).length })) };
+  }
+
   /** Cria cartão no projeto (padrão Email-to-Card: 1ª lista do quadro, ou a lista pedida). */
   function createCard(trip, { title, notes = "", start = "", end = "", listName = "", from = "", media = null }) {
     if (!trip.data || typeof trip.data !== "object") trip.data = { mode: tripMode(trip), activities: [] };
@@ -541,6 +736,49 @@ function install(ctx) {
       name: "attach_to_card", description: "Attach the file/image/audio the user sent in THIS message to an EXISTING card (card_id from search_cards). Use when the user asks to attach/save the file to a card.",
       parameters: { type: "object", properties: { card_id: { type: "string" }, project_id: { type: "string" } }, required: ["card_id"] }
     },
+    get_card: {
+      name: "get_card", description: "Full details of one card: notes, dates, list, priority, progress, assignee, tags, numbered subtasks and attachments.",
+      parameters: { type: "object", properties: { card_id: { type: "string" } }, required: ["card_id"] }
+    },
+    update_card: {
+      name: "update_card",
+      description: "Edit an EXISTING card (card_id from search_cards). Send only the fields to change. Use list_name to move it to another list, done=true/false to complete or reopen, progress 0-100, append_notes to add a note keeping the old text, notes to replace all notes. Use '-' to clear assignee/location.",
+      parameters: {
+        type: "object",
+        properties: {
+          card_id: { type: "string" }, title: { type: "string" }, notes: { type: "string" }, append_notes: { type: "string" },
+          start_date: { type: "string", description: "YYYY-MM-DD" }, end_date: { type: "string", description: "YYYY-MM-DD" }, clear_dates: { type: "boolean" },
+          list_name: { type: "string" }, done: { type: "boolean" }, priority: { type: "string", description: "Crítica, Alta, Média or Baixa" },
+          progress: { type: "number" }, assignee: { type: "string" }, location: { type: "string" }, type: { type: "string" },
+          amount: { type: "number" }, amount_direction: { type: "string", description: "income or expense" },
+          add_tags: { type: "array", items: { type: "string" } }, remove_tags: { type: "array", items: { type: "string" } }
+        },
+        required: ["card_id"]
+      }
+    },
+    edit_subtasks: {
+      name: "edit_subtasks", description: "Add, check, uncheck or remove subtasks (checklist items) of a card. Refer to existing items by number (from get_card) or by part of their text.",
+      parameters: {
+        type: "object",
+        properties: {
+          card_id: { type: "string" }, add: { type: "array", items: { type: "string" } }, check: { type: "array", items: { type: "string" } },
+          uncheck: { type: "array", items: { type: "string" } }, remove: { type: "array", items: { type: "string" } }
+        },
+        required: ["card_id"]
+      }
+    },
+    delete_card: {
+      name: "delete_card", description: "Move a card to the project's Trash (restorable for 30 days). Only when the user clearly asks to delete/remove that card.",
+      parameters: { type: "object", properties: { card_id: { type: "string" } }, required: ["card_id"] }
+    },
+    restore_card: {
+      name: "restore_card", description: "Restore a card from the project's Trash by card id or part of its title.",
+      parameters: { type: "object", properties: { project_id: { type: "string" }, query: { type: "string" } }, required: ["query"] }
+    },
+    manage_lists: {
+      name: "manage_lists", description: "Lists (columns) of a project board: action 'show' lists them with card counts, 'create' adds a list (name), 'rename' renames list name to new_name.",
+      parameters: { type: "object", properties: { project_id: { type: "string" }, action: { type: "string", description: "show, create or rename" }, name: { type: "string" }, new_name: { type: "string" } }, required: ["action"] }
+    },
     create_card: {
       name: "create_card", description: "Create a new card (task) in a project. If list_name is omitted the card goes to the first list of the board. Any media the user sent in this message is attached automatically.",
       parameters: {
@@ -548,7 +786,10 @@ function install(ctx) {
         properties: {
           project_id: { type: "string" }, title: { type: "string" }, notes: { type: "string" },
           start_date: { type: "string", description: "YYYY-MM-DD" }, end_date: { type: "string", description: "YYYY-MM-DD" },
-          list_name: { type: "string", description: "Optional exact list name" }
+          list_name: { type: "string", description: "Optional exact list name" },
+          priority: { type: "string", description: "Optional: Crítica, Alta, Média or Baixa" }, assignee: { type: "string" },
+          location: { type: "string" }, amount: { type: "number" }, tags: { type: "array", items: { type: "string" } },
+          subtasks: { type: "array", items: { type: "string" }, description: "Optional checklist items" }
         },
         required: ["project_id", "title"]
       }
@@ -583,9 +824,9 @@ function install(ctx) {
     const sess = w.sessions[scope.sessionKey];
     const history = sess && now() - (sess.updatedAt || 0) < SESSION_TTL_MS ? sess.history || [] : [];
     const tripsById = new Map(scope.trips.map(t => [t.id, t]));
-    const toolNames = ["project_summary", "search_cards", "search_files", "send_file"];
+    const toolNames = ["project_summary", "search_cards", "get_card", "search_files", "send_file"];
     if (scope.trips.length > 1) toolNames.unshift("list_projects");
-    if (scope.allowCreate) toolNames.push("create_card");
+    if (scope.allowCreate) toolNames.push("create_card", "update_card", "edit_subtasks", "delete_card", "restore_card", "manage_lists");
     if (scope.allowCreate && scope.media) toolNames.push("attach_to_card");
     const label = LANG_LABEL[normLang(scope.lang) || "en-US"];
     const projectLines = scope.trips.slice(0, 40).map(t => `- ${t.id}: ${tripTitle(t)} (${tripMode(t)})`).join("\n");
@@ -594,6 +835,7 @@ function install(ctx) {
       `Today is ${todayIso()}. Always reply in ${label}, unless the user clearly writes in another language.`,
       "Use the tools to read real data; never invent projects or cards. Keep replies short for WhatsApp (max ~12 lines), plain text with *bold* allowed, no emojis.",
       "When the user asks to create a task/card, call create_card. If the project is ambiguous, ask which one.",
+      scope.allowCreate ? "You CAN do everything the app does with cards: edit any field (update_card), move between lists, complete or reopen, change dates, priority, progress, assignee, tags, notes, amount, manage subtasks (edit_subtasks), delete to the Trash (delete_card, restorable 30 days), restore (restore_card) and create/rename lists (manage_lists). Never say editing is not possible. First find the card with search_cards (use get_card for details); if several cards match, ask which one. You may call several tools to do bulk changes. After changing, confirm briefly what changed." : "",
       "Audio: transcribe and act on the request. Images/PDFs: read the content (tickets, receipts, documents) and use it.",
       "Files: you CAN send stored project files to the user. When asked for a file/document/attachment, call search_files and then send_file with the right file_id (several files allowed, max 5). Never say you cannot send files.",
       scope.media && scope.allowCreate ? "The user attached a file in this message. If they ask to attach/save it to an existing card, find the card with search_cards and call attach_to_card; if they ask for a new card, create_card attaches it automatically." : "",
@@ -611,6 +853,7 @@ function install(ctx) {
     ];
     const created = [];
     const createdInfo = [];
+    const changedTrips = new Set();
     const filesToSend = [];
     let mediaUsed = false;
     const db0 = ctx.getDb();
@@ -626,11 +869,36 @@ function install(ctx) {
         const media = created.length || mediaUsed ? null : scope.media; // anexa a mídia só uma vez
         if (media) mediaUsed = true;
         const r = createCard(t, { title: args.title, notes: args.notes, start: args.start_date, end: args.end_date, listName: args.list_name, from: scope.from, media });
+        const extra = {};
+        for (const k of ["priority", "assignee", "location", "amount"]) if (args[k] != null && args[k] !== "") extra[k] = args[k];
+        if (Array.isArray(args.tags) && args.tags.length) extra.add_tags = args.tags;
+        if (Object.keys(extra).length) updateCard(t, r.card, extra, scope.from);
+        if (Array.isArray(args.subtasks) && args.subtasks.length) editSubtasks(t, r.card, { add: args.subtasks });
         created.push(r.card.id);
         createdInfo.push({ title: r.card.name || args.title, list: r.list, project: tripTitle(t) });
         return { ok: true, card_id: r.card.id, list: r.list, project: tripTitle(t) };
       }
       if (name === "search_files") { const t = args.project_id ? pick(args.project_id) : null; return { files: searchFiles(t ? [t] : scope.trips, args.query) }; }
+      if (name === "get_card") {
+        const t = scope.trips.find(tr => cardOf(tr, String(args.card_id || "")));
+        return t ? cardView(t, cardOf(t, String(args.card_id))) : { error: "CARD_NOT_FOUND" };
+      }
+      if (["update_card", "edit_subtasks", "delete_card", "restore_card", "manage_lists"].includes(name) && scope.allowCreate) {
+        const t = name === "restore_card" || name === "manage_lists"
+          ? pick(args.project_id)
+          : scope.trips.find(tr => cardOf(tr, String(args.card_id || "")));
+        if (!t) return { error: name === "restore_card" || name === "manage_lists" ? "PROJECT_NOT_FOUND" : "CARD_NOT_FOUND" };
+        if (scope.user && !["owner", "editor", "admin"].includes(ctx.getTripAccess(t, scope.user) || "")) return { error: "READ_ONLY_PROJECT" };
+        let r;
+        if (name === "update_card") r = updateCard(t, cardOf(t, String(args.card_id)), args, scope.from);
+        else if (name === "edit_subtasks") r = editSubtasks(t, cardOf(t, String(args.card_id)), args);
+        else if (name === "delete_card") r = trashCard(t, String(args.card_id), scope.from);
+        else if (name === "restore_card") r = restoreCard(t, String(args.query || ""));
+        else r = manageList(t, args);
+        if (r && r.ok && name !== "manage_lists") changedTrips.add(t.id);
+        if (r && r.ok && name === "manage_lists" && args.action !== "show") changedTrips.add(t.id);
+        return r;
+      }
       if (name === "send_file") {
         const meta = (db0.attachments || {})[String(args.file_id || "")];
         if (!meta || !tripsById.has(meta.tripId)) return { error: "FILE_NOT_FOUND" };
@@ -655,9 +923,9 @@ function install(ctx) {
     let lastInfo = "";
     let nudged = false;
     const NUDGE = "Reply to the user now, briefly and in plain text, based on the information above. Do not call any tool.";
-    for (let round = 0; round < 7; round++) {
+    for (let round = 0; round < 10; round++) {
       // v131: depois de várias rodadas de ferramentas (ou após um empurrão), força resposta em texto
-      const forceText = round >= 5 || nudged;
+      const forceText = round >= 8 || nudged;
       const resp = await geminiGenerate(apiKey, {
         systemInstruction: { parts: [{ text: system }] },
         contents,
@@ -694,7 +962,7 @@ function install(ctx) {
       updatedAt: now(),
       history: [...history, { role: "user", text: userNote }, { role: "model", text: reply }].slice(-HISTORY_MAX)
     };
-    return { reply: reply.slice(0, 3800), created, files: filesToSend };
+    return { reply: reply.slice(0, 3800), created, changed: [...changedTrips], files: filesToSend };
   }
 
   /** Gate de cobrança + execução. payer = quem paga (dono do vínculo ou do projeto). */
@@ -722,7 +990,7 @@ function install(ctx) {
       const r = billing().chargeCredits(payer, action, cost);
       if (r.ok) { charged = r.charged || 0; usage.charged = (usage.charged || 0) + charged; }
     }
-    return { reply: out.reply, status: "replied", charged, free, created: out.created, files: out.files || [] };
+    return { reply: out.reply, status: "replied", charged, free, created: out.created, changed: out.changed || [], files: out.files || [] };
   }
 
   async function reply(instance, digits, text) {

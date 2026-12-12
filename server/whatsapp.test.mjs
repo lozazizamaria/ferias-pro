@@ -515,3 +515,87 @@ test("v132: digitando, enviar arquivo do projeto e anexar arquivo recebido a car
   assert.equal(trip.data.activities.length, 1, "não criou cartão novo");
   assert.ok(Object.values(env.db.attachments).some(a => a.activityId === "a1" && a.mimeType === "image/jpeg"));
 });
+
+test("v134: editar cartão existente pelo WhatsApp (campos, mover, concluir, subtarefas, lixeira, listas)", async () => {
+  const env = makeEnv();
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  const trip = mkTrip(env.db, "t1", "u1");
+  trip.data.params = { doneColumnId: "c2" };
+  trip.data.activities.push({ id: "a1", name: "Reunião SAAB", columnId: "c1", start: "2026-12-10", end: "2026-12-10", notes: "pauta", priority: "Média", progress: 0, tags: ["x"], subtasks: [], deps: [] });
+  trip.data.activities.push({ id: "a2", name: "Depois", columnId: "c1", deps: [{ id: "a1", type: "FS" }] });
+  const other = mkTrip(env.db, "t9", "outro");
+  other.data.activities.push({ id: "z1", name: "Alheio", columnId: "c1" });
+  await linkUser(env, u, "+5561995885522");
+  const rev0 = trip.revision || 1;
+
+  env.geminiQueue.push({ call: { name: "update_card", args: { card_id: "a1", title: "Reunião SAAB final", start_date: "2026-12-20", end_date: "2026-12-21", priority: "alta", assignee: "Bia", append_notes: "levar contrato", add_tags: ["Cliente"], amount: 150 } } });
+  env.geminiQueue.push({ call: { name: "edit_subtasks", args: { card_id: "a1", add: ["Enviar convite", "Reservar sala"] } } });
+  env.geminiQueue.push({ call: { name: "edit_subtasks", args: { card_id: "a1", check: ["1"] } } });
+  env.geminiQueue.push({ text: "Atualizado." });
+  let out = await env.wa.processEvent(upsert("e1", "5561995885522", "muda a reunião SAAB para 20/12"));
+  assert.equal(out.results[0].status, "replied");
+  const a1 = trip.data.activities.find(a => a.id === "a1");
+  assert.equal(a1.name, "Reunião SAAB final");
+  assert.equal(a1.start, "2026-12-20");
+  assert.equal(a1.end, "2026-12-21");
+  assert.equal(a1.priority, "Alta");
+  assert.equal(a1.assignee, "Bia");
+  assert.match(a1.notes, /^pauta\n\nlevar contrato/);
+  assert.deepEqual(a1.tags, ["x", "Cliente"]);
+  assert.equal(a1.amount, 150);
+  assert.deepEqual(a1.subtasks.map(s => [s.text, s.done]), [["Enviar convite", true], ["Reservar sala", false]]);
+  assert.ok(trip.revision > rev0, "revisão sobe para o app recarregar");
+
+  // Concluir move para a lista de concluídos; reabrir volta
+  env.geminiQueue.push({ call: { name: "update_card", args: { card_id: "a1", done: true } } });
+  env.geminiQueue.push({ text: "Concluído." });
+  await env.wa.processEvent(upsert("e2", "5561995885522", "conclui"));
+  assert.equal(a1.completed, true);
+  assert.equal(a1.columnId, "c2");
+  assert.equal(a1.progress, 100);
+  env.geminiQueue.push({ call: { name: "update_card", args: { card_id: "a1", done: false } } });
+  env.geminiQueue.push({ text: "Reaberto." });
+  await env.wa.processEvent(upsert("e3", "5561995885522", "reabre"));
+  assert.equal(a1.completed, false);
+  assert.equal(a1.columnId, "c1");
+
+  // Lista inexistente devolve as listas válidas; criar e renomear lista
+  env.geminiQueue.push({ call: { name: "update_card", args: { card_id: "a1", list_name: "Em andamento" } } });
+  env.geminiQueue.push({ call: { name: "manage_lists", args: { project_id: "t1", action: "create", name: "Em andamento" } } });
+  env.geminiQueue.push({ call: { name: "update_card", args: { card_id: "a1", list_name: "em andamento" } } });
+  env.geminiQueue.push({ call: { name: "manage_lists", args: { project_id: "t1", action: "rename", name: "A Fazer", new_name: "Backlog" } } });
+  env.geminiQueue.push({ text: "Movido." });
+  await env.wa.processEvent(upsert("e4", "5561995885522", "move"));
+  const newCol = trip.data.columns.find(c => c.title === "Em andamento");
+  assert.ok(newCol);
+  assert.equal(a1.columnId, newCol.id);
+  assert.ok(trip.data.columns.some(c => c.id === "c1" && c.title === "Backlog"));
+  const firstResult = env.geminiCalls.at(-4).contents.at(-1).parts[0].functionResponse.response.result;
+  assert.equal(firstResult.error, "LIST_NOT_FOUND");
+
+  // Cartão de outro usuário não é editável
+  env.geminiQueue.push({ call: { name: "update_card", args: { card_id: "z1", title: "hack" } } });
+  env.geminiQueue.push({ text: "Não encontrei." });
+  await env.wa.processEvent(upsert("e5", "5561995885522", "x"));
+  assert.equal(other.data.activities[0].name, "Alheio");
+
+  // Lixeira e restauração (dependências voltam)
+  env.geminiQueue.push({ call: { name: "delete_card", args: { card_id: "a1" } } });
+  env.geminiQueue.push({ text: "Na lixeira." });
+  await env.wa.processEvent(upsert("e6", "5561995885522", "apaga a reunião"));
+  assert.ok(!trip.data.activities.some(a => a.id === "a1"));
+  assert.equal(trip.data.trash[0].card.id, "a1");
+  assert.equal(trip.data.activities.find(a => a.id === "a2").deps.length, 0);
+  env.geminiQueue.push({ call: { name: "restore_card", args: { project_id: "t1", query: "saab" } } });
+  env.geminiQueue.push({ text: "Restaurado." });
+  await env.wa.processEvent(upsert("e7", "5561995885522", "desfaz"));
+  assert.ok(trip.data.activities.some(a => a.id === "a1"));
+  assert.equal(trip.data.trash.length, 0);
+  assert.equal(trip.data.activities.find(a => a.id === "a2").deps.length, 1);
+
+  // Ferramentas de edição oferecidas e prompt não nega edição
+  const last = env.geminiCalls.at(-1);
+  const names = last.tools[0].functionDeclarations.map(d => d.name);
+  for (const n of ["update_card", "edit_subtasks", "delete_card", "restore_card", "manage_lists", "get_card"]) assert.ok(names.includes(n), n);
+  assert.match(last.systemInstruction.parts[0].text, /Never say editing is not possible/);
+});
