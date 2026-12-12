@@ -9695,6 +9695,14 @@ body.dark .puf-panel {
   padding: 4px 10px;
   min-height: 30px;
 }
+/* v132: setas do ano e foco Hoje na linha do tempo */
+.pa-year-nav .icon-compact { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; min-height: 30px; padding: 0 6px; color: var(--text-strong, var(--ink)); }
+.pa-year-nav .icon-compact:disabled { opacity: 0.4; }
+.pa-today-btn { display: inline-flex; align-items: center; gap: 6px; }
+.pa-today-btn.is-active { border-color: var(--accent, #2563eb); color: var(--accent, #2563eb); background: color-mix(in srgb, var(--accent, #2563eb) 10%, transparent); }
+.pa-today-menu { left: 0; right: auto; min-width: 220px; }
+.pa-today-menu button.is-active { font-weight: 700; color: var(--accent, #2563eb); }
+.pa-today-menu .pa-today-clear { border-top: 1px solid var(--border); margin-top: 4px; }
 .pa-export-menu {
   right: 0;
   left: auto;

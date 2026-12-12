@@ -4901,7 +4901,7 @@ let billingApi = null;
 function getBilling() {
   if (!billingApi) {
     billingApi = Billing.install({
-      getDb: () => db, saveDb, getAuthUser, sendJson, readBody, isSuperAdminEmail, findUserByAnyEmail,
+      getDb: () => db, saveDb, getAuthUser, sendJson, readBody, isSuperAdminEmail, findUserByAnyEmail, getTripAccess,
       getUserOwnGeminiKey: u => decryptSecret(u?.integrations?.geminiKeyEnc || u?.integrations?.geminiKey),
       auditLog: (action, info) => auditLog(action, info),
       getAppBaseUrl,
@@ -4926,6 +4926,11 @@ function getWhatsApp() {
       getUserOwnGeminiKey: u => decryptSecret(u?.integrations?.geminiKeyEnc || u?.integrations?.geminiKey),
       resolveRequestLang, checkRateLimit, getClientIp, isSuperAdminEmail, getTripMode, uid, storeAttachmentBlob,
       safeFileName, pushNotificationToUser, getAllTripMemberIds, getAppBaseUrl,
+      // v132: o Copiloto envia anexos do projeto pelo WhatsApp
+      readAttachmentFile: meta => {
+        const fp = attachmentFilePath(meta);
+        try { return fp ? fs.readFileSync(fp) : null; } catch { return null; }
+      },
       auditLog: (action, info) => auditLog(action, info),
       getBilling,
       geminiModels: () => [ENV_GEMINI_MODEL, DEFAULT_GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS]

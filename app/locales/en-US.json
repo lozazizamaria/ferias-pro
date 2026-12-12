@@ -278,7 +278,17 @@
     "daysShown": "Days of month shown in Annual Calendar!",
     "daysHidden": "Days of month hidden in Annual Calendar.",
     "restoredHidden": "All hidden items restored in Annual Calendar!",
-    "popupBlocked": "Allow pop-ups in your browser to open Landscape PDF printing."
+    "popupBlocked": "Allow pop-ups in your browser to open Landscape PDF printing.",
+    "prevYear": "Previous year",
+    "nextYear": "Next year",
+    "today": "Today",
+    "focus_7d": "Today + 7 days",
+    "focus_30d": "Today + 30 days",
+    "focus_3m": "Today + 3 months",
+    "focus_eoy": "Until end of year",
+    "focus_12m": "Today + 12 months",
+    "focus_2y": "This year and next",
+    "focus_clear": "Whole year (no focus)"
   },
   "board": {
     "searchPlaceholder": "Search personal boards...",
@@ -3112,5 +3122,20 @@
   },
   "profile": {
     "signedInAs": "Signed in as"
+  },
+  "storage": {
+    "title": "Storage",
+    "summary": "{used} of {limit} ({pct}%)",
+    "summaryUnlimited": "{used} used · unlimited",
+    "thisProject": "This project: {size}",
+    "details": "Details",
+    "documents": "Documents (PDF, Office)",
+    "images": "Images",
+    "media": "Audio and video",
+    "files": "Other files",
+    "cards": "Cards",
+    "docs": "Document editor",
+    "data": "Other data",
+    "otherProjects": "Other projects in the account"
   }
 }

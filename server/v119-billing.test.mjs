@@ -370,3 +370,46 @@ test("API: preços públicos, limite de projetos 402, checkout simulado libera, 
   assert.equal(after.json.plan.id, "plus");
   assert.equal(after.json.credits.monthly, 150);
 });
+
+test("v132: /api/billing/storage separa o uso do projeto por tipo e compara ao limite do plano do dono", async () => {
+  const out = {};
+  const db = { users: {}, trips: {}, shares: [], attachments: {} };
+  let authUser = null;
+  const api = Billing.install({
+    getDb: () => db, saveDb: () => {}, readBody: async () => ({}),
+    sendJson: (res, status, data) => { out.status = status; out.data = data; },
+    getAuthUser: () => (authUser ? { user: authUser } : null),
+    isSuperAdminEmail: () => false, findUserByAnyEmail: () => null, getUserOwnGeminiKey: () => "",
+    getTripAccess: (t, u) => (t.ownerId === u.id ? "owner" : (t.members || []).includes(u.id) ? "viewer" : null),
+    now: () => Date.parse("2026-12-11T12:00:00Z")
+  });
+  const owner = user(db, "o1", "dono@example.test");
+  const other = user(db, "x1", "x@example.test");
+  db.trips.t1 = { id: "t1", ownerId: "o1", mode: "professional", members: [], data: { activities: [{ id: "a", name: "Cartão" }], richDocs: [{ id: "d", html: "<p>doc</p>" }], finance: { x: 1 } } };
+  db.trips.t2 = { id: "t2", ownerId: "o1", mode: "personal", data: { activities: [] } };
+  db.attachments = {
+    p: { id: "p", tripId: "t1", mimeType: "application/pdf", fileName: "a.pdf", size: 1000 },
+    i: { id: "i", tripId: "t1", mimeType: "image/png", fileName: "a.png", size: 500 },
+    m: { id: "m", tripId: "t1", mimeType: "audio/ogg", fileName: "a.ogg", size: 300 },
+    z: { id: "z", tripId: "t1", mimeType: "application/zip", fileName: "a.zip", size: 200 },
+    o: { id: "o", tripId: "t2", mimeType: "application/pdf", fileName: "b.pdf", size: 4000 }
+  };
+  authUser = owner;
+  const call = p => api.handle({ method: "GET", url: p }, {}, p.split("?")[0]);
+  assert.equal(await call("/api/billing/storage?tripId=t1"), true);
+  assert.equal(out.status, 200);
+  const d = out.data;
+  assert.equal(d.categories.documents, 1000);
+  assert.equal(d.categories.images, 500);
+  assert.equal(d.categories.media, 300);
+  assert.equal(d.categories.files, 200);
+  assert.ok(d.categories.cards > 0 && d.categories.docs > 0 && d.categories.data > 0);
+  assert.ok(d.otherProjectsBytes >= 4000, "outros projetos da conta entram na barra");
+  assert.equal(d.limitBytes, 250 * 1048576, "limite do plano Free do dono");
+  assert.equal(d.unlimited, false);
+  assert.equal(d.accountBytes, d.projectBytes + d.otherProjectsBytes);
+  // Sem acesso ao projeto: 404
+  authUser = other;
+  await call("/api/billing/storage?tripId=t1");
+  assert.equal(out.status, 404);
+});

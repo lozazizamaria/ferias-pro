@@ -347,6 +347,50 @@ function install(ctx) {
     for (const a of Object.values(db.attachments || {})) if (a && owned.has(a.tripId)) sum += Number(a.size) || 0;
     return sum;
   }
+  const jsonBytes = v => { try { return Buffer.byteLength(JSON.stringify(v ?? null), "utf8"); } catch { return 0; } };
+  function attachmentCategory(a) {
+    const mt = String(a?.mimeType || "").toLowerCase();
+    const name = String(a?.fileName || "").toLowerCase();
+    if (mt.startsWith("image/")) return "images";
+    if (mt.startsWith("audio/") || mt.startsWith("video/")) return "media";
+    if (/pdf|word|document|sheet|excel|presentation|powerpoint|text\/|csv|rtf|opendocument/.test(mt) || /\.(pdf|docx?|xlsx?|pptx?|csv|txt|odt|ods|odp|rtf)$/.test(name)) return "documents";
+    return "files";
+  }
+  /** Uso de um projeto por tipo + total da conta do dono comparado ao limite do plano dele. */
+  function storageBreakdown(trip) {
+    const db = getDb();
+    const data = trip.data || {};
+    const cats = { documents: 0, images: 0, media: 0, files: 0, cards: 0, docs: 0, data: 0 };
+    for (const a of Object.values(db.attachments || {})) {
+      if (a && a.tripId === trip.id) cats[attachmentCategory(a)] += Number(a.size) || 0;
+    }
+    cats.cards = jsonBytes(data.activities) + jsonBytes(data.trash);
+    cats.docs = jsonBytes(data.richDocs);
+    cats.data = Math.max(0, jsonBytes(data) - cats.cards - cats.docs);
+    const projectBytes = Object.values(cats).reduce((s, n) => s + n, 0);
+    const owner = db.users?.[trip.ownerId] || null;
+    const ent = owner ? entitlement(owner) : null;
+    let ownerTotal = 0;
+    for (const t of Object.values(db.trips || {})) {
+      if (t && t.ownerId === trip.ownerId && !t.deletedAt) ownerTotal += jsonBytes(t.data);
+    }
+    ownerTotal += storageUsedBytes(trip.ownerId);
+    const limitMb = ent ? ent.plan.limits.storageMb : UNLIMITED;
+    const unlimited = !ent || ent.exempt || limitMb === UNLIMITED || limitMb < 0;
+    return {
+      ok: true,
+      tripId: trip.id,
+      categories: cats,
+      projectBytes,
+      otherProjectsBytes: Math.max(0, ownerTotal - projectBytes),
+      accountBytes: ownerTotal,
+      limitBytes: unlimited ? 0 : limitMb * 1048576,
+      unlimited,
+      planName: ent ? (ent.plan.name || ent.plan.id) : "",
+      warn: { warnPct: config().storageWarnPct, alertPct: config().storageAlertPct }
+    };
+  }
+
   function projectCounts(userId) {
     const db = getDb();
     let pro = 0, personal = 0;
@@ -784,6 +828,15 @@ function install(ctx) {
     }
 
     if (pathname === "/api/billing/me" && req.method === "GET") return sendJson(res, 200, meView(user)), true;
+
+    // v132: armazenamento do projeto por tipo (barra em Documentos e Gestão)
+    if (pathname === "/api/billing/storage" && req.method === "GET") {
+      const tripId = String(new URL(req.url, "http://x").searchParams.get("tripId") || "");
+      const trip = getDb().trips?.[tripId];
+      const access = trip && ctx.getTripAccess ? ctx.getTripAccess(trip, user) : (trip && trip.ownerId === user.id ? "owner" : null);
+      if (!trip || !access) return sendJson(res, 404, { ok: false, error: "Projeto não encontrado." }), true;
+      return sendJson(res, 200, storageBreakdown(trip)), true;
+    }
 
     if (pathname === "/api/billing/checkout" && req.method === "POST") {
       const body = await readBody(req);

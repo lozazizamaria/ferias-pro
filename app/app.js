@@ -9947,6 +9947,9 @@ async function enterApp() {
   // Verificar imediatamente solicitações de exclusão pendentes para o criador (em qualquer modo)
   checkPendingDeletionRequests().catch(() => {});
 
+  // v132: projeto ativo para módulos independentes (barra de armazenamento)
+  window.MyPlanActiveTrip = () => activeTrip;
+
   // Inicializar Editor Rico de Documentos (v92)
   window.MyPlanDocEditor?.init?.({
     getActiveTrip: () => activeTrip,

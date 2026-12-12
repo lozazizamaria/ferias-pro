@@ -278,7 +278,17 @@
     "daysShown": "Monatstage im Jahreskalender angezeigt!",
     "daysHidden": "Monatstage im Jahreskalender ausgeblendet.",
     "restoredHidden": "Alle ausgeblendeten Elemente wiederhergestellt!",
-    "popupBlocked": "Pop-ups zulassen, um den PDF-Querformatdruck zu öffnen."
+    "popupBlocked": "Pop-ups zulassen, um den PDF-Querformatdruck zu öffnen.",
+    "prevYear": "Vorheriges Jahr",
+    "nextYear": "Nächstes Jahr",
+    "today": "Heute",
+    "focus_7d": "Heute + 7 Tage",
+    "focus_30d": "Heute + 30 Tage",
+    "focus_3m": "Heute + 3 Monate",
+    "focus_eoy": "Bis Jahresende",
+    "focus_12m": "Heute + 12 Monate",
+    "focus_2y": "Dieses und nächstes Jahr",
+    "focus_clear": "Ganzes Jahr (kein Fokus)"
   },
   "board": {
     "searchPlaceholder": "In privaten Boards suchen...",
@@ -3112,5 +3122,20 @@
   },
   "profile": {
     "signedInAs": "Angemeldet als"
+  },
+  "storage": {
+    "title": "Speicher",
+    "summary": "{used} von {limit} ({pct} %)",
+    "summaryUnlimited": "{used} belegt · unbegrenzt",
+    "thisProject": "Dieses Projekt: {size}",
+    "details": "Details",
+    "documents": "Dokumente (PDF, Office)",
+    "images": "Bilder",
+    "media": "Audio und Video",
+    "files": "Andere Dateien",
+    "cards": "Karten",
+    "docs": "Dokumenteditor",
+    "data": "Weitere Daten",
+    "otherProjects": "Andere Projekte des Kontos"
   }
 }

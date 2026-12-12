@@ -13,6 +13,27 @@
   const DEFAULT_YEAR = new Date().getFullYear();
   const selectedYearByScope = { pro: DEFAULT_YEAR, personal: DEFAULT_YEAR };
   const fitEventsByScope = { pro: false, personal: false };
+  // v132: foco a partir de hoje (7d, 30d, 3m, fim do ano, 12m, este ano + seguinte)
+  const todayFocusByScope = { pro: "", personal: "" };
+  const TODAY_FOCUS_OPTS = ["7d", "30d", "3m", "eoy", "12m", "2y"];
+  function isoOf(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  function computeTodayFocusRange(key, base = new Date()) {
+    const t = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+    const add = days => { const d = new Date(t); d.setDate(d.getDate() + days); return d; };
+    const addMonths = n => { const d = new Date(t); d.setMonth(d.getMonth() + n); d.setDate(d.getDate() - 1); return d; };
+    if (key === "7d") return { from: isoOf(t), to: isoOf(add(7)) };
+    if (key === "30d") return { from: isoOf(t), to: isoOf(add(30)) };
+    if (key === "3m") return { from: isoOf(t), to: isoOf(addMonths(3)) };
+    if (key === "eoy") return { from: isoOf(t), to: isoOf(new Date(t.getFullYear(), 11, 31)) };
+    if (key === "12m") return { from: isoOf(t), to: isoOf(addMonths(12)) };
+    if (key === "2y") return { from: isoOf(new Date(t.getFullYear(), 0, 1)), to: isoOf(new Date(t.getFullYear() + 1, 11, 31)) };
+    return null;
+  }
+  const CHEV_L = "<svg class='mp-ico' viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='15 18 9 12 15 6'/></svg>";
+  const CHEV_R = "<svg class='mp-ico' viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='9 18 15 12 9 6'/></svg>";
+  const ICO_TODAY = "<svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><line x1='16' y1='2' x2='16' y2='6'/><line x1='8' y1='2' x2='8' y2='6'/><line x1='3' y1='10' x2='21' y2='10'/><circle cx='12' cy='15.5' r='1.6'/></svg>";
   const zoomScaleByScope = { pro: 1, personal: 1 };
   const lastModelByScope = { pro: null, personal: null };
   let measureCtx = null;
@@ -677,9 +698,11 @@
     });
     const sortedYears = [...yearsSet].sort((a, b) => a - b);
 
-    const fitRange = fitActive ? computeFitEventsRange(cards, hiddenTypesSet, hiddenCardsSet, getTypeInfo) : null;
-    const effDateFrom = fitRange ? fitRange.startIso : dateFrom;
-    const effDateTo = fitRange ? fitRange.endIso : dateTo;
+    const todayKey = TODAY_FOCUS_OPTS.includes(todayFocusByScope[sc]) ? todayFocusByScope[sc] : "";
+    const todayRange = todayKey ? computeTodayFocusRange(todayKey) : null;
+    const fitRange = fitActive && !todayRange ? computeFitEventsRange(cards, hiddenTypesSet, hiddenCardsSet, getTypeInfo) : null;
+    const effDateFrom = todayRange ? todayRange.from : fitRange ? fitRange.startIso : dateFrom;
+    const effDateTo = todayRange ? todayRange.to : fitRange ? fitRange.endIso : dateTo;
     const period = buildPeriodModel(selectedYear, effDateFrom, effDateTo);
     period.isFitToEvents = Boolean(fitRange);
 
@@ -794,11 +817,18 @@
       <div class="pa-topbar annual-no-export">
         <div class="pa-topbar-left">
           <div class="pa-year-nav">
-            <button type="button" class="btn ghost small icon-compact" id="${btnPrefix}PrevYear" data-pa-role="prevYear" ${!period.isFullYear ? "disabled" : ""} aria-label="Previous"></button>
+            <button type="button" class="btn ghost small icon-compact" id="${btnPrefix}PrevYear" data-pa-role="prevYear" ${!period.isFullYear ? "disabled" : ""} aria-label="${esc(tAnn("annual.prevYear", null, "Previous year"))}" title="${esc(tAnn("annual.prevYear", null, "Previous year"))}">${CHEV_L}</button>
             <select id="${idPrefix}YearSelect" data-pa-role="yearSelect" aria-label="${esc(tAnn("annual.year", null, "Year"))}" ${!period.isFullYear ? "disabled" : ""}>
               ${sortedYears.map(y => `<option value="${y}" ${y === selectedYear ? "selected" : ""}>${y}</option>`).join("")}
             </select>
-            <button type="button" class="btn ghost small icon-compact" id="${btnPrefix}NextYear" data-pa-role="nextYear" ${!period.isFullYear ? "disabled" : ""} aria-label="Next"></button>
+            <button type="button" class="btn ghost small icon-compact" id="${btnPrefix}NextYear" data-pa-role="nextYear" ${!period.isFullYear ? "disabled" : ""} aria-label="${esc(tAnn("annual.nextYear", null, "Next year"))}" title="${esc(tAnn("annual.nextYear", null, "Next year"))}">${CHEV_R}</button>
+          </div>
+          <div class="pm-dd-host pa-today-host">
+            <button type="button" class="btn ghost small pa-today-btn${todayKey ? " is-active" : ""}" id="${btnPrefix}Today" data-pa-role="todayBtn" aria-haspopup="menu" aria-expanded="false" aria-pressed="${todayKey ? "true" : "false"}">${ICO_TODAY}<span>${esc(tAnn("annual.today", null, "Today"))}${todayKey ? ` · ${esc(tAnn("annual.focus_" + todayKey, null, todayKey))}` : ""}</span></button>
+            <div class="pm-dd-menu pa-today-menu" data-pa-role="todayMenu" role="menu" hidden>
+              ${TODAY_FOCUS_OPTS.map(k => `<button type="button" role="menuitemradio" aria-checked="${k === todayKey ? "true" : "false"}" class="${k === todayKey ? "is-active" : ""}" data-pa-today="${k}">${esc(tAnn("annual.focus_" + k, null, k))}</button>`).join("")}
+              <button type="button" role="menuitemradio" aria-checked="${todayKey ? "false" : "true"}" class="pa-today-clear" data-pa-today="">${esc(tAnn("annual.focus_clear", null, "Whole year"))}</button>
+            </div>
           </div>
           <label class="pa-days-toggle">
             <input type="checkbox" id="${idPrefix}ShowDays" data-pa-role="showDays" ${showDays ? "checked" : ""}>
@@ -868,9 +898,44 @@
           : tAnn("annual.daysHidden", null, "Dias do mês ocultados no Calendário Anual."));
       };
     }
+    const todayBtn = container.querySelector("[data-pa-role='todayBtn']");
+    const todayMenu = container.querySelector("[data-pa-role='todayMenu']");
+    if (todayBtn && todayMenu) {
+      todayBtn.onclick = e => {
+        e.stopPropagation();
+        const open = todayMenu.hidden;
+        todayMenu.hidden = !open;
+        todayBtn.setAttribute("aria-expanded", String(open));
+      };
+      document.addEventListener("click", function closeTodayMenu(ev) {
+        if (!todayMenu.isConnected) { document.removeEventListener("click", closeTodayMenu); return; }
+        if (!todayBtn.contains(ev.target) && !todayMenu.contains(ev.target)) {
+          todayMenu.hidden = true;
+          todayBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+      todayMenu.querySelectorAll("[data-pa-today]").forEach(b => {
+        b.onclick = () => {
+          // Fecha antes de redesenhar: o portal-layer move o menu aberto para fora do container
+          todayMenu.hidden = true;
+          todayBtn.setAttribute("aria-expanded", "false");
+          const key = b.dataset.paToday || "";
+          todayFocusByScope[sc] = key;
+          if (key) {
+            setSelectedYear(new Date().getFullYear(), sc);
+            if (fitEventsByScope[sc]) {
+              fitEventsByScope[sc] = false;
+              if (typeof onToggleFitEvents === "function") { onToggleFitEvents(false); return; }
+            }
+          }
+          rerender();
+        };
+      });
+    }
     const fitBtn = container.querySelector("[data-pa-role='fitEvents']");
     if (fitBtn) {
       fitBtn.onclick = () => {
+        todayFocusByScope[sc] = "";
         const nextVal = !fitEventsByScope[sc];
         fitEventsByScope[sc] = nextVal;
         if (typeof onToggleFitEvents === "function") {

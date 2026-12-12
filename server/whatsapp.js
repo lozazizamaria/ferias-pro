@@ -37,6 +37,7 @@ const MSG = {
     error: "My Plan: não consegui processar sua mensagem agora. Tente novamente em instantes.",
     noAi: "My Plan: a IA não está configurada nesta conta. Cadastre uma chave Gemini em Meu Perfil & Credenciais ou fale com o administrador.",
     cardCreated: "My Plan: cartão \"{title}\" criado na lista \"{list}\" do projeto \"{project}\".",
+    fileFailed: "My Plan: não consegui enviar o arquivo \"{name}\" agora. Baixe-o pelo aplicativo.",
     unsupported: "My Plan: este tipo de mensagem ainda não é suportado. Envie texto, áudio, imagem ou PDF.",
     unlinked: "My Plan: este WhatsApp foi desvinculado da sua conta."
   },
@@ -48,6 +49,7 @@ const MSG = {
     error: "My Plan: I could not process your message right now. Please try again shortly.",
     noAi: "My Plan: AI is not configured for this account. Add a Gemini key in My Profile & Credentials or contact the administrator.",
     cardCreated: "My Plan: card \"{title}\" created in list \"{list}\" of project \"{project}\".",
+    fileFailed: "My Plan: I could not send the file \"{name}\" right now. Download it in the app.",
     unsupported: "My Plan: this message type is not supported yet. Send text, audio, image or PDF.",
     unlinked: "My Plan: this WhatsApp has been unlinked from your account."
   },
@@ -59,6 +61,7 @@ const MSG = {
     error: "My Plan: no pude procesar tu mensaje ahora. Inténtalo de nuevo en unos instantes.",
     noAi: "My Plan: la IA no está configurada en esta cuenta. Registra una clave Gemini en Mi Perfil y Credenciales o contacta al administrador.",
     cardCreated: "My Plan: tarjeta \"{title}\" creada en la lista \"{list}\" del proyecto \"{project}\".",
+    fileFailed: "My Plan: no pude enviar el archivo \"{name}\" ahora. Descárgalo en la aplicación.",
     unsupported: "My Plan: este tipo de mensaje aún no es compatible. Envía texto, audio, imagen o PDF.",
     unlinked: "My Plan: este WhatsApp fue desvinculado de tu cuenta."
   },
@@ -70,6 +73,7 @@ const MSG = {
     error: "My Plan : je n'ai pas pu traiter votre message pour le moment. Réessayez dans un instant.",
     noAi: "My Plan : l'IA n'est pas configurée pour ce compte. Ajoutez une clé Gemini dans Mon Profil et Identifiants ou contactez l'administrateur.",
     cardCreated: "My Plan : carte \"{title}\" créée dans la liste \"{list}\" du projet \"{project}\".",
+    fileFailed: "My Plan : impossible d’envoyer le fichier \"{name}\" maintenant. Téléchargez-le dans l’application.",
     unsupported: "My Plan : ce type de message n'est pas encore pris en charge. Envoyez du texte, un audio, une image ou un PDF.",
     unlinked: "My Plan : ce WhatsApp a été dissocié de votre compte."
   },
@@ -81,6 +85,7 @@ const MSG = {
     error: "My Plan: non sono riuscito a elaborare il tuo messaggio. Riprova tra poco.",
     noAi: "My Plan: l'IA non è configurata per questo account. Aggiungi una chiave Gemini in Il mio profilo e credenziali o contatta l'amministratore.",
     cardCreated: "My Plan: scheda \"{title}\" creata nella lista \"{list}\" del progetto \"{project}\".",
+    fileFailed: "My Plan: non sono riuscito a inviare il file \"{name}\" ora. Scaricalo dall’app.",
     unsupported: "My Plan: questo tipo di messaggio non è ancora supportato. Invia testo, audio, immagine o PDF.",
     unlinked: "My Plan: questo WhatsApp è stato scollegato dal tuo account."
   },
@@ -92,6 +97,7 @@ const MSG = {
     error: "My Plan: Ihre Nachricht konnte gerade nicht verarbeitet werden. Bitte versuchen Sie es gleich noch einmal.",
     noAi: "My Plan: Für dieses Konto ist keine KI eingerichtet. Hinterlegen Sie einen Gemini-Schlüssel unter Mein Profil und Zugangsdaten oder wenden Sie sich an den Administrator.",
     cardCreated: "My Plan: Karte \"{title}\" in der Liste \"{list}\" des Projekts \"{project}\" erstellt.",
+    fileFailed: "My Plan: Die Datei \"{name}\" konnte gerade nicht gesendet werden. Lade sie in der App herunter.",
     unsupported: "My Plan: Dieser Nachrichtentyp wird noch nicht unterstützt. Senden Sie Text, Audio, Bild oder PDF.",
     unlinked: "My Plan: Dieses WhatsApp wurde von Ihrem Konto getrennt."
   },
@@ -103,6 +109,7 @@ const MSG = {
     error: "My Plan：暂时无法处理您的消息，请稍后再试。",
     noAi: "My Plan：此账户尚未配置 AI。请在“我的资料与凭据”中添加 Gemini 密钥，或联系管理员。",
     cardCreated: "My Plan：已在项目“{project}”的列表“{list}”中创建卡片“{title}”。",
+    fileFailed: "My Plan：暂时无法发送文件“{name}”，请在应用中下载。",
     unsupported: "My Plan：暂不支持此类消息。请发送文字、语音、图片或 PDF。",
     unlinked: "My Plan：此 WhatsApp 已与您的账户解除绑定。"
   }
@@ -342,6 +349,85 @@ function install(ctx) {
     return out;
   }
 
+  /* v132: arquivos do projeto pelo WhatsApp (buscar, enviar e anexar a cartão existente) */
+  const SEND_MAX_BYTES = 25 * 1024 * 1024;
+  const normTxt = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  function cardOf(trip, cardId) {
+    return (Array.isArray(trip?.data?.activities) ? trip.data.activities : []).find(a => a && a.id === cardId) || null;
+  }
+  function searchFiles(trips, query) {
+    const terms = normTxt(query).split(/\s+/).filter(Boolean);
+    const ids = new Set(trips.map(t => t.id));
+    const byId = new Map(trips.map(t => [t.id, t]));
+    const out = [];
+    const atts = Object.values(ctx.getDb().attachments || {})
+      .filter(a => a && ids.has(a.tripId))
+      .sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
+    for (const a of atts) {
+      const trip = byId.get(a.tripId);
+      const card = cardOf(trip, a.activityId);
+      const hay = normTxt([a.fileName, card?.name, card?.type, ...(card?.tags || [])].join(" "));
+      if (terms.length && !terms.every(t => hay.includes(t))) continue;
+      out.push({
+        file_id: a.id, file_name: a.fileName || "", size_kb: Math.round((Number(a.size) || 0) / 1024),
+        mime_type: a.mimeType || "", card_id: a.activityId || "", card: card?.name || "", project_id: trip.id, project: tripTitle(trip)
+      });
+      if (out.length >= 15) break;
+    }
+    return out;
+  }
+  function mediaTypeOf(mime) {
+    const m = String(mime || "").toLowerCase();
+    if (m.startsWith("image/") && !m.includes("svg")) return "image";
+    if (m.startsWith("video/")) return "video";
+    if (m.startsWith("audio/")) return "audio";
+    return "document";
+  }
+  async function sendFile(instance, number, meta, caption = "") {
+    const buf = ctx.readAttachmentFile ? ctx.readAttachmentFile(meta) : null;
+    if (!buf || !buf.length) throw new Error("FILE_UNAVAILABLE");
+    if (buf.length > SEND_MAX_BYTES) throw new Error("FILE_TOO_LARGE");
+    const to = await resolveNumber(instance, number);
+    const mediatype = mediaTypeOf(meta.mimeType);
+    return evo("POST", `/message/sendMedia/${encodeURIComponent(instance)}`, {
+      number: to, mediatype, mimetype: meta.mimeType || "application/octet-stream",
+      media: buf.toString("base64"), fileName: meta.fileName || "arquivo",
+      ...(caption && mediatype !== "audio" ? { caption: String(caption).slice(0, 900) } : {})
+    });
+  }
+  /** "Digitando…" no WhatsApp enquanto o Gemini trabalha (Evolution segura o estado pelo delay). */
+  function startTyping(instance, number, data) {
+    let stopped = false;
+    let to = Phone.onlyDigits(number);
+    const once = presence => evo("POST", `/chat/sendPresence/${encodeURIComponent(instance)}`, { number: to, presence, delay: 20000 }).catch(() => {});
+    (async () => {
+      try {
+        const k = data?.key || {};
+        if (k.id && k.remoteJid) {
+          evo("POST", `/chat/markMessageAsRead/${encodeURIComponent(instance)}`, { readMessages: [{ remoteJid: k.remoteJid, fromMe: false, id: k.id }] }).catch(() => {});
+        }
+        to = await resolveNumber(instance, number);
+      } catch {}
+      if (!stopped) once(data?.message?.audioMessage ? "recording" : "composing");
+    })();
+    const timer = setInterval(() => { if (!stopped) once("composing"); }, 18000);
+    if (timer.unref) timer.unref();
+    return () => { stopped = true; clearInterval(timer); };
+  }
+
+  function attachMediaToCard(trip, cardId, media, from) {
+    const card = cardOf(trip, cardId);
+    if (!card) return { error: "CARD_NOT_FOUND" };
+    const att = saveMediaAttachment(trip, card.id, media, from ? `+${from}` : "whatsapp");
+    if (!att) return { error: "NO_MEDIA_IN_MESSAGE" };
+    if (!Array.isArray(card.attachments)) card.attachments = [];
+    card.attachments.push(att);
+    card.updatedAt = now();
+    trip.updatedAt = now();
+    trip.revision = (trip.revision || 1) + 1;
+    return { ok: true, card: card.name, file_name: att.fileName, project: tripTitle(trip) };
+  }
+
   function saveMediaAttachment(trip, cardId, media, uploadedBy) {
     if (!media || !media.base64 || !ctx.storeAttachmentBlob) return null;
     try {
@@ -443,6 +529,18 @@ function install(ctx) {
       name: "search_cards", description: "Search cards by words in title, notes, tags or assignee. Empty query lists recent cards.",
       parameters: { type: "object", properties: { query: { type: "string" }, project_id: { type: "string", description: "Optional: restrict to one project" } }, required: ["query"] }
     },
+    search_files: {
+      name: "search_files", description: "Search files/attachments stored in the user's projects by file name or card title. Empty query lists the most recent files. Returns file_id to use with send_file.",
+      parameters: { type: "object", properties: { query: { type: "string" }, project_id: { type: "string", description: "Optional: restrict to one project" } }, required: ["query"] }
+    },
+    send_file: {
+      name: "send_file", description: "Send a stored file (by file_id from search_files) to the user in this WhatsApp chat. The file is delivered right after your text reply.",
+      parameters: { type: "object", properties: { file_id: { type: "string" }, caption: { type: "string", description: "Optional short caption" } }, required: ["file_id"] }
+    },
+    attach_to_card: {
+      name: "attach_to_card", description: "Attach the file/image/audio the user sent in THIS message to an EXISTING card (card_id from search_cards). Use when the user asks to attach/save the file to a card.",
+      parameters: { type: "object", properties: { card_id: { type: "string" }, project_id: { type: "string" } }, required: ["card_id"] }
+    },
     create_card: {
       name: "create_card", description: "Create a new card (task) in a project. If list_name is omitted the card goes to the first list of the board. Any media the user sent in this message is attached automatically.",
       parameters: {
@@ -485,9 +583,10 @@ function install(ctx) {
     const sess = w.sessions[scope.sessionKey];
     const history = sess && now() - (sess.updatedAt || 0) < SESSION_TTL_MS ? sess.history || [] : [];
     const tripsById = new Map(scope.trips.map(t => [t.id, t]));
-    const toolNames = ["project_summary", "search_cards"];
+    const toolNames = ["project_summary", "search_cards", "search_files", "send_file"];
     if (scope.trips.length > 1) toolNames.unshift("list_projects");
     if (scope.allowCreate) toolNames.push("create_card");
+    if (scope.allowCreate && scope.media) toolNames.push("attach_to_card");
     const label = LANG_LABEL[normLang(scope.lang) || "en-US"];
     const projectLines = scope.trips.slice(0, 40).map(t => `- ${t.id}: ${tripTitle(t)} (${tripMode(t)})`).join("\n");
     const system = [
@@ -496,6 +595,8 @@ function install(ctx) {
       "Use the tools to read real data; never invent projects or cards. Keep replies short for WhatsApp (max ~12 lines), plain text with *bold* allowed, no emojis.",
       "When the user asks to create a task/card, call create_card. If the project is ambiguous, ask which one.",
       "Audio: transcribe and act on the request. Images/PDFs: read the content (tickets, receipts, documents) and use it.",
+      "Files: you CAN send stored project files to the user. When asked for a file/document/attachment, call search_files and then send_file with the right file_id (several files allowed, max 5). Never say you cannot send files.",
+      scope.media && scope.allowCreate ? "The user attached a file in this message. If they ask to attach/save it to an existing card, find the card with search_cards and call attach_to_card; if they ask for a new card, create_card attaches it automatically." : "",
       scope.autoCards ? "AUTO-CARDS MODE: whenever the message describes a task, request, booking, document or reminder, create a card for it with a clear title and the useful details in notes." : "",
       scope.trips.length === 1 ? `This conversation is bound to the single project ${scope.trips[0].id} (${tripTitle(scope.trips[0])}). Use it for every tool call.` : `Projects available:\n${projectLines}`
     ].filter(Boolean).join("\n");
@@ -510,6 +611,9 @@ function install(ctx) {
     ];
     const created = [];
     const createdInfo = [];
+    const filesToSend = [];
+    let mediaUsed = false;
+    const db0 = ctx.getDb();
     const exec = (name, args = {}) => {
       const pick = id => tripsById.get(String(id || "")) || (scope.trips.length === 1 ? scope.trips[0] : null);
       if (name === "list_projects") return { projects: scope.trips.map(t => ({ project_id: t.id, title: tripTitle(t), mode: tripMode(t), cards: liveActs(t).length })) };
@@ -519,11 +623,30 @@ function install(ctx) {
         const t = pick(args.project_id);
         if (!t) return { error: "PROJECT_NOT_FOUND" };
         if (scope.user && !["owner", "editor", "admin"].includes(ctx.getTripAccess(t, scope.user) || "")) return { error: "READ_ONLY_PROJECT" };
-        const media = created.length ? null : scope.media; // anexa a mídia só no 1º cartão
+        const media = created.length || mediaUsed ? null : scope.media; // anexa a mídia só uma vez
+        if (media) mediaUsed = true;
         const r = createCard(t, { title: args.title, notes: args.notes, start: args.start_date, end: args.end_date, listName: args.list_name, from: scope.from, media });
         created.push(r.card.id);
         createdInfo.push({ title: r.card.name || args.title, list: r.list, project: tripTitle(t) });
         return { ok: true, card_id: r.card.id, list: r.list, project: tripTitle(t) };
+      }
+      if (name === "search_files") { const t = args.project_id ? pick(args.project_id) : null; return { files: searchFiles(t ? [t] : scope.trips, args.query) }; }
+      if (name === "send_file") {
+        const meta = (db0.attachments || {})[String(args.file_id || "")];
+        if (!meta || !tripsById.has(meta.tripId)) return { error: "FILE_NOT_FOUND" };
+        if ((Number(meta.size) || 0) > SEND_MAX_BYTES) return { error: "FILE_TOO_LARGE", max_mb: SEND_MAX_BYTES / 1048576 };
+        if (filesToSend.length >= 5) return { error: "MAX_5_FILES_PER_MESSAGE" };
+        if (!filesToSend.some(f => f.meta.id === meta.id)) filesToSend.push({ meta, caption: String(args.caption || "") });
+        return { ok: true, queued: meta.fileName, note: "The file will be delivered right after your text reply." };
+      }
+      if (name === "attach_to_card" && scope.allowCreate && scope.media) {
+        if (mediaUsed) return { error: "MEDIA_ALREADY_ATTACHED" };
+        const t = pick(args.project_id) || scope.trips.find(tr => cardOf(tr, String(args.card_id || "")));
+        if (!t) return { error: "PROJECT_NOT_FOUND" };
+        if (scope.user && !["owner", "editor", "admin"].includes(ctx.getTripAccess(t, scope.user) || "")) return { error: "READ_ONLY_PROJECT" };
+        const r = attachMediaToCard(t, String(args.card_id || ""), scope.media, scope.from);
+        if (r.ok) mediaUsed = true;
+        return r;
       }
       return { error: "UNKNOWN_TOOL" };
     };
@@ -571,7 +694,7 @@ function install(ctx) {
       updatedAt: now(),
       history: [...history, { role: "user", text: userNote }, { role: "model", text: reply }].slice(-HISTORY_MAX)
     };
-    return { reply: reply.slice(0, 3800), created };
+    return { reply: reply.slice(0, 3800), created, files: filesToSend };
   }
 
   /** Gate de cobrança + execução. payer = quem paga (dono do vínculo ou do projeto). */
@@ -599,11 +722,19 @@ function install(ctx) {
       const r = billing().chargeCredits(payer, action, cost);
       if (r.ok) { charged = r.charged || 0; usage.charged = (usage.charged || 0) + charged; }
     }
-    return { reply: out.reply, status: "replied", charged, free, created: out.created };
+    return { reply: out.reply, status: "replied", charged, free, created: out.created, files: out.files || [] };
   }
 
   async function reply(instance, digits, text) {
     try { await sendText(instance, digits, text); } catch (err) { log("envio falhou:", err.message); }
+  }
+  async function deliverFiles(instance, digits, files, lang) {
+    for (const f of files || []) {
+      try { await sendFile(instance, digits, f.meta, f.caption); } catch (err) {
+        log("arquivo falhou:", err.message);
+        await reply(instance, digits, msg(lang, "fileFailed", { name: f.meta.fileName || "" }));
+      }
+    }
   }
 
   async function handleIncoming(instanceName, data) {
@@ -642,6 +773,7 @@ function install(ctx) {
       entry.userId = user.id;
       const lang = link.lang || Phone.langForPhone(digits);
       if (parsed.kind === "unsupported") { await reply(instanceName, digits, msg(lang, "unsupported")); entry.status = "unsupported"; save(); return entry; }
+      const stopTyping = startTyping(instanceName, digits, data);
       try {
         const media = await loadMedia(instanceName, data, parsed);
         const r = await chargedAgent(user, media, {
@@ -650,8 +782,11 @@ function install(ctx) {
         });
         entry.status = r.status;
         entry.charged = r.charged || 0;
+        stopTyping();
         await reply(instanceName, digits, r.reply);
+        await deliverFiles(instanceName, digits, r.files, lang);
       } catch (err) {
+        stopTyping();
         log("copiloto:", err.message);
         entry.status = "error";
         await reply(instanceName, digits, msg(lang, "error"));
@@ -685,13 +820,18 @@ function install(ctx) {
     try {
       const media = await loadMedia(instanceName, data, parsed);
       if (st.aiReplies) {
-        const r = await chargedAgent(owner, media, {
-          user: null, trips: [trip], allowCreate: true, autoCards: Boolean(st.autoCards), lang, media, from: digits,
-          sessionKey: `${instanceName}:${digits}`, text: parsed.text
-        });
+        const stopTyping = startTyping(instanceName, digits, data);
+        let r;
+        try {
+          r = await chargedAgent(owner, media, {
+            user: null, trips: [trip], allowCreate: true, autoCards: Boolean(st.autoCards), lang, media, from: digits,
+            sessionKey: `${instanceName}:${digits}`, text: parsed.text
+          });
+        } finally { stopTyping(); }
         entry.status = r.status;
         entry.charged = r.charged || 0;
         await reply(instanceName, digits, r.reply);
+        await deliverFiles(instanceName, digits, r.files, lang);
       } else if (st.autoCards) {
         const first = parsed.text.split(/\r?\n/)[0].trim();
         const title = first.slice(0, 120) || parsed.fileName || `WhatsApp (${parsed.kind})`;

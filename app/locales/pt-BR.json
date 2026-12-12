@@ -278,7 +278,17 @@
     "daysShown": "Dias do mês exibidos no Calendário Anual!",
     "daysHidden": "Dias do mês ocultados no Calendário Anual.",
     "restoredHidden": "Todos os itens ocultos restaurados no Calendário Anual!",
-    "popupBlocked": "Permita pop-ups no navegador para abrir a impressão em PDF Paisagem."
+    "popupBlocked": "Permita pop-ups no navegador para abrir a impressão em PDF Paisagem.",
+    "prevYear": "Ano anterior",
+    "nextYear": "Próximo ano",
+    "today": "Hoje",
+    "focus_7d": "Hoje + 7 dias",
+    "focus_30d": "Hoje + 30 dias",
+    "focus_3m": "Hoje + 3 meses",
+    "focus_eoy": "Até o fim do ano",
+    "focus_12m": "Hoje + 12 meses",
+    "focus_2y": "Este ano e o próximo",
+    "focus_clear": "Ano inteiro (sem foco)"
   },
   "board": {
     "searchPlaceholder": "Buscar nos quadros pessoais...",
@@ -3112,5 +3122,20 @@
   },
   "profile": {
     "signedInAs": "Conectado como"
+  },
+  "storage": {
+    "title": "Armazenamento",
+    "summary": "{used} de {limit} ({pct}%)",
+    "summaryUnlimited": "{used} usados · ilimitado",
+    "thisProject": "Este projeto: {size}",
+    "details": "Detalhes",
+    "documents": "Documentos (PDF, Office)",
+    "images": "Imagens",
+    "media": "Áudio e vídeo",
+    "files": "Outros arquivos",
+    "cards": "Cartões",
+    "docs": "Editor de documentos",
+    "data": "Demais dados",
+    "otherProjects": "Outros projetos da conta"
   }
 }

@@ -70,6 +70,9 @@ function makeEnv({ freeInteractions = "2", superEmail = "boss@example.test" } = 
   const sent = [];
   const geminiQueue = [];
   const geminiCalls = [];
+  const media = [];
+  const presence = [];
+  const blobs = new Map();
   const fetchImpl = async (url, opts = {}) => {
     const body = opts.body ? JSON.parse(opts.body) : null;
     const res = (status, json) => ({ ok: status < 400, status, json: async () => json });
@@ -83,6 +86,9 @@ function makeEnv({ freeInteractions = "2", superEmail = "boss@example.test" } = 
     }
     if (url.includes("/chat/whatsappNumbers/")) return res(200, body.numbers.map(n => ({ number: n, exists: n === "556188887777", jid: `${n}@s.whatsapp.net` })));
     if (url.includes("/message/sendText/")) { sent.push({ url, ...body }); return res(201, { key: { id: "out" } }); }
+    if (url.includes("/message/sendMedia/")) { media.push({ url, ...body }); return res(201, { key: { id: "outm" } }); }
+    if (url.includes("/chat/sendPresence/")) { presence.push(body.presence); return res(201, {}); }
+    if (url.includes("/chat/markMessageAsRead/")) return res(201, {});
     if (url.includes("/instance/create")) return res(201, { instance: { instanceName: body.instanceName }, hash: "inst-token-xyz", qrcode: { base64: "data:image/png;base64,QR1" } });
     if (url.includes("/webhook/set/")) return res(201, {});
     if (url.includes("/instance/connectionState/")) return res(200, { instance: { state: "connecting" } });
@@ -111,7 +117,9 @@ function makeEnv({ freeInteractions = "2", superEmail = "boss@example.test" } = 
     uid: (p = "") => p + Math.random().toString(16).slice(2, 10),
     getAllTripMemberIds: t => [t.ownerId],
     getBilling: () => billing,
-    geminiModels: () => ["gemini-test-flash"]
+    geminiModels: () => ["gemini-test-flash"],
+    storeAttachmentBlob: buf => { const sha = "s" + blobs.size; blobs.set(sha, buf); return { sha }; },
+    readAttachmentFile: meta => blobs.get(meta.blob) || null
   });
   const call = async (method, pathname, body, headers = {}) => {
     const res = {};
@@ -119,7 +127,7 @@ function makeEnv({ freeInteractions = "2", superEmail = "boss@example.test" } = 
     return { handled, status: res.status, data: res.data };
   };
   return {
-    db, wa, billing, sent, geminiQueue, geminiCalls, call,
+    db, wa, billing, sent, geminiQueue, geminiCalls, call, media, presence, blobs,
     setAuth: u => { authUser = u; }, advance: ms => { clock += ms; }
   };
 }
@@ -463,4 +471,47 @@ test("v127: número oficial não pode ser vinculado, 9º dígito resolvido no en
   assert.equal(env.billing.costOf("whatsapp-text"), 2);
   assert.equal(env.billing.costOf("whatsapp-media"), 4);
   assert.deepEqual(env.wa.statusView(u).costs, { text: 2, media: 4 });
+});
+
+test("v132: digitando, enviar arquivo do projeto e anexar arquivo recebido a cartão existente", async () => {
+  const env = makeEnv();
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  const trip = mkTrip(env.db, "t1", "u1");
+  trip.data.activities.push({ id: "a1", name: "Reunião SAAB", columnId: "c1", attachments: [] });
+  env.blobs.set("pdf1", Buffer.from("%PDF-1.4 teste"));
+  env.db.attachments = { att_1: { id: "att_1", blob: "pdf1", tripId: "t1", activityId: "a1", fileName: "Ata SAAB.pdf", mimeType: "application/pdf", size: 14, uploadedAt: 1 } };
+  mkTrip(env.db, "t9", "outro");
+  env.db.attachments.att_9 = { id: "att_9", blob: "pdf1", tripId: "t9", activityId: "x", fileName: "Secreto.pdf", mimeType: "application/pdf", size: 14 };
+  await linkUser(env, u, "+5561995885522");
+
+  // Pedir um arquivo: search_files -> send_file -> texto e depois o documento
+  env.geminiQueue.push({ call: { name: "search_files", args: { query: "ata saab" } } });
+  env.geminiQueue.push({ call: { name: "send_file", args: { file_id: "att_1" } } });
+  env.geminiQueue.push({ text: "Segue a ata." });
+  let out = await env.wa.processEvent(upsert("f1", "5561995885522", "me manda a ata da SAAB"));
+  assert.equal(out.results[0].status, "replied");
+  assert.ok(env.presence.includes("composing"), "mostra digitando");
+  const fr = env.geminiCalls.at(-2).contents.at(-1).parts[0].functionResponse.response.result;
+  assert.equal(fr.files.length, 1, "busca só nos projetos do usuário");
+  assert.equal(env.media.length, 1);
+  assert.equal(env.media[0].mediatype, "document");
+  assert.equal(env.media[0].fileName, "Ata SAAB.pdf");
+  assert.equal(Buffer.from(env.media[0].media, "base64").toString(), "%PDF-1.4 teste");
+
+  // Arquivo de outro projeto não é enviado
+  env.geminiQueue.push({ call: { name: "send_file", args: { file_id: "att_9" } } });
+  env.geminiQueue.push({ text: "Não encontrei." });
+  await env.wa.processEvent(upsert("f2", "5561995885522", "manda o secreto"));
+  assert.equal(env.media.length, 1);
+
+  // Imagem recebida anexada a cartão existente
+  const img = { event: "messages.upsert", instance: "myplan_copilot_master", data: { key: { id: "f3", remoteJid: "5561995885522@s.whatsapp.net", fromMe: false }, message: { imageMessage: { mimetype: "image/jpeg", caption: "anexe na reunião SAAB" }, base64: Buffer.from("jpg").toString("base64") } } };
+  env.geminiQueue.push({ call: { name: "attach_to_card", args: { card_id: "a1", project_id: "t1" } } });
+  env.geminiQueue.push({ text: "Anexado." });
+  out = await env.wa.processEvent(img);
+  assert.equal(out.results[0].status, "replied");
+  const card = trip.data.activities.find(a => a.id === "a1");
+  assert.equal(card.attachments.length, 1);
+  assert.equal(trip.data.activities.length, 1, "não criou cartão novo");
+  assert.ok(Object.values(env.db.attachments).some(a => a.activityId === "a1" && a.mimeType === "image/jpeg"));
 });

@@ -278,7 +278,17 @@
     "daysShown": "Jours du mois affichés dans le Calendrier Annuel !",
     "daysHidden": "Jours du mois masqués dans le Calendrier Annuel.",
     "restoredHidden": "Tous les éléments masqués ont été restaurés !",
-    "popupBlocked": "Autorisez les fenêtres pop-up pour imprimer en PDF Paysage."
+    "popupBlocked": "Autorisez les fenêtres pop-up pour imprimer en PDF Paysage.",
+    "prevYear": "Année précédente",
+    "nextYear": "Année suivante",
+    "today": "Aujourd’hui",
+    "focus_7d": "Aujourd’hui + 7 jours",
+    "focus_30d": "Aujourd’hui + 30 jours",
+    "focus_3m": "Aujourd’hui + 3 mois",
+    "focus_eoy": "Jusqu’à la fin de l’année",
+    "focus_12m": "Aujourd’hui + 12 mois",
+    "focus_2y": "Cette année et la suivante",
+    "focus_clear": "Année entière (sans focus)"
   },
   "board": {
     "searchPlaceholder": "Rechercher dans les tableaux...",
@@ -3112,5 +3122,20 @@
   },
   "profile": {
     "signedInAs": "Connecté en tant que"
+  },
+  "storage": {
+    "title": "Stockage",
+    "summary": "{used} sur {limit} ({pct} %)",
+    "summaryUnlimited": "{used} utilisés · illimité",
+    "thisProject": "Ce projet : {size}",
+    "details": "Détails",
+    "documents": "Documents (PDF, Office)",
+    "images": "Images",
+    "media": "Audio et vidéo",
+    "files": "Autres fichiers",
+    "cards": "Cartes",
+    "docs": "Éditeur de documents",
+    "data": "Autres données",
+    "otherProjects": "Autres projets du compte"
   }
 }

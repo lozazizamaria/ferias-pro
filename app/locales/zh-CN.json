@@ -278,7 +278,17 @@
     "daysShown": "已在年度日历中显示日期！",
     "daysHidden": "已在年度日历中隐藏日期。",
     "restoredHidden": "已恢复年度日历中所有隐藏项！",
-    "popupBlocked": "请允许浏览器弹出窗口以进行横向 PDF 打印。"
+    "popupBlocked": "请允许浏览器弹出窗口以进行横向 PDF 打印。",
+    "prevYear": "上一年",
+    "nextYear": "下一年",
+    "today": "今天",
+    "focus_7d": "今天 + 7 天",
+    "focus_30d": "今天 + 30 天",
+    "focus_3m": "今天 + 3 个月",
+    "focus_eoy": "至年底",
+    "focus_12m": "今天 + 12 个月",
+    "focus_2y": "今年和明年",
+    "focus_clear": "全年（不聚焦）"
   },
   "board": {
     "searchPlaceholder": "搜索个人看板...",
@@ -3112,5 +3122,20 @@
   },
   "profile": {
     "signedInAs": "当前登录账户"
+  },
+  "storage": {
+    "title": "存储空间",
+    "summary": "已用 {used} / {limit}（{pct}%）",
+    "summaryUnlimited": "已用 {used} · 无限制",
+    "thisProject": "本项目：{size}",
+    "details": "详情",
+    "documents": "文档（PDF、Office）",
+    "images": "图片",
+    "media": "音频和视频",
+    "files": "其他文件",
+    "cards": "卡片",
+    "docs": "文档编辑器",
+    "data": "其他数据",
+    "otherProjects": "账户中的其他项目"
   }
 }
