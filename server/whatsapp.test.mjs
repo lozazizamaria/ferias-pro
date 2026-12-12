@@ -242,6 +242,28 @@ test("Agente: Function Calling cria cartão na 1ª lista e responde; histórico 
   assert.equal(sess.history.length, 2);
 });
 
+test("v131: resposta vazia do Gemini é recuperada (empurrão sem ferramentas) e cartão criado sempre confirma", async () => {
+  const env = makeEnv();
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  const trip = mkTrip(env.db, "t1", "u1");
+  await linkUser(env, u, "+5561995885522");
+  // 1) Modelo devolve só texto vazio: pede a resposta final com functionCallingConfig NONE
+  env.geminiQueue.push({ text: "" });
+  env.geminiQueue.push({ text: "Resumo do projeto t1." });
+  let before = env.geminiCalls.length;
+  let out = await env.wa.processEvent(upsert("e1", "5561995885522", "resumo"));
+  assert.equal(out.results[0].status, "replied");
+  assert.equal(env.geminiCalls[before + 1].toolConfig.functionCallingConfig.mode, "NONE");
+  // 2) Cria o cartão e depois vem vazio duas vezes: confirma pelo texto do sistema, sem erro
+  env.geminiQueue.push({ call: { name: "create_card", args: { project_id: "t1", title: "Reunião SAAB" } } });
+  env.geminiQueue.push({ text: "" });
+  env.geminiQueue.push({ text: "" });
+  out = await env.wa.processEvent(upsert("e2", "5561995885522", "crie reunião SAAB"));
+  assert.equal(out.results[0].status, "replied");
+  assert.ok(trip.data.activities.some(a => a.name === "Reunião SAAB"));
+  assert.ok(/Reunião SAAB/.test(env.sent.at(-1).text));
+});
+
 test("Cobrança: interações grátis, depois débito (texto 2, mídia 4) e paywall sem saldo", async () => {
   const env = makeEnv({ freeInteractions: "1" });
   const u = mkUser(env.db, "u1", "ana@example.test");

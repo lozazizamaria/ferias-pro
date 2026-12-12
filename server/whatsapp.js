@@ -509,6 +509,7 @@ function install(ctx) {
       { role: "user", parts: userParts }
     ];
     const created = [];
+    const createdInfo = [];
     const exec = (name, args = {}) => {
       const pick = id => tripsById.get(String(id || "")) || (scope.trips.length === 1 ? scope.trips[0] : null);
       if (name === "list_projects") return { projects: scope.trips.map(t => ({ project_id: t.id, title: tripTitle(t), mode: tripMode(t), cards: liveActs(t).length })) };
@@ -521,25 +522,39 @@ function install(ctx) {
         const media = created.length ? null : scope.media; // anexa a mídia só no 1º cartão
         const r = createCard(t, { title: args.title, notes: args.notes, start: args.start_date, end: args.end_date, listName: args.list_name, from: scope.from, media });
         created.push(r.card.id);
+        createdInfo.push({ title: r.card.name || args.title, list: r.list, project: tripTitle(t) });
         return { ok: true, card_id: r.card.id, list: r.list, project: tripTitle(t) };
       }
       return { error: "UNKNOWN_TOOL" };
     };
 
     let reply = "";
-    for (let round = 0; round < 5; round++) {
+    let lastInfo = "";
+    let nudged = false;
+    const NUDGE = "Reply to the user now, briefly and in plain text, based on the information above. Do not call any tool.";
+    for (let round = 0; round < 7; round++) {
+      // v131: depois de várias rodadas de ferramentas (ou após um empurrão), força resposta em texto
+      const forceText = round >= 5 || nudged;
       const resp = await geminiGenerate(apiKey, {
         systemInstruction: { parts: [{ text: system }] },
         contents,
         tools: [{ functionDeclarations: toolNames.map(n => TOOL_DECLS[n]) }],
+        ...(forceText ? { toolConfig: { functionCallingConfig: { mode: "NONE" } } } : {}),
         generationConfig: { temperature: 0.3 }
       });
-      const content = resp?.candidates?.[0]?.content;
+      const cand = resp?.candidates?.[0];
+      const content = cand?.content;
       const parts = Array.isArray(content?.parts) ? content.parts : [];
-      const calls = parts.filter(p => p.functionCall);
+      lastInfo = `finish=${cand?.finishReason || "none"}${resp?.promptFeedback?.blockReason ? ` block=${resp.promptFeedback.blockReason}` : ""} parts=${parts.length}`;
+      const calls = forceText ? [] : parts.filter(p => p.functionCall);
       if (!calls.length) {
         reply = parts.filter(p => p.text && !p.thought).map(p => p.text).join("\n").trim();
-        break;
+        if (reply || nudged) break;
+        // Resposta vazia (só "pensamento", chamada malformada ou STOP sem texto): pede o texto final uma vez
+        nudged = true;
+        if (parts.length && !parts.some(p => p.functionCall)) contents.push(content);
+        contents.push({ role: "user", parts: [{ text: NUDGE }] });
+        continue;
       }
       contents.push(content); // devolvido intacto (preserva thoughtSignature)
       contents.push({
@@ -547,7 +562,10 @@ function install(ctx) {
         parts: calls.map(p => ({ functionResponse: { name: p.functionCall.name, response: { result: exec(p.functionCall.name, p.functionCall.args || {}) } } }))
       });
     }
-    if (!reply) throw new Error("EMPTY_AI_REPLY");
+    if (!reply && createdInfo.length) {
+      reply = createdInfo.map(c => msg(scope.lang, "cardCreated", c)).join("\n");
+    }
+    if (!reply) throw new Error(`EMPTY_AI_REPLY (${lastInfo})`);
     const userNote = scope.text || `[${scope.media?.kind || "message"}]`;
     w.sessions[scope.sessionKey] = {
       updatedAt: now(),
