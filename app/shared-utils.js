@@ -39,6 +39,25 @@
     return clean.join("; ");
   }
 
+  /**
+   * v142: diz se um endereço em href/src/etc. de HTML rico é perigoso.
+   * O navegador ignora espaços, tabs, quebras e caracteres de controle no esquema
+   * ("java\tscript:" vira "javascript:"), então eles são removidos antes de conferir.
+   * data: só é aceito em <img src> e apenas para imagens (dentro de <img> o SVG não executa script).
+   */
+  function isUnsafeRichUrl(rawValue, attrName = "href", tagName = "a") {
+    const norm = String(rawValue ?? "")
+      .replace(/[\x00-\x20\x7f-\x9f\xad\u200b-\u200f\u2028\u2029\ufeff]+/g, "")
+      .toLowerCase();
+    if (!norm) return false;
+    if (/^(javascript|vbscript|livescript|mocha):/.test(norm)) return true;
+    if (norm.startsWith("data:")) {
+      const isImgSrc = String(attrName).toLowerCase() === "src" && String(tagName).toLowerCase() === "img";
+      return !(isImgSrc && /^data:image\/(png|jpe?g|gif|webp|bmp|avif|heic|svg\+xml)[;,]/.test(norm));
+    }
+    return false;
+  }
+
   const LEGACY_CAPTION_PLACEHOLDERS = new Set([
     "legenda da imagem (clique para editar)",
     "image caption (click to edit)"
@@ -673,7 +692,7 @@
   }
 
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "141";
+  const APP_ASSET_VER = "142";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);
@@ -983,6 +1002,7 @@
     safeCmpIso,
     fetchWithTimeout,
     sanitizeStyleAttr,
+    isUnsafeRichUrl,
     sanitizeMinuteHtml,
     myplanPromptDialog,
     icon,

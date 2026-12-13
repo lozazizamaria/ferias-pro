@@ -31,18 +31,40 @@
     return "doc_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
   }
 
+  // v142: mesmas tags de formatação de antes; só some o que pode executar código
+  const DOC_FORBIDDEN_TAGS = "script, iframe, object, embed, style, link, meta, form, base, math, frame, frameset, template, noscript, portal, applet";
+  // SVG colado continua aparecendo; só saem as partes dele que conseguem disparar código
+  const DOC_FORBIDDEN_LOCAL = new Set(["script", "foreignobject", "animate", "set", "animatemotion", "animatetransform", "use", "handler", "listener"]);
+  const DOC_URL_ATTRS = new Set(["href", "src", "action", "formaction", "xlink:href", "background", "poster", "data", "srcset"]);
+
+  function isUnsafeDocUrl(value, name, tag) {
+    const check = window.MyPlanUtils?.isUnsafeRichUrl;
+    if (typeof check === "function") {
+      if (name === "srcset") return String(value || "").split(",").some(part => check(part.trim().split(/\s+/)[0], "src", tag));
+      return check(value, name, tag);
+    }
+    const norm = String(value || "").replace(/[\x00-\x20\x7f-\x9f]+/g, "").toLowerCase();
+    return /^(javascript|vbscript|livescript):/.test(norm) || (norm.startsWith("data:") && !(name === "src" && /^data:image\/(png|jpe?g|gif|webp|bmp|avif|heic|svg\+xml)[;,]/.test(norm)));
+  }
+
   function sanitizeDocHtml(rawHtml) {
-    const tmp = document.createElement("div");
-    tmp.innerHTML = String(rawHtml || "");
-    const forbidden = tmp.querySelectorAll("script, iframe, object, embed, style, link, meta, form");
-    forbidden.forEach(el => el.remove());
+    // Documento inerte: imagens não carregam e nenhum handler roda enquanto o HTML é limpo
+    const doc = typeof DOMParser !== "undefined"
+      ? new DOMParser().parseFromString(`<!DOCTYPE html><html><body>${String(rawHtml || "")}</body></html>`, "text/html")
+      : null;
+    const tmp = doc ? doc.body : document.createElement("div");
+    if (!doc) tmp.innerHTML = String(rawHtml || "");
+    tmp.querySelectorAll(DOC_FORBIDDEN_TAGS).forEach(el => el.remove());
     tmp.querySelectorAll("*").forEach(el => {
+      if (DOC_FORBIDDEN_LOCAL.has(String(el.localName || "").toLowerCase())) el.remove();
+    });
+    tmp.querySelectorAll("*").forEach(el => {
+      const tag = String(el.localName || el.tagName).toLowerCase();
       [...el.attributes].forEach(attr => {
         const name = attr.name.toLowerCase();
-        const val = String(attr.value || "").trim().toLowerCase();
-        if (name.startsWith("on")) {
+        if (name.startsWith("on") || name === "srcdoc") {
           el.removeAttribute(attr.name);
-        } else if ((name === "href" || name === "src") && (val.startsWith("javascript:") || val.startsWith("vbscript:"))) {
+        } else if (DOC_URL_ATTRS.has(name) && isUnsafeDocUrl(attr.value, name, tag)) {
           el.removeAttribute(attr.name);
         }
       });

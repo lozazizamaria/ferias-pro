@@ -9077,7 +9077,11 @@ REGRAS INVIOLÁVEIS:
 
         if (item.id && db.attachments[item.id]) {
           const attMeta = db.attachments[item.id];
-          if (!trip || attMeta.tripId === trip.id) {
+          // v142: sem projeto informado, o anexo só é lido se o usuário tiver acesso ao projeto dele
+          const canReadAtt = trip
+            ? attMeta.tripId === trip.id
+            : Boolean(getTripAccess(db.trips[attMeta.tripId], auth.user));
+          if (canReadAtt) {
             const fullPath = attachmentFilePath(attMeta);
             if (fullPath && fullPath.startsWith(resolvedUploadsDir) && fs.existsSync(fullPath)) {
               try {
