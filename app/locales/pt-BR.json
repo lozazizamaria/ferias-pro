@@ -3461,5 +3461,18 @@
     "newPw": "Nova senha (opcional)",
     "revoke": "Encerrar sessões ativas ({n})",
     "pwHint": "A nova senha precisa de 8+ caracteres, maiúscula, minúscula, número e símbolo. Deixe em branco para manter a atual."
-  }
+  },
+  "assoc.groupManual": "Responsáveis avulsos deste projeto",
+  "assoc.groupManualOther": "Responsáveis avulsos de outros projetos",
+  "assoc.groupAccounts": "Contas do projeto",
+  "assoc.associateHint": "Unificar um responsável avulso ou outra conta com esta pessoa",
+  "uadmin.nick_edit": "Apelido",
+  "uadmin.nick_edit_hint": "Definir como esta pessoa aparece neste projeto",
+  "uadmin.nick_project_badge": "Apelido do projeto",
+  "uadmin.nick_title": "Apelido neste projeto",
+  "uadmin.nick_label": "Como esta pessoa aparece nos cartões, filtros e relatórios deste projeto",
+  "uadmin.nick_hint": "Deixe em branco para usar o apelido que a própria pessoa definiu ou, sem apelido, a parte do e-mail antes do @.",
+  "uadmin.nick_placeholder": "Ex.: BLL",
+  "uadmin.nick_saved": "Apelido salvo: {name}",
+  "uadmin.nick_error": "Não foi possível salvar o apelido."
 }

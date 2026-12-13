@@ -45,7 +45,7 @@ test("nickname resolvido pelo resolvedor unificado + iniciais", () => {
   assert.equal(DS.initialsOf("Maria Souza"), "MS");
 
   // sem nome: nunca devolve o e-mail cru se houver alternativa; sem nada, cai no e-mail
-  assert.equal(DS.resolveSelfNickname({ email: "x@example.test" }, Resolver), "x@example.test");
+  assert.equal(DS.resolveSelfNickname({ email: "x@example.test" }, Resolver), "x"); // v140: nunca o e-mail completo
   assert.equal(DS.initialsOf("x@example.test"), "X");
   assert.equal(DS.resolveSelfNickname(null, Resolver), "");
   assert.equal(DS.resolveSelfNickname(withNick, null), "PER", "sem resolvedor usa o próprio nickname");

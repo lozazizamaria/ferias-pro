@@ -3461,5 +3461,18 @@
     "newPw": "New password (optional)",
     "revoke": "Sign out active sessions ({n})",
     "pwHint": "The new password needs 8+ characters, upper and lower case, a number and a symbol. Leave blank to keep the current one."
-  }
+  },
+  "assoc.groupManual": "Standalone assignees in this project",
+  "assoc.groupManualOther": "Standalone assignees from other projects",
+  "assoc.groupAccounts": "Project accounts",
+  "assoc.associateHint": "Merge a standalone assignee or another account into this person",
+  "uadmin.nick_edit": "Nickname",
+  "uadmin.nick_edit_hint": "Set how this person appears in this project",
+  "uadmin.nick_project_badge": "Project nickname",
+  "uadmin.nick_title": "Nickname in this project",
+  "uadmin.nick_label": "How this person appears on cards, filters and reports in this project",
+  "uadmin.nick_hint": "Leave blank to use the nickname the person set themselves or, without one, the part of the email before the @.",
+  "uadmin.nick_placeholder": "E.g.: BLL",
+  "uadmin.nick_saved": "Nickname saved: {name}",
+  "uadmin.nick_error": "Could not save the nickname."
 }

@@ -16252,7 +16252,7 @@ dialog.user-admin-dialog {
   gap: 10px;
   padding: 7px 10px;
   border-radius: 9px;
-  background: var(--panel, #ffffff);
+  background: var(--panel, var(--surface, #ffffff));
   border: 1px solid var(--border, #e2e8f0);
   flex-wrap: wrap;
 }

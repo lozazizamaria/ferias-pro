@@ -3461,5 +3461,18 @@
     "newPw": "Nuova password (facoltativa)",
     "revoke": "Chiudi sessioni attive ({n})",
     "pwHint": "La nuova password richiede 8+ caratteri, maiuscola, minuscola, numero e simbolo. Lascia vuoto per mantenere quella attuale."
-  }
+  },
+  "assoc.groupManual": "Responsabili liberi di questo progetto",
+  "assoc.groupManualOther": "Responsabili liberi di altri progetti",
+  "assoc.groupAccounts": "Account del progetto",
+  "assoc.associateHint": "Unifica un responsabile libero o un altro account con questa persona",
+  "uadmin.nick_edit": "Soprannome",
+  "uadmin.nick_edit_hint": "Imposta come questa persona appare in questo progetto",
+  "uadmin.nick_project_badge": "Soprannome del progetto",
+  "uadmin.nick_title": "Soprannome in questo progetto",
+  "uadmin.nick_label": "Come questa persona appare in schede, filtri e report di questo progetto",
+  "uadmin.nick_hint": "Lascia vuoto per usare il soprannome scelto dalla persona o, se assente, la parte dell'e-mail prima della @.",
+  "uadmin.nick_placeholder": "Es.: BLL",
+  "uadmin.nick_saved": "Soprannome salvato: {name}",
+  "uadmin.nick_error": "Impossibile salvare il soprannome."
 }

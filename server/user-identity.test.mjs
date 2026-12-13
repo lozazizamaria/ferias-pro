@@ -104,7 +104,7 @@ test("Teste 1 — Manual → Convidado (Pós-Aceite em Configurações + Sugest�
 
   const carlosReg = await api("/api/auth/register", {
     method: "POST",
-    body: { name: "Carlos Eduardo", email: "carlos@email.com", password: "StrongPassword!123" }
+    body: { name: "Carlos Eduardo", email: "carlos.eduardo@email.com", password: "StrongPassword!123" }
   });
   assert.equal(carlosReg.status, 201);
 
@@ -157,11 +157,11 @@ test("Teste 1 — Manual → Convidado (Pós-Aceite em Configurações + Sugest�
   assert.equal(tripCreate.status, 201);
   const tripId = tripCreate.data.trip.id;
 
-  // Convidar carlos@email.com SEM associação preventiva (para gerar 2 entradas + sugestão proativa)
+  // Convidar carlos.eduardo@email.com SEM associação preventiva (para gerar 2 entradas + sugestão proativa)
   const shareRes = await api(`/api/trips/${tripId}/share`, {
     method: "POST",
     cookie: ownerReg.cookie,
-    body: { email: "carlos@email.com", role: "editor" }
+    body: { email: "carlos.eduardo@email.com", role: "editor" }
   });
   assert.equal(shareRes.status, 201);
   const shareId = shareRes.data.share.id;
@@ -209,12 +209,12 @@ test("Teste 1 — Manual → Convidado (Pós-Aceite em Configurações + Sugest�
   assert.equal(assocRes.status, 200);
   assert.equal(assocRes.data.manualResponsibles.includes("Carlos"), false, "Entrada manual duplicada deve desaparecer");
 
-  // Confirmar 100% dos registros transferidos para Carlos Eduardo
+  // Confirmar 100% dos registros transferidos para carlos.eduardo (v140: sem apelido, a parte antes do @)
   const getTrip = await api(`/api/trips/${tripId}`, { cookie: ownerReg.cookie });
   const acts = getTrip.data.trip.data.activities;
-  assert.equal(acts.every(a => a.assignee === "Carlos Eduardo"), true);
-  assert.equal(acts[0].checklist.every(k => k.assignee === "Carlos Eduardo"), true);
-  assert.equal(acts[0].actionsLog[0].authorName, "Carlos Eduardo");
+  assert.equal(acts.every(a => a.assignee === "carlos.eduardo"), true);
+  assert.equal(acts[0].checklist.every(k => k.assignee === "carlos.eduardo"), true);
+  assert.equal(acts[0].actionsLog[0].authorName, "carlos.eduardo");
 
   // Confirmar notificação no sininho para Carlos
   const carlosNotifs = await api("/api/notifications", { cookie: carlosReg.cookie });
@@ -231,7 +231,7 @@ test("Teste 2 — Associação Preventiva no Modal de Convite (Migração Autom�
   });
   const anaReg = await api("/api/auth/register", {
     method: "POST",
-    body: { name: "Ana Beatriz", email: "ana@email.com", password: "StrongPassword!123" }
+    body: { name: "Ana Beatriz", email: "ana.beatriz@email.com", password: "StrongPassword!123" }
   });
 
   const tripCreate = await api("/api/trips", {
@@ -262,7 +262,7 @@ test("Teste 2 — Associação Preventiva no Modal de Convite (Migração Autom�
   const shareRes = await api(`/api/trips/${tripId}/share`, {
     method: "POST",
     cookie: ownerReg.cookie,
-    body: { email: "ana@email.com", role: "editor", pendingMergeResponsible: "Ana" }
+    body: { email: "ana.beatriz@email.com", role: "editor", pendingMergeResponsible: "Ana" }
   });
   assert.equal(shareRes.status, 201);
   assert.equal(shareRes.data.share.pendingMergeResponsible, "Ana");
@@ -278,8 +278,8 @@ test("Teste 2 — Associação Preventiva no Modal de Convite (Migração Autom�
 
   const getTrip = await api(`/api/trips/${tripId}`, { cookie: ownerReg.cookie });
   const d = getTrip.data.trip.data;
-  assert.equal(d.activities.every(a => a.assignee === "Ana Beatriz"), true);
-  assert.equal(d.splitwise.participants[0].name, "Ana Beatriz");
+  assert.equal(d.activities.every(a => a.assignee === "ana.beatriz"), true);
+  assert.equal(d.splitwise.participants[0].name, "ana.beatriz");
 
   const assocState = await api(`/api/trips/${tripId}/associations`, { cookie: ownerReg.cookie });
   assert.equal(assocState.data.manualResponsibles.length, 0, "Zero duplicidade manual restante");
@@ -373,7 +373,7 @@ test("Teste 3 — Dois E-mails do Mesmo Usuário + Deduplicação de Viagens (16
 
   // 1 única pessoa, 16 dias reais (10 a 25 de maio inclusive), zero contagem dupla!
   assert.equal(consolidated.people.length, 1, "Deve consolidar conta1 e conta2 em 1 única pessoa");
-  assert.equal(consolidated.people[0].name, "João Pessoal");
+  assert.equal(consolidated.people[0].name, "conta1");
   assert.equal(consolidated.people[0].uniqueDays, 16, "10-20/mai + 15-25/mai na mesma cidade = 16 dias reais");
   assert.equal(consolidated.totals.totalDays, 16);
   assert.equal(consolidated.people[0].finance.paidDays, 16);

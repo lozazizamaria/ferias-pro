@@ -70,15 +70,15 @@ test("conta unificada: resolveDisplayName nunca devolve o e-mail cru quando há 
   assert.equal(r.displayNameOf(db.users.uA), "PER");
   assert.equal(r.nicknameOf("uA"), "PER");
 
-  // Sem apelido em nenhuma conta, cai no nome completo — nunca no e-mail.
+  // v140: sem apelido em nenhuma conta, cai na parte do e-mail antes do @ — nunca no e-mail completo.
   const db2 = makeDb();
   const r2 = Identity.makeResolver(db2);
-  assert.equal(r2.displayNameForEmail(EMAIL_B), "Adelphi L. Perdonaro");
-  assert.equal(r2.displayNameOf(db2.users.uA), "Adelphi Loza");
+  assert.equal(r2.displayNameForEmail(EMAIL_B), EMAIL_B.split("@")[0]);
+  assert.equal(r2.displayNameOf(db2.users.uA), EMAIL_A.split("@")[0]);
 
-  // Conta só com e-mail: aí sim o e-mail é o único rótulo possível.
+  // Conta só com e-mail: também a parte antes do @.
   const db3 = { users: { uZ: { id: "uZ", email: "z@example.test" } }, userAssociations: [] };
-  assert.equal(Identity.makeResolver(db3).displayNameForEmail("z@example.test"), "z@example.test");
+  assert.equal(Identity.makeResolver(db3).displayNameForEmail("z@example.test"), "z");
 });
 
 test("conta unificada: os dois e-mails são sempre listados, venha o vínculo de onde vier", () => {

@@ -1094,7 +1094,7 @@ test("v79 — Condensação de Viagens Simultâneas, Central de Notificações (
   assert.equal(collabAfter1.json.unreadCount, 1, "Colaborador deve receber aviso da criação do cartão");
   assert.equal(collabAfter1.json.notifications[0].actionKey, "card_created");
   assert.equal(collabAfter1.json.notifications[0].entityId, "card_1");
-  assert.equal(collabAfter1.json.notifications[0].actorName, "Owner V79");
+  assert.equal(collabAfter1.json.notifications[0].actorName, "owner79");
 
   // 2e. Collab insere item de checklist -> Owner recebe aviso com deep-link para section='checklist'
   const rPut2 = await apiJson(baseUrl, `/api/trips/${tripId}`, {
@@ -1115,7 +1115,7 @@ test("v79 — Condensação de Viagens Simultâneas, Central de Notificações (
   assert.equal(ownerAfter2.json.unreadCount, 1, "Criador deve receber aviso quando colaborador edita");
   assert.equal(ownerAfter2.json.notifications[0].actionKey, "card_checklist_added");
   assert.equal(ownerAfter2.json.notifications[0].section, "checklist");
-  assert.equal(ownerAfter2.json.notifications[0].actorName, "Collab V79");
+  assert.equal(ownerAfter2.json.notifications[0].actorName, "collab79");
 
   // 2f. Exportação PPTX editável de apresentação de slides do cartão (16:9 com KPIs e Tabela OOXML)
   const rPptx = await fetch(`${baseUrl}/api/export/card-deck-pptx`, {
@@ -1157,7 +1157,7 @@ test("v80 — Nickname Sincronizado, Ações Adotadas (Notificações) e Painel 
   });
   assert.equal(regOwner.resp.status, 201);
   const ownerCookie = regOwner.setCookie;
-  assert.equal(regOwner.json.user.displayName, "Rodrigo Silva", "Sem nickname, displayName deve ser o Nome Completo");
+  assert.equal(regOwner.json.user.displayName, "rod80", "v140: sem nickname, displayName é a parte do e-mail antes do @");
 
   const regCollab = await apiJson(baseUrl, "/api/auth/register", {
     method: "POST",
@@ -1198,12 +1198,12 @@ test("v80 — Nickname Sincronizado, Ações Adotadas (Notificações) e Painel 
   });
   assert.equal(rAccept.resp.status, 200);
 
-  // 3. GET /api/trips/:id retorna participants com Nickname ("ROD") e Nome Completo ("Ana Paula")
+  // 3. GET /api/trips/:id retorna participants com Nickname ("ROD") e parte do e-mail antes do @ ("ana80", v140)
   const rGetTrip = await apiJson(baseUrl, `/api/trips/${tripId}`, { cookie: ownerCookie });
   assert.equal(rGetTrip.resp.status, 200);
   const partNames = (rGetTrip.json.trip.participants || []).map(p => p.displayName);
   assert.ok(partNames.includes("ROD"), "Participants deve exibir o Nickname do criador");
-  assert.ok(partNames.includes("Ana Paula"), "Participants deve exibir o Nome Completo do colaborador sem nickname");
+  assert.ok(partNames.includes("ana80"), "v140: sem nickname, participants exibe a parte do e-mail antes do @");
 
   // Zerar notificações da Ana antes de registrar uma Ação Adotada
   await apiJson(baseUrl, "/api/notifications", { cookie: collabCookie });
@@ -1239,7 +1239,7 @@ test("v80 — Nickname Sincronizado, Ações Adotadas (Notificações) e Painel 
   assert.equal(rOwnerAdmin.resp.status, 200);
   assert.equal(rOwnerAdmin.json.mySharedTrips.length, 1);
   assert.equal(rOwnerAdmin.json.connectedPeople.length, 1);
-  assert.equal(rOwnerAdmin.json.connectedPeople[0].displayName, "Ana Paula");
+  assert.equal(rOwnerAdmin.json.connectedPeople[0].displayName, "ana80");
 
   const rCollabAdmin = await apiJson(baseUrl, "/api/user-admin/overview", { cookie: collabCookie });
   assert.equal(rCollabAdmin.resp.status, 200);

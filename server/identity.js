@@ -136,7 +136,11 @@ function resolveGroupNickname(groupUsers) {
  */
 function resolveDisplayNameFor(user, groupUsers) {
   const groupNick = resolveGroupNickname(groupUsers && groupUsers.length ? groupUsers : (user ? [user] : []));
-  return groupNick || clean(user?.nickname) || clean(user?.name) || clean(user?.email);
+  if (groupNick || clean(user?.nickname)) return groupNick || clean(user?.nickname);
+  // v140: sem apelido, a parte do e-mail antes do @ (nunca o e-mail completo).
+  const em = clean(user?.email);
+  const local = em.includes("@") ? em.slice(0, em.indexOf("@")) : "";
+  return local || clean(user?.name) || em;
 }
 
 /** Propaga o apelido para todas as contas do grupo. Devolve os ids alterados. */

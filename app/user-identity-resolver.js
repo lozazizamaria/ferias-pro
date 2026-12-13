@@ -147,6 +147,13 @@
           edgeByKey.set(nk, primaryKey);
         }
       }
+      // v140: apelidos/nomes anteriores e nome completo também apontam para o rótulo atual
+      if (Array.isArray(p.aliases)) {
+        p.aliases.forEach(al => {
+          const ak = normalizeText(al);
+          if (ak && ak !== primaryKey && !edgeByKey.has(ak)) edgeByKey.set(ak, primaryKey);
+        });
+      }
       if (Array.isArray(p.secondaryEmails)) {
         p.secondaryEmails.forEach(se => {
           const seEmail = normalizeEmail(typeof se === "object" ? (se?.verified ? se.email : "") : se);
@@ -562,6 +569,7 @@
     const targetEmail = normalizeEmail(targetInfo?.email);
     const targetUserId = String(targetInfo?.userId || targetInfo?.id || "").trim();
     const removeSourceFromList = opts.removeSourceFromList !== false;
+    const addTargetToList = opts.addTargetToList !== false;
 
     if (!tripData || !tokens.size || !targetName) {
       return { changed: false, stats };
@@ -702,7 +710,7 @@
           next.push(clean);
         }
       });
-      if (!seen.has(targetKey)) {
+      if (!seen.has(targetKey) && addTargetToList) {
         next.push(targetName);
         listChanged = true;
       }
@@ -839,6 +847,119 @@
     return { changed, stats };
   }
 
+  /** Parte do e-mail antes do @ ("perdonarop@fab.mil.br" -> "perdonarop"). */
+  function emailLocalPart(raw) {
+    const s = String(raw || "").trim();
+    const at = s.indexOf("@");
+    if (at === 0) return "";
+    return at > 0 ? s.slice(0, at) : s;
+  }
+
+  /**
+   * v140 — Rótulo único de uma pessoa (nunca o e-mail completo):
+   * apelido definido pelo dono do projeto > apelido do próprio usuário >
+   * parte do e-mail antes do @ > nome completo.
+   */
+  function resolveMemberLabel({ projectNickname = "", nickname = "", email = "", name = "" } = {}) {
+    const pn = String(projectNickname || "").trim();
+    if (pn) return pn;
+    const nk = String(nickname || "").trim();
+    if (nk) return nk;
+    const em = String(email || "").trim();
+    if (em.includes("@")) {
+      const local = emailLocalPart(em);
+      if (local) return local;
+    }
+    const nm = String(name || "").trim();
+    return nm.includes("@") ? emailLocalPart(nm) : nm;
+  }
+
+  /**
+   * v140 — Unificação aplicada aos dados do projeto: cada pessoa aparece uma
+   * única vez, pelo seu rótulo atual. Reescreve nomes antigos, nome completo,
+   * e-mails e responsáveis avulsos associados para o rótulo do usuário
+   * principal (cartões, checklists, ações adotadas, viagens, atas, divisão de
+   * despesas e filtros). Idempotente; devolve { changed }.
+   * @param participants [{ displayName, email, userId, name, nickname, secondaryEmails, aliases }]
+   * @param associations associações do projeto (primaryName = rótulo atual do destino)
+   */
+  function canonicalizeTripIdentities(tripData, { participants = [], associations = [] } = {}) {
+    if (!tripData || typeof tripData !== "object") return { changed: false };
+    const before = JSON.stringify(tripData);
+    const parts = (Array.isArray(participants) ? participants : []).filter(p => p && String(p.displayName || "").trim());
+    const labelOwner = new Map();
+    parts.forEach((p, i) => {
+      const k = normalizeText(p.displayName);
+      if (k && !labelOwner.has(k)) labelOwner.set(k, i);
+    });
+    const rawTokensOf = p => [
+      p.email,
+      ...(Array.isArray(p.secondaryEmails) ? p.secondaryEmails.map(se => (se && typeof se === "object") ? se.email : se) : []),
+      p.name,
+      p.nickname,
+      ...(Array.isArray(p.aliases) ? p.aliases : [])
+    ];
+    const tokenOwners = new Map();
+    parts.forEach((p, i) => rawTokensOf(p).forEach(raw => {
+      const k = normalizeText(raw);
+      if (!k) return;
+      if (!tokenOwners.has(k)) tokenOwners.set(k, new Set());
+      tokenOwners.get(k).add(i);
+    }));
+
+    parts.forEach((p, i) => {
+      const label = String(p.displayName).trim();
+      const own = normalizeText(label);
+      const aliases = [];
+      const seen = new Set();
+      rawTokensOf(p).forEach(raw => {
+        const k = normalizeText(raw);
+        if (!k || k === own || seen.has(k)) return;
+        if ((tokenOwners.get(k) || new Set()).size > 1) return; // ambíguo: duas pessoas
+        if (labelOwner.has(k) && labelOwner.get(k) !== i) return; // é o rótulo de outra pessoa
+        seen.add(k);
+        aliases.push(String(raw).trim());
+      });
+      if (!aliases.length) return;
+      applyAssociationTransferToTripData(tripData, { aliases }, {
+        name: label,
+        email: p.email || "",
+        userId: p.userId || ""
+      }, { addTargetToList: false });
+    });
+
+    (Array.isArray(associations) ? associations : []).forEach(a => {
+      if (!a) return;
+      if (a.linkedType !== "local_responsible" && a.transferExisting === false) return;
+      const target = String(a.primaryName || "").trim();
+      const tk = normalizeText(target);
+      if (!tk) return;
+      const aliases = [
+        a.linkedName,
+        a.linkedEmail,
+        a.linkedType === "local_responsible" ? a.linkedUserIdOrLocalId : "",
+        ...(Array.isArray(a.formerPrimaryNames) ? a.formerPrimaryNames : [])
+      ]
+        .map(x => String(x || "").trim())
+        .filter(x => {
+          const k = normalizeText(x);
+          if (!k || k === tk) return false;
+          // um responsável avulso nunca engole o rótulo atual de outra pessoa do projeto
+          if (a.linkedType === "local_responsible" && labelOwner.has(k)) return false;
+          return true;
+        });
+      if (!aliases.length) return;
+      const pid = String(a.primaryUserId || "");
+      applyAssociationTransferToTripData(tripData, { aliases }, {
+        name: target,
+        email: a.primaryEmail || "",
+        userId: pid.includes("@") ? "" : pid
+      }, { addTargetToList: false });
+    });
+
+    return { changed: JSON.stringify(tripData) !== before };
+  }
+
   /**
    * Rótulo de exibição de um responsável (nome, apelido ou e-mail):
    * apelido do grupo unificado || apelido || nome completo || e-mail.
@@ -851,8 +972,8 @@
     const r = resolveCanonicalUser(raw, ctxOrAssocs);
     const name = String(r?.canonicalName || "").trim();
     if (name && !name.includes("@")) return name;
-    // Só cai no e-mail quando nenhuma conta do grupo tem nome/apelido.
-    return name || raw;
+    // v140: nunca o e-mail completo — usa a parte antes do @.
+    return emailLocalPart(name || raw) || raw;
   }
 
   return {
@@ -862,6 +983,9 @@
     createContext,
     resolveCanonicalUser,
     resolveDisplayName,
+    emailLocalPart,
+    resolveMemberLabel,
+    canonicalizeTripIdentities,
     validateAssociation,
     extractManualResponsibles,
     findSimilarManualResponsibles,

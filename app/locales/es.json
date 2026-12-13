@@ -3461,5 +3461,18 @@
     "newPw": "Nueva contraseña (opcional)",
     "revoke": "Cerrar sesiones activas ({n})",
     "pwHint": "La nueva contraseña necesita 8+ caracteres, mayúscula, minúscula, número y símbolo. Déjala en blanco para mantener la actual."
-  }
+  },
+  "assoc.groupManual": "Responsables sueltos de este proyecto",
+  "assoc.groupManualOther": "Responsables sueltos de otros proyectos",
+  "assoc.groupAccounts": "Cuentas del proyecto",
+  "assoc.associateHint": "Unificar un responsable suelto u otra cuenta con esta persona",
+  "uadmin.nick_edit": "Apodo",
+  "uadmin.nick_edit_hint": "Definir cómo aparece esta persona en este proyecto",
+  "uadmin.nick_project_badge": "Apodo del proyecto",
+  "uadmin.nick_title": "Apodo en este proyecto",
+  "uadmin.nick_label": "Cómo aparece esta persona en tarjetas, filtros e informes de este proyecto",
+  "uadmin.nick_hint": "Déjalo en blanco para usar el apodo que la persona definió o, si no tiene, la parte del correo antes de la @.",
+  "uadmin.nick_placeholder": "Ej.: BLL",
+  "uadmin.nick_saved": "Apodo guardado: {name}",
+  "uadmin.nick_error": "No se pudo guardar el apodo."
 }

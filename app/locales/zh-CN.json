@@ -3461,5 +3461,18 @@
     "newPw": "新密码（可选）",
     "revoke": "注销活跃会话（{n}）",
     "pwHint": "新密码需至少 8 个字符，包含大小写字母、数字和符号。留空则保持当前密码。"
-  }
+  },
+  "assoc.groupManual": "本项目的独立负责人",
+  "assoc.groupManualOther": "其他项目的独立负责人",
+  "assoc.groupAccounts": "项目账户",
+  "assoc.associateHint": "将独立负责人或其他账户合并到此人",
+  "uadmin.nick_edit": "昵称",
+  "uadmin.nick_edit_hint": "设置此人在本项目中的显示方式",
+  "uadmin.nick_project_badge": "项目昵称",
+  "uadmin.nick_title": "在本项目中的昵称",
+  "uadmin.nick_label": "此人在本项目卡片、筛选和报告中的显示名称",
+  "uadmin.nick_hint": "留空则使用此人自己设置的昵称；若无昵称，则使用邮箱 @ 之前的部分。",
+  "uadmin.nick_placeholder": "例如：BLL",
+  "uadmin.nick_saved": "昵称已保存：{name}",
+  "uadmin.nick_error": "无法保存昵称。"
 }

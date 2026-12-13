@@ -1782,16 +1782,24 @@ function getTripParticipants(trip) {
     seen.add(key);
     const fullName = String(u?.name || fallbackEmail || "Usuário").trim();
     const nickname = String(u?.nickname || "").trim();
-    const displayName = nickname || fullName;
+    // v140: apelido do projeto (dono) > apelido do usuário > parte do e-mail antes do @
+    const projectNickname = getProjectNickname(trip, u, fallbackEmail);
+    const displayName = getTripMemberLabel(trip, u, fallbackEmail);
     const secondaryEmails = Array.isArray(u?.secondaryEmails)
       ? u.secondaryEmails.filter(se => se && se.verified && se.email).map(se => String(se.email).trim().toLowerCase())
+      : [];
+    const labelEntry = (trip.memberLabels && typeof trip.memberLabels === "object") ? trip.memberLabels[key] : null;
+    const aliases = Array.isArray(labelEntry?.former)
+      ? labelEntry.former.filter(x => IdentityResolver.normalizeText(x) !== IdentityResolver.normalizeText(displayName))
       : [];
     out.push({
       userId: u?.id || "",
       email: u?.email || fallbackEmail || "",
       name: fullName,
       nickname,
+      projectNickname,
       displayName,
+      aliases,
       role,
       status,
       secondaryEmails
@@ -1808,6 +1816,142 @@ function getTripParticipants(trip) {
     pushUser(targetU, s.role || "editor", s.status || "pending", s.targetEmail || "");
   });
   return out;
+}
+
+/* ---------- v140: apelidos por projeto e unificação de pessoas ---------- */
+function memberNicknameKeys(u, fallbackEmail = "") {
+  const keys = [];
+  if (u?.id) keys.push(String(u.id));
+  (u ? Identity.userEmails(u) : []).forEach(em => keys.push(em));
+  const fb = String(fallbackEmail || "").trim().toLowerCase();
+  if (fb && !keys.includes(fb)) keys.push(fb);
+  return keys;
+}
+
+/** Apelido que o dono do projeto definiu para esta pessoa neste projeto. */
+function getProjectNickname(trip, u, fallbackEmail = "") {
+  const map = (trip && trip.memberNicknames && typeof trip.memberNicknames === "object") ? trip.memberNicknames : null;
+  if (!map) return "";
+  for (const k of memberNicknameKeys(u, fallbackEmail)) {
+    const entry = map[k];
+    const nick = String((entry && typeof entry === "object") ? entry.nickname : entry || "").trim();
+    if (nick) return nick;
+  }
+  return "";
+}
+
+/** Rótulo único da pessoa no projeto (nunca o e-mail completo). */
+function getTripMemberLabel(trip, u, fallbackEmail = "") {
+  const projectNick = getProjectNickname(trip, u, fallbackEmail);
+  if (projectNick) return projectNick;
+  if (u) return getUserDisplayName(u);
+  return IdentityResolver.resolveMemberLabel({ email: fallbackEmail });
+}
+
+/**
+ * Associações que valem para o projeto: as do próprio projeto + as de
+ * responsáveis avulsos criadas pelo mesmo dono em outros projetos dele
+ * (a mesma pessoa é a mesma em todo o app). primaryName sempre atualizado
+ * para o rótulo atual do usuário principal.
+ */
+function getEffectiveTripAssociations(trip, participants) {
+  const own = Array.isArray(trip?.data?.userAssociations) ? trip.data.userAssociations : [];
+  const fromOwner = [];
+  if (trip?.ownerId) {
+    Object.values(db.trips || {}).forEach(t => {
+      if (!t || t.id === trip.id || t.ownerId !== trip.ownerId) return;
+      (Array.isArray(t.data?.userAssociations) ? t.data.userAssociations : []).forEach(a => {
+        if (a && a.linkedType === "local_responsible") fromOwner.push(a);
+      });
+    });
+  }
+  const parts = participants || getTripParticipants(trip);
+  return [...fromOwner, ...own].map(a => {
+    if (!a) return a;
+    const pid = String(a.primaryUserId || "");
+    const pem = String(a.primaryEmail || "").trim().toLowerCase();
+    const p = parts.find(x => (pid && x.userId === pid) || (pem && String(x.email || "").toLowerCase() === pem));
+    let label = p ? p.displayName : "";
+    if (!label) {
+      const u = (pid && db.users[pid]) || (pem ? findUserByAnyEmail(pem) : null);
+      if (u) label = getTripMemberLabel(trip, u);
+    }
+    if (!label || label === a.primaryName) return a;
+    return { ...a, primaryName: label, formerPrimaryNames: [a.primaryName].filter(Boolean) };
+  });
+}
+
+/**
+ * Aplica a unificação no projeto: guarda o histórico de rótulos de cada
+ * pessoa (para que um apelido antigo continue apontando para ela) e reescreve
+ * os dados para que cada pessoa apareça uma única vez, pelo rótulo atual.
+ * @returns true se os dados ou o histórico mudaram
+ */
+function canonicalizeTrip(trip) {
+  if (!trip || !trip.data || typeof trip.data !== "object") return false;
+  let dirty = false;
+  try {
+    const participants = getTripParticipants(trip);
+    if (!trip.memberLabels || typeof trip.memberLabels !== "object") trip.memberLabels = {};
+    participants.forEach(p => {
+      const key = p.userId || String(p.email || "").toLowerCase();
+      if (!key) return;
+      const entry = trip.memberLabels[key] || { label: "", former: [] };
+      if (!Array.isArray(entry.former)) entry.former = [];
+      const prev = String(entry.label || "").trim();
+      if (prev && prev !== p.displayName) {
+        const norm = IdentityResolver.normalizeText(prev);
+        if (!entry.former.some(x => IdentityResolver.normalizeText(x) === norm)) entry.former.push(prev);
+        entry.former = entry.former.slice(-12);
+        dirty = true;
+      }
+      if (entry.label !== p.displayName) { entry.label = p.displayName; dirty = true; }
+      trip.memberLabels[key] = entry;
+    });
+    const fresh = getTripParticipants(trip);
+    const r = IdentityResolver.canonicalizeTripIdentities(trip.data, {
+      participants: fresh,
+      associations: getEffectiveTripAssociations(trip, fresh)
+    });
+    if (r.changed) dirty = true;
+  } catch (err) {
+    console.warn("canonicalizeTrip:", err?.message || err);
+  }
+  return dirty;
+}
+
+/** Reaplica a unificação em todos os projetos de um dono (após associar/renomear). */
+function canonicalizeTripsOfOwner(ownerId) {
+  let n = 0;
+  Object.values(db.trips || {}).forEach(t => {
+    if (t && t.ownerId === ownerId && canonicalizeTrip(t)) {
+      t.revision = (t.revision || 1) + 1;
+      t.updatedAt = Date.now();
+      n++;
+    }
+  });
+  return n;
+}
+
+/** Reaplica a unificação em todos os projetos em que o usuário participa. */
+function canonicalizeTripsOfUser(u) {
+  if (!u) return 0;
+  const emails = new Set(Identity.userEmails(u));
+  const tripIds = new Set();
+  Object.values(db.trips || {}).forEach(t => { if (t && t.ownerId === u.id) tripIds.add(t.id); });
+  (db.shares || []).forEach(s => {
+    if (s && (s.targetUserId === u.id || emails.has(String(s.targetEmail || "").toLowerCase()))) tripIds.add(s.tripId);
+  });
+  let n = 0;
+  tripIds.forEach(id => {
+    const t = db.trips[id];
+    if (t && canonicalizeTrip(t)) {
+      t.revision = (t.revision || 1) + 1;
+      t.updatedAt = Date.now();
+      n++;
+    }
+  });
+  return n;
 }
 
 function canManageTripAssociations(trip, user) {
@@ -1848,6 +1992,40 @@ function buildTripAssociationPayload(trip, user) {
       role: p.role || "editor",
       status: p.status || "accepted",
       aliasEmails: p.secondaryEmails || []
+    });
+  });
+
+  // v140: responsáveis avulsos de outros projetos do mesmo dono (ex.: "Ticianelli"
+  // usado num cartão de outro planejamento) também podem ser associados aqui.
+  const seenManual = new Set(manualResponsibles.map(nm => IdentityResolver.normalizeText(nm)));
+  const participantTokens = new Set();
+  participants.forEach(p => IdentityResolver.buildTokenSet(p).forEach(tk => participantTokens.add(tk)));
+  const otherManualResponsibles = [];
+  if (trip?.ownerId) {
+    Object.values(db.trips || {}).forEach(t => {
+      if (!t || t.id === trip.id || t.ownerId !== trip.ownerId) return;
+      const tParts = getTripParticipants(t);
+      IdentityResolver.extractManualResponsibles(t.data || {}, tParts, Array.isArray(t.data?.userAssociations) ? t.data.userAssociations : [])
+        .forEach(nm => {
+          const k = IdentityResolver.normalizeText(nm);
+          if (!k || seenManual.has(k) || participantTokens.has(k)) return;
+          seenManual.add(k);
+          otherManualResponsibles.push(nm);
+        });
+    });
+  }
+  otherManualResponsibles.sort((a, b) => a.localeCompare(b));
+  otherManualResponsibles.forEach(nm => {
+    candidates.push({
+      id: `local:${nm}`,
+      key: nm,
+      name: nm,
+      email: "",
+      userId: "",
+      type: "local_responsible",
+      role: "manual",
+      otherProject: true,
+      aliasEmails: []
     });
   });
 
@@ -1955,6 +2133,9 @@ function executeTripAssociation(trip, actorUser, { sourceKey, sourceType, target
     IdentityResolver.normalizeText(a.primaryUserId) === IdentityResolver.normalizeText(assoc.primaryUserId)
   ));
   trip.data.userAssociations.push(assoc);
+
+  // v140: a mesma pessoa aparece uma vez só em todos os projetos do dono
+  try { canonicalizeTripsOfOwner(trip.ownerId); } catch {}
 
   // Limpar sugestões proativas correspondentes
   if (Array.isArray(trip.data.pendingMergeSuggestions)) {
@@ -2075,6 +2256,8 @@ function applyProfileFields(u, body) {
     u.nickname = nick;
     u.nicknameUpdatedAt = Date.now();
     invalidateIdentityCache();
+    // v140: o novo apelido passa a valer nos cartões de todos os projetos
+    try { (members.length ? members : [u]).forEach(m => canonicalizeTripsOfUser(m)); } catch {}
   }
   if (typeof body.email === "string") {
     const nextEmail = body.email.trim().toLowerCase();
@@ -6473,6 +6656,12 @@ const server = http.createServer(async (req, res) => {
           tripDirty = true;
         }
         if (ensureTripInboundEmail(trip)) tripDirty = true;
+        // v140: cada pessoa aparece uma vez só, pelo rótulo atual (apelido)
+        if (canonicalizeTrip(trip)) {
+          trip.revision = (trip.revision || 1) + 1;
+          trip.updatedAt = Date.now();
+          tripDirty = true;
+        }
         if (tripDirty) saveDb();
         const owner = db.users[trip.ownerId];
         const shares = db.shares
@@ -6526,7 +6715,14 @@ const server = http.createServer(async (req, res) => {
         trip.mode = nextMode;
         if (body.data && Array.isArray(body.data.activities)) {
           body.data.mode = nextMode;
+          // v140: associações e sugestões são geridas só pelo servidor — um
+          // cliente com cópia antiga não pode apagá-las nem desfazer a unificação.
+          ["userAssociations", "pendingMergeSuggestions"].forEach(k => {
+            if (prevDataSnapshot && Array.isArray(prevDataSnapshot[k])) body.data[k] = prevDataSnapshot[k];
+            else delete body.data[k];
+          });
           trip.data = body.data;
+          canonicalizeTrip(trip);
         }
         if (typeof body.gmapsKey === "string") trip.gmapsKey = body.gmapsKey;
         trip.revision = (trip.revision || 1) + 1;
@@ -7053,6 +7249,53 @@ const server = http.createServer(async (req, res) => {
       });
       saveDb();
       return sendJson(res, 200, { ok: true, removed, ...buildTripAssociationPayload(trip, auth.user) });
+    }
+
+    /* v140: apelido de uma pessoa neste projeto (definido pelo dono do projeto) */
+    const tripMemberNickMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/member-nickname$/);
+    if (tripMemberNickMatch && (req.method === "PUT" || req.method === "POST")) {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const trip = db.trips[tripMemberNickMatch[1]];
+      if (!trip) return sendJson(res, 404, { ok: false, error: "Planejamento não encontrado." });
+      if (!canManageTripAssociations(trip, auth.user)) {
+        return sendJson(res, 403, { ok: false, error: "Apenas o criador do projeto pode definir apelidos neste projeto." });
+      }
+      const body = await readBody(req);
+      const wantId = String(body.userId || "").trim();
+      const wantEmail = String(body.email || "").trim().toLowerCase();
+      const participants = getTripParticipants(trip);
+      const p = participants.find(x => (wantId && x.userId === wantId) || (wantEmail && String(x.email || "").toLowerCase() === wantEmail));
+      if (!p) return sendJson(res, 404, { ok: false, error: "Pessoa não encontrada neste projeto." });
+      const nick = String(body.nickname ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+      if (nick.includes("@")) return sendJson(res, 400, { ok: false, error: "O apelido não pode ser um e-mail." });
+      const u = p.userId ? db.users[p.userId] : null;
+      const clash = nick && participants.find(x => x !== p && IdentityResolver.normalizeText(x.displayName) === IdentityResolver.normalizeText(nick));
+      if (clash) return sendJson(res, 409, { ok: false, error: "Outra pessoa deste projeto já usa este apelido." });
+      if (!trip.memberNicknames || typeof trip.memberNicknames !== "object") trip.memberNicknames = {};
+      memberNicknameKeys(u, p.email).forEach(k => { delete trip.memberNicknames[k]; });
+      if (nick) {
+        trip.memberNicknames[p.userId || String(p.email || "").toLowerCase()] = { nickname: nick, updatedAt: Date.now(), by: auth.user.id };
+      }
+      canonicalizeTrip(trip);
+      trip.revision = (trip.revision || 1) + 1;
+      trip.updatedAt = Date.now();
+      auditLog("trip.member_nickname", {
+        actorId: auth.user.id,
+        actorEmail: auth.user.email,
+        targetId: trip.id,
+        detail: `${p.userId || "convite"} -> ${nick || "(apelido removido)"}`
+      });
+      saveDb();
+      const updated = getTripParticipants(trip).find(x => (p.userId && x.userId === p.userId) || (!p.userId && x.email === p.email));
+      return sendJson(res, 200, {
+        ok: true,
+        displayName: updated?.displayName || "",
+        projectNickname: updated?.projectNickname || "",
+        participants: getTripParticipants(trip),
+        revision: trip.revision,
+        updatedAt: trip.updatedAt
+      });
     }
 
     const suggDismissMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/merge-suggestions\/([a-zA-Z0-9_]+)\/dismiss$/);
@@ -8319,7 +8562,7 @@ REGRAS INVIOLÁVEIS:
           email: u?.email || email || "",
           name: u?.name || email || "Usuário",
           nickname: u?.nickname || "",
-          displayName: u ? getUserDisplayName(u) : (email || "Usuário")
+          displayName: u ? getUserDisplayName(u) : (IdentityResolver.resolveMemberLabel({ email }) || "Usuário")
         };
       };
 
@@ -8340,12 +8583,16 @@ REGRAS INVIOLÁVEIS:
             .map(s => {
               const p = resolvePerson(s.targetUserId, s.targetEmail);
               touchPerson(p, t.id);
+              const pu = p.userId ? db.users[p.userId] : null;
               return {
                 shareId: s.id,
                 userId: p.userId || "",
                 email: p.email,
-                displayName: p.displayName,
+                // v140: rótulo do projeto (apelido do dono > apelido próprio > antes do @)
+                displayName: getTripMemberLabel(t, pu, p.email),
                 nickname: p.nickname,
+                projectNickname: getProjectNickname(t, pu, p.email),
+                ownLabel: pu ? getUserDisplayName(pu) : IdentityResolver.resolveMemberLabel({ email: p.email }),
                 role: s.role || "editor",
                 status: s.status || "pending"
               };

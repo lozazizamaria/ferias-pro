@@ -3461,5 +3461,18 @@
     "newPw": "Neues Passwort (optional)",
     "revoke": "Aktive Sitzungen beenden ({n})",
     "pwHint": "Das neue Passwort braucht 8+ Zeichen, Groß- und Kleinbuchstaben, eine Zahl und ein Symbol. Leer lassen, um das aktuelle zu behalten."
-  }
+  },
+  "assoc.groupManual": "Freie Verantwortliche in diesem Projekt",
+  "assoc.groupManualOther": "Freie Verantwortliche aus anderen Projekten",
+  "assoc.groupAccounts": "Projektkonten",
+  "assoc.associateHint": "Einen freien Verantwortlichen oder ein anderes Konto mit dieser Person zusammenführen",
+  "uadmin.nick_edit": "Spitzname",
+  "uadmin.nick_edit_hint": "Festlegen, wie diese Person in diesem Projekt angezeigt wird",
+  "uadmin.nick_project_badge": "Projekt-Spitzname",
+  "uadmin.nick_title": "Spitzname in diesem Projekt",
+  "uadmin.nick_label": "Wie diese Person in Karten, Filtern und Berichten dieses Projekts erscheint",
+  "uadmin.nick_hint": "Leer lassen, um den selbst gewählten Spitznamen der Person zu verwenden oder, falls keiner vorhanden ist, den Teil der E-Mail vor dem @.",
+  "uadmin.nick_placeholder": "Z. B.: BLL",
+  "uadmin.nick_saved": "Spitzname gespeichert: {name}",
+  "uadmin.nick_error": "Der Spitzname konnte nicht gespeichert werden."
 }

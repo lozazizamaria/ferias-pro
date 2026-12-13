@@ -60,10 +60,11 @@
           <div class="uadmin-person-row">
             <div class="uadmin-person-info">
               <strong>${esc(s.displayName)}</strong>
-              <span class="muted small">${esc(s.email)} · ${esc(s.role === "viewer" ? t("uadmin.role_viewer", "Leitor") : t("uadmin.role_editor", "Editor"))}${s.status === "pending" ? ` · ${esc(t("uadmin.pending", "Pendente"))}` : ""}</span>
+              <span class="muted small">${esc(s.email)} · ${esc(s.role === "viewer" ? t("uadmin.role_viewer", "Leitor") : t("uadmin.role_editor", "Editor"))}${s.status === "pending" ? ` · ${esc(t("uadmin.pending", "Pendente"))}` : ""}${s.projectNickname ? ` · ${esc(t("uadmin.nick_project_badge", "Apelido do projeto"))}` : ""}</span>
             </div>
             <div class="uadmin-card-actions">
-              <button type="button" class="btn ghost small" data-ua-assoc-trip="${esc(tr.id)}" data-ua-assoc-key="${esc(s.userId || s.email)}" data-ua-assoc-type="account" title="${esc(t("assoc.associateBtn", "Associar"))}">${ico("link", 13)} ${esc(t("assoc.associateBtn", "Associar"))}</button>
+              <button type="button" class="btn ghost small" data-ua-nick-trip="${esc(tr.id)}" data-ua-nick-user="${esc(s.userId || "")}" data-ua-nick-email="${esc(s.email || "")}" data-ua-nick-cur="${esc(s.projectNickname || "")}" data-ua-nick-own="${esc(s.ownLabel || "")}" title="${esc(t("uadmin.nick_edit_hint", "Definir como esta pessoa aparece neste projeto"))}"><svg class="mp-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> ${esc(t("uadmin.nick_edit", "Apelido"))}</button>
+              <button type="button" class="btn ghost small" data-ua-assoc-trip="${esc(tr.id)}" data-ua-assoc-target="${esc(s.userId || s.email)}" title="${esc(t("assoc.associateHint", "Unificar um responsável avulso ou outra conta com esta pessoa"))}">${ico("link", 13)} ${esc(t("assoc.associateBtn", "Associar"))}</button>
               <button type="button" class="btn danger-ghost small" data-ua-revoke-share="${esc(s.shareId)}">${ico("trash", 13)} ${esc(t("uadmin.revoke", "Revogar"))}</button>
             </div>
           </div>`).join("");
@@ -92,16 +93,51 @@
 
       bodyEl.querySelectorAll("[data-ua-assoc-trip]").forEach(btn => {
         btn.onclick = () => {
+          // v140: linha de conta = destino (principal); linha de responsável avulso = origem
+          const isTargetRow = Boolean(btn.dataset.uaAssocTarget);
           window.MyPlanUserAssociationsUI?.openQuickAssociateModal({
             tripId: btn.dataset.uaAssocTrip,
-            preselectSourceKey: btn.dataset.uaAssocKey || "",
-            preselectSourceType: btn.dataset.uaAssocType || "account",
+            preselectTargetKey: isTargetRow ? btn.dataset.uaAssocTarget : "",
+            preselectTargetType: "account",
+            preselectSourceKey: isTargetRow ? "" : (btn.dataset.uaAssocKey || ""),
+            preselectSourceType: btn.dataset.uaAssocType || "local_responsible",
             ownedTrips: overview?.mySharedTrips || [],
             onAssociated: () => {
               loadOverview();
               hostCallbacks.onTripsChanged?.();
             }
           });
+        };
+      });
+
+      bodyEl.querySelectorAll("[data-ua-nick-trip]").forEach(btn => {
+        btn.onclick = async () => {
+          const ds = btn.dataset;
+          const own = ds.uaNickOwn || "";
+          const nick = await window.myplanPromptDialog?.({
+            title: t("uadmin.nick_title", "Apelido neste projeto"),
+            label: `${t("uadmin.nick_label", "Como esta pessoa aparece nos cartões, filtros e relatórios deste projeto")}. ${t("uadmin.nick_hint", "Deixe em branco para usar o apelido que a própria pessoa definiu ou, sem apelido, a parte do e-mail antes do @.")}`,
+            placeholder: own || t("uadmin.nick_placeholder", "Ex.: BLL"),
+            value: ds.uaNickCur || "",
+            required: false,
+            submitLabel: t("common.save", "Salvar")
+          });
+          if (nick === null || nick === undefined) return;
+          try {
+            const res = await fetch(`/api/trips/${encodeURIComponent(ds.uaNickTrip)}/member-nickname`, {
+              method: "PUT",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userId: ds.uaNickUser || "", email: ds.uaNickEmail || "", nickname: String(nick).trim() })
+            });
+            const d = await res.json();
+            if (!res.ok || !d.ok) throw new Error(d.error || t("uadmin.nick_error", "Não foi possível salvar o apelido."));
+            window.MyPlanUtils?.toast?.(t("uadmin.nick_saved", "Apelido salvo: {name}").replace("{name}", d.displayName || ""));
+            loadOverview();
+            hostCallbacks.onTripsChanged?.();
+          } catch (err) {
+            window.MyPlanUtils?.toast?.(err.message || t("uadmin.nick_error", "Não foi possível salvar o apelido."));
+          }
         };
       });
 
@@ -290,8 +326,8 @@
       btn.onclick = () => {
         window.MyPlanUserAssociationsUI?.openQuickAssociateModal({
           tripId: btn.dataset.uaPplAssocTrip || "",
-          preselectSourceKey: btn.dataset.uaPplAssocKey || "",
-          preselectSourceType: "account",
+          preselectTargetKey: btn.dataset.uaPplAssocKey || "",
+          preselectTargetType: "account",
           ownedTrips: overview?.mySharedTrips || [],
           onAssociated: () => {
             loadOverview();

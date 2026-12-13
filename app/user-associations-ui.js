@@ -44,8 +44,16 @@
     toast: (msg) => window.MyPlanUtils?.toast?.(msg)
   };
 
+  let quickAssocCallback = null;
+
   function configure(hooks = {}) {
     hostHooks = { ...hostHooks, ...hooks };
+  }
+
+  /** Avisa o app e, se aberto pelo Admin, o próprio painel (sem empilhar callbacks). */
+  async function notifyTripMutated(tripId, res) {
+    await hostHooks.onTripMutated?.(tripId, res);
+    try { quickAssocCallback?.(tripId, res); } catch {}
   }
 
   function toast(msg) {
@@ -160,33 +168,33 @@
     }
   }
 
-  function renderSettingsCardBody(hostEl, trip, payload) {
+  function renderSettingsCardBody(hostEl, trip, payload, opts = {}) {
     const canManage = Boolean(payload?.canManage);
     const candidates = Array.isArray(payload?.candidates) ? payload.candidates : [];
     const associations = Array.isArray(payload?.associations) ? payload.associations : [];
 
-    const sourceOptions = candidates
-      .map(c => `<option value="${esc(encodeCandVal(c))}">${esc(formatCandidateOption(c))}</option>`)
-      .join("");
+    // v140: origem agrupada — responsáveis avulsos primeiro (o caso mais comum),
+    // depois os de outros projetos do dono e, por fim, as contas.
+    const optHtml = c => `<option value="${esc(encodeCandVal(c))}">${esc(formatCandidateOption(c))}</option>`;
+    const grp = (label, list) => list.length ? `<optgroup label="${esc(label)}">${list.map(optHtml).join("")}</optgroup>` : "";
+    const manualHere = candidates.filter(c => c.type === "local_responsible" && !c.otherProject);
+    const manualOther = candidates.filter(c => c.type === "local_responsible" && c.otherProject);
+    const accounts = candidates.filter(c => c.type === "account");
+    const sourceOptions = grp(t("assoc.groupManual", "Responsáveis avulsos deste projeto"), manualHere)
+      + grp(t("assoc.groupManualOther", "Responsáveis avulsos de outros projetos"), manualOther)
+      + grp(t("assoc.groupAccounts", "Contas do projeto"), accounts);
 
     // Destino prioriza contas autenticadas no topo
-    const targetCandidates = [
-      ...candidates.filter(c => c.type === "account"),
-      ...candidates.filter(c => c.type !== "account")
-    ];
-    const targetOptions = targetCandidates
-      .map(c => `<option value="${esc(encodeCandVal(c))}">${esc(formatCandidateOption(c))}</option>`)
-      .join("");
+    const targetOptions = grp(t("assoc.groupAccounts", "Contas do projeto"), accounts)
+      + grp(t("assoc.groupManual", "Responsáveis avulsos deste projeto"), manualHere);
 
     const activeListHtml = associations.length
       ? associations.map(a => {
           const isAcct = a.linkedType === "account";
           const srcTxt = isAcct
-            ? `${a.linkedEmail || a.linkedName}`
+            ? `${a.linkedName || String(a.linkedEmail || "").split("@")[0]}`
             : `${a.linkedName} (${t("assoc.badgeManual", "Manual")})`;
-          const tgtTxt = a.primaryEmail
-            ? `${a.primaryName} (${a.primaryEmail})`
-            : a.primaryName;
+          const tgtTxt = a.primaryName || String(a.primaryEmail || "").split("@")[0];
           const sym = isAcct ? "↔" : "→";
           const snap = a.transferSnapshot || {};
           const snapParts = [];
@@ -205,7 +213,7 @@
                 ${fmtDateShort(a.createdAt)}${snapParts.length ? ` · ${esc(snapParts.join(" · "))}` : ""}
               </div>
             </div>
-            ${(canManage && isAcct) ? `<button type="button" class="btn ghost small" data-assoc-unlink="${esc(a.id)}">${SVG.unlink} ${esc(t("assoc.unlink", "Desvincular"))}</button>` : ""}
+            ${canManage ? `<button type="button" class="btn ghost small" data-assoc-unlink="${esc(a.id)}">${SVG.unlink} ${esc(t("assoc.unlink", "Desvincular"))}</button>` : ""}
           </div>`;
         }).join("")
       : `<p class="muted small" style="margin:6px 0">${esc(t("assoc.noActive", "Nenhuma associação ativa neste projeto."))}</p>`;
@@ -304,14 +312,49 @@
       }
     };
 
-    if (selSrc) selSrc.onchange = refreshPreview;
-    if (selTgt) selTgt.onchange = refreshPreview;
+    /* v140: a mesma pessoa nunca aparece como origem e destino ao mesmo tempo */
+    const syncExclusion = () => {
+      if (!selSrc || !selTgt) return;
+      [...selSrc.options].forEach(o => { o.disabled = Boolean(o.value) && o.value === selTgt.value; });
+      [...selTgt.options].forEach(o => { o.disabled = Boolean(o.value) && o.value === selSrc.value; });
+      if (selSrc.value && selSrc.value === selTgt.value) selSrc.value = "";
+    };
+    const findOpt = (sel, pre) => {
+      if (!sel || !pre || !pre.key) return null;
+      const want = `${pre.type || "account"}|${pre.key}`.toLowerCase();
+      return [...sel.options].find(o => o.value.toLowerCase() === want)
+        || [...sel.options].find(o => o.value && o.value.toLowerCase().endsWith(`|${String(pre.key).toLowerCase()}`))
+        || null;
+    };
+    if (canManage && selSrc && selTgt) {
+      const tOpt = findOpt(selTgt, opts.preselectTarget);
+      if (tOpt) selTgt.value = tOpt.value;
+      const sOpt = findOpt(selSrc, opts.preselectSource);
+      if (sOpt && sOpt.value !== selTgt.value) selSrc.value = sOpt.value;
+      // Sem origem escolhida: sugere o responsável avulso mais parecido com o destino
+      if (!selSrc.value && tOpt) {
+        const tgtCand = candidates.find(c => encodeCandVal(c) === tOpt.value);
+        const resolver = window.MyPlanIdentityResolver;
+        const manualNames = candidates.filter(c => c.type === "local_responsible").map(c => c.name);
+        const best = (resolver && tgtCand) ? resolver.findSimilarManualResponsibles(manualNames, {
+          name: tgtCand.name, nickname: tgtCand.name, email: tgtCand.email
+        })[0] : null;
+        const bestCand = best ? candidates.find(c => c.type === "local_responsible" && c.name === best.name) : null;
+        if (bestCand) selSrc.value = encodeCandVal(bestCand);
+      }
+      syncExclusion();
+      if (selSrc.value && selTgt.value) refreshPreview();
+    }
+
+    if (selSrc) selSrc.onchange = () => { syncExclusion(); refreshPreview(); };
+    if (selTgt) selTgt.onchange = () => { syncExclusion(); refreshPreview(); };
     if (btnSelf) {
       const me = myCandidate();
       if (!me) btnSelf.hidden = true;
       else btnSelf.onclick = () => {
         selTgt.value = encodeCandVal(me);
         if (selSrc && decodeCandVal(selSrc.value).key === me.key) selSrc.value = "";
+        syncExclusion();
         if (!selSrc.value) {
           const first = [...selSrc.options].find(o => o.value && decodeCandVal(o.value).key !== me.key);
           if (first) selSrc.value = first.value;
@@ -344,7 +387,7 @@
           });
           toast(t("assoc.successToast", "Usuários associados com sucesso!"));
           renderSettingsCardBody(hostEl, trip, r);
-          await hostHooks.onTripMutated?.(trip.id, r);
+          await notifyTripMutated(trip.id, r);
         } catch (err) {
           toast(err.message || t("assoc.errorToast", "Erro ao associar usuários."));
           btnSubmit.disabled = false;
@@ -359,7 +402,7 @@
           const r = await window.FeriasApi.deleteTripAssociation(trip.id, btn.dataset.assocUnlink);
           toast(t("assoc.unlinkedToast", "Vínculo removido com segurança."));
           renderSettingsCardBody(hostEl, trip, r);
-          await hostHooks.onTripMutated?.(trip.id, r);
+          await notifyTripMutated(trip.id, r);
         } catch (err) {
           toast(err.message || t("assoc.unlinkError", "Erro ao desvincular."));
         }
@@ -477,7 +520,7 @@
           });
           toast(t("assoc.successToast", "Usuários associados com sucesso!"));
           hostEl.hidden = true;
-          await hostHooks.onTripMutated?.(trip.id, r);
+          await notifyTripMutated(trip.id, r);
         } catch (err) {
           toast(err.message || t("assoc.errorToast", "Erro ao associar usuários."));
           btnAcc.disabled = false;
@@ -500,7 +543,7 @@
   /* ==========================================================================
      PONTO 2.4 — Modal Rápido no Painel Admin (Compartilhamentos & Pessoas)
      ========================================================================== */
-  async function openQuickAssociateModal({ tripId, preselectSourceKey = "", preselectSourceType = "account", ownedTrips = [], onAssociated } = {}) {
+  async function openQuickAssociateModal({ tripId, preselectSourceKey = "", preselectSourceType = "account", preselectTargetKey = "", preselectTargetType = "account", ownedTrips = [], onAssociated } = {}) {
     let dlg = $("#quickAssocModal");
     if (!dlg) {
       dlg = document.createElement("dialog");
@@ -534,6 +577,7 @@
 
     const closeBtn = dlg.querySelector("#btnCloseQuickAssoc");
     if (closeBtn) closeBtn.onclick = () => dlg.close();
+    dlg.addEventListener("close", () => { quickAssocCallback = null; }, { once: true });
 
     const loadTripPayload = async (tid) => {
       const host = dlg.querySelector("#quickAssocHost");
@@ -541,20 +585,14 @@
       host.innerHTML = `<p class="muted small">${esc(t("common.loading", "Carregando..."))}</p>`;
       try {
         const payload = await window.FeriasApi.getTripAssociations(tid);
-        renderSettingsCardBody(host, { id: tid }, payload);
-        // Pré-selecionar origem se fornecida
-        const selSrc = host.querySelector(".assoc-sel-source");
-        if (selSrc && preselectSourceKey) {
-          const wantVal = `${preselectSourceType}|${preselectSourceKey}`;
-          const opt = [...selSrc.options].find(o => o.value === wantVal || o.value.toLowerCase().endsWith(`|${String(preselectSourceKey).toLowerCase()}`));
-          if (opt) selSrc.value = opt.value;
-        }
+        // v140: a linha clicada no Admin é o DESTINO (usuário principal); a origem
+        // fica livre (ou com a sugestão mais parecida), nunca a mesma pessoa.
+        renderSettingsCardBody(host, { id: tid }, payload, {
+          preselectTarget: preselectTargetKey ? { key: preselectTargetKey, type: preselectTargetType } : null,
+          preselectSource: preselectSourceKey ? { key: preselectSourceKey, type: preselectSourceType } : null
+        });
         // Hook extra de callback quando completar
-        const origOnMutated = hostHooks.onTripMutated;
-        hostHooks.onTripMutated = async (mutTripId, res) => {
-          await origOnMutated?.(mutTripId, res);
-          onAssociated?.(mutTripId, res);
-        };
+        quickAssocCallback = onAssociated || null;
       } catch (err) {
         host.innerHTML = `<p class="muted small">${esc(err.message || "Erro ao carregar.")}</p>`;
       }

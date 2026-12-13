@@ -3461,5 +3461,18 @@
     "newPw": "Nouveau mot de passe (facultatif)",
     "revoke": "Fermer les sessions actives ({n})",
     "pwHint": "Le nouveau mot de passe exige 8+ caractères, majuscule, minuscule, chiffre et symbole. Laissez vide pour garder l'actuel."
-  }
+  },
+  "assoc.groupManual": "Responsables libres de ce projet",
+  "assoc.groupManualOther": "Responsables libres d'autres projets",
+  "assoc.groupAccounts": "Comptes du projet",
+  "assoc.associateHint": "Fusionner un responsable libre ou un autre compte avec cette personne",
+  "uadmin.nick_edit": "Surnom",
+  "uadmin.nick_edit_hint": "Définir comment cette personne apparaît dans ce projet",
+  "uadmin.nick_project_badge": "Surnom du projet",
+  "uadmin.nick_title": "Surnom dans ce projet",
+  "uadmin.nick_label": "Comment cette personne apparaît dans les cartes, filtres et rapports de ce projet",
+  "uadmin.nick_hint": "Laissez vide pour utiliser le surnom choisi par la personne ou, à défaut, la partie de l'e-mail avant le @.",
+  "uadmin.nick_placeholder": "Ex. : BLL",
+  "uadmin.nick_saved": "Surnom enregistré : {name}",
+  "uadmin.nick_error": "Impossible d'enregistrer le surnom."
 }

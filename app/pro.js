@@ -963,7 +963,17 @@
   }
 
   function renderAssigneeBadgesHTML(a) {
-    const list = getCardAssigneesList(a);
+    // v140: a mesma pessoa (associada, nome antigo, e-mail) aparece uma vez só, pelo apelido
+    const idCtx = getProIdentityContext();
+    const seenBadge = new Set();
+    const list = getCardAssigneesList(a)
+      .map(e => ({ ...e, name: resolveCanonicalAssigneeName(e.name, idCtx) || e.name }))
+      .filter(e => {
+        const k = String(e.name || "").trim().toLowerCase();
+        if (!k || seenBadge.has(k)) return false;
+        seenBadge.add(k);
+        return true;
+      });
     if (!list.length) return "";
     return list.map(entry => {
       const col = colorForAssignee(entry.name);
@@ -972,7 +982,16 @@
     }).join("");
   }
 
+  let proIdCtxMemo = null;
   function getProIdentityContext() {
+    // memo curto: um render inteiro do quadro reaproveita o mesmo contexto
+    if (proIdCtxMemo) return proIdCtxMemo;
+    proIdCtxMemo = buildProIdentityContext();
+    setTimeout(() => { proIdCtxMemo = null; }, 0);
+    return proIdCtxMemo;
+  }
+
+  function buildProIdentityContext() {
     const resolver = window.MyPlanIdentityResolver;
     if (!resolver?.createContext) return null;
     const activeTr = core?.getActiveTrip?.();
