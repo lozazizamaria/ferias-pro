@@ -34,7 +34,7 @@ param(
   [string]$RemotePath = "/var/www/MyPlan",
   [string]$Service = "myplan",
   [string]$Branch = "main",
-  [string]$PublicUrl = "https://myplan.digitalinpulse.com.br",
+  [string]$PublicUrl = "https://zizaplan.com",
   [string]$RepoPath = (Split-Path -Parent $PSScriptRoot),
   [switch]$SkipPush,
   [switch]$SkipPublicCheck,
