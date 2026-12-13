@@ -39,7 +39,7 @@ test("gerador de senha: presente nos 3 formulários e fora da tela de login", ()
 
 test("prévia do WhatsApp: og:image 1200x630 PNG declarada no HTML", () => {
   const html = read("app/index.html");
-  assert.ok(html.includes('property="og:image" content="https://zizaplan.com/icons/og-image.png?v=150"'));
+  assert.match(html, /property="og:image" content="https:\/\/zizaplan\.com\/icons\/og-image\.png\?v=\d+"/);
   assert.ok(html.includes('name="twitter:card" content="summary_large_image"'));
   const png = fs.readFileSync(path.join(ROOT, "app/icons/og-image.png"));
   assert.equal(png.readUInt32BE(0), 0x89504e47, "assinatura PNG");
@@ -47,12 +47,14 @@ test("prévia do WhatsApp: og:image 1200x630 PNG declarada no HTML", () => {
   assert.equal(png.readUInt32BE(20), 630, "altura");
 });
 
-test("rodapé nasce em português e cache/versão estão em v150", () => {
+test("rodapé nasce em português e cache/versão consistentes", () => {
   const html = read("app/index.html");
   assert.ok(html.includes('data-lang-native data-i18n-skip>Português</span>'));
   assert.ok(!html.includes('data-lang-native>English</span>'));
   const pkg = JSON.parse(read("package.json"));
-  assert.equal(pkg.version.split(".")[0], "150");
-  assert.ok(read("app/sw.js").includes('const CACHE = "my-plan-v150"'));
-  assert.ok(read("app/shared-utils.js").includes('APP_ASSET_VER = "150"'));
+  const v = pkg.version.split(".")[0];
+  assert.ok(Number(v) >= 150);
+  assert.ok(read("app/sw.js").includes(`const CACHE = "my-plan-v${v}"`));
+  assert.ok(read("app/shared-utils.js").includes(`APP_ASSET_VER = "${v}"`));
+  assert.ok(html.includes(`?v=${v}`));
 });

@@ -303,26 +303,26 @@ test("v131: resposta vazia do Gemini é recuperada (empurrão sem ferramentas) e
   assert.ok(/Reunião SAAB/.test(env.sent.at(-1).text));
 });
 
-test("Cobrança: interações grátis, depois débito (texto 2, mídia 4) e paywall sem saldo", async () => {
+test("Cobrança: interações grátis, depois débito (texto 20, mídia 40) e paywall sem saldo", async () => {
   const env = makeEnv({ freeInteractions: "1" });
   const u = mkUser(env.db, "u1", "ana@example.test");
   mkTrip(env.db, "t1", "u1");
   await linkUser(env, u, "+5561995885522");
-  assert.equal(env.billing.meView(u).credits.balance, 15);
+  assert.equal(env.billing.meView(u).credits.balance, 100);
 
   env.geminiQueue.push({ text: "r1" });
   let r = await env.wa.processEvent(upsert("b1", "5561995885522", "resumo"));
   assert.equal(r.results[0].status, "replied");
-  assert.equal(env.billing.meView(u).credits.balance, 15, "1ª interação grátis");
+  assert.equal(env.billing.meView(u).credits.balance, 100, "1ª interação grátis");
 
   env.geminiQueue.push({ text: "r2" });
   await env.wa.processEvent(upsert("b2", "5561995885522", "resumo de novo"));
-  assert.equal(env.billing.meView(u).credits.balance, 13, "texto custa 2");
+  assert.equal(env.billing.meView(u).credits.balance, 80, "texto custa 20");
 
   env.geminiQueue.push({ text: "r3" });
   const img = { event: "messages.upsert", instance: "myplan_copilot_master", data: { key: { id: "b3", remoteJid: "5561995885522@s.whatsapp.net", fromMe: false }, message: { imageMessage: { mimetype: "image/jpeg", caption: "recibo" }, base64: Buffer.from("img").toString("base64") } } };
   await env.wa.processEvent(img);
-  assert.equal(env.billing.meView(u).credits.balance, 9, "mídia custa 4");
+  assert.equal(env.billing.meView(u).credits.balance, 40, "mídia custa 40");
   assert.ok(env.geminiCalls.at(-1).contents.at(-1).parts.some(p => p.inlineData?.mimeType === "image/jpeg"));
 
   env.billing.account("u1").bonusCredits = 0;
@@ -465,7 +465,7 @@ test("API: webhook protegido, status, OTP sem Evolution no ar (502) e chip bloqu
   assert.equal(st.json.configured, true);
   assert.equal(st.json.masterConnected, false);
   assert.equal(st.json.chipEnabled, false);
-  assert.deepEqual(st.json.costs, { text: 2, media: 4 });
+  assert.deepEqual(st.json.costs, { text: 20, media: 40 });
 
   const otp = await api("/api/whatsapp/request-otp", { method: "POST", cookie, body: { phone: "+5561995885522" } });
   assert.equal(otp.status, 502);
@@ -495,13 +495,13 @@ test("v127: número oficial não pode ser vinculado, 9º dígito resolvido no en
   assert.equal(env.sent.at(-1).number, "556188887777", "envia para a variante que existe no WhatsApp");
   assert.equal(r.data.e164, "+5561988887777");
 
-  // Config salva antes da v126 (sem as ações whatsapp-*): usa os custos padrão 2 e 4
+  // Config salva antes da v126 (sem as ações whatsapp-*): usa os custos padrão 20 e 40
   const cfg = env.billing.store().config;
   delete cfg.aiCosts["whatsapp-text"];
   delete cfg.aiCosts["whatsapp-media"];
-  assert.equal(env.billing.costOf("whatsapp-text"), 2);
-  assert.equal(env.billing.costOf("whatsapp-media"), 4);
-  assert.deepEqual(env.wa.statusView(u).costs, { text: 2, media: 4 });
+  assert.equal(env.billing.costOf("whatsapp-text"), 20);
+  assert.equal(env.billing.costOf("whatsapp-media"), 40);
+  assert.deepEqual(env.wa.statusView(u).costs, { text: 20, media: 40 });
 });
 
 test("v132: digitando, enviar arquivo do projeto e anexar arquivo recebido a cartão existente", async () => {

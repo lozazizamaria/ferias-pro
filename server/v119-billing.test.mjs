@@ -40,7 +40,7 @@ const user = (db, id, email) => (db.users[id] = { id, email, name: id });
 test("config: valores padrão, sanitização e plano Free sempre presente", () => {
   const def = Billing.defaultConfig();
   assert.deepEqual(def.plans.map(p => p.id), ["free", "plus", "pro", "team"]);
-  assert.equal(def.welcomeCredits, 15);
+  assert.equal(def.welcomeCredits, 100, "v150: escala ×10");
   assert.equal(def.simulatedCheckout, true);
   const s = Billing.sanitizeConfig({
     plans: [{ id: "PLUS!", name: "<b>Plus</b>", prices: { BRL: { month: "19.9", year: -5 } }, limits: { storageMb: "abc" } }],
@@ -71,30 +71,29 @@ test("créditos: boas-vindas, bloqueio 402 sem saldo, cobrança só após sucess
   const { db, api, setAuth } = makeCtx();
   const u = user(db, "u1", "ana@example.test");
   setAuth(u);
-  assert.equal(api.meView(u).credits.balance, 15);
+  assert.equal(api.meView(u).credits.balance, 100);
 
-  // Requisição de IA (custo bizagi = 5) cobra uma única vez, mesmo com 2 chamadas ao Gemini
+  // Requisição de IA (custo bizagi = 50) cobra uma única vez, mesmo com 2 chamadas ao Gemini
   await (async () => {
     const pre = api.aiPrecheck({ method: "POST" }, "/api/bizagi/generate-ai");
     assert.ok(pre.pending && !pre.gate);
     api.onAiSuccess("system-key");
     api.onAiSuccess("system-key");
   })();
-  assert.equal(api.meView(u).credits.balance, 10);
+  assert.equal(api.meView(u).credits.balance, 50);
 
   // Falha da IA (sem onAiSuccess) não cobra
   await (async () => { api.aiPrecheck({ method: "POST" }, "/api/ai/plan-trip"); })();
-  assert.equal(api.meView(u).credits.balance, 10);
+  assert.equal(api.meView(u).credits.balance, 50);
 
   // Gasta até não ter saldo para o Bizagi
   await (async () => { api.aiPrecheck({ method: "POST" }, "/api/bizagi/generate-ai"); api.onAiSuccess("k"); })();
-  assert.equal(api.meView(u).credits.balance, 5);
-  await (async () => { api.aiPrecheck({ method: "POST" }, "/api/bizagi/generate-ai"); api.onAiSuccess("k"); })();
+  assert.equal(api.meView(u).credits.balance, 0);
   const gate = await (async () => api.aiPrecheck({ method: "POST" }, "/api/bizagi/generate-ai"))();
   assert.equal(gate.gate.status, 402);
   assert.equal(gate.gate.body.code, "AI_CREDITS");
   assert.equal(gate.gate.body.paywall.reason, "AI_CREDITS");
-  assert.equal(gate.gate.body.paywall.cost, 5);
+  assert.equal(gate.gate.body.paywall.cost, 50);
   assert.equal(gate.gate.body.paywall.balance, 0);
   assert.equal(gate.gate.body.paywall.suggestedPlanId, "plus");
 });
@@ -155,7 +154,7 @@ test("checkout simulado: plano, pacote, fundador; período, renovação e cancel
   })();
   assert.equal(res.plan.id, "plus");
   assert.equal(res.subscription.interval, "year");
-  assert.equal(res.credits.monthly, 150);
+  assert.equal(res.credits.monthly, 600);
   assert.equal(res.usage.projectsLimit, -1);
   assert.equal(co.payments.length, 1);
 
@@ -185,16 +184,23 @@ test("equipe: membro usa plano e créditos do dono; indicação credita os dois"
   assert.equal(ent.source, "team");
   assert.equal(ent.payerId, "o1");
   assert.equal(api.meView(member).plan.id, "team");
-  assert.equal(api.meView(owner).credits.monthly, 900, "300 por assento x 3");
+  assert.equal(api.meView(owner).credits.monthly, 3600, "1200 por assento x 3");
 
   const code = api.account("o1").referralCode;
   const fresh = user(db, "n1", "new@example.test");
   const ownerBonus = api.account("o1").bonusCredits;
   api.onRegister(fresh, code.toLowerCase());
-  assert.equal(api.account("n1").bonusCredits, 15 + 25);
-  assert.equal(api.account("o1").bonusCredits, ownerBonus + 50);
+  // v150: bônus de indicação só no primeiro pagamento do indicado
+  assert.equal(api.account("n1").bonusCredits, 100);
+  assert.equal(api.account("o1").bonusCredits, ownerBonus);
   api.onRegister(fresh, code); // não duplica
-  assert.equal(api.account("n1").bonusCredits, 40);
+  const b = api.store();
+  b.checkouts.co_ref = { id: "co_ref", userId: "n1", kind: "pack", packId: "p1000", credits: 1000, currency: "BRL", amount: 14.9, status: "pending", createdAt: Date.now(), mode: "simulated" };
+  api.applyPaidCheckout(b.checkouts.co_ref);
+  assert.equal(api.account("n1").bonusCredits, 100 + 1000 + 250);
+  assert.equal(api.account("o1").bonusCredits, ownerBonus + 500);
+  api.applyPaidCheckout(b.checkouts.co_ref); // idempotente
+  assert.equal(api.account("o1").bonusCredits, ownerBonus + 500);
   void setAuth;
 });
 
@@ -321,7 +327,7 @@ test("API: preços públicos, limite de projetos 402, checkout simulado libera, 
 
   const me = await api(baseUrl, "/api/billing/me", { cookie });
   assert.equal(me.json.plan.id, "free");
-  assert.equal(me.json.credits.balance, 15);
+  assert.equal(me.json.credits.balance, 100);
   assert.ok(me.json.referral.code);
 
   for (let i = 0; i < 3; i++) {
@@ -338,7 +344,7 @@ test("API: preços públicos, limite de projetos 402, checkout simulado libera, 
 
   // IA sem Gemini configurado: rota falha e nada é cobrado
   await api(baseUrl, "/api/ai/improve-minutes", { method: "POST", cookie, body: { text: "teste" } });
-  assert.equal((await api(baseUrl, "/api/billing/me", { cookie })).json.credits.balance, 15);
+  assert.equal((await api(baseUrl, "/api/billing/me", { cookie })).json.credits.balance, 100);
 
   // Checkout simulado (Plus mensal em BRL)
   const co = await api(baseUrl, "/api/billing/checkout", { method: "POST", cookie, body: { kind: "plan", planId: "plus", interval: "month", currency: "BRL", method: "pix" } });
@@ -350,7 +356,7 @@ test("API: preços públicos, limite de projetos 402, checkout simulado libera, 
   const paid = await api(baseUrl, `/api/billing/checkout/${co2.json.checkout.id}/simulate`, { method: "POST", cookie, body: { result: "approved" } });
   assert.equal(paid.json.ok, true);
   assert.equal(paid.json.billing.plan.id, "plus");
-  assert.equal(paid.json.billing.credits.monthly, 150);
+  assert.equal(paid.json.billing.credits.monthly, 600);
 
   const fourth = await api(baseUrl, "/api/trips", { method: "POST", cookie, body: { name: "P4", mode: "professional", data: proData() } });
   assert.equal(fourth.resp.status, 201, "Plus libera projetos ilimitados");
@@ -368,7 +374,7 @@ test("API: preços públicos, limite de projetos 402, checkout simulado libera, 
   assert.equal(login.resp.status, 200);
   const after = await api(baseUrl, "/api/billing/me", { cookie: login.setCookie });
   assert.equal(after.json.plan.id, "plus");
-  assert.equal(after.json.credits.monthly, 150);
+  assert.equal(after.json.credits.monthly, 600);
 });
 
 test("v132: /api/billing/storage separa o uso do projeto por tipo e compara ao limite do plano do dono", async () => {

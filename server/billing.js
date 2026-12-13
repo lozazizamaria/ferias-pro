@@ -23,10 +23,10 @@ const UNLIMITED = -1;
 /* ---------- Configuração padrão (valores da proposta comercial) ---------- */
 function defaultConfig() {
   return {
-    version: 1,
+    version: 2,
     simulatedCheckout: true,
     exemptSuperAdmin: true,
-    welcomeCredits: 15,
+    welcomeCredits: 100,
     storageWarnPct: 70,
     storageAlertPct: 90,
     defaultCurrencyByLang: { "pt-BR": "BRL" },
@@ -42,40 +42,44 @@ function defaultConfig() {
         id: "plus", name: "Plus", active: true, order: 2, highlight: false, perSeat: false, minSeats: 1,
         tagline: "", extraBullets: "",
         prices: { BRL: { month: 14.9, year: 149 }, USD: { month: 3.99, year: 39.9 } },
-        limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 5120, collaborators: 5, aiCreditsMonthly: 150 },
+        limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 5120, collaborators: 5, aiCreditsMonthly: 600 },
         features: { customLogo: true, bizagiSimulation: true, byok: true, whatsappChip: false }
       },
       {
         id: "pro", name: "Pro", active: true, order: 3, highlight: true, perSeat: false, minSeats: 1,
         tagline: "", extraBullets: "",
         prices: { BRL: { month: 29.9, year: 299 }, USD: { month: 7.99, year: 79.9 } },
-        limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 20480, collaborators: UNLIMITED, aiCreditsMonthly: 500 },
+        limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 20480, collaborators: UNLIMITED, aiCreditsMonthly: 2000 },
         features: { customLogo: true, bizagiSimulation: true, byok: true, whatsappChip: true }
       },
       {
         id: "team", name: "Team", active: true, order: 4, highlight: false, perSeat: true, minSeats: 2,
         tagline: "", extraBullets: "",
         prices: { BRL: { month: 24.9, year: 249 }, USD: { month: 6.99, year: 69.9 } },
-        limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 51200, collaborators: UNLIMITED, aiCreditsMonthly: 300 },
+        limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 51200, collaborators: UNLIMITED, aiCreditsMonthly: 1200 },
         features: { customLogo: true, bizagiSimulation: true, byok: true, whatsappChip: true }
       }
     ],
     packs: [
-      { id: "p100", credits: 100, active: true, prices: { BRL: 9.9, USD: 2.49 } },
-      { id: "p300", credits: 300, active: true, prices: { BRL: 24.9, USD: 5.99 } },
-      { id: "p1000", credits: 1000, active: true, prices: { BRL: 59.9, USD: 14.99 } }
+      { id: "p1000", credits: 1000, active: true, prices: { BRL: 14.9, USD: 2.99 } },
+      { id: "p3000", credits: 3000, active: true, prices: { BRL: 39.9, USD: 7.99 } },
+      { id: "p10000", credits: 10000, active: true, prices: { BRL: 119.9, USD: 23.99 } }
     ],
     aiCosts: {
-      default: 1,
-      "transcribe": 2, "import-calendar": 2, "plan-trip": 3, "vehicle-specs": 1,
-      "analyze-activity": 2, "analyze-tickets": 2, "summarize-attachments": 3,
-      "improve-minutes": 1, "audio-to-minutes": 3, "generate-slides": 3,
-      "travel-journey": 3, "card-presentation": 3, "report-draft": 3, "bizagi": 5,
-      "email-to-card": 1, "project-briefing": 2, "raid-suggest": 2, "ask-project": 1,
-      "whatsapp-text": 2, "whatsapp-media": 4
+      default: 10,
+      "transcribe": 20, "import-calendar": 20, "plan-trip": 30, "vehicle-specs": 10,
+      "analyze-activity": 20, "analyze-tickets": 20, "summarize-attachments": 30,
+      "improve-minutes": 10, "audio-to-minutes": 30, "generate-slides": 30,
+      "travel-journey": 30, "card-presentation": 30, "report-draft": 30, "bizagi": 50,
+      "email-to-card": 10, "project-briefing": 20, "raid-suggest": 20, "ask-project": 10,
+      "whatsapp-text": 20, "whatsapp-media": 40
     },
-    trial: { enabled: true, planId: "pro", days: 14, credits: 50 },
-    referral: { enabled: true, referrerCredits: 50, referredCredits: 25, maxPerMonth: 20 },
+    /* v150: cobrança pelo uso real. O custo de cada ação vira o MÍNIMO; se a IA
+       gastar mais tokens (áudio longo, relatório grande), cobra proporcionalmente:
+       créditos = custo real em R$ / creditCostBrl. Preços do Gemini por 1M tokens (US$). */
+    metering: { enabled: true, usdBrl: 5.5, inputUsdPerM: 1.5, outputUsdPerM: 7.5, creditCostBrl: 0.005 },
+    trial: { enabled: true, planId: "pro", days: 14, credits: 300 },
+    referral: { enabled: true, referrerCredits: 500, referredCredits: 250, maxPerMonth: 20, requirePayment: true },
     founder: { enabled: false, planId: "plus", seats: 100, sold: 0, prices: { BRL: 299, USD: 79 } }
   };
 }
@@ -96,7 +100,7 @@ function sanitizeConfig(input) {
   const def = defaultConfig();
   const src = input && typeof input === "object" ? input : {};
   const out = {
-    version: 1,
+    version: 2,
     simulatedCheckout: bool(src.simulatedCheckout, def.simulatedCheckout),
     exemptSuperAdmin: bool(src.exemptSuperAdmin, def.exemptSuperAdmin),
     welcomeCredits: int(src.welcomeCredits, def.welcomeCredits, 0, 100000),
@@ -171,8 +175,16 @@ function sanitizeConfig(input) {
   const srcCosts = src.aiCosts && typeof src.aiCosts === "object" ? src.aiCosts : def.aiCosts;
   for (const [k, v] of Object.entries({ ...def.aiCosts, ...srcCosts })) {
     const key = String(k).replace(/[^a-z0-9-]/g, "").slice(0, 40);
-    if (key) out.aiCosts[key] = int(v, def.aiCosts[key] ?? 1, 0, 10000);
+    if (key) out.aiCosts[key] = int(v, def.aiCosts[key] ?? 10, 0, 100000);
   }
+  const mt = src.metering && typeof src.metering === "object" ? src.metering : {};
+  out.metering = {
+    enabled: bool(mt.enabled, def.metering.enabled),
+    usdBrl: num(mt.usdBrl, def.metering.usdBrl, 0.5, 50),
+    inputUsdPerM: num(mt.inputUsdPerM, def.metering.inputUsdPerM, 0, 1000),
+    outputUsdPerM: num(mt.outputUsdPerM, def.metering.outputUsdPerM, 0, 1000),
+    creditCostBrl: num(mt.creditCostBrl, def.metering.creditCostBrl, 0.0001, 100)
+  };
 
   const tr = src.trial || {};
   out.trial = {
@@ -186,7 +198,8 @@ function sanitizeConfig(input) {
     enabled: bool(rf.enabled, def.referral.enabled),
     referrerCredits: int(rf.referrerCredits, def.referral.referrerCredits, 0, 1e6),
     referredCredits: int(rf.referredCredits, def.referral.referredCredits, 0, 1e6),
-    maxPerMonth: int(rf.maxPerMonth, def.referral.maxPerMonth, 0, 10000)
+    maxPerMonth: int(rf.maxPerMonth, def.referral.maxPerMonth, 0, 10000),
+    requirePayment: bool(rf.requirePayment, def.referral.requirePayment)
   };
   const fd = src.founder || {};
   out.founder = {
@@ -199,6 +212,44 @@ function sanitizeConfig(input) {
   if (!out.plans.some(p => p.id === out.trial.planId)) out.trial.enabled = false;
   if (!out.plans.some(p => p.id === out.founder.planId)) out.founder.enabled = false;
   return out;
+}
+
+/* ---------- v150: escala de créditos ×10 + cobrança pelo uso real ----------
+   Valores iguais aos padrões antigos viram os novos recomendados; valores
+   personalizados pelo Super Admin são multiplicados por 10. Saldos também ×10. */
+const OLD_PLAN_CREDITS = { plus: 150, pro: 500, team: 300 };
+function migrateCreditsX10(b) {
+  const def = defaultConfig();
+  const c = b.config || {};
+  const x10 = v => Math.round((Number(v) || 0) * 10);
+  for (const p of Array.isArray(c.plans) ? c.plans : []) {
+    if (!p || !p.limits) continue;
+    const cur = Number(p.limits.aiCreditsMonthly) || 0;
+    const nd = def.plans.find(d => d.id === p.id);
+    p.limits.aiCreditsMonthly = nd && OLD_PLAN_CREDITS[p.id] === cur ? nd.limits.aiCreditsMonthly : x10(cur);
+  }
+  const oldPacks = JSON.stringify((c.packs || []).map(k => [k.id, k.credits, k.prices && k.prices.BRL]));
+  if (oldPacks === JSON.stringify([["p100", 100, 9.9], ["p300", 300, 24.9], ["p1000", 1000, 59.9]])) c.packs = def.packs;
+  else for (const k of Array.isArray(c.packs) ? c.packs : []) k.credits = x10(k.credits);
+  const costs = c.aiCosts && typeof c.aiCosts === "object" ? c.aiCosts : {};
+  for (const k of Object.keys(costs)) costs[k] = x10(costs[k]);
+  c.aiCosts = { ...def.aiCosts, ...costs };
+  if (c.trial) c.trial.credits = Number(c.trial.credits) === 50 ? def.trial.credits : x10(c.trial.credits);
+  c.welcomeCredits = Number(c.welcomeCredits) === 15 ? def.welcomeCredits : x10(c.welcomeCredits);
+  if (c.referral) {
+    c.referral.referrerCredits = x10(c.referral.referrerCredits);
+    c.referral.referredCredits = x10(c.referral.referredCredits);
+    c.referral.requirePayment = true;
+  }
+  c.metering = def.metering;
+  c.version = 2;
+  b.config = c;
+  for (const acc of Object.values(b.accounts || {})) {
+    if (!acc) continue;
+    acc.monthlyCredits = x10(acc.monthlyCredits);
+    acc.bonusCredits = x10(acc.bonusCredits);
+  }
+  b.migratedX10At = Date.now();
 }
 
 /* ---------- Ações de IA (rota -> chave de custo) ---------- */
@@ -221,6 +272,7 @@ function install(ctx) {
     if (!db.billing || typeof db.billing !== "object") db.billing = {};
     const b = db.billing;
     if (!b.config) b.config = defaultConfig();
+    if (!(Number(b.config.version) >= 2)) migrateCreditsX10(b);
     if (!b.accounts || typeof b.accounts !== "object") b.accounts = {};
     if (!b.checkouts || typeof b.checkouts !== "object") b.checkouts = {};
     if (!Array.isArray(b.ledger)) b.ledger = [];
@@ -451,7 +503,7 @@ function install(ctx) {
     const cost = Number.isFinite(costs[action]) ? costs[action] : (costs.default ?? 1);
     const ownKey = String(getUserOwnGeminiKey(auth.user) || "").trim();
     const byok = Boolean(ownKey) && Boolean(ent.plan.features.byok);
-    const pending = { userId: auth.user.id, payerId: ent.payerId, action, cost, ownKey, byok, exempt: ent.exempt, charged: false };
+    const pending = { userId: auth.user.id, payerId: ent.payerId, action, cost, ownKey, byok, exempt: ent.exempt, charged: false, chargedCredits: 0, costUsd: 0, ledgerEntry: null };
     if (!ent.exempt && !byok && cost > 0 && balanceOf(ent.acc) < cost) {
       return { gate: paywall("AI_CREDITS", "Créditos de IA insuficientes.", { action, cost, balance: balanceOf(ent.acc), planId: ent.plan.id }) };
     }
@@ -459,22 +511,57 @@ function install(ctx) {
     return { pending };
   }
 
-  /** Chamado após cada resposta bem-sucedida do Gemini: cobra 1x por requisição. */
+  /* v150: custo real em US$ a partir dos tokens que o Gemini informa. */
+  function costUsdOf(usage) {
+    const m = config().metering || defaultConfig().metering;
+    const tin = Math.max(0, Number(usage?.promptTokenCount) || 0);
+    const tout = Math.max(0, Number(usage?.candidatesTokenCount) || 0) + Math.max(0, Number(usage?.thoughtsTokenCount) || 0);
+    return (tin * m.inputUsdPerM + tout * m.outputUsdPerM) / 1e6;
+  }
+  /** Créditos a cobrar: o maior entre o mínimo da ação e o custo real convertido. */
+  function meteredCredits(minCost, costUsd) {
+    const m = config().metering || defaultConfig().metering;
+    if (!m.enabled || !(costUsd > 0)) return minCost;
+    return Math.max(minCost, Math.ceil((costUsd * m.usdBrl) / m.creditCostBrl));
+  }
+  /** Debita até o saldo disponível (mensal primeiro, depois bônus); nunca fica negativo. */
+  function debit(acc, credits) {
+    let rest = Math.max(0, credits);
+    const fromMonthly = Math.min(rest, Math.max(0, acc.monthlyCredits || 0));
+    acc.monthlyCredits = (acc.monthlyCredits || 0) - fromMonthly;
+    rest -= fromMonthly;
+    const fromBonus = Math.min(rest, Math.max(0, acc.bonusCredits || 0));
+    acc.bonusCredits = Math.max(0, (acc.bonusCredits || 0) - fromBonus);
+    return fromMonthly + fromBonus;
+  }
+  const currentAction = () => (als.getStore() ? als.getStore().action : "");
+  /** Soma o uso de cada chamada ao Gemini da requisição atual (antes do onAiSuccess). */
+  function addAiUsage(usage) {
+    const p = als.getStore();
+    if (p) p.costUsd = (p.costUsd || 0) + costUsdOf(usage);
+  }
+  /** Chamado após cada resposta bem-sucedida do Gemini: a requisição paga o mínimo
+      da ação ou o uso real (o que for maior); chamadas extras cobram só a diferença. */
   function onAiSuccess(apiKey) {
     const p = als.getStore();
-    if (!p || p.charged) return;
+    if (!p) return;
+    if (p.exempt || p.cost <= 0) { p.charged = true; return; }
+    if (p.byok && apiKey && apiKey === p.ownKey) { p.charged = true; return; }
+    const target = meteredCredits(p.cost, p.costUsd || 0);
+    const delta = target - (p.chargedCredits || 0);
     p.charged = true;
-    if (p.exempt || p.cost <= 0) return;
-    if (p.byok && apiKey && apiKey === p.ownKey) return;
+    if (delta <= 0) return;
     const acc = account(p.payerId);
-    let rest = p.cost;
-    const fromMonthly = Math.min(rest, Math.max(0, acc.monthlyCredits || 0));
-    acc.monthlyCredits -= fromMonthly;
-    rest -= fromMonthly;
-    acc.bonusCredits = Math.max(0, (acc.bonusCredits || 0) - rest);
+    const took = debit(acc, delta);
+    p.chargedCredits = (p.chargedCredits || 0) + delta;
     const b = store();
-    b.ledger.push({ ts: now(), userId: p.userId, payerId: p.payerId, action: p.action, credits: p.cost });
-    if (b.ledger.length > LEDGER_MAX) b.ledger.splice(0, b.ledger.length - LEDGER_MAX);
+    const costUsd = Math.round((p.costUsd || 0) * 1e6) / 1e6;
+    if (p.ledgerEntry) { p.ledgerEntry.credits = p.chargedCredits; p.ledgerEntry.costUsd = costUsd; if (took < delta) p.ledgerEntry.short = (p.ledgerEntry.short || 0) + (delta - took); }
+    else {
+      p.ledgerEntry = { ts: now(), userId: p.userId, payerId: p.payerId, action: p.action, credits: p.chargedCredits, costUsd, ...(took < delta ? { short: delta - took } : {}) };
+      b.ledger.push(p.ledgerEntry);
+      if (b.ledger.length > LEDGER_MAX) b.ledger.splice(0, b.ledger.length - LEDGER_MAX);
+    }
     saveDb();
   }
 
@@ -490,19 +577,18 @@ function install(ctx) {
     const def = defaultConfig().aiCosts;
     return Number.isFinite(def[action]) ? def[action] : (costs.default ?? 1);
   }
-  function chargeCredits(user, action, cost) {
+  /** costUsd (opcional): custo real das chamadas já feitas — cobra o maior entre mínimo e uso real. */
+  function chargeCredits(user, action, cost, costUsd = 0) {
     const ent = entitlement(user);
     if (!ent) return { ok: false, code: "NO_USER" };
     if (ent.exempt || !(cost > 0)) return { ok: true, charged: 0 };
     const acc = ent.acc;
     if (balanceOf(acc) < cost) return { ok: false, code: "AI_CREDITS", balance: balanceOf(acc), cost };
-    let rest = cost;
-    const fromMonthly = Math.min(rest, Math.max(0, acc.monthlyCredits || 0));
-    acc.monthlyCredits -= fromMonthly;
-    rest -= fromMonthly;
-    acc.bonusCredits = Math.max(0, (acc.bonusCredits || 0) - rest);
+    const total = meteredCredits(cost, costUsd);
+    const took = debit(acc, total);
+    cost = total;
     const b = store();
-    b.ledger.push({ ts: now(), userId: user.id, payerId: ent.payerId, action, credits: cost });
+    b.ledger.push({ ts: now(), userId: user.id, payerId: ent.payerId, action, credits: cost, ...(costUsd > 0 ? { costUsd: Math.round(costUsd * 1e6) / 1e6 } : {}), ...(took < cost ? { short: cost - took } : {}) });
     if (b.ledger.length > LEDGER_MAX) b.ledger.splice(0, b.ledger.length - LEDGER_MAX);
     saveDb();
     return { ok: true, charged: cost, balance: balanceOf(acc) };
@@ -529,6 +615,11 @@ function install(ctx) {
     const refAcc = Object.values(b.accounts).find(a => a.referralCode === code && a.userId !== user.id);
     if (!refAcc || acc.referredBy) return;
     acc.referredBy = refAcc.userId;
+    // v150: com requirePayment, os bônus só saem no primeiro pagamento do indicado (evita contas falsas)
+    if (cfg.referral.requirePayment) {
+      b.referrals.push({ ts: now(), referrerId: refAcc.userId, referredId: user.id, rewarded: false, pending: true });
+      return;
+    }
     acc.bonusCredits += cfg.referral.referredCredits;
     const monthAgo = now() - 30 * DAY;
     const recent = b.referrals.filter(r => r.referrerId === refAcc.userId && r.ts >= monthAgo).length;
@@ -668,12 +759,29 @@ function install(ctx) {
     for (const [id, c] of Object.entries(b.checkouts)) if (c.createdAt < cutoff && c.status !== "paid") delete b.checkouts[id];
   }
 
+  /** v150: libera o bônus de indicação pendente no primeiro pagamento do indicado. */
+  function releaseReferral(userId) {
+    const b = store();
+    const cfg = config();
+    const ref = b.referrals.find(r => r.referredId === userId && r.pending);
+    if (!ref) return;
+    ref.pending = false;
+    ref.paidAt = now();
+    const acc = account(userId);
+    acc.bonusCredits = (acc.bonusCredits || 0) + cfg.referral.referredCredits;
+    const monthAgo = now() - 30 * DAY;
+    const recent = b.referrals.filter(r => r !== ref && r.referrerId === ref.referrerId && r.rewarded && (r.paidAt || r.ts) >= monthAgo).length;
+    ref.rewarded = recent < cfg.referral.maxPerMonth;
+    if (ref.rewarded) { const refAcc = account(ref.referrerId); refAcc.bonusCredits = (refAcc.bonusCredits || 0) + cfg.referral.referrerCredits; }
+  }
+
   /** Aplica um pagamento aprovado (simulado agora; webhook do gateway depois). */
   function applyPaidCheckout(co) {
     if (co.status === "paid") return;
     co.status = "paid";
     co.paidAt = now();
     const acc = account(co.userId);
+    try { releaseReferral(co.userId); } catch {}
     if (co.kind === "pack") {
       acc.bonusCredits = (acc.bonusCredits || 0) + co.credits;
     } else {
@@ -730,11 +838,29 @@ function install(ctx) {
     const since = t - 30 * DAY;
     const usage = {};
     let creditsUsed = 0;
+    // v150: custo real (US$) por ação e por usuário, a partir do livro de créditos
+    const costByAction = {};
+    const costByUser = {};
+    let costUsd30 = 0;
     for (const e of b.ledger) {
       if (e.ts < since) continue;
       usage[e.action] = (usage[e.action] || 0) + e.credits;
       creditsUsed += e.credits;
+      const c = Number(e.costUsd) || 0;
+      const a = costByAction[e.action] || (costByAction[e.action] = { n: 0, credits: 0, usd: 0 });
+      a.n += 1; a.credits += e.credits; a.usd += c;
+      const uu = costByUser[e.payerId || e.userId] || (costByUser[e.payerId || e.userId] = { n: 0, credits: 0, usd: 0 });
+      uu.n += 1; uu.credits += e.credits; uu.usd += c;
+      costUsd30 += c;
     }
+    const mt = config().metering || defaultConfig().metering;
+    const aiu = db.aiUsage && db.aiUsage.months ? db.aiUsage.months : {};
+    const monthKey = new Date(t).toISOString().slice(0, 7);
+    const sysMonth = aiu[monthKey] || {};
+    const topUsers = Object.entries(costByUser).sort((x, y) => y[1].usd - x[1].usd || y[1].credits - x[1].credits).slice(0, 10).map(([id, v]) => {
+      const u = (db.users || {})[id] || {};
+      return { userId: id, name: u.name || "", email: u.email || "", planId: account(id).planId, calls: v.n, credits: v.credits, costBrl: Math.round(v.usd * mt.usdBrl * 100) / 100 };
+    });
     const revenue = { BRL: 0, USD: 0 };
     for (const p of b.payments) if (p.ts >= since && revenue[p.currency] !== undefined) revenue[p.currency] += p.amount;
     accounts.sort((a, c) => (a.planId === "free") - (c.planId === "free") || c.balance - a.balance);
@@ -747,6 +873,13 @@ function install(ctx) {
         mrr: { BRL: Math.round(mrr.BRL * 100) / 100, USD: Math.round(mrr.USD * 100) / 100 },
         revenue30d: { BRL: Math.round(revenue.BRL * 100) / 100, USD: Math.round(revenue.USD * 100) / 100 },
         creditsUsed30d: creditsUsed, usageByAction30d: usage,
+        aiCost: {
+          usdBrl: mt.usdBrl,
+          cost30dBrl: Math.round(costUsd30 * mt.usdBrl * 100) / 100,
+          systemMonth: { calls: sysMonth.calls || 0, in: sysMonth.in || 0, out: sysMonth.out || 0, think: sysMonth.think || 0, costBrl: Math.round((sysMonth.usd || 0) * mt.usdBrl * 100) / 100 },
+          byAction: Object.fromEntries(Object.entries(costByAction).map(([k, v]) => [k, { calls: v.n, credits: v.credits, costBrl: Math.round(v.usd * mt.usdBrl * 100) / 100 }])),
+          topUsers
+        },
         payments30d: b.payments.filter(p => p.ts >= since).length,
         referrals: b.referrals.length
       },
@@ -942,7 +1075,7 @@ function install(ctx) {
 
   return {
     handle, aiPrecheck, onAiSuccess, onRegister, entitlement, account, meView, publicPricing,
-    balanceFor, costOf, chargeCredits, hasFeature, featurePaywall,
+    balanceFor, costOf, chargeCredits, hasFeature, featurePaywall, costUsdOf, meteredCredits, addAiUsage, currentAction,
     checkProjectCreate, checkCollaborator, checkStorage, applyPaidCheckout, adminOverview, store
   };
 }

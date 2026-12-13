@@ -24,7 +24,7 @@ test("WhatsApp: mensagem de limite de IA nos 7 idiomas e captura do erro", () =>
   assert.equal((src.match(/^\s+aiLimit: "/gm) || []).length, 7);
   assert.match(src, /err\.code === "AI_GLOBAL_LIMIT"\) return \{ reply: msg\(lang, "aiLimit"\)/);
   assert.match(src, /ctx\.aiGuard\.assert\(apiKey\)/);
-  assert.match(src, /ctx\.aiGuard\.record\(apiKey, json\?\.usageMetadata\)/);
+  assert.match(src, /ctx\.aiGuard\.record\(apiKey, json\?\.usageMetadata(, "whatsapp")?\)/);
 });
 
 async function getFreePort() {

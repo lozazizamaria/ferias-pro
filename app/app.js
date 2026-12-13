@@ -478,7 +478,7 @@ function save(msg, skipRender = false) {
 
 /* ---------- TEMA DIA / NOITE & PERSONALIZAÇÃO DE APARÊNCIA (PALETAS + LOGOS) ---------- */
 const APPEARANCE_STORAGE_KEY = "myplan-appearance-v1";
-const DEFAULT_APP_LOGO = "icons/icon.svg?v=150";
+const DEFAULT_APP_LOGO = "icons/icon.svg?v=151";
 const DEFAULT_APP_NAME = "Ziza";
 const HEAVY_CANVAS_VIEWS = new Set(["gantt", "personal-map", "pro-gantt", "pro-map"]);
 

@@ -166,12 +166,12 @@ test("pacote de créditos: pagamento único soma créditos; portal e cancelament
   const u = (env.db.users.u1 = { id: "u1", email: "ana@example.test" });
   env.setAuth(u);
   const before = env.api.meView(u).credits.balance;
-  const co = (await env.call("POST", "/api/billing/checkout", { kind: "pack", packId: "p100", currency: "BRL" })).payload.checkout;
+  const co = (await env.call("POST", "/api/billing/checkout", { kind: "pack", packId: "p1000", currency: "BRL" })).payload.checkout;
   const p = new URLSearchParams(env.calls[0].init.body);
   assert.equal(p.get("mode"), "payment");
   assert.equal(p.get("line_items[0][price_data][recurring][interval]"), null);
   await env.webhook({ id: "evt_p", type: "checkout.session.completed", data: { object: { id: "cs_p", metadata: { coId: co.id }, payment_status: "paid", customer: "cus_9" } } });
-  assert.equal(env.api.meView(u).credits.balance, before + 100);
+  assert.equal(env.api.meView(u).credits.balance, before + 1000);
 
   const portal = await env.call("POST", "/api/billing/portal");
   assert.equal(portal.payload.url, "https://billing.stripe.com/p/session/x");

@@ -4528,7 +4528,7 @@ function scoreGeminiFlashModel(id) {
 
 async function discoverAvailableGeminiFlashModels(apiKey) {
   try {
-    const resp = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, {}, 12000);
+    const resp = await fetchWithTimeout("https://generativelanguage.googleapis.com/v1beta/models", { headers: { "x-goog-api-key": apiKey } }, 12000);
     const json = await resp.json().catch(() => null);
     if (!resp.ok || !Array.isArray(json?.models)) return [];
     const list = json.models
@@ -4604,8 +4604,9 @@ function aiUsageSummary() {
   const limits = aiCallLimits();
   return {
     day, month,
-    today: { calls: d.calls || 0, tokens: d.tokens || 0, blocked: d.blocked || 0 },
-    thisMonth: { calls: m.calls || 0, tokens: m.tokens || 0, blocked: m.blocked || 0 },
+    today: { calls: d.calls || 0, tokens: d.tokens || 0, blocked: d.blocked || 0, in: d.in || 0, out: d.out || 0, think: d.think || 0, usd: d.usd || 0 },
+    thisMonth: { calls: m.calls || 0, tokens: m.tokens || 0, blocked: m.blocked || 0, in: m.in || 0, out: m.out || 0, think: m.think || 0, usd: m.usd || 0, byAction: m.byAction || {} },
+    months: Object.keys(u.months).sort().slice(-6).map(k => ({ month: k, calls: u.months[k].calls || 0, usd: u.months[k].usd || 0, in: u.months[k].in || 0, out: u.months[k].out || 0, think: u.months[k].think || 0 })),
     limits,
     limitReachedToday: Boolean((limits.daily > 0 && (d.calls || 0) >= limits.daily) || (limits.monthly > 0 && (m.calls || 0) >= limits.monthly))
   };
@@ -4640,16 +4641,53 @@ function assertAiGlobalBudget(apiKey) {
   throw err;
 }
 
+/* v150: controle de custo por ação.
+   level: quanto o modelo "pensa" (tokens de raciocínio são cobrados como saída).
+   Extração de dados (ler bilhete, e-mail, foto) não precisa de raciocínio. */
+const AI_COST_PROFILES = {
+  minimal: ["analyze-activity", "analyze-tickets", "email-to-card", "vehicle-specs", "import-calendar", "transcribe", "improve-minutes", "audio-to-minutes", "summarize-attachments"],
+  medium: ["bizagi", "plan-trip", "report-draft"]
+};
+const AI_LONG_OUTPUT = new Set(["transcribe", "audio-to-minutes", "report-draft", "bizagi", "generate-slides", "summarize-attachments", "plan-trip", "travel-journey"]);
+function aiCostProfile(action) {
+  const a = String(action || "");
+  const level = AI_COST_PROFILES.minimal.includes(a) ? "minimal" : AI_COST_PROFILES.medium.includes(a) ? "medium" : "low";
+  const long = AI_LONG_OUTPUT.has(a);
+  return { level, maxOut: long ? 32768 : 8192, timeoutMs: long ? 120000 : 45000 };
+}
+/** Gemini 3.x usa thinkingLevel; 2.x usa thinkingBudget (0 desliga no Flash). */
+function thinkingConfigFor(model, level) {
+  const m = String(model || "");
+  if (/^gemini-2\./.test(m)) {
+    if (/pro/.test(m)) return null;
+    return { thinkingBudget: level === "minimal" ? 0 : level === "medium" ? 4096 : 1024 };
+  }
+  if (/^gemini-[3-9]/.test(m)) return { thinkingLevel: level === "minimal" ? "minimal" : level === "medium" ? "medium" : "low" };
+  return null;
+}
+
 /** Registra uma chamada bem-sucedida (e os tokens informados pelo Gemini). */
-function recordAiCall(apiKey, usageMetadata) {
+function recordAiCall(apiKey, usageMetadata, action = "") {
   if (!isSystemGeminiKey(apiKey)) return;
   const { day, month } = aiUsagePeriodKeys();
   const u = aiUsageStore();
   const tokens = Math.max(0, Number(usageMetadata?.totalTokenCount) || 0);
+  const tin = Math.max(0, Number(usageMetadata?.promptTokenCount) || 0);
+  const tout = Math.max(0, Number(usageMetadata?.candidatesTokenCount) || 0);
+  const tthink = Math.max(0, Number(usageMetadata?.thoughtsTokenCount) || 0);
+  const usd = getBilling().costUsdOf ? getBilling().costUsdOf(usageMetadata) : 0;
   const d = aiUsageBucket(u.days, day);
   const m = aiUsageBucket(u.months, month);
-  d.calls += 1; d.tokens += tokens;
-  m.calls += 1; m.tokens += tokens;
+  for (const b of [d, m]) {
+    b.calls += 1; b.tokens += tokens;
+    b.in = (b.in || 0) + tin; b.out = (b.out || 0) + tout; b.think = (b.think || 0) + tthink;
+    b.usd = Math.round(((b.usd || 0) + usd) * 1e6) / 1e6;
+  }
+  const key = String(action || "outros").slice(0, 40);
+  if (!m.byAction || typeof m.byAction !== "object") m.byAction = {};
+  const ba = m.byAction[key] || (m.byAction[key] = { calls: 0, in: 0, out: 0, think: 0, usd: 0 });
+  ba.calls += 1; ba.in += tin; ba.out += tout; ba.think += tthink;
+  ba.usd = Math.round((ba.usd + usd) * 1e6) / 1e6;
   const dayKeys = Object.keys(u.days).sort();
   while (dayKeys.length > 62) delete u.days[dayKeys.shift()];
   const monthKeys = Object.keys(u.months).sort();
@@ -4693,6 +4731,10 @@ async function callGeminiJSONRaw(apiKey, parts, systemInstruction) {
       temperature: 0.2
     }
   };
+  // v150: controle de custo — nível de raciocínio e teto de saída por ação
+  const aiProfile = aiCostProfile(getBilling().currentAction ? getBilling().currentAction() : "");
+  payload.generationConfig.maxOutputTokens = aiProfile.maxOut;
+  let thinkingOff = false;
   if (systemInstruction) {
     payload.systemInstruction = { parts: [{ text: systemInstruction }] };
   }
@@ -4711,16 +4753,25 @@ async function callGeminiJSONRaw(apiKey, parts, systemInstruction) {
     if (!model || seen.has(model)) continue;
     seen.add(model);
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const thinking = thinkingOff ? null : thinkingConfigFor(model, aiProfile.level);
+    const body = { ...payload, generationConfig: { ...payload.generationConfig, ...(thinking ? { thinkingConfig: thinking } : {}) } };
     const resp = await fetchWithTimeout(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    }, 45000);
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify(body)
+    }, aiProfile.timeoutMs);
     const json = await resp.json().catch(() => null);
     if (!resp.ok) {
       const errMsg = json?.error?.message || `Gemini API HTTP ${resp.status}`;
       lastErr = new Error(errMsg);
+      // Modelo que não aceita o ajuste de raciocínio: repete o mesmo modelo sem ele
+      if (resp.status === 400 && thinking && /thinking/i.test(errMsg)) {
+        thinkingOff = true;
+        seen.delete(model);
+        queue.unshift(model);
+        continue;
+      }
       const isModelIssue = [400, 404, 410].includes(resp.status)
         && /no longer available|not found|not supported|deprecated|invalid.*model|models\//i.test(errMsg);
       if (isModelIssue) {
@@ -4734,7 +4785,8 @@ async function callGeminiJSONRaw(apiKey, parts, systemInstruction) {
     }
 
     geminiDiscoveredModelCache.set(apiKey, { model, expiresAt: Date.now() + 6 * 3600 * 1000 });
-    try { recordAiCall(apiKey, json?.usageMetadata); } catch {}
+    try { recordAiCall(apiKey, json?.usageMetadata, getBilling().currentAction ? getBilling().currentAction() : ""); } catch {}
+    try { getBilling().addAiUsage && getBilling().addAiUsage(json?.usageMetadata); } catch {}
     const rawTxt = json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
     if (!rawTxt) throw new Error("Gemini não retornou resposta estruturada.");
     try {

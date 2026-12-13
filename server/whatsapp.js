@@ -12,7 +12,7 @@
    - Agente Gemini com Function Calling (mesma lista de modelos/fallback do app,
      chave no header x-goog-api-key, nunca na URL).
    - Cobrança: WHATSAPP_FREE_INTERACTIONS grátis; depois créditos de IA da
-     monetização v119 (texto 2, mídia 4 — editáveis pelo Super Admin).
+     monetização v119 (texto 20, mídia 40 créditos no mínimo; v150: cobra pelo uso real — editáveis pelo Super Admin).
    ========================================================================== */
 const crypto = require("node:crypto");
 const Phone = require("./utils/phone-e164");
@@ -20,7 +20,7 @@ const Phone = require("./utils/phone-e164");
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
 const LOG_MAX = 5000;
-const HISTORY_MAX = 12;
+const HISTORY_MAX = 8; // v150: histórico menor = menos tokens reenviados a cada mensagem
 const SESSION_TTL_MS = 6 * 3600 * 1000;
 const NOTICE_TTL_MS = 12 * 3600 * 1000;
 const MEDIA_MAX_BYTES = 15 * 1024 * 1024;
@@ -942,24 +942,36 @@ function install(ctx) {
     }
   };
 
-  async function geminiGenerate(apiKey, payload) {
+  /** v150: raciocínio baixo no Copiloto (conversa e ferramentas simples). */
+  function waThinking(model) {
+    const m = String(model || "");
+    if (/^gemini-2\./.test(m)) return /pro/.test(m) ? null : { thinkingBudget: 512 };
+    if (/^gemini-[3-9]/.test(m)) return { thinkingLevel: "low" };
+    return null;
+  }
+  async function geminiGenerate(apiKey, payload, meter) {
     const models = [...new Set((ctx.geminiModels ? ctx.geminiModels() : ["gemini-3.8-flash"]).map(m => String(m || "").replace(/^models\//, "").trim()).filter(Boolean))];
     let lastErr = null;
     if (ctx.aiGuard) ctx.aiGuard.assert(apiKey); // v144: teto global de IA
-    for (const model of models) {
+    for (let i = 0; i < models.length; i++) {
+      const model = models[i];
+      const thinking = meter && meter.noThinking ? null : waThinking(model);
+      const body = { ...payload, generationConfig: { maxOutputTokens: 2048, ...(payload.generationConfig || {}), ...(thinking ? { thinkingConfig: thinking } : {}) } };
       const resp = await doFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(body),
         signal: AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined
       });
       const json = await resp.json().catch(() => null);
       if (resp.ok) {
-        try { if (ctx.aiGuard) ctx.aiGuard.record(apiKey, json?.usageMetadata); } catch {}
+        try { if (ctx.aiGuard) ctx.aiGuard.record(apiKey, json?.usageMetadata, "whatsapp"); } catch {}
+        try { if (meter) meter.usd += billing().costUsdOf ? billing().costUsdOf(json?.usageMetadata) : 0; } catch {}
         return json;
       }
       const errMsg = json?.error?.message || `Gemini HTTP ${resp.status}`;
       lastErr = new Error(errMsg);
+      if (resp.status === 400 && thinking && /thinking/i.test(errMsg) && meter && !meter.noThinking) { meter.noThinking = true; i--; continue; }
       if ([400, 404, 410].includes(resp.status) && /no longer available|not found|not supported|deprecated|invalid.*model|models\//i.test(errMsg)) continue;
       throw lastErr;
     }
@@ -1004,7 +1016,7 @@ function install(ctx) {
     if (scope.media) userParts.push({ inlineData: { mimeType: scope.media.mimeType, data: scope.media.base64 } });
     if (!userParts.length) userParts.push({ text: "(empty message)" });
     const contents = [
-      ...history.map(h => ({ role: h.role === "model" ? "model" : "user", parts: [{ text: String(h.text || "").slice(0, 2000) }] })),
+      ...history.map(h => ({ role: h.role === "model" ? "model" : "user", parts: [{ text: String(h.text || "").slice(0, 900) }] })),
       { role: "user", parts: userParts }
     ];
     const created = [];
@@ -1125,17 +1137,18 @@ function install(ctx) {
     let reply = "";
     let lastInfo = "";
     let nudged = false;
+    const meter = { usd: 0, noThinking: false };
     const NUDGE = "Reply to the user now, briefly and in plain text, based on the information above. Do not call any tool.";
-    for (let round = 0; round < 10; round++) {
-      // v131: depois de várias rodadas de ferramentas (ou após um empurrão), força resposta em texto
-      const forceText = round >= 8 || nudged;
+    for (let round = 0; round < 7; round++) {
+      // v131/v150: depois de algumas rodadas de ferramentas (ou após um empurrão), força resposta em texto
+      const forceText = round >= 5 || nudged;
       const resp = await geminiGenerate(apiKey, {
         systemInstruction: { parts: [{ text: system }] },
         contents,
         tools: [{ functionDeclarations: toolNames.map(n => TOOL_DECLS[n]) }],
         ...(forceText ? { toolConfig: { functionCallingConfig: { mode: "NONE" } } } : {}),
         generationConfig: { temperature: 0.3 }
-      });
+      }, meter);
       const cand = resp?.candidates?.[0];
       const content = cand?.content;
       const parts = Array.isArray(content?.parts) ? content.parts : [];
@@ -1164,7 +1177,7 @@ function install(ctx) {
       updatedAt: now(),
       history: [...history, { role: "user", text: userNote }, { role: "model", text: reply }].slice(-HISTORY_MAX)
     };
-    return { reply: reply.slice(0, 3800), created, changed: [...changedTrips], files: filesToSend };
+    return { reply: reply.slice(0, 3800), created, changed: [...changedTrips], files: filesToSend, costUsd: meter.usd };
   }
 
   /* ---------- v136: exportações (calendário anual PNG, relatório, planilha, .ics) ---------- */
@@ -1448,7 +1461,7 @@ function install(ctx) {
     let charged = 0;
     if (free) usage.freeUsed += 1;
     else if (!bal.exempt && !byok) {
-      const r = billing().chargeCredits(payer, action, cost);
+      const r = billing().chargeCredits(payer, action, cost, out.costUsd || 0);
       if (r.ok) { charged = r.charged || 0; usage.charged = (usage.charged || 0) + charged; }
     }
     return { reply: out.reply, status: "replied", charged, free, created: out.created, changed: out.changed || [], files: out.files || [] };

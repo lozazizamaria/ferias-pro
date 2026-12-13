@@ -19,7 +19,8 @@
     "summarize-attachments": "Resumir anexos", "improve-minutes": "Melhorar ata", "audio-to-minutes": "Ata a partir de áudio",
     "generate-slides": "Gerar slides", "travel-journey": "Diário de viagem", "card-presentation": "Apresentação do cartão",
     "report-draft": "Rascunho de relatório", "bizagi": "Bizagi com IA", "email-to-card": "E-mail para cartão",
-    "project-briefing": "Briefing do projeto", "raid-suggest": "Sugestões RAID", "ask-project": "Perguntar ao projeto"
+    "project-briefing": "Briefing do projeto", "raid-suggest": "Sugestões RAID", "ask-project": "Perguntar ao projeto",
+    "whatsapp-text": "WhatsApp: mensagem de texto", "whatsapp-media": "WhatsApp: áudio, foto ou PDF"
   };
 
   const money = (v, c) => { try { return new Intl.NumberFormat("pt-BR", { style: "currency", currency: c }).format(v || 0); } catch { return `${c} ${v}`; } };
@@ -80,8 +81,35 @@
       ${box("Créditos de IA usados (30 dias)", s.creditsUsed30d)}
       ${box("Indicações", s.referrals)}
     </div>
+    ${aiCostHtml()}
     <p class="muted small">Gateway: ${data.gatewayConfigured ? "<strong>configurado</strong>" : "<strong>não configurado</strong>"} · Checkout: ${cfg.simulatedCheckout ? "<strong>simulado (teste)</strong>" : "real"}.
       Valores de pagamentos simulados entram nas estatísticas para você testar o fluxo.</p>`;
+  }
+
+  /* v150: custo real da IA × receita */
+  function aiCostHtml() {
+    const c = data.stats.aiCost;
+    if (!c) return "";
+    const box = (l, v, hint) => `<div class="bza-stat"><span>${esc(l)}</span><strong>${esc(v)}</strong>${hint ? `<small class="muted">${esc(hint)}</small>` : ""}</div>`;
+    const rev = data.stats.revenue30d.BRL + data.stats.revenue30d.USD * (c.usdBrl || 5.5);
+    const margin = rev - c.cost30dBrl;
+    const rows = Object.entries(c.byAction || {}).sort((a, b) => b[1].costBrl - a[1].costBrl);
+    const sm = c.systemMonth || {};
+    return `<details class="bza-card" open>
+      <summary><strong>Custo real da IA × receita</strong> <span class="muted small">últimos 30 dias</span></summary>
+      <div class="bza-stats">
+        ${box("Custo do Gemini (30 dias)", money(c.cost30dBrl, "BRL"), "pago à Google pelas ações cobradas")}
+        ${box("Receita (30 dias)", money(rev, "BRL"), "BRL + USD convertido")}
+        ${box("Margem bruta", money(margin, "BRL"), rev > 0 ? `${Math.round((margin / rev) * 100)}% da receita` : "")}
+        ${box("Chave do sistema neste mês", `${sm.calls || 0} chamadas · ${money(sm.costBrl || 0, "BRL")}`, `entrada ${(sm.in || 0).toLocaleString("pt-BR")} · saída ${(sm.out || 0).toLocaleString("pt-BR")} · raciocínio ${(sm.think || 0).toLocaleString("pt-BR")} tokens`)}
+      </div>
+      ${rows.length ? `<div class="table-wrap"><table class="bza-table"><thead><tr><th>Ação</th><th>Usos</th><th>Créditos</th><th>Custo real</th><th>Custo por uso</th></tr></thead><tbody>
+        ${rows.map(([k, v]) => `<tr><td>${esc(AI_LABELS[k] || k)}</td><td>${v.calls}</td><td>${v.credits}</td><td>${money(v.costBrl, "BRL")}</td><td>${money(v.calls ? v.costBrl / v.calls : 0, "BRL")}</td></tr>`).join("")}
+      </tbody></table></div>` : `<p class="muted small">Ainda não há uso de IA cobrado nos últimos 30 dias.</p>`}
+      ${(c.topUsers || []).length ? `<h4>Quem mais usa IA</h4><div class="table-wrap"><table class="bza-table"><thead><tr><th>Usuário</th><th>Plano</th><th>Usos</th><th>Créditos</th><th>Custo real</th></tr></thead><tbody>
+        ${c.topUsers.map(u => `<tr><td>${esc(u.name || u.email || u.userId)}<br><small class="muted">${esc(u.email)}</small></td><td>${esc(u.planId)}</td><td>${u.calls}</td><td>${u.credits}</td><td>${money(u.costBrl, "BRL")}</td></tr>`).join("")}
+      </tbody></table></div>` : ""}
+    </details>`;
   }
 
   function render() {
@@ -119,7 +147,17 @@
               ${fld("Ativo", `packs.${i}.active`, k.active, "bool")}
               <button type="button" class="btn ghost small bza-del" data-del-pack="${i}">Remover</button></div>`).join("")}</section>
 
-          <section><h4>Custo de cada ação de IA (em créditos)</h4>
+          <section><h4>Cobrança pelo uso real da IA</h4>
+            <p class="muted small">Cada ação cobra o seu custo mínimo (abaixo) ou o uso real, o que for maior: créditos = custo real em R$ ÷ "custo coberto por crédito". Atualize os preços quando a Google mudar a tabela do Gemini.</p>
+            <div class="bza-grid">
+              ${fld("Cobrar pelo uso real", "metering.enabled", cfg.metering?.enabled !== false, "bool")}
+              ${fld("Cotação do dólar (R$)", "metering.usdBrl", cfg.metering?.usdBrl ?? 5.5)}
+              ${fld("Gemini: entrada (US$ por 1M tokens)", "metering.inputUsdPerM", cfg.metering?.inputUsdPerM ?? 1.5)}
+              ${fld("Gemini: saída + raciocínio (US$ por 1M tokens)", "metering.outputUsdPerM", cfg.metering?.outputUsdPerM ?? 7.5)}
+              ${fld("Custo coberto por crédito (R$)", "metering.creditCostBrl", cfg.metering?.creditCostBrl ?? 0.005)}
+            </div></section>
+
+          <section><h4>Custo mínimo de cada ação de IA (em créditos)</h4>
             <p class="muted small">Cobrado só quando a IA responde com sucesso. Use 0 para deixar uma ação gratuita.</p>
             <div class="bza-grid">${Object.keys(cfg.aiCosts).map(k => fld(AI_LABELS[k] || k, `aiCosts.${k}`, cfg.aiCosts[k])).join("")}</div></section>
 
@@ -135,6 +173,7 @@
             ${fld("Créditos para quem indica", "referral.referrerCredits", cfg.referral.referrerCredits)}
             ${fld("Créditos para quem é indicado", "referral.referredCredits", cfg.referral.referredCredits)}
             ${fld("Máx. de recompensas por mês (quem indica)", "referral.maxPerMonth", cfg.referral.maxPerMonth)}
+            ${fld("Só liberar após o 1º pagamento do indicado", "referral.requirePayment", cfg.referral.requirePayment !== false, "bool")}
           </div></section>
 
           <section><h4>Oferta de fundador (vitalício)</h4><div class="bza-grid">

@@ -19991,3 +19991,9 @@ dialog.mp-ape-dialog { width: min(860px, 96vw); }
 .brand-adm-upload { display: grid; gap: 6px; justify-items: start; }
 .brand-adm-upload .btn { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .brand-adm-foot { display: flex; justify-content: flex-end; }
+
+/* v150 — Monetização › custo real da IA */
+.bza-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.bza-table th, .bza-table td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.bza-table td:first-child { white-space: normal; }
+.bza-stat small { display: block; font-size: 0.72rem; margin-top: 2px; }
