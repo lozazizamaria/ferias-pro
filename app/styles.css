@@ -19944,3 +19944,6 @@ dialog.mp-ape-dialog { width: min(860px, 96vw); }
 .mp-ape-field input, .mp-ape-field select { width: 100%; min-width: 0; box-sizing: border-box; }
 .mp-ape-check { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; min-height: 36px; }
 @media (max-width: 600px) { dialog.mp-ape-dialog .modal-actions { flex-wrap: wrap; } }
+
+/* v148: aviso de direção na associação de contas */
+.assoc-swap-note { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent, #4f46e5) 10%, transparent); color: var(--text); line-height: 1.45; }

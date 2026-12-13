@@ -303,7 +303,9 @@
           targetType: tgt.type
         });
         latestPreview = res;
-        previewBox.innerHTML = buildImpactSummaryHtml(res.target?.name || tgt.key, res.impact);
+        previewBox.innerHTML = (res.swapped
+          ? `<p class="assoc-swap-note small">${esc(t("assoc.swappedNote", "Como é a mesma pessoa, o nome que fica nos cartões é \"{name}\" (dono do projeto ou quem já tem apelido).").replace("{name}", res.target?.name || ""))}</p>`
+          : "") + buildImpactSummaryHtml(res.target?.name || tgt.key, res.impact);
         previewBox.hidden = false;
         btnSubmit.disabled = false;
       } catch (err) {
@@ -400,7 +402,11 @@
         if (!confirm(t("assoc.confirmUnlink", "Desvincular estas contas? Nenhum dado será apagado."))) return;
         try {
           const r = await window.FeriasApi.deleteTripAssociation(trip.id, btn.dataset.assocUnlink);
-          toast(t("assoc.unlinkedToast", "Vínculo removido com segurança."));
+          const u = r && r.undo;
+          toast(u && u.available
+            ? t("assoc.unlinkedRestoredToast", "Vínculo removido. Os cartões voltaram como eram antes da associação.")
+              + (u.kept ? " " + t("assoc.unlinkedKeptToast", "{n} campo(s) editados depois foram mantidos.").replace("{n}", String(u.kept)) : "")
+            : t("assoc.unlinkedToast", "Vínculo removido com segurança."));
           renderSettingsCardBody(hostEl, trip, r);
           await notifyTripMutated(trip.id, r);
         } catch (err) {

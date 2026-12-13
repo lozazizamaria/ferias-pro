@@ -19,6 +19,7 @@ const BillingStripe = require("./billing-stripe");
 const WhatsApp = require("./whatsapp");
 const GcalSync = require("./gcal-sync");
 const Identity = require("./identity");
+const AssocUndo = require("./association-undo");
 let APP_VERSION = "58.0.0";
 try { APP_VERSION = String(require("../package.json").version || APP_VERSION); } catch {}
 
@@ -2091,13 +2092,64 @@ function resolveCandidateFromPayload(trip, key, type) {
   };
 }
 
+/**
+ * v148: entre duas CONTAS (a mesma pessoa com dois e-mails), o nome que fica
+ * nos cartões é o de quem já "é" a pessoa no projeto: o dono do projeto
+ * sempre vence; senão, quem tem apelido definido vence quem só tem a parte
+ * do e-mail. Evita que os cartões do dono passem para o nome de um convite.
+ * @returns { src, tgt, swapped }
+ */
+function orientAccountAssociation(trip, src, tgt) {
+  if (!trip || !src || !tgt || src.type !== "account" || tgt.type !== "account") return { src, tgt, swapped: false };
+  const isOwner = c => Boolean(c.userId && c.userId === trip.ownerId);
+  const hasChosenNick = c => {
+    const u = c.userId ? db.users[c.userId] : findUserByAnyEmail(c.email);
+    return Boolean(getProjectNickname(trip, u, c.email) || String(u?.nickname || "").trim());
+  };
+  let swap = false;
+  if (isOwner(src) && !isOwner(tgt)) swap = true;
+  else if (!isOwner(tgt) && hasChosenNick(src) && !hasChosenNick(tgt)) swap = true;
+  return swap ? { src: tgt, tgt: src, swapped: true } : { src, tgt, swapped: false };
+}
+
+/** v148: as duas entradas de participante são a mesma pessoa (associação de contas ou e-mail secundário)? */
+function areSameTripIdentity(trip, a, b) {
+  if (!trip || !a || !b) return false;
+  const ids = new Set([a.userId].filter(Boolean));
+  const emails = new Set([String(a.email || "").toLowerCase(), ...(a.secondaryEmails || [])].filter(Boolean));
+  const assocs = [
+    ...getAllGlobalAssociationsForTrip(trip),
+    ...(Array.isArray(trip.data?.userAssociations) ? trip.data.userAssociations : [])
+  ].filter(x => x && x.linkedType === "account");
+  for (let guard = 0, grew = true; grew && guard < 12; guard++) {
+    grew = false;
+    assocs.forEach(x => {
+      const pId = String(x.primaryUserId || ""), pEm = String(x.primaryEmail || "").toLowerCase();
+      const lId = String(x.linkedUserIdOrLocalId || ""), lEm = String(x.linkedEmail || "").toLowerCase();
+      const hit = (pId && ids.has(pId)) || (pEm && emails.has(pEm)) || (lId && ids.has(lId)) || (lEm && emails.has(lEm));
+      if (!hit) return;
+      [pId, lId].forEach(v => { if (v && !v.includes("@") && !ids.has(v)) { ids.add(v); grew = true; } });
+      [pEm, lEm, lId.includes("@") ? lId.toLowerCase() : ""].forEach(v => { if (v && !emails.has(v)) { emails.add(v); grew = true; } });
+    });
+  }
+  if (b.userId && ids.has(b.userId)) return true;
+  const bEmails = [String(b.email || "").toLowerCase(), ...(b.secondaryEmails || [])].filter(Boolean);
+  return bEmails.some(e => emails.has(e));
+}
+
 function executeTripAssociation(trip, actorUser, { sourceKey, sourceType, targetKey, targetType, transferExisting = true, trigger = "manual" }) {
   if (!trip || !trip.data) return { ok: false, status: 404, error: "Planejamento não encontrado." };
-  const src = resolveCandidateFromPayload(trip, sourceKey, sourceType || "local_responsible");
-  const tgt = resolveCandidateFromPayload(trip, targetKey, targetType || "account");
+  const oriented = orientAccountAssociation(
+    trip,
+    resolveCandidateFromPayload(trip, sourceKey, sourceType || "local_responsible"),
+    resolveCandidateFromPayload(trip, targetKey, targetType || "account")
+  );
+  const { src, tgt } = oriented;
   if (!src || !tgt) {
     return { ok: false, status: 400, error: "Origem ou destino inválido para associação." };
   }
+  // v148: foto dos campos de pessoa para o "Desvincular" voltar ao que era antes
+  const undoBefore = AssocUndo.captureState(trip.data);
 
   if (!Array.isArray(trip.data.userAssociations)) trip.data.userAssociations = [];
   const allExisting = [...getAllGlobalAssociationsForTrip(trip), ...trip.data.userAssociations];
@@ -2143,6 +2195,12 @@ function executeTripAssociation(trip, actorUser, { sourceKey, sourceType, target
   // v140: a mesma pessoa aparece uma vez só em todos os projetos do dono
   try { canonicalizeTripsOfOwner(trip.ownerId); } catch {}
 
+  // v148: guarda (fora de trip.data, só no servidor) o antes/depois de cada campo alterado
+  try {
+    if (!trip.associationUndo || typeof trip.associationUndo !== "object") trip.associationUndo = {};
+    trip.associationUndo[assoc.id] = AssocUndo.buildUndo(undoBefore, trip.data);
+  } catch (err) { console.warn("associationUndo:", err?.message || err); }
+
   // Limpar sugestões proativas correspondentes
   if (Array.isArray(trip.data.pendingMergeSuggestions)) {
     const srcNorm = IdentityResolver.normalizeText(src.name);
@@ -2185,7 +2243,7 @@ function executeTripAssociation(trip, actorUser, { sourceKey, sourceType, target
     detail: `${src.name} (${src.type}) -> ${tgt.name} (${tgt.email || tgt.type}) · ${impact.cards} cartões, ${impact.travels} viagens`
   });
 
-  return { ok: true, association: assoc, impact };
+  return { ok: true, association: assoc, impact, swapped: oriented.swapped };
 }
 
 function publicUser(u) {
@@ -7391,8 +7449,11 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 403, { ok: false, error: "Apenas o criador do projeto ou Super Admin pode associar usuários." });
       }
       const body = await readBody(req);
-      const src = resolveCandidateFromPayload(trip, body.sourceKey, body.sourceType || "local_responsible");
-      const tgt = resolveCandidateFromPayload(trip, body.targetKey, body.targetType || "account");
+      const { src, tgt, swapped } = orientAccountAssociation(
+        trip,
+        resolveCandidateFromPayload(trip, body.sourceKey, body.sourceType || "local_responsible"),
+        resolveCandidateFromPayload(trip, body.targetKey, body.targetType || "account")
+      );
       if (!src || !tgt) {
         return sendJson(res, 400, { ok: false, error: "Selecione origem e destino válidos." });
       }
@@ -7402,7 +7463,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { ok: false, error: check.error, errorCode: check.errorCode });
       }
       const impact = IdentityResolver.computeTransferImpact(trip.data, src);
-      return sendJson(res, 200, { ok: true, source: src, target: tgt, impact });
+      return sendJson(res, 200, { ok: true, source: src, target: tgt, impact, swapped });
     }
 
     if (tripAssocMatch && req.method === "POST") {
@@ -7451,16 +7512,32 @@ const server = http.createServer(async (req, res) => {
       const idx = list.findIndex(a => a && a.id === assocId);
       if (idx === -1) return sendJson(res, 404, { ok: false, error: "Associação não encontrada." });
       const [removed] = list.splice(idx, 1);
+      // v148: volta os cartões e listas ao que eram antes da associação
+      let undoResult = { restored: 0, kept: 0, available: false };
+      const undo = trip.associationUndo && trip.associationUndo[assocId];
+      if (undo) {
+        undoResult = { ...AssocUndo.applyUndo(trip.data, undo), available: true };
+        delete trip.associationUndo[assocId];
+      }
+      try { canonicalizeTrip(trip); } catch {}
       trip.revision = (trip.revision || 1) + 1;
       trip.updatedAt = Date.now();
       auditLog("trip.user_unassociated", {
         actorId: auth.user.id,
         actorEmail: auth.user.email,
         targetId: trip.id,
-        detail: `Desvinculado: ${removed.linkedName || removed.linkedEmail} <-> ${removed.primaryName || removed.primaryEmail}`
+        detail: `Desvinculado: ${removed.linkedName || removed.linkedEmail} <-> ${removed.primaryName || removed.primaryEmail} · ${undoResult.restored} campos restaurados, ${undoResult.kept} mantidos`
       });
       saveDb();
-      return sendJson(res, 200, { ok: true, removed, ...buildTripAssociationPayload(trip, auth.user) });
+      return sendJson(res, 200, {
+        ok: true,
+        removed,
+        undo: undoResult,
+        ...buildTripAssociationPayload(trip, auth.user),
+        tripData: trip.data,
+        revision: trip.revision,
+        updatedAt: trip.updatedAt
+      });
     }
 
     /* v140: apelido de uma pessoa neste projeto (definido pelo dono do projeto) */
@@ -7482,7 +7559,10 @@ const server = http.createServer(async (req, res) => {
       const nick = String(body.nickname ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
       if (nick.includes("@")) return sendJson(res, 400, { ok: false, error: "O apelido não pode ser um e-mail." });
       const u = p.userId ? db.users[p.userId] : null;
-      const clash = nick && participants.find(x => x !== p && IdentityResolver.normalizeText(x.displayName) === IdentityResolver.normalizeText(nick));
+      // v148: contas associadas são a mesma pessoa e podem ter o mesmo apelido
+      const clash = nick && participants.find(x => x !== p
+        && IdentityResolver.normalizeText(x.displayName) === IdentityResolver.normalizeText(nick)
+        && !areSameTripIdentity(trip, p, x));
       if (clash) return sendJson(res, 409, { ok: false, error: "Outra pessoa deste projeto já usa este apelido." });
       if (!trip.memberNicknames || typeof trip.memberNicknames !== "object") trip.memberNicknames = {};
       memberNicknameKeys(u, p.email).forEach(k => { delete trip.memberNicknames[k]; });
