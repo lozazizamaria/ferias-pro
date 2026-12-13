@@ -4288,18 +4288,76 @@ function listBackups() {
       sha256: meta.sha256 || "",
       usersCount: meta.usersCount ?? null,
       tripsCount: meta.tripsCount ?? null,
-      attachmentsCount: meta.attachmentsCount ?? null
+      attachmentsCount: meta.attachmentsCount ?? null,
+      filesCount: meta.filesCount ?? null,
+      filesBytes: meta.filesBytes ?? null
     };
   }).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
 
+/* v143: cópia protegida dos anexos. Cada arquivo de uploads/ ganha um "espelho" em
+   backups/files/ (hard link: não ocupa espaço extra; se o sistema não suportar, copia).
+   Apagar o anexo no app não apaga o espelho enquanto algum backup guardado o citar. */
+const BACKUP_FILES_DIR = path.join(BACKUPS_DIR, "files");
+const BACKUP_SKIP_DB_KEYS = new Set(["sessions", "passwordResets"]); // credenciais de acesso vivas não vão para o backup
+
+function backupManifestPath(filename) {
+  return path.join(BACKUPS_DIR, filename + ".files.json");
+}
+
+function mirrorUploadsForBackup() {
+  fs.mkdirSync(BACKUP_FILES_DIR, { recursive: true });
+  const names = [];
+  let bytes = 0;
+  let entries = [];
+  try { entries = fs.readdirSync(UPLOADS_DIR, { withFileTypes: true }); } catch {}
+  for (const ent of entries) {
+    if (!ent.isFile() || ent.name.endsWith(".tmp") || !/^[A-Za-z0-9._-]+$/.test(ent.name)) continue;
+    const src = path.join(UPLOADS_DIR, ent.name);
+    const dst = path.join(BACKUP_FILES_DIR, ent.name);
+    try {
+      const st = fs.statSync(src);
+      let ok = false;
+      try { ok = fs.statSync(dst).size === st.size; } catch {}
+      if (!ok) {
+        try { fs.unlinkSync(dst); } catch {}
+        try { fs.linkSync(src, dst); } catch { fs.copyFileSync(src, dst); }
+      }
+      names.push(ent.name);
+      bytes += st.size;
+    } catch (err) {
+      console.warn("backup: anexo não protegido:", ent.name, err?.message || err);
+    }
+  }
+  return { names, bytes };
+}
+
+/** Remove do espelho os arquivos que nenhum backup guardado cita mais. */
+function pruneBackupFiles() {
+  let mirrored = [];
+  try { mirrored = fs.readdirSync(BACKUP_FILES_DIR); } catch { return; }
+  const keep = new Set();
+  for (const b of listBackups()) {
+    try {
+      const list = JSON.parse(fs.readFileSync(backupManifestPath(b.filename), "utf8"));
+      if (Array.isArray(list)) list.forEach(n => keep.add(String(n)));
+    } catch {}
+  }
+  for (const name of mirrored) {
+    if (!keep.has(name)) { try { fs.unlinkSync(path.join(BACKUP_FILES_DIR, name)); } catch {} }
+  }
+}
+
 function pruneBackups() {
   const items = listBackups();
-  if (items.length <= BACKUP_RETENTION) return;
-  for (const old of items.slice(BACKUP_RETENTION)) {
-    try { fs.unlinkSync(path.join(BACKUPS_DIR, old.filename)); } catch {}
-    try { fs.unlinkSync(path.join(BACKUPS_DIR, old.filename + ".meta.json")); } catch {}
+  if (items.length > BACKUP_RETENTION) {
+    for (const old of items.slice(BACKUP_RETENTION)) {
+      try { fs.unlinkSync(path.join(BACKUPS_DIR, old.filename)); } catch {}
+      try { fs.unlinkSync(path.join(BACKUPS_DIR, old.filename + ".meta.json")); } catch {}
+      try { fs.unlinkSync(backupManifestPath(old.filename)); } catch {}
+    }
   }
+  pruneBackupFiles();
 }
 
 function createBackup(reason = "manual") {
@@ -4308,20 +4366,19 @@ function createBackup(reason = "manual") {
   const now = Date.now();
   const stamp = new Date(now).toISOString().replace(/[:.]/g, "-");
   const filename = `ferias-pro-backup-${stamp}.json.gz`;
+  // v143: o banco inteiro (assinaturas, créditos, WhatsApp, notificações etc.), não só uma parte
+  const dbCopy = {};
+  for (const [k, v] of Object.entries(db || {})) {
+    if (BACKUP_SKIP_DB_KEYS.has(k)) continue;
+    dbCopy[k] = k === "auditLogs" && Array.isArray(v) ? v.slice(0, 300) : v;
+  }
+  const files = mirrorUploadsForBackup();
   const snapshot = {
-    version: 1,
+    version: 2,
     createdAt: now,
     reason,
-    db: {
-      users: db.users || {},
-      trips: db.trips || {},
-      shares: db.shares || [],
-      attachments: db.attachments || {},
-      admins: db.admins || [],
-      systemSettings: db.systemSettings || {},
-      auditLogs: (db.auditLogs || []).slice(0, 300),
-      meta: db.meta || {}
-    }
+    db: dbCopy,
+    attachmentFiles: files.names
   };
   const gz = zlib.gzipSync(Buffer.from(JSON.stringify(snapshot), "utf8"), { level: 8 });
   const sha256 = crypto.createHash("sha256").update(gz).digest("hex");
@@ -4335,8 +4392,12 @@ function createBackup(reason = "manual") {
     sha256,
     usersCount: Object.keys(db.users || {}).length,
     tripsCount: Object.keys(db.trips || {}).length,
-    attachmentsCount: Object.keys(db.attachments || {}).length
+    attachmentsCount: Object.keys(db.attachments || {}).length,
+    filesCount: files.names.length,
+    filesBytes: files.bytes
   };
+  // a lista de arquivos vem antes da limpeza, para os anexos deste backup não serem apagados do espelho
+  fs.writeFileSync(backupManifestPath(filename), JSON.stringify(files.names), { mode: 0o600 });
   fs.writeFileSync(fullPath + ".meta.json", JSON.stringify(meta, null, 2), { mode: 0o600 });
   pruneBackups();
   return meta;

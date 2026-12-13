@@ -11689,7 +11689,7 @@ async function loadAndRenderAdminVault() {
         <div class="admin-vault-head">
           <div>
             <strong><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z'/><polyline points='17 21 17 13 7 13 7 21'/><polyline points='7 3 7 8 15 8'/></svg> Backups Compactados (.json.gz + SHA-256)</strong>
-            <div class="muted small">Snapshots portáteis sem chave mestra (.master.key isolada em disco). Exclusivo Super Admin.</div>
+            <div class="muted small">Snapshots portáteis do banco inteiro, sem chave mestra (.master.key isolada em disco). Os anexos ficam protegidos no servidor enquanto algum backup os citar. Exclusivo Super Admin.</div>
           </div>
           <button type="button" class="btn primary small" id="btnAdminCreateBackup"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 5v14'/><path d='M5 12h14'/></svg> Gerar Backup Agora</button>
         </div>
@@ -11698,7 +11698,7 @@ async function loadAndRenderAdminVault() {
             <div class="admin-backup-row">
               <div style="min-width:0">
                 <b>${esc(b.filename)}</b>
-                <div class="muted small">${fmtDateTimeBR(b.createdAt)} · ${fmtBytes(b.bytes)} · ${esc(b.reason)} · ${b.usersCount ?? "?"} usuários / ${b.tripsCount ?? "?"} viagens</div>
+                <div class="muted small">${fmtDateTimeBR(b.createdAt)} · ${fmtBytes(b.bytes)} · ${esc(b.reason)} · ${b.usersCount ?? "?"} usuários / ${b.tripsCount ?? "?"} viagens${b.filesCount != null ? ` · ${b.filesCount} anexos protegidos (${fmtBytes(b.filesBytes || 0)})` : ""}</div>
                 ${b.sha256 ? `<div class="admin-backup-hash">SHA-256: ${esc(b.sha256)}</div>` : ""}
               </div>
               <a class="btn ghost small" href="${esc(window.FeriasApi.adminBackupDownloadHref(b.filename))}" download><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='7 10 12 15 17 10'/><line x1='12' y1='15' x2='12' y2='3'/></svg> Baixar .gz</a>
