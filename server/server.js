@@ -4299,7 +4299,7 @@ function listBackups() {
    backups/files/ (hard link: não ocupa espaço extra; se o sistema não suportar, copia).
    Apagar o anexo no app não apaga o espelho enquanto algum backup guardado o citar. */
 const BACKUP_FILES_DIR = path.join(BACKUPS_DIR, "files");
-const BACKUP_SKIP_DB_KEYS = new Set(["sessions", "passwordResets"]); // credenciais de acesso vivas não vão para o backup
+const BACKUP_SKIP_DB_KEYS = new Set(["sessions", "passwordResets", "emailVerifications"]); // credenciais de acesso vivas não vão para o backup
 
 function backupManifestPath(filename) {
   return path.join(BACKUPS_DIR, filename + ".files.json");
@@ -4483,6 +4483,113 @@ async function discoverAvailableGeminiFlashModels(apiKey) {
   }
 }
 
+/* ---------- v144: TETO GLOBAL DE IA (protege a fatura da chave Gemini do sistema) ----------
+   Conta só as chamadas feitas com a chave do sistema (quem usa a própria chave paga a própria
+   conta). Limites: .env (AI_DAILY_CALL_LIMIT / AI_MONTHLY_CALL_LIMIT) > Cofre > padrão. 0 = sem limite.
+   Dia e mês no horário de Brasília. */
+const AI_DEFAULT_DAILY_CALL_LIMIT = 1000;
+const AI_DEFAULT_MONTHLY_CALL_LIMIT = 15000;
+
+function aiUsagePeriodKeys(nowMs = Date.now()) {
+  const brt = new Date(nowMs - 3 * 3600 * 1000).toISOString();
+  return { day: brt.slice(0, 10), month: brt.slice(0, 7) };
+}
+
+function aiCallLimits() {
+  const sys = (db.systemSettings && typeof db.systemSettings === "object") ? db.systemSettings : {};
+  const pick = (envName, sysKey, def) => {
+    const envRaw = String(process.env[envName] ?? "").trim();
+    if (envRaw !== "" && Number.isFinite(Number(envRaw))) return { value: Math.max(0, Math.floor(Number(envRaw))), source: "env" };
+    const v = sys[sysKey];
+    if (v !== undefined && v !== null && v !== "" && Number.isFinite(Number(v))) return { value: Math.max(0, Math.floor(Number(v))), source: "vault" };
+    return { value: def, source: "default" };
+  };
+  const daily = pick("AI_DAILY_CALL_LIMIT", "aiDailyCallLimit", AI_DEFAULT_DAILY_CALL_LIMIT);
+  const monthly = pick("AI_MONTHLY_CALL_LIMIT", "aiMonthlyCallLimit", AI_DEFAULT_MONTHLY_CALL_LIMIT);
+  return { daily: daily.value, monthly: monthly.value, dailySource: daily.source, monthlySource: monthly.source };
+}
+
+function aiUsageStore() {
+  if (!db.aiUsage || typeof db.aiUsage !== "object") db.aiUsage = {};
+  const u = db.aiUsage;
+  if (!u.days || typeof u.days !== "object") u.days = {};
+  if (!u.months || typeof u.months !== "object") u.months = {};
+  return u;
+}
+
+function aiUsageBucket(map, key) {
+  if (!map[key] || typeof map[key] !== "object") map[key] = { calls: 0, tokens: 0, blocked: 0 };
+  return map[key];
+}
+
+function isSystemGeminiKey(apiKey) {
+  const key = String(apiKey || "").trim();
+  if (!key) return false;
+  try { return key === String(getGlobalConfig().geminiKey || "").trim(); } catch { return false; }
+}
+
+/** Resumo para o painel do Super Admin. */
+function aiUsageSummary() {
+  const { day, month } = aiUsagePeriodKeys();
+  const u = aiUsageStore();
+  const d = u.days[day] || { calls: 0, tokens: 0, blocked: 0 };
+  const m = u.months[month] || { calls: 0, tokens: 0, blocked: 0 };
+  const limits = aiCallLimits();
+  return {
+    day, month,
+    today: { calls: d.calls || 0, tokens: d.tokens || 0, blocked: d.blocked || 0 },
+    thisMonth: { calls: m.calls || 0, tokens: m.tokens || 0, blocked: m.blocked || 0 },
+    limits,
+    limitReachedToday: Boolean((limits.daily > 0 && (d.calls || 0) >= limits.daily) || (limits.monthly > 0 && (m.calls || 0) >= limits.monthly))
+  };
+}
+
+/** Lança AI_GLOBAL_LIMIT se a chave do sistema já bateu o teto do dia ou do mês. */
+function assertAiGlobalBudget(apiKey) {
+  if (!isSystemGeminiKey(apiKey)) return;
+  const { day, month } = aiUsagePeriodKeys();
+  const u = aiUsageStore();
+  const d = aiUsageBucket(u.days, day);
+  const m = aiUsageBucket(u.months, month);
+  const limits = aiCallLimits();
+  const overDay = limits.daily > 0 && d.calls >= limits.daily;
+  const overMonth = limits.monthly > 0 && m.calls >= limits.monthly;
+  if (!overDay && !overMonth) return;
+  d.blocked += 1;
+  m.blocked += 1;
+  if (u.alertDay !== day) {
+    u.alertDay = day;
+    auditLog("ai.global_limit_reached", {
+      detail: overMonth ? `Teto mensal de IA atingido (${m.calls}/${limits.monthly} chamadas)` : `Teto diário de IA atingido (${d.calls}/${limits.daily} chamadas)`
+    });
+    console.warn("[ai] teto global atingido:", overMonth ? `mês ${m.calls}/${limits.monthly}` : `dia ${d.calls}/${limits.daily}`);
+  }
+  saveDb();
+  const err = new Error(overMonth
+    ? "A IA do My Plan atingiu o limite de uso deste mês. Tente novamente mais tarde ou fale com o administrador."
+    : "A IA do My Plan atingiu o limite de uso de hoje. Tente novamente amanhã ou fale com o administrador.");
+  err.code = "AI_GLOBAL_LIMIT";
+  err.status = 503;
+  throw err;
+}
+
+/** Registra uma chamada bem-sucedida (e os tokens informados pelo Gemini). */
+function recordAiCall(apiKey, usageMetadata) {
+  if (!isSystemGeminiKey(apiKey)) return;
+  const { day, month } = aiUsagePeriodKeys();
+  const u = aiUsageStore();
+  const tokens = Math.max(0, Number(usageMetadata?.totalTokenCount) || 0);
+  const d = aiUsageBucket(u.days, day);
+  const m = aiUsageBucket(u.months, month);
+  d.calls += 1; d.tokens += tokens;
+  m.calls += 1; m.tokens += tokens;
+  const dayKeys = Object.keys(u.days).sort();
+  while (dayKeys.length > 62) delete u.days[dayKeys.shift()];
+  const monthKeys = Object.keys(u.months).sort();
+  while (monthKeys.length > 24) delete u.months[monthKeys.shift()];
+  saveDb();
+}
+
 /** Toda chamada de IA passa por aqui: cobra os créditos da requisição só após sucesso. */
 async function callGeminiJSON(apiKey, parts, systemInstruction) {
   const out = await callGeminiJSONRaw(apiKey, parts, systemInstruction);
@@ -4492,6 +4599,7 @@ async function callGeminiJSON(apiKey, parts, systemInstruction) {
 
 async function callGeminiJSONRaw(apiKey, parts, systemInstruction) {
   if (!apiKey) throw new Error("GEMINI_NOT_CONFIGURED");
+  assertAiGlobalBudget(apiKey);
   const cacheEntry = geminiDiscoveredModelCache.get(apiKey);
   const cachedModel = cacheEntry && cacheEntry.expiresAt > Date.now() ? cacheEntry.model : "";
   const initialCandidates = [
@@ -4559,6 +4667,7 @@ async function callGeminiJSONRaw(apiKey, parts, systemInstruction) {
     }
 
     geminiDiscoveredModelCache.set(apiKey, { model, expiresAt: Date.now() + 6 * 3600 * 1000 });
+    try { recordAiCall(apiKey, json?.usageMetadata); } catch {}
     const rawTxt = json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
     if (!rawTxt) throw new Error("Gemini não retornou resposta estruturada.");
     try {
@@ -5276,6 +5385,8 @@ function getWhatsApp() {
       auditLog: (action, info) => auditLog(action, info),
       getBilling,
       geminiModels: () => [ENV_GEMINI_MODEL, DEFAULT_GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS],
+      // v144: teto global de IA também vale para o Copiloto
+      aiGuard: { assert: assertAiGlobalBudget, record: recordAiCall },
       // v136: exportações (.ics) e sincronização automática com o Google Agenda
       buildTripIcs,
       getGcal: () => getGcal()
@@ -6318,8 +6429,11 @@ const server = http.createServer(async (req, res) => {
           hasStripeWebhookSecret: Boolean(sys.stripeWebhookSecret),
           vaultHasStripeSecretKey: Boolean(raw.stripeSecretKeyEnc),
           vaultHasStripeWebhookSecret: Boolean(raw.stripeWebhookSecretEnc),
-          stripeWebhookUrl: `${getAppBaseUrl(req)}/api/billing/stripe/webhook`
+          stripeWebhookUrl: `${getAppBaseUrl(req)}/api/billing/stripe/webhook`,
+          aiDailyCallLimit: aiCallLimits().daily,
+          aiMonthlyCallLimit: aiCallLimits().monthly
         },
+        aiUsage: aiUsageSummary(),
         sources: sys.sources
       });
     }
@@ -6338,6 +6452,18 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.stripeWebhookSecret === "string" && body.stripeWebhookSecret.trim() && !isMaskedSecret(body.stripeWebhookSecret)
         && !/^whsec_[A-Za-z0-9]+$/.test(body.stripeWebhookSecret.trim())) {
         return sendJson(res, 400, { ok: false, error: "Segredo do webhook do Stripe inválido (esperado whsec_…)." });
+      }
+      // v144: teto global de IA (0 = sem limite; vazio = volta ao padrão) — validado antes de gravar qualquer coisa
+      const aiLimitUpdates = {};
+      for (const field of ["aiDailyCallLimit", "aiMonthlyCallLimit"]) {
+        if (body[field] === undefined) continue;
+        const raw = String(body[field] ?? "").trim();
+        if (raw === "") { aiLimitUpdates[field] = null; continue; }
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n < 0 || n > 10000000) {
+          return sendJson(res, 400, { ok: false, error: "Limite de IA inválido: use um número inteiro de 0 a 10.000.000 (0 = sem limite)." });
+        }
+        aiLimitUpdates[field] = Math.floor(n);
       }
       db.systemSettings = db.systemSettings || {};
       const sys = db.systemSettings;
@@ -6366,6 +6492,10 @@ const server = http.createServer(async (req, res) => {
       setPlain("smtpFrom", 180);
       if (typeof body.appBaseUrl === "string") {
         sys.appBaseUrl = body.appBaseUrl.trim().replace(/\/+$/, "").slice(0, 240);
+      }
+      for (const [field, value] of Object.entries(aiLimitUpdates)) {
+        if (value === null) delete sys[field];
+        else sys[field] = value;
       }
 
       setSecret("googleClientSecret", "clearGoogleClientSecret", "googleClientSecretEnc");
@@ -9579,6 +9709,9 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
     res.writeHead(404, applySecurityHeaders(res));
     res.end("Not Found");
   } catch (err) {
+    if (err?.code === "AI_GLOBAL_LIMIT") {
+      return sendJson(res, 503, { ok: false, code: "AI_GLOBAL_LIMIT", error: err.message });
+    }
     console.error("Erro API:", err);
     auditLog("system.error", { ip: getClientIp(req), detail: String(err?.message || err).slice(0, 180) });
     sendJson(res, 500, { ok: false, error: "Erro interno no servidor." });

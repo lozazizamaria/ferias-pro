@@ -36,6 +36,7 @@ const MSG = {
     paywall: "My Plan: suas {free} interações gratuitas do Copiloto WhatsApp terminaram e o saldo de créditos de IA é insuficiente (necessário: {cost}, saldo: {balance}). Adicione créditos ou mude de plano em {url}",
     error: "My Plan: não consegui processar sua mensagem agora. Tente novamente em instantes.",
     noAi: "My Plan: a IA não está configurada nesta conta. Cadastre uma chave Gemini em Meu Perfil & Credenciais ou fale com o administrador.",
+    aiLimit: "My Plan: a IA atingiu o limite de uso por agora. Tente novamente mais tarde.",
     cardCreated: "My Plan: cartão \"{title}\" criado na lista \"{list}\" do projeto \"{project}\".",
     fileFailed: "My Plan: não consegui enviar o arquivo \"{name}\" agora. Baixe-o pelo aplicativo.",
     unsupported: "My Plan: este tipo de mensagem ainda não é suportado. Envie texto, áudio, imagem ou PDF.",
@@ -48,6 +49,7 @@ const MSG = {
     paywall: "My Plan: your {free} free WhatsApp Copilot interactions are used up and your AI credit balance is too low (required: {cost}, balance: {balance}). Add credits or change your plan at {url}",
     error: "My Plan: I could not process your message right now. Please try again shortly.",
     noAi: "My Plan: AI is not configured for this account. Add a Gemini key in My Profile & Credentials or contact the administrator.",
+    aiLimit: "My Plan: the AI has reached its usage limit for now. Please try again later.",
     cardCreated: "My Plan: card \"{title}\" created in list \"{list}\" of project \"{project}\".",
     fileFailed: "My Plan: I could not send the file \"{name}\" right now. Download it in the app.",
     unsupported: "My Plan: this message type is not supported yet. Send text, audio, image or PDF.",
@@ -60,6 +62,7 @@ const MSG = {
     paywall: "My Plan: tus {free} interacciones gratuitas del Copiloto WhatsApp se agotaron y el saldo de créditos de IA es insuficiente (necesario: {cost}, saldo: {balance}). Añade créditos o cambia de plan en {url}",
     error: "My Plan: no pude procesar tu mensaje ahora. Inténtalo de nuevo en unos instantes.",
     noAi: "My Plan: la IA no está configurada en esta cuenta. Registra una clave Gemini en Mi Perfil y Credenciales o contacta al administrador.",
+    aiLimit: "My Plan: la IA alcanzó su límite de uso por ahora. Inténtalo de nuevo más tarde.",
     cardCreated: "My Plan: tarjeta \"{title}\" creada en la lista \"{list}\" del proyecto \"{project}\".",
     fileFailed: "My Plan: no pude enviar el archivo \"{name}\" ahora. Descárgalo en la aplicación.",
     unsupported: "My Plan: este tipo de mensaje aún no es compatible. Envía texto, audio, imagen o PDF.",
@@ -72,6 +75,7 @@ const MSG = {
     paywall: "My Plan : vos {free} interactions gratuites du Copilote WhatsApp sont épuisées et votre solde de crédits IA est insuffisant (requis : {cost}, solde : {balance}). Ajoutez des crédits ou changez d'offre sur {url}",
     error: "My Plan : je n'ai pas pu traiter votre message pour le moment. Réessayez dans un instant.",
     noAi: "My Plan : l'IA n'est pas configurée pour ce compte. Ajoutez une clé Gemini dans Mon Profil et Identifiants ou contactez l'administrateur.",
+    aiLimit: "My Plan : l'IA a atteint sa limite d'utilisation pour le moment. Réessayez plus tard.",
     cardCreated: "My Plan : carte \"{title}\" créée dans la liste \"{list}\" du projet \"{project}\".",
     fileFailed: "My Plan : impossible d’envoyer le fichier \"{name}\" maintenant. Téléchargez-le dans l’application.",
     unsupported: "My Plan : ce type de message n'est pas encore pris en charge. Envoyez du texte, un audio, une image ou un PDF.",
@@ -84,6 +88,7 @@ const MSG = {
     paywall: "My Plan: le tue {free} interazioni gratuite del Copilota WhatsApp sono terminate e il saldo dei crediti IA è insufficiente (necessari: {cost}, saldo: {balance}). Aggiungi crediti o cambia piano su {url}",
     error: "My Plan: non sono riuscito a elaborare il tuo messaggio. Riprova tra poco.",
     noAi: "My Plan: l'IA non è configurata per questo account. Aggiungi una chiave Gemini in Il mio profilo e credenziali o contatta l'amministratore.",
+    aiLimit: "My Plan: l'IA ha raggiunto il limite di utilizzo per ora. Riprova più tardi.",
     cardCreated: "My Plan: scheda \"{title}\" creata nella lista \"{list}\" del progetto \"{project}\".",
     fileFailed: "My Plan: non sono riuscito a inviare il file \"{name}\" ora. Scaricalo dall’app.",
     unsupported: "My Plan: questo tipo di messaggio non è ancora supportato. Invia testo, audio, immagine o PDF.",
@@ -96,6 +101,7 @@ const MSG = {
     paywall: "My Plan: Ihre {free} kostenlosen Interaktionen mit dem WhatsApp-Copiloten sind aufgebraucht und Ihr KI-Guthaben reicht nicht aus (benötigt: {cost}, Guthaben: {balance}). Laden Sie Guthaben auf oder wechseln Sie den Tarif unter {url}",
     error: "My Plan: Ihre Nachricht konnte gerade nicht verarbeitet werden. Bitte versuchen Sie es gleich noch einmal.",
     noAi: "My Plan: Für dieses Konto ist keine KI eingerichtet. Hinterlegen Sie einen Gemini-Schlüssel unter Mein Profil und Zugangsdaten oder wenden Sie sich an den Administrator.",
+    aiLimit: "My Plan: Die KI hat ihr Nutzungslimit vorerst erreicht. Bitte versuchen Sie es später erneut.",
     cardCreated: "My Plan: Karte \"{title}\" in der Liste \"{list}\" des Projekts \"{project}\" erstellt.",
     fileFailed: "My Plan: Die Datei \"{name}\" konnte gerade nicht gesendet werden. Lade sie in der App herunter.",
     unsupported: "My Plan: Dieser Nachrichtentyp wird noch nicht unterstützt. Senden Sie Text, Audio, Bild oder PDF.",
@@ -108,6 +114,7 @@ const MSG = {
     paywall: "My Plan：您的 {free} 次 WhatsApp 助手免费互动已用完，AI 点数余额不足（需要：{cost}，余额：{balance}）。请在 {url} 充值点数或更换套餐。",
     error: "My Plan：暂时无法处理您的消息，请稍后再试。",
     noAi: "My Plan：此账户尚未配置 AI。请在“我的资料与凭据”中添加 Gemini 密钥，或联系管理员。",
+    aiLimit: "My Plan：AI 暂时已达到使用上限，请稍后再试。",
     cardCreated: "My Plan：已在项目“{project}”的列表“{list}”中创建卡片“{title}”。",
     fileFailed: "My Plan：暂时无法发送文件“{name}”，请在应用中下载。",
     unsupported: "My Plan：暂不支持此类消息。请发送文字、语音、图片或 PDF。",
@@ -861,6 +868,7 @@ function install(ctx) {
   async function geminiGenerate(apiKey, payload) {
     const models = [...new Set((ctx.geminiModels ? ctx.geminiModels() : ["gemini-3.8-flash"]).map(m => String(m || "").replace(/^models\//, "").trim()).filter(Boolean))];
     let lastErr = null;
+    if (ctx.aiGuard) ctx.aiGuard.assert(apiKey); // v144: teto global de IA
     for (const model of models) {
       const resp = await doFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
@@ -869,7 +877,10 @@ function install(ctx) {
         signal: AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined
       });
       const json = await resp.json().catch(() => null);
-      if (resp.ok) return json;
+      if (resp.ok) {
+        try { if (ctx.aiGuard) ctx.aiGuard.record(apiKey, json?.usageMetadata); } catch {}
+        return json;
+      }
       const errMsg = json?.error?.message || `Gemini HTTP ${resp.status}`;
       lastErr = new Error(errMsg);
       if ([400, 404, 410].includes(resp.status) && /no longer available|not found|not supported|deprecated|invalid.*model|models\//i.test(errMsg)) continue;
@@ -1335,7 +1346,13 @@ function install(ctx) {
     if (!bal.exempt && !byok && !free && bal.balance < cost) {
       return { reply: msg(lang, "paywall", { free: c.freeInteractions, cost, balance: bal.balance, url: `${c.appUrl}/?billing=1` }), status: "paywall" };
     }
-    const out = await runAgent(apiKey, scope);
+    let out;
+    try {
+      out = await runAgent(apiKey, scope);
+    } catch (err) {
+      if (err && err.code === "AI_GLOBAL_LIMIT") return { reply: msg(lang, "aiLimit"), status: "ai_limit" };
+      throw err;
+    }
     usage.interactions = (usage.interactions || 0) + 1;
     let charged = 0;
     if (free) usage.freeUsed += 1;

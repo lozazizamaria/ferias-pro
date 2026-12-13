@@ -63,7 +63,7 @@ test("E.164: variantes BR 9º dígito, MX 52/521, AR 54/549 e JIDs", () => {
 });
 
 /* ---------- Contexto falso ---------- */
-function makeEnv({ freeInteractions = "2", superEmail = "boss@example.test" } = {}) {
+function makeEnv({ freeInteractions = "2", superEmail = "boss@example.test", aiGuard = null } = {}) {
   const db = { users: {}, trips: {}, shares: [], attachments: {}, whatsapp: {} };
   let clock = Date.parse("2026-12-11T12:00:00Z");
   let authUser = null;
@@ -82,7 +82,7 @@ function makeEnv({ freeInteractions = "2", superEmail = "boss@example.test" } = 
       geminiCalls.push(body);
       const next = geminiQueue.shift() || { text: "ok" };
       const parts = next.call ? [{ functionCall: next.call, thoughtSignature: "sig" }] : [{ text: next.text }];
-      return res(200, { candidates: [{ content: { role: "model", parts } }] });
+      return res(200, { candidates: [{ content: { role: "model", parts } }], usageMetadata: { totalTokenCount: 42 } });
     }
     if (url.includes("/chat/whatsappNumbers/")) return res(200, body.numbers.map(n => ({ number: n, exists: n === "556188887777", jid: `${n}@s.whatsapp.net` })));
     if (url.includes("/message/sendText/")) { sent.push({ url, ...body }); return res(201, { key: { id: "out" } }); }
@@ -119,7 +119,8 @@ function makeEnv({ freeInteractions = "2", superEmail = "boss@example.test" } = 
     getBilling: () => billing,
     geminiModels: () => ["gemini-test-flash"],
     storeAttachmentBlob: buf => { const sha = "s" + blobs.size; blobs.set(sha, buf); return { sha }; },
-    readAttachmentFile: meta => blobs.get(meta.blob) || null
+    readAttachmentFile: meta => blobs.get(meta.blob) || null,
+    ...(aiGuard ? { aiGuard } : {})
   });
   const call = async (method, pathname, body, headers = {}) => {
     const res = {};
@@ -190,6 +191,36 @@ async function linkUser(env, user, phone, lang = "pt-BR") {
   const r = await env.call("POST", "/api/whatsapp/verify-otp", { code: otpFrom(env.sent) });
   assert.equal(r.status, 200);
 }
+
+test("v144: teto global de IA conta as chamadas do Copiloto e responde com aviso ao bater o limite", async () => {
+  const recorded = [];
+  let blocked = false;
+  const aiGuard = {
+    assert: key => {
+      assert.equal(key, "sys-gemini");
+      if (blocked) { const e = new Error("limite"); e.code = "AI_GLOBAL_LIMIT"; throw e; }
+    },
+    record: (key, usage) => recorded.push({ key, tokens: usage?.totalTokenCount })
+  };
+  const env = makeEnv({ aiGuard });
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  mkTrip(env.db, "t1", "u1");
+  await linkUser(env, u, "+5561995885522");
+
+  env.geminiQueue.push({ text: "Você tem 1 projeto." });
+  let out = await env.wa.processEvent(upsert("a1", "5561995885522", "meus projetos"));
+  assert.equal(out.results[0].status, "replied");
+  assert.deepEqual(recorded, [{ key: "sys-gemini", tokens: 42 }]);
+
+  blocked = true;
+  const callsBefore = env.geminiCalls.length;
+  const usageBefore = env.db.whatsapp.usage?.u1?.interactions || 0;
+  out = await env.wa.processEvent(upsert("a2", "5561995885522", "e agora?"));
+  assert.equal(out.results[0].status, "ai_limit");
+  assert.equal(env.geminiCalls.length, callsBefore, "não chama o Gemini");
+  assert.match(env.sent.at(-1).text, /limite de uso/);
+  assert.equal(env.db.whatsapp.usage?.u1?.interactions || 0, usageBefore, "não conta interação nem cobra");
+});
 
 test("Webhook: autenticação por apikey, resposta 200 imediata, ignora grupos/fromMe e é idempotente", async () => {
   const env = makeEnv();

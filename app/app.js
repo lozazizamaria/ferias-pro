@@ -11571,6 +11571,8 @@ async function loadAndRenderAdminVault() {
     const s = cfg.settings || {};
     const src = cfg.sources || {};
     const backups = bkp.backups || [];
+    const aiU = cfg.aiUsage || {};
+    const fmtInt = n => Number(n || 0).toLocaleString("pt-BR");
     const maskVal = (hasVal) => (hasVal ? "••••••••" : "");
 
     box.innerHTML = `
@@ -11611,6 +11613,15 @@ async function loadAndRenderAdminVault() {
               <label>APP_BASE_URL (Links de reset de senha)
                 <input type="url" id="vlt-appBaseUrl" value="${esc(s.appBaseUrl || "")}" placeholder="https://myplan.digitalinpulse.com.br">
               </label>
+              <label>Teto de chamadas de IA por dia (0 = sem limite)
+                <input type="number" min="0" step="1" id="vlt-aiDailyCallLimit" value="${esc(String(s.aiDailyCallLimit ?? ""))}" ${aiU.limits?.dailySource === "env" ? "disabled title=\"Definido no .env do servidor\"" : ""}>
+              </label>
+              <label>Teto de chamadas de IA por mês (0 = sem limite)
+                <input type="number" min="0" step="1" id="vlt-aiMonthlyCallLimit" value="${esc(String(s.aiMonthlyCallLimit ?? ""))}" ${aiU.limits?.monthlySource === "env" ? "disabled title=\"Definido no .env do servidor\"" : ""}>
+              </label>
+              <div class="muted small" id="vlt-aiUsage">
+                Uso da chave do sistema — hoje: <b>${fmtInt(aiU.today?.calls)}</b>${aiU.limits?.daily ? ` de ${fmtInt(aiU.limits.daily)}` : ""} chamadas (${fmtInt(aiU.today?.tokens)} tokens) · mês: <b>${fmtInt(aiU.thisMonth?.calls)}</b>${aiU.limits?.monthly ? ` de ${fmtInt(aiU.limits.monthly)}` : ""} chamadas (${fmtInt(aiU.thisMonth?.tokens)} tokens)${aiU.limitReachedToday ? ` · <span class="pill warn">Limite atingido — ${fmtInt(aiU.today?.blocked)} pedidos bloqueados hoje</span>` : ""}
+              </div>
             </div>
           </div>
 
@@ -11718,6 +11729,8 @@ async function loadAndRenderAdminVault() {
           geminiKey: $("#vlt-geminiKey").value.trim(),
           gmapsKey: $("#vlt-gmapsKey").value.trim(),
           appBaseUrl: $("#vlt-appBaseUrl").value.trim(),
+          ...($("#vlt-aiDailyCallLimit")?.disabled ? {} : { aiDailyCallLimit: $("#vlt-aiDailyCallLimit")?.value.trim() ?? undefined }),
+          ...($("#vlt-aiMonthlyCallLimit")?.disabled ? {} : { aiMonthlyCallLimit: $("#vlt-aiMonthlyCallLimit")?.value.trim() ?? undefined }),
           smtpHost: $("#vlt-smtpHost").value.trim(),
           smtpPort: $("#vlt-smtpPort").value.trim(),
           smtpSecure: $("#vlt-smtpSecure").value,
