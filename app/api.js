@@ -989,6 +989,18 @@
     return r.data || {};
   }
 
+  async function mindmapGenerateAi(payload) {
+    if (!serverAvailable) throw new Error("OFFLINE");
+    const r = await req("/api/mindmap/generate-ai", { method: "POST", body: JSON.stringify(payload || {}), timeoutMs: 150000 });
+    if (!r.ok) {
+      const err = new Error(r.data?.message || r.data?.error || `HTTP ${r.status}`);
+      err.status = r.status;
+      err.code = r.data?.error || "";
+      throw err;
+    }
+    return r.data || {};
+  }
+
   async function createPkpassUrl(activity, tripName) {
     if (!serverAvailable) throw new Error("Servidor offline.");
     const r = await req("/api/wallet/pkpass", { method: "POST", body: JSON.stringify({ activity, tripName }) });
@@ -1183,6 +1195,7 @@
     aiAskProject,
     aiRaidSuggest,
     bizagiGenerateAi,
+    mindmapGenerateAi,
     aiImportCalendar,
     aiVehicleSpecs,
     aiAnalyzeActivity,

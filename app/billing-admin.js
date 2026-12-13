@@ -18,7 +18,7 @@
     "vehicle-specs": "Dados do veículo", "analyze-activity": "Cartão a partir de foto/ingresso", "analyze-tickets": "Ler ingressos",
     "summarize-attachments": "Resumir anexos", "improve-minutes": "Melhorar ata", "audio-to-minutes": "Ata a partir de áudio",
     "generate-slides": "Gerar slides", "travel-journey": "Diário de viagem", "card-presentation": "Apresentação do cartão",
-    "report-draft": "Rascunho de relatório", "bizagi": "Bizagi com IA", "email-to-card": "E-mail para cartão",
+    "report-draft": "Rascunho de relatório", "bizagi": "Bizagi com IA", "mindmap": "Mapa mental com IA", "email-to-card": "E-mail para cartão",
     "project-briefing": "Briefing do projeto", "raid-suggest": "Sugestões RAID", "ask-project": "Perguntar ao projeto",
     "whatsapp-text": "WhatsApp: mensagem de texto", "whatsapp-media": "WhatsApp: áudio, foto ou PDF"
   };

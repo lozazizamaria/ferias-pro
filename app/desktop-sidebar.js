@@ -88,6 +88,7 @@
       pro ? { id: "minute", key: "dsb.newMinute", fb: "Nova Ata de Reunião", ico: "minute" } : null,
       { id: "doc", key: "dsb.newDoc", fb: "Novo Documento", ico: "doc" },
       pro ? { id: "bizagi", key: "dsb.newBizagi", fb: "Novo Bizagi (Fluxograma)", ico: "flow" } : null,
+      pro ? { id: "mindmap", key: "dsb.newMindmap", fb: "Novo Mapa Mental", ico: "mind" } : null,
       { id: "project", key: pro ? "dsb.newProject" : "dsb.newPlan", fb: pro ? "Novo Projeto" : "Novo Planejamento", ico: "folder" }
     ].filter(Boolean);
   }
@@ -117,6 +118,7 @@
     minute: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8"/><path d="M8 17h5"/>',
     doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 12v6"/><path d="M9 15h6"/>',
     flow: '<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="15" width="6" height="6" rx="1.5"/><path d="M6 9v4a2 2 0 0 0 2 2h7"/><path d="M9 6h9a2 2 0 0 1 2 2v3"/>',
+    mind: '<circle cx="12" cy="12" r="3"/><circle cx="4" cy="6" r="2"/><circle cx="20" cy="6" r="2"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="18" r="2"/><path d="M6 7l3.5 3"/><path d="M18 7l-3.5 3"/><path d="M6 17l3.5-3"/><path d="M18 17l-3.5-3"/>',
     folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="M9 13h6"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
     moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
@@ -188,6 +190,14 @@
     if (id === "minute") return byId("btnAddMinuteTop")?.click();
     if (id === "doc") return root.MyPlanDocEditor?.openNew?.({});
     if (id === "project") return byId("btnNewTrip")?.click();
+    if (id === "mindmap") {
+      const loader = root.MyPlanMindmapLoader;
+      if (!loader?.load) return byId("tab-pro-mindmap")?.click();
+      return loader.load().then(m => {
+        if (m?.createBlank) m.createBlank();
+        else byId("tab-pro-mindmap")?.click();
+      });
+    }
     if (id === "bizagi") {
       const loader = root.MyPlanBizagiLoader;
       if (!loader?.load) return byId("tab-pro-bizagi")?.click();

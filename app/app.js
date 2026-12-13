@@ -478,7 +478,7 @@ function save(msg, skipRender = false) {
 
 /* ---------- TEMA DIA / NOITE & PERSONALIZAÇÃO DE APARÊNCIA (PALETAS + LOGOS) ---------- */
 const APPEARANCE_STORAGE_KEY = "myplan-appearance-v1";
-const DEFAULT_APP_LOGO = "icons/icon.svg?v=154";
+const DEFAULT_APP_LOGO = "icons/icon.svg?v=155";
 const DEFAULT_APP_NAME = "Ziza";
 const HEAVY_CANVAS_VIEWS = new Set(["gantt", "personal-map", "pro-gantt", "pro-map"]);
 
@@ -1410,6 +1410,7 @@ function getActiveTabTitle(viewId) {
     "pro-table": "Tabela",
     "pro-checklist": "Checklist",
     "pro-bizagi": "Bizagi Pro",
+    "pro-mindmap": "Mapa Mental",
     "pro-qt-f39": "Planejamento QT F-39",
     "pro-params": "Configurações",
     "admin": "Admin"
@@ -2520,6 +2521,7 @@ const PRO_TAB_ICON_MAP = {
   "pro-table": "table",
   "pro-checklist": "checkSquare",
   "pro-bizagi": "workflow",
+  "pro-mindmap": "mindmap",
   "pro-qt-f39": "gauge",
   "pro-params": "settings",
   "gantt": "calendar",
@@ -3063,6 +3065,7 @@ function buildCommandPaletteItems(query) {
         { ico: "", title: "Tabela", id: "pro-table" },
         { ico: "", title: "Checklist", id: "pro-checklist" },
         { ico: "", title: "Bizagi Pro", id: "pro-bizagi" },
+        { ico: "", title: "Mapa Mental", id: "pro-mindmap" },
         ...(isSuperAdminProMode() ? [{ ico: "", title: "Planejamento QT F-39", id: "pro-qt-f39" }] : [])
       ]
     : [

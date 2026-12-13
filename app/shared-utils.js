@@ -283,6 +283,7 @@
     briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
     table: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/>',
     workflow: '<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="15" width="6" height="6" rx="1.5"/><path d="M6 9v4a2 2 0 0 0 2 2h7"/><path d="m12 12 3 3-3 3"/><path d="M9 6h9a2 2 0 0 1 2 2v3"/>',
+    mindmap: '<circle cx="12" cy="12" r="3"/><circle cx="4" cy="6" r="2"/><circle cx="20" cy="6" r="2"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="18" r="2"/><path d="M6 7l3.5 3"/><path d="M18 7l-3.5 3"/><path d="M6 17l3.5-3"/><path d="M18 17l-3.5-3"/>',
     checkSquare: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m9 12 2 2 4-4"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
     printer: '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
@@ -692,7 +693,7 @@
   }
 
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "154";
+  const APP_ASSET_VER = "155";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);
@@ -728,7 +729,9 @@
     offline: ["pm-offline.js", "MyPlanOffline"],
     calendarLinks: ["pm-calendar.js", "MyPlanCalendarLinks"],
     bizagiCore: ["bizagi-core.js", "MyPlanBizagiCore"],
-    bizagi: ["bizagi-pro.js", "MyPlanBizagi"]
+    bizagi: ["bizagi-pro.js", "MyPlanBizagi"],
+    mindmapCore: ["mindmap-core.js", "MyPlanMindmapCore"],
+    mindmap: ["mindmap.js", "MyPlanMindmap"]
   };
   async function loadLazyModule(name) {
     const def = LAZY_MODULES[name];
@@ -773,7 +776,7 @@
   }
 
   /* ---------- v102: chaves de projeto dos módulos de gestão (preservadas nas migrações) ---------- */
-  const ENTERPRISE_DATA_KEYS = ["trash", "templates", "automations", "automationLog", "raid", "decisions", "baselines", "bizagi", "bizagiTemplates", "archivedColumns", "archivedPersonalColumns"];
+  const ENTERPRISE_DATA_KEYS = ["trash", "templates", "automations", "automationLog", "raid", "decisions", "baselines", "bizagi", "bizagiTemplates", "mindmaps", "archivedColumns", "archivedPersonalColumns"];
   function carryEnterpriseKeys(src, dst) {
     if (!src || typeof src !== "object" || !dst || typeof dst !== "object") return dst;
     ENTERPRISE_DATA_KEYS.forEach(k => {

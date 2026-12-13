@@ -70,7 +70,7 @@ function defaultConfig() {
       "transcribe": 20, "import-calendar": 20, "plan-trip": 30, "vehicle-specs": 10,
       "analyze-activity": 20, "analyze-tickets": 20, "summarize-attachments": 30,
       "improve-minutes": 10, "audio-to-minutes": 30, "generate-slides": 30,
-      "travel-journey": 30, "card-presentation": 30, "report-draft": 30, "bizagi": 50,
+      "travel-journey": 30, "card-presentation": 30, "report-draft": 30, "bizagi": 50, "mindmap": 30,
       "email-to-card": 10, "project-briefing": 20, "raid-suggest": 20, "ask-project": 10,
       "whatsapp-text": 20, "whatsapp-media": 40
     },
@@ -256,6 +256,7 @@ function migrateCreditsX10(b) {
 function aiActionFor(method, pathname) {
   if (method !== "POST") return null;
   if (pathname === "/api/bizagi/generate-ai") return "bizagi";
+  if (pathname === "/api/mindmap/generate-ai") return "mindmap";
   if (pathname === "/api/reports/draft-ai") return "report-draft";
   const m = pathname.match(/^\/api\/ai\/([a-z0-9-]+)$/);
   return m ? m[1] : null;

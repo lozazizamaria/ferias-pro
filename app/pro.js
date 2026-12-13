@@ -128,6 +128,7 @@
   let proModalLocationLat = null;
   let proPendingOpenAfterSave = "";
   let proPendingBizagiAfterSave = null;
+  let proPendingMindmapAfterSave = false;
 
   function getProAllActivitiesForRelations(extraTrips = []) {
     const seenTrip = new Set();
@@ -3292,6 +3293,7 @@
     { id: "pro-checklist", tabId: "tab-pro-checklist", label: "Checklist" },
     { id: "pro-hub",       tabId: "tab-pro-hub",       label: "Gestão" },
     { id: "pro-bizagi",    tabId: "tab-pro-bizagi",    label: "Bizagi Pro" },
+    { id: "pro-mindmap",   tabId: "tab-pro-mindmap",   label: "Mapa Mental" },
     { id: "pro-reports",   tabId: "tab-pro-reports",   label: "Relatórios" }
   ];
 
@@ -11708,6 +11710,7 @@
     window._proActionsLogCtrl?.setEntries(a?.actionsLog || []);
     proPendingOpenAfterSave = "";
     proPendingBizagiAfterSave = null;
+    proPendingMindmapAfterSave = false;
     ensureProCardRelCtrl()?.setRelatedIds(a?.relatedCardIds || []);
     renderProModalAttachments();
     renderProModalCoverAndLabels();
@@ -13617,6 +13620,20 @@
       $("#proCardForm").requestSubmit();
     };
     if ($("#btnProCardBizagi")) $("#btnProCardBizagi").onclick = () => goProCardBizagi(false);
+    /* v155: Mapa Mental do cartão — salva o cartão e abre/cria o mapa dele */
+    if ($("#btnProCardMindmap")) {
+      $("#btnProCardMindmap").onclick = () => {
+        const cardId = editingProCardId || "";
+        if (editingProTripRef?.role === "viewer" || core.getActiveTrip?.()?.role === "viewer") {
+          if (!cardId) return;
+          $("#proCardModal").close();
+          openMindmapForCard(cardId);
+          return;
+        }
+        proPendingMindmapAfterSave = true;
+        $("#proCardForm").requestSubmit();
+      };
+    }
     if ($("#btnProCardBizagiNew")) $("#btnProCardBizagiNew").onclick = () => goProCardBizagi(true);
     if ($("#btnProCardPresentation")) {
       $("#btnProCardPresentation").onclick = async () => {
@@ -13865,6 +13882,7 @@
           proPendingOpenAfterSave = "";
           const bizagiReq = proPendingBizagiAfterSave;
           proPendingBizagiAfterSave = null;
+          proPendingMindmapAfterSave = false;
           proModalSaved = true;
           proModalTempUploadIds = [];
           $("#proCardModal").close();
@@ -13897,6 +13915,9 @@
         const bizagiReq = proPendingBizagiAfterSave;
         proPendingBizagiAfterSave = null;
         if (bizagiReq && savedCardObj) setTimeout(() => openBizagiForCard(savedCardObj.id, bizagiReq), 40);
+        const mindmapReq = proPendingMindmapAfterSave;
+        proPendingMindmapAfterSave = false;
+        if (mindmapReq && savedCardObj) setTimeout(() => openMindmapForCard(savedCardObj.id), 40);
         proModalSaved = true;
         proModalTempUploadIds = [];
         $("#proCardModal").close();
@@ -14159,7 +14180,7 @@
   const ALL_PRO_VIEWS = [
     "pro-board", "pro-gantt", "pro-timeline", "pro-map",
     "pro-travels", "pro-control", "pro-docs", "pro-dashboard",
-    "pro-finance", "pro-table", "pro-params", "pro-checklist", "pro-hub", "pro-bizagi"
+    "pro-finance", "pro-table", "pro-params", "pro-checklist", "pro-hub", "pro-bizagi", "pro-mindmap"
   ];
   const proDirtyViews = new Set();
   let proLastRenderCtx = null;
@@ -14201,6 +14222,26 @@
   }
   window.MyPlanBizagiLoader = { load: loadBizagiModule, openForCard: openBizagiForCard };
 
+  /* v155: Mapa Mental — CSS e módulos carregados só quando usados */
+  function loadMindmapModule() {
+    const U = window.MyPlanUtils;
+    if (!document.getElementById("mindmapCss")) {
+      const link = document.createElement("link");
+      link.id = "mindmapCss";
+      link.rel = "stylesheet";
+      link.href = "mindmap.css?v=155";
+      document.head.appendChild(link);
+    }
+    if (!U?.loadLazyModule) return Promise.resolve(null);
+    return U.loadLazyModule("mindmapCore").then(c => (c ? U.loadLazyModule("mindmap") : null));
+  }
+  async function openMindmapForCard(cardId) {
+    const m = await loadMindmapModule();
+    if (!m) return core.toast(tPro("common.moduleLoadError", null, "Não foi possível carregar este recurso. Verifique a conexão."));
+    m.openForCard(cardId);
+  }
+  window.MyPlanMindmapLoader = { load: loadMindmapModule, openForCard: openMindmapForCard };
+
   function renderSingleProView(viewId, ctx) {
     if (!ctx) return;
     switch (viewId) {
@@ -14221,6 +14262,9 @@
         break;
       case "pro-bizagi":
         loadBizagiModule().then(m => m?.render(document.getElementById("view-pro-bizagi")));
+        break;
+      case "pro-mindmap":
+        loadMindmapModule().then(m => m?.render(document.getElementById("view-pro-mindmap")));
         break;
     }
   }

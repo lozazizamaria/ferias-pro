@@ -52,12 +52,12 @@ test("nickname resolvido pelo resolvedor unificado + iniciais", () => {
   assert.equal(DS.initialsOf(""), "?");
 });
 
-test("'+ Criar': Bizagi e Ata só no Profissional; Cartão, Documento e Projeto nos dois modos", () => {
+test("'+ Criar': Bizagi, Mapa Mental e Ata só no Profissional; Cartão, Documento e Projeto nos dois modos", () => {
   const pro = DS.createMenuItems("professional").map(i => i.id);
-  assert.deepEqual(pro, ["card", "minute", "doc", "bizagi", "project"]);
+  assert.deepEqual(pro, ["card", "minute", "doc", "bizagi", "mindmap", "project"]);
   const personal = DS.createMenuItems("personal").map(i => i.id);
   assert.deepEqual(personal, ["card", "doc", "project"]);
-  assert.ok(!personal.includes("bizagi"));
+  assert.ok(!personal.includes("bizagi") && !personal.includes("mindmap"));
 });
 
 test("popover '...': seções reaproveitam os botões do menu original, na ordem pedida", () => {

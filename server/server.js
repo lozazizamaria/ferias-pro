@@ -14,6 +14,7 @@ const { createStorage } = require("./storage");
 const IdentityResolver = require("../app/user-identity-resolver.js");
 const Enterprise = require("./enterprise");
 const Bizagi = require("./bizagi");
+const Mindmap = require("./mindmap");
 const Billing = require("./billing");
 const BillingStripe = require("./billing-stripe");
 const WhatsApp = require("./whatsapp");
@@ -4817,9 +4818,9 @@ function assertAiGlobalBudget(apiKey) {
    Extração de dados (ler bilhete, e-mail, foto) não precisa de raciocínio. */
 const AI_COST_PROFILES = {
   minimal: ["analyze-activity", "analyze-tickets", "email-to-card", "vehicle-specs", "import-calendar", "transcribe", "improve-minutes", "audio-to-minutes", "summarize-attachments"],
-  medium: ["bizagi", "plan-trip", "report-draft"]
+  medium: ["bizagi", "mindmap", "plan-trip", "report-draft"]
 };
-const AI_LONG_OUTPUT = new Set(["transcribe", "audio-to-minutes", "report-draft", "bizagi", "generate-slides", "summarize-attachments", "plan-trip", "travel-journey"]);
+const AI_LONG_OUTPUT = new Set(["transcribe", "audio-to-minutes", "report-draft", "bizagi", "mindmap","generate-slides", "summarize-attachments", "plan-trip", "travel-journey"]);
 function aiCostProfile(action) {
   const a = String(action || "");
   const level = AI_COST_PROFILES.minimal.includes(a) ? "minimal" : AI_COST_PROFILES.medium.includes(a) ? "medium" : "low";
@@ -5710,6 +5711,17 @@ function getBizagiRoutes() {
     });
   }
   return bizagiRoutes;
+}
+
+let mindmapRoutes = null;
+function getMindmapRoutes() {
+  if (!mindmapRoutes) {
+    mindmapRoutes = Mindmap.install({
+      getDb: () => db, getAuthUser, getTripAccess, sendJson, readBody, getEffectiveCredentials,
+      callGeminiJSON, resolveRequestLang, withAiLanguageDirective, checkRateLimit
+    });
+  }
+  return mindmapRoutes;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -10147,6 +10159,8 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
 
     /* ---------- v116: Bizagi Pro (IA multi-fonte para fluxogramas BPMN) ---------- */
     if (pathname.startsWith("/api/bizagi/") && await getBizagiRoutes().handle(req, res, pathname, url)) return;
+    /* ---------- v155: Mapa Mental (IA a partir de ideia, áudio e documentos) ---------- */
+    if (pathname.startsWith("/api/mindmap/") && await getMindmapRoutes().handle(req, res, pathname, url)) return;
 
     if (SERVE_STATIC && req.method === "GET") {
       return serveStaticFile(req, res, pathname);
