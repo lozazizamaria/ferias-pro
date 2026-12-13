@@ -847,8 +847,13 @@ function isTrustedProxyAddr(remoteAddr) {
 function getClientIp(req) {
   const remote = req?.socket?.remoteAddress || "unknown";
   if (isTrustedProxyAddr(remote)) {
-    const fwd = String(req?.headers?.["x-forwarded-for"] || "").split(",")[0].trim();
-    if (fwd) return fwd;
+    // v141: o nginx grava o IP real em X-Real-IP ($remote_addr) e ACRESCENTA ao fim do
+    // X-Forwarded-For. O primeiro item do X-Forwarded-For vem do visitante e pode ser forjado.
+    const realIp = String(req?.headers?.["x-real-ip"] || "").trim();
+    if (realIp && net.isIP(realIp)) return realIp;
+    const hops = String(req?.headers?.["x-forwarded-for"] || "").split(",").map(s => s.trim()).filter(Boolean);
+    const last = hops[hops.length - 1] || "";
+    if (last && net.isIP(last)) return last;
   }
   return remote;
 }
@@ -2849,7 +2854,9 @@ function processExpiredDeletionRequests() {
 function getAppBaseUrl(req) {
   const sys = getGlobalConfig();
   if (sys.appBaseUrl) return sys.appBaseUrl;
-  const rawHost = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
+  // v141: nunca usar X-Forwarded-Host aqui — o nginx repassa esse cabeçalho como o visitante
+  // mandou, e ele montaria links de redefinição de senha apontando para outro site.
+  const rawHost = String(req.headers.host || "").split(",")[0].trim();
   const safeHost = /^[a-z0-9.-]+(:\d+)?$/i.test(rawHost) ? rawHost : `127.0.0.1:${PORT}`;
   const rawProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
   const proto = rawProto === "https" ? "https" : (rawProto === "http" ? "http" : (safeHost.startsWith("127.") || safeHost.startsWith("localhost") ? "http" : "https"));
