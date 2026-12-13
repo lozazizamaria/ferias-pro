@@ -9823,15 +9823,68 @@ function renderPasswordRules(sel, pw) {
   const el = $(sel);
   if (!el) return;
   const { checks } = validateStrongPasswordClient(pw);
+  const tr = (k, fb) => (window.MyPlanI18n?.t ? window.MyPlanI18n.t(`pwgen.${k}`, null, fb) : fb);
   const rules = [
-    [checks.length, "8+ caracteres"],
-    [checks.upper, "Maiúscula"],
-    [checks.lower, "Minúscula"],
-    [checks.number, "Número"],
-    [checks.special, "Especial (!@#$)"]
+    [checks.length, tr("rLen", "8+ caracteres")],
+    [checks.upper, tr("rUpper", "Maiúscula")],
+    [checks.lower, tr("rLower", "Minúscula")],
+    [checks.number, tr("rNumber", "Número")],
+    [checks.special, tr("rSpecial", "Especial (!@#$)")]
   ];
   el.innerHTML = rules.map(([ok, txt]) => `<span class="pw-rule ${ok ? "ok" : ""}">${ok ? "✓ " : ""}${txt}</span>`).join("");
 }
+
+/* Gera senha forte e aleatória (CSPRNG). Garante maiúscula, minúscula, número e especial. */
+function generateStrongPassword(length = 16) {
+  const UP = "ABCDEFGHJKLMNPQRSTUVWXYZ", LO = "abcdefghijkmnopqrstuvwxyz", NU = "23456789", SP = "!@#$%&*?";
+  const all = UP + LO + NU + SP;
+  const pick = (set) => {
+    const max = 256 - (256 % set.length);
+    const b = new Uint8Array(1);
+    let v;
+    do { crypto.getRandomValues(b); v = b[0]; } while (v >= max);
+    return set[v % set.length];
+  };
+  const out = [pick(UP), pick(LO), pick(NU), pick(SP)];
+  while (out.length < length) out.push(pick(all));
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out.join("");
+}
+
+/* Botões "Gerar senha forte" (cadastro, redefinição e troca de senha no perfil). */
+function initPasswordGenerators() {
+  document.querySelectorAll("[data-pw-gen]").forEach(box => {
+    if (box.dataset.pwGenReady) return;
+    box.dataset.pwGenReady = "1";
+    const ids = box.dataset.pwGen.split("|");
+    const btn = box.querySelector("[data-pw-gen-btn]");
+    const out = box.querySelector("[data-pw-gen-out]");
+    const val = box.querySelector("[data-pw-gen-value]");
+    const copy = box.querySelector("[data-pw-gen-copy]");
+    btn?.addEventListener("click", () => {
+      const pw = generateStrongPassword(16);
+      ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.value = pw;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      if (val) val.textContent = pw;
+      if (out) out.hidden = false;
+    });
+    copy?.addEventListener("click", async () => {
+      const pw = val?.textContent || "";
+      if (!pw) return;
+      try { await navigator.clipboard.writeText(pw); toast(window.MyPlanI18n?.t("pwgen.copied", null, "Senha copiada") || "Senha copiada"); }
+      catch { toast(pw); }
+    });
+  });
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initPasswordGenerators);
+else initPasswordGenerators();
 
 let activeResetToken = "";
 
@@ -10508,6 +10561,8 @@ $("#authModeTabs").querySelectorAll("button").forEach(b => {
       $("#authPwChecklist").hidden = !isReg;
       if (isReg) renderPasswordRules("#authPwChecklist", $("#authPassword").value);
     }
+    const authGen = document.querySelector('[data-pw-gen="authPassword"]');
+    if (authGen) authGen.hidden = !isReg;
     $("#authPassword").minLength = isReg ? 8 : 6;
     $("#authPassword").autocomplete = isReg ? "new-password" : "current-password";
     $("#authPassword").placeholder = isReg ? "Mín. 8 caracteres (A-Z, a-z, 0-9, !@#)" : "Digite sua senha";
@@ -11165,7 +11220,7 @@ async function setAppMode(nextMode, opts = {}) {
     $("#btnAddMinuteTop").hidden = !isPro;
     const minTxt = $("#btnAddMinuteTop .btn-text");
     if (minTxt) minTxt.textContent = "Ata";
-    $("#btnAddMinuteTop").title = "Criar nova Ata de Reunião";
+    $("#btnAddMinuteTop").title = window.MyPlanI18n?.t("nav.newMinuteTitle", null, "Criar nova Ata de Reunião") || "Criar nova Ata de Reunião";
   }
   if ($("#btnNewTrip")) $("#btnNewTrip").title = isPro ? "Criar novo projeto profissional" : "Criar nova viagem";
   if ($("#btnPrintReport")) $("#btnPrintReport").textContent = isPro ? "Imprimir relatório executivo" : "Imprimir relatório da viagem";

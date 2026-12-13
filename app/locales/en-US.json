@@ -208,7 +208,9 @@
       "switchView": "Jump to another view",
       "noPlans": "No plans in this mode.",
       "newPlan": "New plan"
-    }
+    },
+    "aiPlanTitle": "Plan with AI (Audio, Images and Text)",
+    "newMinuteTitle": "Create new meeting minutes"
   },
   "example": {
     "pill": "Sample Project (Isolated)",
@@ -3486,5 +3488,16 @@
   "uadmin.nick_hint": "Leave blank to use the nickname the person set themselves or, without one, the part of the email before the @.",
   "uadmin.nick_placeholder": "E.g.: BLL",
   "uadmin.nick_saved": "Nickname saved: {name}",
-  "uadmin.nick_error": "Could not save the nickname."
+  "uadmin.nick_error": "Could not save the nickname.",
+  "pwgen": {
+    "button": "Generate strong password",
+    "copy": "Copy",
+    "copied": "Password copied",
+    "hint": "Save this password somewhere safe. It has already been filled in the fields.",
+    "rLen": "8+ characters",
+    "rUpper": "Uppercase",
+    "rLower": "Lowercase",
+    "rNumber": "Number",
+    "rSpecial": "Special (!@#$)"
+  }
 }

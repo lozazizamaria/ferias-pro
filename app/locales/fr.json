@@ -208,7 +208,9 @@
       "switchView": "Aller à un autre menu",
       "noPlans": "Aucun projet dans ce mode.",
       "newPlan": "Nouveau projet"
-    }
+    },
+    "aiPlanTitle": "Planifier avec l’IA (Audio, Images et Texte)",
+    "newMinuteTitle": "Créer un nouveau procès-verbal"
   },
   "example": {
     "pill": "Projet d'exemple (Isolé)",
@@ -3486,5 +3488,16 @@
   "uadmin.nick_hint": "Laissez vide pour utiliser le surnom choisi par la personne ou, à défaut, la partie de l'e-mail avant le @.",
   "uadmin.nick_placeholder": "Ex. : BLL",
   "uadmin.nick_saved": "Surnom enregistré : {name}",
-  "uadmin.nick_error": "Impossible d'enregistrer le surnom."
+  "uadmin.nick_error": "Impossible d'enregistrer le surnom.",
+  "pwgen": {
+    "button": "Générer un mot de passe fort",
+    "copy": "Copier",
+    "copied": "Mot de passe copié",
+    "hint": "Conservez ce mot de passe en lieu sûr. Il a déjà été saisi dans les champs.",
+    "rLen": "8+ caractères",
+    "rUpper": "Majuscule",
+    "rLower": "Minuscule",
+    "rNumber": "Chiffre",
+    "rSpecial": "Spécial (!@#$)"
+  }
 }

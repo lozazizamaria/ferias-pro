@@ -19947,3 +19947,12 @@ dialog.mp-ape-dialog { width: min(860px, 96vw); }
 
 /* v148: aviso de direção na associação de contas */
 .assoc-swap-note { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent, #4f46e5) 10%, transparent); color: var(--text); line-height: 1.45; }
+
+/* v149 — gerador de senha forte (cadastro, redefinição e perfil) */
+.pw-gen { grid-column: 1 / -1; display: grid; gap: 8px; min-width: 0; margin-top: 2px; }
+.pw-gen-btn { justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
+.pw-gen-out { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; min-width: 0; }
+.pw-gen-out > p { grid-column: 1 / -1; margin: 0; }
+.pw-gen-value { min-width: 0; overflow-wrap: anywhere; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg3); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.92rem; user-select: all; }
+@media (max-width: 480px) { .pw-gen-out { grid-template-columns: minmax(0, 1fr); } }
+.pw-gen[hidden], .pw-gen-out[hidden] { display: none !important; }

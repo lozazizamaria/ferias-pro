@@ -208,7 +208,9 @@
       "switchView": "Ir a otro menú",
       "noPlans": "Ningún plan en este modo.",
       "newPlan": "Nuevo plan"
-    }
+    },
+    "aiPlanTitle": "Planificar con IA (Audio, Imágenes y Texto)",
+    "newMinuteTitle": "Crear nueva acta de reunión"
   },
   "example": {
     "pill": "Proyecto de Ejemplo (Aislado)",
@@ -3486,5 +3488,16 @@
   "uadmin.nick_hint": "Déjalo en blanco para usar el apodo que la persona definió o, si no tiene, la parte del correo antes de la @.",
   "uadmin.nick_placeholder": "Ej.: BLL",
   "uadmin.nick_saved": "Apodo guardado: {name}",
-  "uadmin.nick_error": "No se pudo guardar el apodo."
+  "uadmin.nick_error": "No se pudo guardar el apodo.",
+  "pwgen": {
+    "button": "Generar contraseña segura",
+    "copy": "Copiar",
+    "copied": "Contraseña copiada",
+    "hint": "Guarda esta contraseña en un lugar seguro. Ya se completó en los campos.",
+    "rLen": "8+ caracteres",
+    "rUpper": "Mayúscula",
+    "rLower": "Minúscula",
+    "rNumber": "Número",
+    "rSpecial": "Especial (!@#$)"
+  }
 }

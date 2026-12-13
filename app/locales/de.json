@@ -208,7 +208,9 @@
       "switchView": "Zu einer anderen Ansicht wechseln",
       "noPlans": "Keine Pläne in diesem Modus.",
       "newPlan": "Neuer Plan"
-    }
+    },
+    "aiPlanTitle": "Mit KI planen (Audio, Bilder und Text)",
+    "newMinuteTitle": "Neues Besprechungsprotokoll erstellen"
   },
   "example": {
     "pill": "Beispielprojekt (Isoliert)",
@@ -3486,5 +3488,16 @@
   "uadmin.nick_hint": "Leer lassen, um den selbst gewählten Spitznamen der Person zu verwenden oder, falls keiner vorhanden ist, den Teil der E-Mail vor dem @.",
   "uadmin.nick_placeholder": "Z. B.: BLL",
   "uadmin.nick_saved": "Spitzname gespeichert: {name}",
-  "uadmin.nick_error": "Der Spitzname konnte nicht gespeichert werden."
+  "uadmin.nick_error": "Der Spitzname konnte nicht gespeichert werden.",
+  "pwgen": {
+    "button": "Starkes Passwort generieren",
+    "copy": "Kopieren",
+    "copied": "Passwort kopiert",
+    "hint": "Bewahren Sie dieses Passwort sicher auf. Es wurde bereits in die Felder eingetragen.",
+    "rLen": "8+ Zeichen",
+    "rUpper": "Großbuchstabe",
+    "rLower": "Kleinbuchstabe",
+    "rNumber": "Zahl",
+    "rSpecial": "Sonderzeichen (!@#$)"
+  }
 }

@@ -208,7 +208,9 @@
       "switchView": "Vai a un altro menu",
       "noPlans": "Nessun piano in questa modalità.",
       "newPlan": "Nuovo piano"
-    }
+    },
+    "aiPlanTitle": "Pianifica con IA (Audio, Immagini e Testo)",
+    "newMinuteTitle": "Crea nuovo verbale di riunione"
   },
   "example": {
     "pill": "Progetto di esempio (Isolato)",
@@ -3486,5 +3488,16 @@
   "uadmin.nick_hint": "Lascia vuoto per usare il soprannome scelto dalla persona o, se assente, la parte dell'e-mail prima della @.",
   "uadmin.nick_placeholder": "Es.: BLL",
   "uadmin.nick_saved": "Soprannome salvato: {name}",
-  "uadmin.nick_error": "Impossibile salvare il soprannome."
+  "uadmin.nick_error": "Impossibile salvare il soprannome.",
+  "pwgen": {
+    "button": "Genera password sicura",
+    "copy": "Copia",
+    "copied": "Password copiata",
+    "hint": "Conserva questa password in un luogo sicuro. È già stata inserita nei campi.",
+    "rLen": "8+ caratteri",
+    "rUpper": "Maiuscola",
+    "rLower": "Minuscola",
+    "rNumber": "Numero",
+    "rSpecial": "Speciale (!@#$)"
+  }
 }

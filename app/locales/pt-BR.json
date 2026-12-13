@@ -208,7 +208,9 @@
       "switchView": "Navegar para outro menu",
       "noPlans": "Nenhum planejamento neste modo.",
       "newPlan": "Novo planejamento"
-    }
+    },
+    "aiPlanTitle": "Planejar com IA (Áudio, Imagens e Texto)",
+    "newMinuteTitle": "Criar nova Ata de Reunião"
   },
   "example": {
     "pill": "Modo Exemplo (Isolado)",
@@ -3486,5 +3488,16 @@
   "uadmin.nick_hint": "Deixe em branco para usar o apelido que a própria pessoa definiu ou, sem apelido, a parte do e-mail antes do @.",
   "uadmin.nick_placeholder": "Ex.: BLL",
   "uadmin.nick_saved": "Apelido salvo: {name}",
-  "uadmin.nick_error": "Não foi possível salvar o apelido."
+  "uadmin.nick_error": "Não foi possível salvar o apelido.",
+  "pwgen": {
+    "button": "Gerar senha forte",
+    "copy": "Copiar",
+    "copied": "Senha copiada",
+    "hint": "Guarde esta senha em local seguro. Ela já foi preenchida nos campos.",
+    "rLen": "8+ caracteres",
+    "rUpper": "Maiúscula",
+    "rLower": "Minúscula",
+    "rNumber": "Número",
+    "rSpecial": "Especial (!@#$)"
+  }
 }
