@@ -328,6 +328,27 @@ function install(ctx) {
     return `${cfg().appUrl}/?${q.toString()}`;
   }
 
+  /** v151: tipos de cartão e pessoas já usados no projeto (para preencher campos estruturados). */
+  function projectTypes(trip) {
+    const out = new Map();
+    const add = v => { const t = String(v || "").trim(); if (t && !out.has(normTxt(t))) out.set(normTxt(t), t); };
+    (trip.data?.customCardTypes || []).forEach(ct => add(ct?.id || ct?.name));
+    liveActs(trip).forEach(a => add(a.type));
+    return [...out.values()].slice(0, 40);
+  }
+  function projectPeople(trip) {
+    const out = new Map();
+    const add = v => String(v || "").split(/[,;]/).forEach(x => { const t = x.trim(); if (t && !out.has(normTxt(t))) out.set(normTxt(t), t); });
+    (trip.data?.assignees || []).forEach(add);
+    liveActs(trip).forEach(a => add(a.assignee));
+    return [...out.values()].slice(0, 60);
+  }
+  function matchExisting(list, v) {
+    const k = normTxt(String(v || "").trim());
+    if (!k) return "";
+    return list.find(x => normTxt(x) === k) || list.find(x => normTxt(x).startsWith(k) || k.startsWith(normTxt(x))) || String(v).trim().slice(0, 60);
+  }
+
   function projectSummary(trip) {
     const acts = liveActs(trip);
     const today = todayIso();
@@ -349,6 +370,8 @@ function install(ctx) {
       cards_total: acts.length, cards_done: done.length, cards_open: open.length, cards_overdue: overdue.length,
       progress_pct: acts.length ? Math.round(done.length / acts.length * 100) : 0,
       lists: cols.map(c => ({ name: c.title || c.name || c.id, cards: acts.filter(a => a.columnId === c.id).length })),
+      card_types: projectTypes(trip),
+      people: projectPeople(trip),
       overdue: overdue.slice(0, 8).map(a => ({ card_id: a.id, title: a.name, end: a.end, assignee: a.assignee || "", link: linkTo(trip, { card: a.id }) })),
       next_7_days: upcoming.slice(0, 8).map(a => ({ card_id: a.id, title: a.name, start: a.start, type: a.type || "", link: linkTo(trip, { card: a.id }) })),
       finance: { income: Math.round(income * 100) / 100, expense: Math.round(expense * 100) / 100 }
@@ -754,8 +777,8 @@ function install(ctx) {
     const e = iso.test(end) && end >= s ? end : s;
     const id = ctx.uid("act_");
     const stamp = new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-    const fullNotes = [String(notes || "").slice(0, 8000), `---\nWhatsApp ${from ? `+${from}` : ""} ${stamp}`.trim()].filter(Boolean).join("\n\n");
-    const att = saveMediaAttachment(trip, id, media, from ? `+${from}` : "whatsapp");
+    const fullNotes = [String(notes || "").slice(0, 8000), `---\nWhatsApp · ${stamp}`].filter(Boolean).join("\n\n"); // v151: sem o telefone do remetente
+    const att = saveMediaAttachment(trip, id, media, "WhatsApp");
     const base = {
       id, name: String(title || "WhatsApp").replace(/\s+/g, " ").trim().slice(0, 160) || "WhatsApp", type: "Tarefa", columnId: col.id,
       start: s, end: e, notes: fullNotes, subtasks: [], tags: ["WhatsApp"], attachments: att ? [att] : [],
@@ -933,7 +956,8 @@ function install(ctx) {
           project_id: { type: "string" }, title: { type: "string" }, notes: { type: "string" },
           start_date: { type: "string", description: "YYYY-MM-DD" }, end_date: { type: "string", description: "YYYY-MM-DD" },
           list_name: { type: "string", description: "Optional exact list name" },
-          priority: { type: "string", description: "Optional: Crítica, Alta, Média or Baixa" }, assignee: { type: "string" },
+          priority: { type: "string", description: "Optional: Crítica, Alta, Média or Baixa" }, assignee: { type: "string", description: "Responsible person; several names separated by commas. Prefer names from project_summary.people" },
+          type: { type: "string", description: "Card type/category (e.g. Evento, Fase, Marco, Tarefa). Prefer a value from project_summary.card_types" },
           location: { type: "string" }, amount: { type: "number" }, tags: { type: "array", items: { type: "string" } },
           subtasks: { type: "array", items: { type: "string" }, description: "Optional checklist items" }
         },
@@ -999,6 +1023,7 @@ function install(ctx) {
       "LINKS: every project, card/event and file result has a direct 'link' (or 'card_link') URL that opens it in the Ziza app. Whenever the user asks for a link, URL or 'where to open' something, find it with the tools and paste the exact URL on its own line. Never say links cannot be generated and never invent or alter URLs.",
       "Use the tools to read real data; never invent projects or cards. Keep replies short for WhatsApp (max ~12 lines), plain text with *bold* allowed, no emojis.",
       "When the user asks to create a task/card, call create_card. If the project is ambiguous, ask which one.",
+      "When the message is a list or table of several items (one per line, or blocks with labels such as Evento/Event, Fase/Phase, Categoria/Category, Responsável/Responsible, Marco/Milestone, Data/Date, Local/Location), call project_summary first, then create one card per item with create_card, filling the structured fields: Responsável -> assignee, Evento/Fase/Categoria/Marco -> type (pick from card_types), Data -> start_date/end_date, Local -> location, Prioridade -> priority, Valor -> amount. Put in notes only free text that fits no field; never copy the field labels nor the sender's phone number into notes.",
       scope.allowCreate ? "You CAN do everything the app does with cards: edit any field (update_card), move between lists, complete or reopen, change dates, priority, progress, assignee, tags, notes, amount, manage subtasks (edit_subtasks), delete to the Trash (delete_card, restorable 30 days), restore (restore_card) and create/rename lists (manage_lists). Never say editing is not possible. First find the card with search_cards (use get_card for details); if several cards match, ask which one. You may call several tools to do bulk changes. After changing, confirm briefly what changed." : "",
       "Audio: transcribe and act on the request. Images/PDFs: read the content (tickets, receipts, documents) and use it.",
       "EXPORTS: you CAN generate and send files with export_file: calendar images (annual_calendar = annual calendar by type lanes, gantt = Gantt chart, monthly_calendar = month grid), a Word report, a CSV spreadsheet and an .ics file, for one project, several or all projects. When the user asks for \"the calendar\" without saying which, send annual_calendar of the current year with weeks only (show_days false). Turn every filter the user dictates (type, list, tag, assignee, priority, status, text, period) into export_file arguments; only show day numbers when asked. Never say you cannot access the app screen or that a calendar type or filter is not possible.",
@@ -1038,7 +1063,9 @@ function install(ctx) {
         if (media) mediaUsed = true;
         const r = createCard(t, { title: args.title, notes: args.notes, start: args.start_date, end: args.end_date, listName: args.list_name, from: scope.from, media });
         const extra = {};
-        for (const k of ["priority", "assignee", "location", "amount"]) if (args[k] != null && args[k] !== "") extra[k] = args[k];
+        for (const k of ["priority", "location", "amount"]) if (args[k] != null && args[k] !== "") extra[k] = args[k];
+        if (args.type) extra.type = matchExisting(projectTypes(t), args.type);
+        if (args.assignee) { const ppl = projectPeople(t); extra.assignee = String(args.assignee).split(/[,;]/).map(x => matchExisting(ppl, x)).filter(Boolean).join(", "); }
         if (Array.isArray(args.tags) && args.tags.length) extra.add_tags = args.tags;
         if (Object.keys(extra).length) updateCard(t, r.card, extra, scope.from);
         if (Array.isArray(args.subtasks) && args.subtasks.length) editSubtasks(t, r.card, { add: args.subtasks });

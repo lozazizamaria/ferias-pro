@@ -281,6 +281,25 @@ test("Agente: Function Calling cria cartão na 1ª lista e responde; histórico 
   assert.equal(sess.history.length, 2);
 });
 
+test("v151: mensagem em lote preenche tipo e responsáveis existentes e não grava o telefone nas notas", async () => {
+  const env = makeEnv();
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  const trip = mkTrip(env.db, "t1", "u1");
+  trip.data.activities.push({ id: "old1", name: "Kickoff", type: "Evento", assignee: "Cel. Mauro Andrade", columnId: "c1", start: "2027-01-10", end: "2027-01-10" });
+  await linkUser(env, u, "+5561995885522");
+  env.geminiQueue.push({ call: { name: "create_card", args: { project_id: "t1", title: "Revisão de projeto", type: "evento", assignee: "cel. mauro andrade, Bia", start_date: "2027-02-01", notes: "Sala 3" } } });
+  env.geminiQueue.push({ text: "Pronto." });
+  await env.wa.processEvent(upsert("c9", "556195885522", "Evento: Revisão de projeto\nResponsável: Cel. Mauro Andrade, Bia\nData: 01/02/2027"));
+  const card = trip.data.activities.find(a => a.name === "Revisão de projeto");
+  assert.equal(card.type, "Evento", "usa o tipo existente do projeto");
+  assert.equal(card.assignee, "Cel. Mauro Andrade, Bia", "casa com o nome já usado e mantém o novo");
+  assert.equal(card.start, "2027-02-01");
+  assert.ok(card.notes.startsWith("Sala 3"));
+  assert.ok(!/5561|99588|\+55/.test(card.notes), "sem o telefone do remetente nas notas");
+  const sys = env.geminiCalls[0].systemInstruction.parts[0].text;
+  assert.match(sys, /never copy the field labels nor the sender's phone number/);
+});
+
 test("v131: resposta vazia do Gemini é recuperada (empurrão sem ferramentas) e cartão criado sempre confirma", async () => {
   const env = makeEnv();
   const u = mkUser(env.db, "u1", "ana@example.test");

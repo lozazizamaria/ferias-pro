@@ -1666,6 +1666,7 @@
     );
     const visibleCols = proBoardColSet.size > 0 ? cols.filter(c => proBoardColSet.has(c.id)) : cols;
 
+    updateProOrgBadge();
     board.innerHTML = visibleCols.map(col => {
       const colCards = allCards
         .filter(c => Boolean(c.columnId) && (c.columnId === col.id || (!cols.some(x => x.id === c.columnId) && col === cols[0])))
@@ -1930,6 +1931,227 @@
     siblings.forEach((s, idx) => { s.order = idx; });
 
     core.saveTripRecord(ctx.trip, `"${card.name}" movido para ${targetCol?.title || "lista"}`);
+  }
+
+
+  /* ---------- v151: ORGANIZAR CARTÕES (fora do Quadro, triagem e edição em massa) ---------- */
+  const orgT = (k, fb, vars) => (window.MyPlanI18n?.t ? window.MyPlanI18n.t(`org.${k}`, vars || null, fb) : String(fb).replace(/\{(\w+)\}/g, (_, x) => (vars && vars[x] != null ? vars[x] : "")));
+  const ORG_TRIAGE_RE = /^triagem$/i;
+  let proOrgTab = "outside";
+  let proOrgSel = new Set();
+  let proOrgQuery = "";
+  function proOrgCards() {
+    const out = [];
+    const cols = getMergedColumns();
+    const colIds = new Set(cols.map(c => c.id));
+    for (const tr of core.getSelectedTrips()) {
+      if (tr?.role === "viewer") continue;
+      for (const a of (tr?.data?.activities || [])) {
+        if (!a || a.archived) continue;
+        out.push({ a, trip: tr, outside: !a.columnId || !colIds.has(a.columnId), triage: (a.tags || []).some(t => ORG_TRIAGE_RE.test(String(t))) });
+      }
+    }
+    return out;
+  }
+  function proOrgCounts() {
+    const all = proOrgCards();
+    return { outside: all.filter(x => x.outside).length, triage: all.filter(x => x.triage).length, all: all.length };
+  }
+  function updateProOrgBadge() {
+    const btn = $("#btnProBoardOrganize");
+    if (!btn) return;
+    const c = proOrgCounts();
+    const badge = btn.querySelector(".gantt-pop-count");
+    const n = c.outside + c.triage;
+    if (badge) { badge.hidden = !n; badge.textContent = String(n); }
+    btn.title = orgT("btnTitle", "{o} fora do Quadro · {t} em triagem", { o: c.outside, t: c.triage });
+  }
+  function proOrgEnsureDialog() {
+    let dlg = $("#proOrganizeDialog");
+    if (dlg) return dlg;
+    dlg = document.createElement("dialog");
+    dlg.id = "proOrganizeDialog";
+    dlg.className = "modal pro-org-dialog";
+    document.body.appendChild(dlg);
+    dlg.addEventListener("close", () => { proOrgSel = new Set(); });
+    return dlg;
+  }
+  function openProOrganizer(tab) {
+    const c = proOrgCounts();
+    proOrgTab = tab || (c.outside ? "outside" : c.triage ? "triage" : "all");
+    proOrgSel = new Set();
+    proOrgQuery = "";
+    const dlg = proOrgEnsureDialog();
+    renderProOrganizer();
+    if (!dlg.open) dlg.showModal();
+  }
+  /* Carga por pessoa (pessoas × semanas) e conflitos de agenda */
+  function proOrgLoadData(weeks = 12) {
+    const cols = getMergedColumns();
+    const today = new Date();
+    const dow = (today.getDay() + 6) % 7;
+    const mon = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dow);
+    const wk = [];
+    for (let i = 0; i < weeks; i++) {
+      const s = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i * 7);
+      const e = new Date(s.getFullYear(), s.getMonth(), s.getDate() + 6);
+      wk.push({ s: core.fmtISO(s), e: core.fmtISO(e) });
+    }
+    const people = new Map();
+    const commitments = new Map();
+    for (const x of proOrgCards()) {
+      const a = x.a;
+      if (!a.start || isCardDone(a, cols)) continue;
+      const end = a.end && a.end >= a.start ? a.end : a.start;
+      for (const p of getCardAssigneesList(a)) {
+        const key = p.name.toLowerCase();
+        if (!people.has(key)) people.set(key, { name: p.name, counts: new Array(weeks).fill(0), cards: new Array(weeks).fill(null).map(() => []) });
+        const row = people.get(key);
+        wk.forEach((w, i) => { if (a.start <= w.e && end >= w.s) { row.counts[i]++; row.cards[i].push(a.name || ""); } });
+        if (p.travels || a.start === end) {
+          if (!commitments.has(key)) commitments.set(key, []);
+          commitments.get(key).push({ id: a.id, name: a.name || "", start: a.start, end, travel: Boolean(p.travels) });
+        }
+      }
+    }
+    const conflicts = [];
+    for (const [key, list] of commitments) {
+      list.sort((m, n) => m.start.localeCompare(n.start));
+      for (let i = 0; i < list.length; i++) {
+        for (let j = i + 1; j < list.length && list[j].start <= list[i].end; j++) {
+          conflicts.push({ person: people.get(key).name, a: list[i], b: list[j], day: list[j].start });
+        }
+      }
+    }
+    conflicts.sort((m, n) => m.day.localeCompare(n.day));
+    const rows = [...people.values()].sort((m, n) => n.counts.reduce((s, v) => s + v, 0) - m.counts.reduce((s, v) => s + v, 0));
+    return { weeks: wk, rows, conflicts: conflicts.filter(c => c.b.start >= wk[0].s || c.a.end >= wk[0].s).slice(0, 60) };
+  }
+  function proOrgLoadHtml() {
+    const d = proOrgLoadData();
+    const fmt = iso => iso.slice(8, 10) + "/" + iso.slice(5, 7);
+    const lvl = n => (n >= 4 ? 4 : n);
+    const heat = d.rows.length ? `<div class="table-wrap pro-org-table-wrap"><table class="pro-org-table pro-load-table">
+      <thead><tr><th>${core.esc(orgT("colAssignee", "Responsável"))}</th>${d.weeks.map(w => `<th title="${core.esc(fmt(w.s) + " – " + fmt(w.e))}">${core.esc(fmt(w.s))}</th>`).join("")}</tr></thead>
+      <tbody>${d.rows.map(r => `<tr><td>${core.esc(r.name)}</td>${r.counts.map((n, i) => `<td class="pro-load-cell lv${lvl(n)}" title="${core.esc(r.cards[i].slice(0, 12).join("\n") || orgT("free", "Livre"))}">${n || ""}</td>`).join("")}</tr>`).join("")}</tbody>
+    </table></div>
+    <p class="muted small pro-load-legend"><span class="pro-load-cell lv1"></span> 1 <span class="pro-load-cell lv2"></span> 2 <span class="pro-load-cell lv3"></span> 3 <span class="pro-load-cell lv4"></span> ${core.esc(orgT("overload", "4 ou mais (sobrecarga)"))}</p>` : `<p class="muted">${core.esc(orgT("noLoad", "Nenhum cartão aberto com data e responsável."))}</p>`;
+    const conf = d.conflicts.length ? `<ul class="pro-load-conflicts">${d.conflicts.map(c => `<li><strong>${core.esc(c.person)}</strong> · ${core.esc(fmt(c.day))}: <button type="button" class="link-btn" data-org-open="${core.esc(c.a.id)}">${core.esc(c.a.name)}</button> × <button type="button" class="link-btn" data-org-open="${core.esc(c.b.id)}">${core.esc(c.b.name)}</button></li>`).join("")}</ul>` : `<p class="muted small">${core.esc(orgT("noConflicts", "Nenhum conflito: ninguém está em duas viagens ou compromissos no mesmo dia."))}</p>`;
+    return `<p class="muted small">${core.esc(orgT("loadLead", "Cartões abertos por pessoa em cada semana (próximas 12). Passe o mouse para ver quais."))}</p>${heat}
+      <h4>${core.esc(orgT("conflicts", "Conflitos de agenda"))} (${d.conflicts.length})</h4>${conf}`;
+  }
+
+  function renderProOrganizer() {
+    const dlg = proOrgEnsureDialog();
+    if (proOrgTab === "load") return renderProOrganizerLoad(dlg);
+    const all = proOrgCards();
+    const c = { outside: all.filter(x => x.outside).length, triage: all.filter(x => x.triage).length, all: all.length };
+    const q = proOrgQuery.trim().toLowerCase();
+    const rows = all.filter(x => (proOrgTab === "outside" ? x.outside : proOrgTab === "triage" ? x.triage : true))
+      .filter(x => !q || [x.a.name, x.a.type, x.a.assignee, ...(x.a.tags || [])].join(" ").toLowerCase().includes(q))
+      .sort((x, y) => String(x.a.start || "9999").localeCompare(String(y.a.start || "9999")));
+    const cols = getMergedColumns();
+    const colName = id => (cols.find(cc => cc.id === id) || {}).title || "";
+    const types = Object.keys(getAllProTypes() || {});
+    const people = getAllProAssignees();
+    const opt = (v, l) => `<option value="${core.esc(v)}">${core.esc(l)}</option>`;
+    const allSel = rows.length && rows.every(x => proOrgSel.has(x.a.id));
+    const fmt = iso => (iso ? iso.split("-").reverse().join("/") : "—");
+    dlg.innerHTML = `
+      <div class="modal-head"><h2>${core.esc(orgT("title", "Organizar cartões"))}</h2>
+        <button type="button" class="btn ghost small" data-org="close" aria-label="${core.esc(orgT("close", "Fechar"))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+      <p class="muted small">${core.esc(orgT("lead", "Coloque no Quadro os cartões que só aparecem no Cronograma, faça a triagem dos cartões novos e altere vários cartões de uma vez."))}</p>
+      <div class="seg pro-org-tabs" role="tablist">
+        <button type="button" data-org-tab="outside" class="${proOrgTab === "outside" ? "active" : ""}">${core.esc(orgT("tabOutside", "Fora do Quadro"))} (${c.outside})</button>
+        <button type="button" data-org-tab="triage" class="${proOrgTab === "triage" ? "active" : ""}">${core.esc(orgT("tabTriage", "Triagem"))} (${c.triage})</button>
+        <button type="button" data-org-tab="all" class="${proOrgTab === "all" ? "active" : ""}">${core.esc(orgT("tabAll", "Todos"))} (${c.all})</button>
+        <button type="button" data-org-tab="load">${core.esc(orgT("tabLoad", "Carga da equipe"))}</button>
+      </div>
+      <input type="search" class="pro-org-search" data-org="q" value="${core.esc(proOrgQuery)}" placeholder="${core.esc(orgT("search", "Buscar por título, tipo, responsável ou etiqueta..."))}">
+      <div class="pro-org-bulk">
+        <label class="pro-org-chk"><input type="checkbox" data-org="all" ${allSel ? "checked" : ""}> <span>${core.esc(orgT("selected", "{n} selecionado(s)", { n: proOrgSel.size }))}</span></label>
+        <select data-org-f="col"><option value="">${core.esc(orgT("moveTo", "Mover para lista..."))}</option>${cols.map(cc => opt(cc.id, cc.title)).join("")}<option value="__out__">${core.esc(orgT("outsideOpt", "Tirar do Quadro (só Cronograma)"))}</option></select>
+        <select data-org-f="assignee"><option value="">${core.esc(orgT("assignee", "Responsável..."))}</option>${people.map(p => opt(p, p)).join("")}<option value="__none__">${core.esc(orgT("noAssignee", "Sem responsável"))}</option></select>
+        <select data-org-f="priority"><option value="">${core.esc(orgT("priority", "Prioridade..."))}</option>${["Crítica", "Alta", "Média", "Baixa"].map(p => opt(p, (window.MyPlanI18n?.t ? window.MyPlanI18n.t(`org.p_${p}`, null, p) : p))).join("")}</select>
+        <select data-org-f="type"><option value="">${core.esc(orgT("type", "Tipo..."))}</option>${types.map(tt => opt(tt, tt)).join("")}</select>
+        <input type="text" data-org-f="tag" maxlength="32" placeholder="${core.esc(orgT("addTag", "+ etiqueta"))}">
+        <button type="button" class="btn primary small" data-org="apply" ${proOrgSel.size ? "" : "disabled"}>${core.esc(orgT("apply", "Aplicar aos selecionados"))}</button>
+        ${proOrgTab === "triage" ? `<button type="button" class="btn ghost small" data-org="triageDone" ${proOrgSel.size ? "" : "disabled"}>${core.esc(orgT("triageDone", "Concluir triagem"))}</button>` : ""}
+      </div>
+      <div class="table-wrap pro-org-table-wrap"><table class="pro-org-table">
+        <thead><tr><th></th><th>${core.esc(orgT("colTitle", "Cartão"))}</th><th>${core.esc(orgT("colType", "Tipo"))}</th><th>${core.esc(orgT("colList", "Lista"))}</th><th>${core.esc(orgT("colAssignee", "Responsável"))}</th><th>${core.esc(orgT("colDate", "Data"))}</th></tr></thead>
+        <tbody>${rows.length ? rows.map(x => `<tr>
+          <td><input type="checkbox" data-org-id="${core.esc(x.a.id)}" ${proOrgSel.has(x.a.id) ? "checked" : ""} aria-label="${core.esc(x.a.name || "")}"></td>
+          <td><button type="button" class="link-btn" data-org-open="${core.esc(x.a.id)}">${core.esc(x.a.name || "—")}</button>${x.triage ? ` <span class="pill">${core.esc(orgT("tabTriage", "Triagem"))}</span>` : ""}</td>
+          <td>${core.esc(x.a.type || "")}</td>
+          <td>${x.outside ? `<span class="muted">${core.esc(orgT("outsideShort", "Fora do Quadro"))}</span>` : core.esc(colName(x.a.columnId))}</td>
+          <td>${core.esc(x.a.assignee || "—")}</td>
+          <td>${core.esc(fmt(x.a.start))}</td></tr>`).join("") : `<tr><td colspan="6" class="muted">${core.esc(orgT("empty", "Nenhum cartão aqui."))}</td></tr>`}</tbody>
+      </table></div>`;
+    dlg.querySelector('[data-org="close"]').onclick = () => dlg.close();
+    dlg.querySelectorAll("[data-org-tab]").forEach(b => { b.onclick = () => { proOrgTab = b.dataset.orgTab; proOrgSel = new Set(); renderProOrganizer(); }; });
+    const qi = dlg.querySelector('[data-org="q"]');
+    qi.oninput = () => { proOrgQuery = qi.value; renderProOrganizer(); const n = proOrgEnsureDialog().querySelector('[data-org="q"]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+    dlg.querySelector('[data-org="all"]').onchange = e => { rows.forEach(x => (e.target.checked ? proOrgSel.add(x.a.id) : proOrgSel.delete(x.a.id))); renderProOrganizer(); };
+    dlg.querySelectorAll("[data-org-id]").forEach(cb => { cb.onchange = () => { cb.checked ? proOrgSel.add(cb.dataset.orgId) : proOrgSel.delete(cb.dataset.orgId); renderProOrganizer(); }; });
+    dlg.querySelectorAll("[data-org-open]").forEach(b => { b.onclick = () => { dlg.close(); openProCardModal(b.dataset.orgOpen); }; });
+    dlg.querySelector('[data-org="apply"]').onclick = () => {
+      const v = k => dlg.querySelector(`[data-org-f="${k}"]`)?.value || "";
+      proOrgApply({ col: v("col"), assignee: v("assignee"), priority: v("priority"), type: v("type"), tag: v("tag").trim() });
+    };
+    const td = dlg.querySelector('[data-org="triageDone"]');
+    if (td) td.onclick = () => proOrgApply({ triageDone: true });
+  }
+  function renderProOrganizerLoad(dlg) {
+    const c = proOrgCounts();
+    const closeX = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+    dlg.innerHTML = `
+      <div class="modal-head"><h2>${core.esc(orgT("title", "Organizar cartões"))}</h2>
+        <button type="button" class="btn ghost small" data-org="close" aria-label="${core.esc(orgT("close", "Fechar"))}">${closeX}</button></div>
+      <div class="seg pro-org-tabs" role="tablist">
+        <button type="button" data-org-tab="outside">${core.esc(orgT("tabOutside", "Fora do Quadro"))} (${c.outside})</button>
+        <button type="button" data-org-tab="triage">${core.esc(orgT("tabTriage", "Triagem"))} (${c.triage})</button>
+        <button type="button" data-org-tab="all">${core.esc(orgT("tabAll", "Todos"))} (${c.all})</button>
+        <button type="button" data-org-tab="load" class="active">${core.esc(orgT("tabLoad", "Carga da equipe"))}</button>
+      </div>
+      <div class="pro-load-body">${proOrgLoadHtml()}</div>`;
+    dlg.querySelector('[data-org="close"]').onclick = () => dlg.close();
+    dlg.querySelectorAll("[data-org-tab]").forEach(b => { b.onclick = () => { proOrgTab = b.dataset.orgTab; proOrgSel = new Set(); renderProOrganizer(); }; });
+    dlg.querySelectorAll("[data-org-open]").forEach(b => { b.onclick = () => { dlg.close(); openProCardModal(b.dataset.orgOpen); }; });
+  }
+  function proOrgApply(ch) {
+    if (!proOrgSel.size) return;
+    if (!ch.triageDone && !ch.col && !ch.assignee && !ch.priority && !ch.type && !ch.tag) { core.toast(orgT("nothing", "Escolha o que alterar.")); return; }
+    const touched = new Map();
+    const cols = getMergedColumns();
+    let n = 0;
+    for (const x of proOrgCards()) {
+      if (!proOrgSel.has(x.a.id)) continue;
+      const a = x.a;
+      if (ch.col === "__out__") a.columnId = "";
+      else if (ch.col) {
+        const tcols = (x.trip.data.columns || []);
+        const target = tcols.find(cc => cc.id === ch.col) || tcols.find(cc => cc.title === (cols.find(c2 => c2.id === ch.col) || {}).title);
+        if (target) { a.prevColumnId = a.columnId || ""; a.columnId = target.id; a.order = (x.trip.data.activities || []).filter(o => o.columnId === target.id).length; }
+      }
+      if (ch.assignee === "__none__") a.assignee = "";
+      else if (ch.assignee) a.assignee = ch.assignee;
+      if (ch.priority) a.priority = ch.priority;
+      if (ch.type) a.type = ch.type;
+      if (ch.tag) { a.tags = Array.isArray(a.tags) ? a.tags : []; if (!a.tags.some(t => String(t).toLowerCase() === ch.tag.toLowerCase())) a.tags.push(ch.tag); }
+      if (ch.triageDone) {
+        a.tags = (a.tags || []).filter(t => !ORG_TRIAGE_RE.test(String(t)));
+        (a.subtasks || []).forEach(st => { if (/triagem|triage/i.test(String(st.text || st.title || ""))) st.done = true; });
+      }
+      a.updatedAt = new Date().toISOString();
+      touched.set(x.trip.id, x.trip);
+      n++;
+    }
+    const list = [...touched.values()];
+    list.forEach((tr, i) => core.saveTripRecord(tr, orgT("done", "{n} cartão(ões) atualizado(s).", { n }), i < list.length - 1));
+    proOrgSel = new Set();
+    renderProOrganizer();
+    renderProBoard();
   }
 
   /* ---------- 2. GANTT PROFISSIONAL, LINHA DO TEMPO & FILTROS UNIFICADOS ---------- */
@@ -11901,6 +12123,7 @@
     });
     if ($("#btnProBoardClearFilters")) $("#btnProBoardClearFilters").onclick = resetProBoardFilters;
     if ($("#btnProBoardAdd")) $("#btnProBoardAdd").onclick = () => openProCardModal();
+    if ($("#btnProBoardOrganize")) $("#btnProBoardOrganize").onclick = () => openProOrganizer();
     if ($("#btnProBoardAddCol")) $("#btnProBoardAddCol").onclick = () => openProColumnModal();
     if ($("#btnProBoardZoomOut")) $("#btnProBoardZoomOut").onclick = () => stepProBoardZoom(-1);
     if ($("#btnProBoardZoomIn")) $("#btnProBoardZoomIn").onclick = () => stepProBoardZoom(1);
