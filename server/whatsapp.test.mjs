@@ -778,3 +778,58 @@ test("v136: calendário anual em SVG respeita tipos ocultos e Google Agenda calc
   assert.equal(ev.get("mp_a3").payload.end.dateTime, "2027-05-05T15:30:00");
   assert.match(ev.get("mp_a1").payload.description, /card=a1/);
 });
+
+test("v149: próximo cartão de embarque em ordem cronológica, com arquivo e resumo", async () => {
+  const env = makeEnv(); // relógio: 2026-12-11 12:00 UTC (09:00 em São Paulo)
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  const trip = mkTrip(env.db, "t1", "u1", "personal");
+  env.blobs.set("bp1", Buffer.from("%PDF-1.4 ida"));
+  env.blobs.set("bp2", Buffer.from("%PDF-1.4 volta"));
+  env.blobs.set("bp3", Buffer.from("%PDF-1.4 trem"));
+  env.db.attachments = {
+    att_ida: { id: "att_ida", blob: "bp1", tripId: "t1", activityId: "v1", fileName: "Cartao embarque ida.pdf", mimeType: "application/pdf", size: 12, uploadedAt: 1 },
+    att_volta: { id: "att_volta", blob: "bp2", tripId: "t1", activityId: "v1", fileName: "Cartao embarque volta.pdf", mimeType: "application/pdf", size: 14, uploadedAt: 2 },
+    att_trem: { id: "att_trem", blob: "bp3", tripId: "t1", activityId: "tr1", fileName: "Bilhete trem.pdf", mimeType: "application/pdf", size: 14, uploadedAt: 3 }
+  };
+  trip.data.activities.push(
+    { id: "old", name: "Voo antigo", type: "Voo", start: "2026-12-01", startTime: "10:00", from: "BSB", to: "GRU", bookingRef: "OLD111" },
+    { id: "v1", name: "Viagem Lisboa", type: "Voo", start: "2026-12-20", end: "2027-01-05",
+      travelDetails: {
+        tickets: [{ id: "att_ida", fileName: "Cartao embarque ida.pdf" }, { id: "att_volta", fileName: "Cartao embarque volta.pdf" }],
+        segments: [
+          { fileIndex: 1, legType: "volta", origin: "LIS - Lisboa", destination: "GRU - São Paulo", departAt: "2027-01-05T11:00", arriveAt: "2027-01-05T19:00", carrier: "TAP", flightNumber: "TP83", locator: "ABC123" },
+          { fileIndex: 0, legType: "ida", origin: "GRU - São Paulo", destination: "LIS - Lisboa", departAt: "2026-12-20T22:35", arriveAt: "2026-12-21T12:10", carrier: "TAP", flightNumber: "TP84", locator: "ABC123", seat: "23C", terminal: "3", passengerName: "ANA" }
+        ]
+      } },
+    { id: "tr1", name: "Trem Sintra", type: "Trem", start: "2026-12-28", startTime: "09:15", from: "Lisboa", to: "Sintra", bookingRef: "CP998" }
+  );
+  await linkUser(env, u, "+5561995885522");
+
+  // Função pura: ordem cronológica, ignora o que já passou
+  const r = env.wa.nextBoarding([trip], { count: 3 }, "America/Sao_Paulo");
+  assert.equal(r.found, true);
+  assert.equal(r.upcoming_total, 3);
+  assert.deepEqual(r.items.map(i => i.out.flight_or_line || i.out.transport), ["TP84", "Trem", "TP83"]);
+  assert.equal(r.items[0].out.locator, "ABC123");
+  assert.equal(r.items[0].out.seat, "23C");
+  assert.equal(r.items[0].out.departure, "2026-12-20 22:35");
+  assert.equal(r.items[0].files[0].id, "att_ida", "arquivo do trecho certo (fileIndex)");
+  assert.equal(r.items[2].files[0].id, "att_volta");
+  assert.equal(r.items[1].files[0].id, "att_trem", "sem trechos: anexo do próprio cartão");
+
+  // Pelo WhatsApp: a ferramenta envia o PDF do próximo embarque depois do texto
+  env.geminiQueue.push({ call: { name: "next_boarding_pass", args: {} } });
+  env.geminiQueue.push({ text: "Seu próximo embarque: GRU → LIS, 20/12 22:35, TP84, localizador ABC123." });
+  const out = await env.wa.processEvent(upsert("b1", "5561995885522", "me manda meu próximo cartão de embarque"));
+  assert.equal(out.results[0].status, "replied");
+  const fr = env.geminiCalls.at(-1).contents.at(-1).parts[0].functionResponse.response.result;
+  assert.equal(fr.departures.length, 1);
+  assert.equal(fr.departures[0].from, "GRU - São Paulo");
+  assert.equal(fr.departures[0].arrival, "2026-12-21 12:10");
+  assert.equal(fr.departures[0].other_upcoming_legs_same_trip.length, 1, "lista a volta como resumo da viagem");
+  assert.ok(env.geminiCalls[0].tools[0].functionDeclarations.some(d => d.name === "next_boarding_pass"));
+  assert.equal(env.media.length, 1);
+  assert.equal(env.media[0].fileName, "Cartao embarque ida.pdf");
+  assert.equal(Buffer.from(env.media[0].media, "base64").toString(), "%PDF-1.4 ida");
+  assert.ok(env.sent.at(-1).text.includes("ABC123"));
+});

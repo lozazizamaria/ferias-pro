@@ -197,6 +197,31 @@
     if (MQ.matches && document.getElementById("tabs")) mount();
     else unmount();
   }
+  /* v149: teclado virtual aberto — esconde barra inferior e "+" e dá espaço
+     extra no fim da rolagem, para alcançar os últimos campos e o "Salvar"
+     (ex.: nova regra em Gestão › Automações). No Android o viewport já
+     encolhe (interactive-widget=resizes-content); no iPhone usamos o
+     visualViewport para medir a área coberta pelo teclado. */
+  const TYPING_SEL = 'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="range"]):not([type="color"]):not([type="file"]), textarea, [contenteditable="true"]';
+  let fullH = window.innerHeight;
+  function keyboardCheck() {
+    const vv = window.visualViewport;
+    const ae = document.activeElement;
+    const typing = Boolean(ae && ae.matches?.(TYPING_SEL));
+    if (!typing) fullH = Math.max(window.innerHeight, vv ? vv.height : 0);
+    const visible = vv ? vv.height : window.innerHeight;
+    const open = active && typing && visible < fullH * 0.8;
+    const inset = open && vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    document.documentElement.classList.toggle("kb-open", open);
+    document.documentElement.style.setProperty("--kb-inset", `${inset}px`);
+  }
+  let kbTimer = 0;
+  const scheduleKb = () => { clearTimeout(kbTimer); kbTimer = setTimeout(keyboardCheck, 60); };
+  window.visualViewport?.addEventListener("resize", scheduleKb, { passive: true });
+  document.addEventListener("focusin", scheduleKb, true);
+  document.addEventListener("focusout", () => setTimeout(keyboardCheck, 120), true);
+  window.addEventListener("orientationchange", () => { fullH = 0; setTimeout(keyboardCheck, 300); });
+
   MQ.addEventListener?.("change", sync);
   let resizeTimer = 0;
   window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(sync, 150); }, { passive: true });

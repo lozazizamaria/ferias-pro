@@ -403,6 +403,78 @@ function install(ctx) {
     }
     return out;
   }
+  /* v149: próximo embarque (voo, trem, ônibus, navio) com o cartão de embarque e o resumo da viagem.
+     Usa os trechos lidos dos bilhetes (travelDetails.segments) e, sem trechos, os campos do próprio cartão. */
+  const TRANSIT_TYPES = ["Voo", "Trem", "Ônibus", "Navio"];
+  const PASS_NAME_RE = /(embarque|boarding|bilhete|ticket|passagem|e-?ticket|cart[aã]o|pass|voucher|billet|biglietto|bordkarte|登机)/i;
+  function legFiles(trip, a, seg) {
+    const atts = ctx.getDb().attachments || {};
+    const ok = m => m && m.tripId === trip.id && (Number(m.size) || 0) <= SEND_MAX_BYTES;
+    const tickets = Array.isArray(a.travelDetails?.tickets) ? a.travelDetails.tickets : [];
+    const out = [];
+    const push = m => { if (ok(m) && !out.some(x => x.id === m.id)) out.push(m); };
+    if (seg && Number.isInteger(Number(seg.fileIndex)) && tickets[Number(seg.fileIndex)]) push(atts[tickets[Number(seg.fileIndex)].id]);
+    if (!out.length) for (const tk of tickets) { push(atts[tk && tk.id]); if (out.length) break; }
+    if (!out.length) {
+      const cardAtts = Object.values(atts).filter(m => ok(m) && m.activityId === a.id).sort((x, y) => (y.uploadedAt || 0) - (x.uploadedAt || 0));
+      const named = cardAtts.filter(m => PASS_NAME_RE.test(String(m.fileName || "")));
+      (named.length ? named : cardAtts).slice(0, 1).forEach(push);
+    }
+    return out.slice(0, 2);
+  }
+  function upcomingLegs(trips, tz) {
+    let lp;
+    try { lp = localParts(now(), tz || NOTIFY_DEFAULTS.tz); } catch { lp = localParts(now(), NOTIFY_DEFAULTS.tz); }
+    const nowKey = `${lp.date}T${lp.hm}`;
+    const legs = [];
+    for (const trip of trips) {
+      for (const a of liveActs(trip)) {
+        const segs = (Array.isArray(a.travelDetails?.segments) ? a.travelDetails.segments : []).filter(s => s && /^\d{4}-\d{2}-\d{2}/.test(String(s.departAt || "")));
+        if (segs.length) {
+          segs.forEach((s, i) => {
+            const dep = String(s.departAt).slice(0, 16);
+            legs.push({
+              trip, a, seg: s, depKey: dep.length === 10 ? `${dep}T23:59` : dep, leg_index: i + 1, legs_total: segs.length,
+              transport: s.transport || a.type || "", from: s.origin || a.from || "", to: s.destination || a.to || "",
+              depart: dep.replace("T", " "), arrive: String(s.arriveAt || "").slice(0, 16).replace("T", " "),
+              carrier: s.carrier || a.airline || "", number: s.flightNumber || "", locator: s.locator || a.bookingRef || "",
+              seat: s.seat || "", terminal: s.terminal || "", gate: s.gate || "", passenger: s.passengerName || "", leg_type: s.legType || ""
+            });
+          });
+        } else if (TRANSIT_TYPES.includes(a.type) && /^\d{4}-\d{2}-\d{2}$/.test(String(a.start || ""))) {
+          const time = /^\d{2}:\d{2}/.test(String(a.startTime || "")) ? String(a.startTime).slice(0, 5) : "";
+          legs.push({
+            trip, a, seg: null, depKey: `${a.start}T${time || "23:59"}`, leg_index: 1, legs_total: 1,
+            transport: a.type, from: a.from || "", to: a.to || a.location || "", depart: `${a.start}${time ? ` ${time}` : ""}`,
+            arrive: a.end && a.end !== a.start ? a.end : (/^\d{2}:\d{2}/.test(String(a.endTime || "")) ? `${a.start} ${String(a.endTime).slice(0, 5)}` : ""),
+            carrier: a.airline || "", number: "", locator: a.bookingRef || "", seat: "", terminal: "", gate: "", passenger: "", leg_type: ""
+          });
+        }
+      }
+    }
+    return legs.filter(l => l.depKey >= nowKey).sort((x, y) => x.depKey.localeCompare(y.depKey));
+  }
+  function nextBoarding(trips, args, tz) {
+    const legs = upcomingLegs(trips, tz);
+    if (!legs.length) return { found: false, note: "No upcoming flight, train, bus or ship found in the user's cards (from now on)." };
+    const count = Math.min(3, Math.max(1, Number(args.count) || 1));
+    const chosen = legs.slice(0, count);
+    const view = l => {
+      const files = legFiles(l.trip, l.a, l.seg);
+      const card = l.a;
+      const sameCard = legs.filter(x => x.a === card && x !== l).slice(0, 5).map(x => ({ from: x.from, to: x.to, depart: x.depart, number: x.number }));
+      return {
+        files,
+        out: {
+          transport: l.transport, from: l.from, to: l.to, departure: l.depart, arrival: l.arrive, carrier: l.carrier, flight_or_line: l.number,
+          locator: l.locator, seat: l.seat, terminal: l.terminal, gate: l.gate, passenger: l.passenger, leg: `${l.leg_index}/${l.legs_total}`, leg_type: l.leg_type,
+          card: card.name || "", project: tripTitle(l.trip), card_link: linkTo(l.trip, { card: card.id }),
+          other_upcoming_legs_same_trip: sameCard, boarding_pass_files: files.map(f => f.fileName || "arquivo")
+        }
+      };
+    };
+    return { found: true, items: chosen.map(view), upcoming_total: legs.length };
+  }
   function mediaTypeOf(mime) {
     const m = String(mime || "").toLowerCase();
     if (m.startsWith("image/") && !m.includes("svg")) return "image";
@@ -759,6 +831,11 @@ function install(ctx) {
       name: "send_file", description: "Send a stored file (by file_id from search_files) to the user in this WhatsApp chat. The file is delivered right after your text reply.",
       parameters: { type: "object", properties: { file_id: { type: "string" }, caption: { type: "string", description: "Optional short caption" } }, required: ["file_id"] }
     },
+    next_boarding_pass: {
+      name: "next_boarding_pass",
+      description: "Find the user's NEXT departure (flight, train, bus or ship) in chronological order from now, queue its boarding pass / ticket file to be sent in this chat and return the trip details (route, departure and arrival time, carrier and flight number, locator/PNR, seat, terminal, gate, passenger, other legs of the same trip). count = how many next departures (default 1, max 3).",
+      parameters: { type: "object", properties: { count: { type: "number" } } }
+    },
     attach_to_card: {
       name: "attach_to_card", description: "Attach the file/image/audio the user sent in THIS message to an EXISTING card (card_id from search_cards). Use when the user asks to attach/save the file to a card.",
       parameters: { type: "object", properties: { card_id: { type: "string" }, project_id: { type: "string" } }, required: ["card_id"] }
@@ -897,7 +974,7 @@ function install(ctx) {
     const sess = w.sessions[scope.sessionKey];
     const history = sess && now() - (sess.updatedAt || 0) < SESSION_TTL_MS ? sess.history || [] : [];
     const tripsById = new Map(scope.trips.map(t => [t.id, t]));
-    const toolNames = ["project_summary", "search_cards", "get_card", "search_files", "send_file", "export_file"];
+    const toolNames = ["project_summary", "search_cards", "get_card", "search_files", "send_file", "export_file", "next_boarding_pass"];
     if (scope.user) toolNames.push("notification_settings", "google_calendar_sync");
     if (scope.trips.length > 1) toolNames.unshift("list_projects");
     if (scope.allowCreate) toolNames.push("create_card", "update_card", "edit_subtasks", "delete_card", "restore_card", "manage_lists");
@@ -915,6 +992,7 @@ function install(ctx) {
       "EXPORTS: you CAN generate and send files with export_file: calendar images (annual_calendar = annual calendar by type lanes, gantt = Gantt chart, monthly_calendar = month grid), a Word report, a CSV spreadsheet and an .ics file, for one project, several or all projects. When the user asks for \"the calendar\" without saying which, send annual_calendar of the current year with weeks only (show_days false). Turn every filter the user dictates (type, list, tag, assignee, priority, status, text, period) into export_file arguments; only show day numbers when asked. Never say you cannot access the app screen or that a calendar type or filter is not possible.",
       scope.user ? "NOTIFICATIONS: you CAN turn on proactive WhatsApp notifications (daily summary, deadlines, overdue, reminders before meetings/boardings with links and attachments) with notification_settings. They are also configurable in the app at My Profile > WhatsApp Copilot. Never say proactive notifications are not supported." : "",
       scope.user ? "GOOGLE CALENDAR: you CAN turn on automatic Google Calendar sync per project with google_calendar_sync (changes in Ziza are applied to Google Calendar automatically, deletions included). Never say it is not possible." : "",
+      "BOARDING: when the user asks for the next boarding pass, ticket, flight, train or trip (\"meu próximo cartão de embarque\", \"próximo voo\", \"next boarding pass\"), call next_boarding_pass: it already queues the boarding pass file. Then reply with a short trip summary: route (from → to), date, departure and arrival times, carrier and flight/line number, *locator* (PNR), seat, terminal and gate when known, passenger, the other upcoming legs of the same trip, and the card link on its own line. Omit empty fields; never invent data. If no file was found, say the card has no boarding pass attached yet.\n" +
       "Files: you CAN send stored project files to the user. When asked for a file/document/attachment, call search_files and then send_file with the right file_id (several files allowed, max 5). Never say you cannot send files.",
       scope.media && scope.allowCreate ? "The user attached a file in this message. If they ask to attach/save it to an existing card, find the card with search_cards and call attach_to_card; if they ask for a new card, create_card attaches it automatically." : "",
       scope.autoCards ? "AUTO-CARDS MODE: whenever the message describes a task, request, booking, document or reminder, create a card for it with a clear title and the useful details in notes." : "",
@@ -976,6 +1054,19 @@ function install(ctx) {
         if (r && r.ok && name !== "manage_lists") changedTrips.add(t.id);
         if (r && r.ok && name === "manage_lists" && args.action !== "show") changedTrips.add(t.id);
         return r;
+      }
+      if (name === "next_boarding_pass") {
+        const r = nextBoarding(scope.trips, args, scope.tz);
+        if (!r.found) return r;
+        const items = [];
+        for (const it of r.items) {
+          for (const meta of it.files) {
+            if (filesToSend.length >= 5) break;
+            if (!filesToSend.some(f => f.meta.id === meta.id)) filesToSend.push({ meta, caption: [it.out.from, it.out.to].filter(Boolean).join(" → ") });
+          }
+          items.push(it.out);
+        }
+        return { found: true, departures: items, upcoming_total: r.upcoming_total, note: "Boarding pass files (if any) are delivered right after your text reply." };
       }
       if (name === "send_file") {
         const meta = (db0.attachments || {})[String(args.file_id || "")];
@@ -1420,7 +1511,7 @@ function install(ctx) {
       try {
         const media = await loadMedia(instanceName, data, parsed);
         const r = await chargedAgent(user, media, {
-          user, trips: userTrips(user), allowCreate: true, autoCards: false, lang, media, from: digits,
+          user, trips: userTrips(user), allowCreate: true, autoCards: false, lang, media, from: digits, tz: notifyOf(link).tz,
           sessionKey: `${instanceName}:${digits}`, text: parsed.text
         });
         entry.status = r.status;
@@ -1467,7 +1558,7 @@ function install(ctx) {
         let r;
         try {
           r = await chargedAgent(owner, media, {
-            user: null, trips: [trip], allowCreate: true, autoCards: Boolean(st.autoCards), lang, media, from: digits,
+            user: null, trips: [trip], allowCreate: true, autoCards: Boolean(st.autoCards), lang, media, from: digits, tz: senderLink ? notifyOf(senderLink).tz : undefined,
             sessionKey: `${instanceName}:${digits}`, text: parsed.text
           });
         } finally { stopTyping(); }
@@ -1785,7 +1876,7 @@ function install(ctx) {
   }
 
   return {
-    handle, processEvent, handleIncoming, statusView, createCard, projectSummary, searchCards, notifyTick, exportFile, buildDigest, adminNotify,
+    handle, processEvent, handleIncoming, statusView, createCard, projectSummary, searchCards, notifyTick, exportFile, buildDigest, adminNotify, nextBoarding,
     whenIdle: () => Promise.all([...pending]), store, msg, webhookAuthorized
   };
 }

@@ -20,6 +20,7 @@ const WhatsApp = require("./whatsapp");
 const GcalSync = require("./gcal-sync");
 const Identity = require("./identity");
 const AssocUndo = require("./association-undo");
+const BrandIcon = require("./brand-icon");
 let APP_VERSION = "58.0.0";
 try { APP_VERSION = String(require("../package.json").version || APP_VERSION); } catch {}
 
@@ -2465,6 +2466,12 @@ function serveStaticFile(req, res, reqPath) {
     res.writeHead(403, applySecurityHeaders(res));
     return res.end("Forbidden");
   }
+  // v149: ícone da marca definido pelo Super Admin substitui os de app/icons
+  const isBrandPath = cleanPath.startsWith("/icons/") && BrandIcon.BRAND_FILES.includes(cleanPath.slice(7));
+  if (isBrandPath) {
+    const custom = BrandIcon.resolveBrandFile(DATA_DIR, cleanPath.slice(7));
+    if (custom) resolved = custom;
+  }
   let stat;
   try {
     stat = fs.statSync(resolved);
@@ -2491,7 +2498,8 @@ function serveStaticFile(req, res, reqPath) {
   }
   const ext = path.extname(resolved).toLowerCase();
   const isMedia = ext === ".png" || ext === ".jpg" || ext === ".jpeg" || ext === ".webp" || ext === ".svg" || ext === ".ico";
-  const cacheControl = isMedia ? "public, max-age=86400" : "no-cache";
+  // Ícones da marca revalidam sempre (troca pelo Super Admin aparece logo)
+  const cacheControl = isBrandPath ? "no-cache" : (isMedia ? "public, max-age=86400" : "no-cache");
   const etag = `W/"${stat.size}-${Math.floor(stat.mtimeMs)}"`;
   if (req.headers["if-none-match"] === etag) {
     res.writeHead(304, applySecurityHeaders(res, {
@@ -5202,7 +5210,7 @@ let cachedPassIconPng = null;
 function getPassIconPng() {
   if (cachedPassIconPng) return cachedPassIconPng;
   try {
-    const p = path.join(STATIC_DIR, "icons", "icon-192.png");
+    const p = BrandIcon.resolveBrandFile(DATA_DIR, "icon-192.png") || path.join(STATIC_DIR, "icons", "icon-192.png");
     if (fs.existsSync(p)) cachedPassIconPng = fs.readFileSync(p);
   } catch {}
   return cachedPassIconPng;
@@ -6454,6 +6462,41 @@ const server = http.createServer(async (req, res) => {
         logs: (db.auditLogs || []).slice(0, limit),
         total: (db.auditLogs || []).length
       });
+    }
+
+    // v149: ícone e favicon do app (Super Admin)
+    if (pathname === "/api/admin/brand-icon") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      if (!isSuperAdminEmail(auth.user.email)) {
+        return sendJson(res, 403, { ok: false, error: "Apenas o Super Admin principal altera o ícone do app." });
+      }
+      const payload = () => ({
+        ok: true,
+        meta: BrandIcon.readMeta(DATA_DIR),
+        presets: BrandIcon.PRESETS,
+        defaultPreset: BrandIcon.DEFAULT_PRESET,
+        rsvg: BrandIcon.hasRsvg()
+      });
+      if (req.method === "GET") return sendJson(res, 200, payload());
+      if (req.method === "PUT") {
+        let body;
+        try { body = await readBody(req); } catch { return sendJson(res, 400, { ok: false, error: "Corpo inválido." }); }
+        const r = BrandIcon.applyBrand(DATA_DIR, body || {}, { by: auth.user.email });
+        if (!r.ok) return sendJson(res, r.status || 400, { ok: false, error: r.error });
+        cachedPassIconPng = null;
+        auditLog("admin.brand_icon", { userId: auth.user.id, email: auth.user.email, mode: r.meta.mode, preset: r.meta.preset, ip: getClientIp(req) });
+        saveDb();
+        return sendJson(res, 200, payload());
+      }
+      if (req.method === "DELETE") {
+        BrandIcon.resetBrand(DATA_DIR);
+        cachedPassIconPng = null;
+        auditLog("admin.brand_icon_reset", { userId: auth.user.id, email: auth.user.email, ip: getClientIp(req) });
+        saveDb();
+        return sendJson(res, 200, payload());
+      }
+      return sendJson(res, 405, { ok: false, error: "Método não suportado." });
     }
 
     if (pathname === "/api/admin/system-settings" && req.method === "GET") {

@@ -978,7 +978,7 @@
     return list.map(entry => {
       const col = colorForAssignee(entry.name);
       const travelIcon = entry.travels ? `<span class="asg-travel-tag" title="${core.esc(entry.name)} viaja nesta tarefa"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'/></svg></span>` : "";
-      return `<span class="pro-assignee-badge" style="--asg-bg:${col.bg};--asg-fg:${col.fg};--asg-bd:${col.bd}" title="Responsável: ${core.esc(entry.name)}${entry.travels ? " (Viaja)" : ""}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${core.esc(entry.name)}${travelIcon}</span>`;
+      return `<span class="pro-assignee-badge" style="--asg-bg:${col.bg};--asg-fg:${col.fg};--asg-bd:${col.bd}" title="${core.esc((window.MyPlanI18n?.t("ui149x.assignee", { name: entry.name }, `Responsável: ${entry.name}`)) || `Responsável: ${entry.name}`)}${entry.travels ? ` (${core.esc(window.MyPlanI18n?.t("ui149x.travels", null, "Viaja") || "Viaja")})` : ""}"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6'/></svg> ${core.esc(entry.name)}${travelIcon}</span>`;
     }).join("");
   }
 
@@ -8269,7 +8269,7 @@
     const travelCnt = sorted.filter(d => d.origin === "travel").length;
     const generalCnt = sorted.length - travelCnt - minutesCnt;
     if ($("#proDocsSummaryBar")) {
-      $("#proDocsSummaryBar").textContent = `Exibindo ${sorted.length} ${sorted.length === 1 ? "documento" : "documentos"} (${minutesCnt} ${minutesCnt === 1 ? "ata" : "atas"}, ${travelCnt} de viagem, ${generalCnt} ${generalCnt === 1 ? "geral" : "gerais"})`;
+      $("#proDocsSummaryBar").textContent = window.MyPlanI18n?.t("ui149x.docsSummary", { n: sorted.length, m: minutesCnt, t: travelCnt, g: generalCnt }, "") || `Exibindo ${sorted.length} ${sorted.length === 1 ? "documento" : "documentos"} (${minutesCnt} ${minutesCnt === 1 ? "ata" : "atas"}, ${travelCnt} de viagem, ${generalCnt} ${generalCnt === 1 ? "geral" : "gerais"})`;
     }
 
     const emptyEl = $("#proDocsEmptyBanner");
@@ -8600,7 +8600,7 @@
       chips.push({ dim: "statuses", val: s, label: `Status: ${statusLabels[s] || s}` });
     });
     proDashCross.assignees.forEach(a => {
-      chips.push({ dim: "assignees", val: a, label: `Responsável: ${a === "__none__" ? "Sem responsável" : a}` });
+      chips.push({ dim: "assignees", val: a, label: window.MyPlanI18n?.t("ui149x.assignee", { name: a === "__none__" ? (window.MyPlanI18n?.t("ui149x.noAssignee", null, "Sem responsável") || "Sem responsável") : a }, "") || `Responsável: ${a === "__none__" ? "Sem responsável" : a}` });
     });
     proDashCross.priorities.forEach(p => {
       chips.push({ dim: "priorities", val: p, label: `Prioridade: ${p}` });

@@ -409,6 +409,9 @@
     const walk = (obj, pfx) => {
       for (const [k, v] of Object.entries(obj || {})) {
         const full = pfx ? `${pfx}.${k}` : k;
+        // meta.* guarda o nome do próprio idioma ("Português"): nunca pode virar
+        // "English" no seletor de idiomas quando o app está em outro idioma.
+        if (!pfx && k === "meta") continue;
         if (v && typeof v === "object" && !Array.isArray(v)) {
           walk(v, full);
         } else if (typeof v === "string") {
@@ -493,9 +496,11 @@
     }
 
     // Traduzir também placeholders e titles conhecidos em elementos sem data-i18n-placeholder explícito
-    target.querySelectorAll("input[placeholder], select[title], button[title]").forEach(el => {
-      if (el.hasAttribute("data-i18n-placeholder") || el.hasAttribute("data-i18n-title")) return;
-      ["placeholder", "title"].forEach(attr => {
+    // v149: qualquer elemento (links, ícones, regiões) com title/aria-label/placeholder do dicionário
+    target.querySelectorAll("[placeholder], [title], [aria-label]").forEach(el => {
+      if (el.closest?.("[data-i18n-skip], [contenteditable='true']")) return;
+      ["placeholder", "title", "aria-label"].forEach(attr => {
+        if ((attr === "placeholder" && el.hasAttribute("data-i18n-placeholder")) || (attr === "title" && el.hasAttribute("data-i18n-title")) || (attr === "aria-label" && el.hasAttribute("data-i18n-aria-label"))) return;
         const cur = el.getAttribute(attr);
         if (!cur) return;
         const origKey = `_mpOrig_${attr}`;
@@ -703,6 +708,7 @@
 
     const pop = document.createElement("div");
     pop.className = "i18n-lang-popover";
+    pop.setAttribute("data-i18n-skip", "");
     pop.setAttribute("role", "menu");
     pop.setAttribute("aria-label", t("common.changeLanguage", null, "Change Language"));
 

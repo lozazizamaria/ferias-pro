@@ -478,7 +478,7 @@ function save(msg, skipRender = false) {
 
 /* ---------- TEMA DIA / NOITE & PERSONALIZAÇÃO DE APARÊNCIA (PALETAS + LOGOS) ---------- */
 const APPEARANCE_STORAGE_KEY = "myplan-appearance-v1";
-const DEFAULT_APP_LOGO = "icons/icon.svg?v=146";
+const DEFAULT_APP_LOGO = "icons/icon.svg?v=150";
 const DEFAULT_APP_NAME = "Ziza";
 const HEAVY_CANVAS_VIEWS = new Set(["gantt", "personal-map", "pro-gantt", "pro-map"]);
 
@@ -3690,16 +3690,17 @@ function createMultiSelect(hostEl, cfg = {}) {
   }
 
   function renderMenu() {
+    const mt = (k, fb, vars) => (window.MyPlanI18n ? window.MyPlanI18n.t(`msel.${k}`, vars || null, fb) : fb);
     const selCount = items.filter(it => selectedSet.has(it.id)).length;
-    const allBtnLabel = cfg.allLabel || "Todos";
-    const noneBtnLabel = cfg.noneLabel || "✕ Limpar";
+    const allBtnLabel = cfg.allLabel || mt("all", "Todos");
+    const noneBtnLabel = cfg.noneLabel || `✕ ${mt("clear", "Limpar")}`;
     const headActions = minSel === 0
       ? `<div class="msel-head">
            ${cfg.hideAllBtn ? "" : `<button type="button" class="msel-act" data-ms-all>${esc(allBtnLabel)}</button>`}
            <button type="button" class="msel-act" data-ms-none>${esc(noneBtnLabel)}</button>
          </div>`
       : `<div class="msel-head">
-           <button type="button" class="msel-act" data-ms-all>${esc(cfg.allLabel || `Todas (${items.length})`)}</button>
+           <button type="button" class="msel-act" data-ms-all>${esc(cfg.allLabel || mt("allCount", "Todas ({n})", { n: items.length }))}</button>
            <span class="muted small">${selCount}/${items.length}</span>
          </div>`;
 
@@ -3720,14 +3721,14 @@ function createMultiSelect(hostEl, cfg = {}) {
           <input type="checkbox" value="${esc(it.id)}" ${checked}>
           <span class="msel-txt">${iconNode}<span>${esc(it.label)}</span></span>
         </label>
-        ${showOnly ? `<button type="button" class="msel-only" data-ms-only="${esc(it.id)}" title="Selecionar somente este">Só</button>` : ""}
+        ${showOnly ? `<button type="button" class="msel-only" data-ms-only="${esc(it.id)}" title="${esc(mt("onlyTitle", "Selecionar somente este"))}">${esc(mt("only", "Só"))}</button>` : ""}
       </div>`;
     }).join("");
 
     const createHtml = cfg.allowCreate
       ? `<div class="msel-create-row">
-           <input type="text" class="msel-create-input" placeholder="${esc(cfg.createPlaceholder || "Nova tag...")}" maxlength="32" autocomplete="off">
-           <button type="button" class="msel-create-btn">+ Criar</button>
+           <input type="text" class="msel-create-input" placeholder="${esc(cfg.createPlaceholder || mt("newTag", "Nova tag..."))}" maxlength="32" autocomplete="off">
+           <button type="button" class="msel-create-btn">+ ${esc(mt("create", "Criar"))}</button>
          </div>`
       : "";
 
@@ -11362,7 +11363,8 @@ function renderAdminDashboard() {
   if ($("#admCountShares")) $("#admCountShares").textContent = String(shares.length);
   if ($("#admTabBtnVault")) $("#admTabBtnVault").hidden = !isSuperAdmin;
   if ($("#admTabBtnBilling")) $("#admTabBtnBilling").hidden = !isSuperAdmin;
-  if (!isSuperAdmin && (adminSubTab === "vault" || adminSubTab === "billing")) {
+  if ($("#admTabBtnBrand")) $("#admTabBtnBrand").hidden = !isSuperAdmin;
+  if (!isSuperAdmin && (adminSubTab === "vault" || adminSubTab === "billing" || adminSubTab === "brand")) {
     adminSubTab = "users";
     if ($("#adminSubTabs")) {
       $("#adminSubTabs").querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.admtab === "users"));
@@ -11377,9 +11379,9 @@ function renderAdminSubView(precomputedOv) {
   const q = ($("#adminSearch")?.value || "").trim().toLowerCase();
   const uFilter = $("#adminUserTypeFilter")?.value || "";
   if ($("#adminUserTypeFilter")) $("#adminUserTypeFilter").hidden = adminSubTab !== "users";
-  if ($("#adminFilterBar")) $("#adminFilterBar").hidden = adminSubTab === "vault" || adminSubTab === "billing";
+  if ($("#adminFilterBar")) $("#adminFilterBar").hidden = adminSubTab === "vault" || adminSubTab === "billing" || adminSubTab === "brand";
 
-  ["users", "trips", "overlaps", "shares", "audit", "vault", "billing"].forEach(k => {
+  ["users", "trips", "overlaps", "shares", "audit", "vault", "billing", "brand"].forEach(k => {
     const el = $(`#adminTab-${k}`);
     if (el) el.hidden = adminSubTab !== k;
   });
@@ -11565,6 +11567,8 @@ function renderAdminSubView(precomputedOv) {
     loadAndRenderAdminVault();
   } else if (adminSubTab === "billing") {
     if (window.MyPlanBillingAdmin) window.MyPlanBillingAdmin.load($("#adminTab-billing"));
+  } else if (adminSubTab === "brand") {
+    if (window.MyPlanBrandAdmin) window.MyPlanBrandAdmin.load($("#adminTab-brand"));
   }
 }
 

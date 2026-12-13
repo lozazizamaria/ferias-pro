@@ -373,6 +373,7 @@
     const sp = doc.createElement("div");
     sp.className = "dsb-pop dsb-sub-pop";
     sp.id = "dsbSubPop";
+    if (kind === "lang") sp.setAttribute("data-i18n-skip", "");
     sp.setAttribute("role", "menu");
     sp.setAttribute("aria-label", kind === "lang" ? t("dsb.langTip", "Idioma / Language") : t("dsb.styleTip", "Estilo Visual"));
     sp.innerHTML = `<div class="dsb-pop-title">${esc(kind === "lang" ? t("dsb.langTip", "Idioma / Language") : t("dsb.styleTip", "Estilo Visual"))}</div>${subHtml(kind)}`;

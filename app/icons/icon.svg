@@ -1,12 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Ziza">
   <defs>
     <linearGradient id="zzBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#4f46e5"/>
-      <stop offset="1" stop-color="#7c3aed"/>
+      <stop offset="0" stop-color="#22406e"/>
+      <stop offset="1" stop-color="#7d9cc4"/>
     </linearGradient>
+    <radialGradient id="zzBgSheen" cx="16" cy="10" r="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
   </defs>
   <rect width="64" height="64" rx="15" fill="url(#zzBg)"/>
-  <!-- Z como linha do tempo: barra de início, diagonal de avanço e barra final que chega a um marco -->
+  <rect width="64" height="64" rx="15" fill="url(#zzBgSheen)"/>
   <path d="M17.5 20.5H41.5L19 43.5H35.5" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="43.5" cy="43.5" r="3.6" fill="#5eead4"/>
+  <circle cx="43.5" cy="43.5" r="3.6" fill="#dbe7f5"/>
 </svg>
