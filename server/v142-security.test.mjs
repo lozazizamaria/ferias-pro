@@ -78,7 +78,7 @@ test("API: apresentação com IA não lê anexo de projeto alheio", async t => {
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, [path.join(ROOT, "server", "server.js")], {
     cwd: ROOT,
-    env: { ...process.env, SKIP_DOTENV: "1", PORT: String(port), HOST: "127.0.0.1", DATA_DIR: tmp, DISABLE_BACKGROUND_JOBS: "1",
+    env: { ...process.env, WELCOME_REQUIRES_EMAIL_VERIFICATION: "0", SKIP_DOTENV: "1", PORT: String(port), HOST: "127.0.0.1", DATA_DIR: tmp, DISABLE_BACKGROUND_JOBS: "1",
       GEMINI_API_KEY: "", SUPER_ADMIN_EMAILS: "root.v142@example.test", MASTER_KEY: "test_master_key_32_chars_minimum_ok!!" },
     stdio: ["ignore", "pipe", "pipe"]
   });

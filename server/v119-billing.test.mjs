@@ -302,7 +302,7 @@ test("API: preços públicos, limite de projetos 402, checkout simulado libera, 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "myplan-test-v119-"));
   const port = await getFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
-  const env = { ...process.env, SKIP_DOTENV: "1", PORT: String(port), HOST: "127.0.0.1", DATA_DIR: tmpDir, MASTER_KEY: "test_master_key_32_chars_minimum_ok!!", INBOUND_SMTP_PORT: "", GEMINI_API_KEY: "" };
+  const env = { ...process.env, WELCOME_REQUIRES_EMAIL_VERIFICATION: "0", SKIP_DOTENV: "1", PORT: String(port), HOST: "127.0.0.1", DATA_DIR: tmpDir, MASTER_KEY: "test_master_key_32_chars_minimum_ok!!", INBOUND_SMTP_PORT: "", GEMINI_API_KEY: "" };
   const start = () => spawn(process.execPath, [path.join(ROOT_DIR, "server", "server.js")], { cwd: ROOT_DIR, env, stdio: ["ignore", "pipe", "pipe"] });
   const stop = async (c) => {
     if (c.exitCode !== null) return;

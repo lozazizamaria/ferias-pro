@@ -76,6 +76,7 @@ function startServerInstance(tmpDir, port, extraEnv = {}) {
     cwd: ROOT_DIR,
     env: {
       ...process.env,
+      WELCOME_REQUIRES_EMAIL_VERIFICATION: "0",
       SKIP_DOTENV: "1",
       PORT: String(port),
       HOST: "127.0.0.1",

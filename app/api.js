@@ -111,6 +111,8 @@
   const billingTrial = () => billingCall("/api/billing/trial", "POST", {});
   const billingCancel = (resume = false) => billingCall(resume ? "/api/billing/resume" : "/api/billing/cancel", "POST", {});
   const billingSetTeam = members => billingCall("/api/billing/team", "PUT", { members });
+  // v153: reenviar o e-mail de confirmação (libera os créditos de boas-vindas)
+  const resendEmailVerification = () => billingCall("/api/auth/verify-email/resend", "POST", {});
   const adminBilling = () => billingCall("/api/admin/billing");
   const adminSaveBilling = (config, reset = false) => billingCall("/api/admin/billing/config", "PUT", reset ? { reset: true } : { config });
   const adminBillingGrant = payload => billingCall("/api/admin/billing/grant", "POST", payload);
@@ -400,8 +402,8 @@
       if (typeof payload?.enabled === "boolean") tr.inboundEmailEnabled = payload.enabled;
       if (typeof payload?.listId === "string") tr.inboundListId = payload.listId;
       if (typeof payload?.prefix === "string" && payload.prefix.trim()) {
-        const clean = payload.prefix.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9-]+/g, "").replace(/^-+|-+$/g, "").slice(0, 48);
-        if (clean.length >= 3) tr.inboundEmail = `${clean}@myplan.digitalinpulse.com.br`;
+        const clean = payload.prefix.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[\s_]+/g, "_").replace(/[^a-z0-9_-]+/g, "").replace(/^[_-]+|[_-]+$/g, "").slice(0, 48);
+        if (clean.replace(/[_-]/g, "").length >= 3) tr.inboundEmail = `${clean}@${window.MyPlanInboundDomain || "myplan.digitalinpulse.com.br"}`;
       }
       saveLocalStore(store);
       return { ok: true, inboundEmail: tr.inboundEmail, inboundEmailEnabled: tr.inboundEmailEnabled !== false, inboundListId: tr.inboundListId || "" };
@@ -1131,7 +1133,7 @@
     revokeSession,
     adminAudit,
     adminGetSystemSettings,
-    billingPublic, billingMe, billingCheckout, billingSimulate, billingCheckoutStatus, billingPortal, billingTrial, billingCancel, billingSetTeam,
+    billingPublic, billingMe, billingCheckout, billingSimulate, billingCheckoutStatus, billingPortal, billingTrial, billingCancel, billingSetTeam, resendEmailVerification,
     adminBilling, adminSaveBilling, adminBillingGrant,
     adminSaveSystemSettings,
     adminTestSmtp,

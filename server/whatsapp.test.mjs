@@ -63,7 +63,7 @@ test("E.164: variantes BR 9º dígito, MX 52/521, AR 54/549 e JIDs", () => {
 });
 
 /* ---------- Contexto falso ---------- */
-function makeEnv({ freeInteractions = "2", superEmail = "boss@example.test", aiGuard = null } = {}) {
+function makeEnv({ freeInteractions = "2", superEmail = "boss@example.test", aiGuard = null, debounceMs = "0", extraEnv = {}, rateLimit = null } = {}) {
   const db = { users: {}, trips: {}, shares: [], attachments: {}, whatsapp: {} };
   let clock = Date.parse("2026-12-11T12:00:00Z");
   let authUser = null;
@@ -106,13 +106,13 @@ function makeEnv({ freeInteractions = "2", superEmail = "boss@example.test", aiG
   const billing = Billing.install(ctxBase);
   const wa = WhatsApp.install({
     ...ctxBase,
-    env: { EVOLUTION_GLOBAL_KEY: "glob-key", EVOLUTION_API_URL: "http://evo.test", WHATSAPP_FREE_INTERACTIONS: freeInteractions, APP_BASE_URL: "https://app.test" },
+    env: { EVOLUTION_GLOBAL_KEY: "glob-key", EVOLUTION_API_URL: "http://evo.test", WHATSAPP_FREE_INTERACTIONS: freeInteractions, APP_BASE_URL: "https://app.test", WHATSAPP_DEBOUNCE_MS: debounceMs, WHATSAPP_REPLY_DELAY_MS: "0", WHATSAPP_SEND_GAP_MS: "0", ...extraEnv },
     fetchImpl,
     sendJson: (res, status, data) => { res.status = status; res.data = data; },
     getTripAccess: (trip, u) => (trip.ownerId === u.id ? "owner" : null),
     getEffectiveCredentials: () => ({ geminiKey: "sys-gemini" }),
     resolveRequestLang: (req, body) => body.lang || "pt-BR",
-    checkRateLimit: () => ({ allowed: true, retryAfterSec: 0 }),
+    checkRateLimit: rateLimit || (() => ({ allowed: true, retryAfterSec: 0 })),
     getTripMode: t => t.mode,
     uid: (p = "") => p + Math.random().toString(16).slice(2, 10),
     getAllTripMemberIds: t => [t.ownerId],
@@ -350,7 +350,7 @@ test("Cobrança: interações grátis, depois débito (texto 20, mídia 40) e pa
   r = await env.wa.processEvent(upsert("b4", "5561995885522", "mais um"));
   assert.equal(r.results[0].status, "paywall");
   assert.equal(env.geminiCalls.length, calls, "Gemini não é chamado sem saldo");
-  assert.match(env.sent.at(-1).text, /interações gratuitas.*insuficiente/);
+  assert.match(env.sent.at(-1).text, /créditos de IA acabaram[\s\S]*própria chave do Gemini/);
   assert.equal(env.billing.meView(u).credits.balance, 1);
 });
 
@@ -851,4 +851,79 @@ test("v149: próximo cartão de embarque em ordem cronológica, com arquivo e re
   assert.equal(env.media[0].fileName, "Cartao embarque ida.pdf");
   assert.equal(Buffer.from(env.media[0].media, "base64").toString(), "%PDF-1.4 ida");
   assert.ok(env.sent.at(-1).text.includes("ABC123"));
+});
+
+/* ---------- v153: ritmo natural e proteção do número ---------- */
+test("v153: mensagens picadas em poucos segundos viram uma única resposta (1 chamada à IA)", async () => {
+  const env = makeEnv({ debounceMs: "60" });
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  mkTrip(env.db, "t1", "u1");
+  await linkUser(env, u, "+5561995885522");
+  env.geminiQueue.push({ text: "Resposta única" });
+  const before = env.geminiCalls.length;
+  const outs = await Promise.all([
+    env.wa.processEvent(upsert("d1", "5561995885522", "cria um cartão")),
+    env.wa.processEvent(upsert("d2", "5561995885522", "chamado Comprar passagens")),
+    env.wa.processEvent(upsert("d3", "5561995885522", "para sexta"))
+  ]);
+  assert.equal(env.geminiCalls.length - before, 1, "uma única chamada à IA");
+  const lastUserTurn = env.geminiCalls.at(-1).contents.filter(c => c.role === "user").at(-1);
+  const sentText = lastUserTurn.parts.map(p => p.text || "").join("\n");
+  assert.match(sentText, /cria um cartão[\s\S]*Comprar passagens[\s\S]*para sexta/);
+  const statuses = outs.map(o => o.results[0].status).sort();
+  assert.deepEqual(statuses, ["merged", "merged", "replied"]);
+  assert.equal(env.sent.filter(s => s.text === "Resposta única").length, 1, "uma única resposta enviada");
+});
+
+test("v153: excesso de conversas recebe um aviso educado (uma vez) e não chama a IA", async () => {
+  let deny = false;
+  const env = makeEnv({ rateLimit: key => (deny && key.startsWith("wa_turn5:") ? { allowed: false, retryAfterSec: 120 } : { allowed: true, retryAfterSec: 0 }) });
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  mkTrip(env.db, "t1", "u1");
+  await linkUser(env, u, "+5561995885522");
+  deny = true;
+  const before = env.geminiCalls.length;
+  let r = await env.wa.processEvent(upsert("r1", "5561995885522", "oi"));
+  assert.equal(r.results[0].status, "rate_limited");
+  r = await env.wa.processEvent(upsert("r2", "5561995885522", "oi de novo"));
+  assert.equal(r.results[0].status, "rate_limited");
+  assert.equal(env.geminiCalls.length, before);
+  assert.equal(env.sent.filter(s => /muitas mensagens em pouco tempo/.test(s.text)).length, 1, "aviso uma única vez");
+});
+
+test("v153: áudio acima do limite é recusado com aviso, sem gastar créditos", async () => {
+  const env = makeEnv();
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  mkTrip(env.db, "t1", "u1");
+  await linkUser(env, u, "+5561995885522");
+  const bal = env.billing.meView(u).credits.balance;
+  const before = env.geminiCalls.length;
+  const audio = { event: "messages.upsert", instance: "myplan_copilot_master", data: { key: { id: "au1", remoteJid: "5561995885522@s.whatsapp.net", fromMe: false }, message: { audioMessage: { mimetype: "audio/ogg; codecs=opus", seconds: 900 }, base64: Buffer.from("ogg").toString("base64") } } };
+  const r = await env.wa.processEvent(audio);
+  assert.equal(r.results[0].status, "audio_too_long");
+  assert.equal(env.geminiCalls.length, before);
+  assert.match(env.sent.at(-1).text, /passa de 5 minutos/);
+  assert.equal(env.billing.meView(u).credits.balance, bal);
+});
+
+test("v153: código de verificação exige 60 s entre reenvios e créditos acabados oferecem a chave própria", async () => {
+  const env = makeEnv({ freeInteractions: "0" });
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  env.setAuth(u);
+  let r = await env.call("POST", "/api/whatsapp/request-otp", { phone: "+5561995885522" });
+  assert.equal(r.status, 200);
+  r = await env.call("POST", "/api/whatsapp/request-otp", { phone: "+5561995885522" });
+  assert.equal(r.status, 429);
+  assert.equal(r.data.code, "RATE_LIMIT");
+  env.advance(61 * 1000);
+  r = await env.call("POST", "/api/whatsapp/request-otp", { phone: "+5561995885522" });
+  assert.equal(r.status, 200);
+  r = await env.call("POST", "/api/whatsapp/verify-otp", { code: otpFrom(env.sent) });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.free.limit, 0, "créditos unificados: sem interações grátis à parte");
+  env.billing.account("u1").bonusCredits = 0;
+  mkTrip(env.db, "t1", "u1");
+  r = await env.wa.processEvent(upsert("p1", "5561995885522", "resumo"));
+  assert.equal(r.results[0].status, "paywall");
+  assert.match(env.sent.at(-1).text, /assinar um plano ou comprar um pacote[\s\S]*própria chave do Gemini/);
 });

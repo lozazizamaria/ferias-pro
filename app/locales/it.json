@@ -1380,7 +1380,9 @@
     "policyAny": "Qualsiasi mittente (sconsigliato)",
     "allowedSenders": "Mittenti esterni autorizzati (uno per riga: e-mail o @dominio.com)",
     "saveSenders": "Salva mittenti",
-    "sendersSaved": "Regole dei mittenti salvate!"
+    "sendersSaved": "Regole dei mittenti salvate!",
+    "prefixPrompt": "Nuovo prefisso dell'email (lettere, numeri, _ e -):",
+    "prefixSaved": "Indirizzo email delle schede aggiornato!"
   },
   "assoc.cardTitle": "Associa Utenti e Responsabili",
   "assoc.cardSub": "Unifica responsabili manuali con account invitati o collega più e-mail della stessa persona",
@@ -2931,7 +2933,11 @@
       "seePlans": "Vedi i piani da {price}/mese",
       "storageBody": "Hai usato {used} di {limit}. Passa a un piano superiore per continuare ad allegare file. Niente di ciò che hai salvato verrà eliminato.",
       "storageTitle": "Il tuo spazio di archiviazione è esaurito",
-      "trial": "Prova {plan} gratis per {days} giorni"
+      "trial": "Prova {plan} gratis per {days} giorni",
+      "ownKey": "Usa la mia chiave Gemini",
+      "ownKeyHint": "Con la tua chiave Gemini salvata in Il mio profilo e credenziali, l'IA funziona senza consumare crediti.",
+      "welcomePending": "Conferma la tua email per sbloccare {n} crediti di benvenuto gratuiti.",
+      "resendVerify": "Invia di nuovo l'email di conferma"
     },
     "refBody": "Chi si iscrive con il tuo link riceve {n} crediti. Inviti: {count}.",
     "refLanding": "Invita gli amici e guadagna {n} crediti IA per ogni iscrizione.",
@@ -2979,7 +2985,11 @@
     "viaTeam": "tramite team",
     "yearly": "Annuale",
     "yourPlan": "Il tuo piano",
-    "portal": "Gestisci pagamento e fatture"
+    "portal": "Gestisci pagamento e fatture",
+    "verifySent": "Email di conferma inviata. Controlla la tua casella di posta.",
+    "emailVerifiedOk": "Email confermata! I tuoi crediti di benvenuto sono disponibili.",
+    "emailVerifyExpired": "Il link di conferma è scaduto. Richiedine uno nuovo in Piani e crediti.",
+    "emailVerifyInvalid": "Link di conferma non valido o già usato."
   },
   "rpt": {
     "title": "Report completo",

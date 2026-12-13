@@ -298,6 +298,8 @@ function install(ctx) {
     const b = store();
     let acc = b.accounts[userId];
     if (!acc) {
+      // v153: cadastro por e-mail/senha só recebe os créditos de boas-vindas após confirmar o e-mail.
+      const holdWelcome = Boolean(getDb().users?.[userId]?.welcomeHold);
       acc = b.accounts[userId] = {
         userId,
         planId: "free",
@@ -312,8 +314,9 @@ function install(ctx) {
         trialUsed: false,
         monthlyCredits: 0,
         creditsResetAt: 0,
-        bonusCredits: config().welcomeCredits,
-        welcomeGranted: true,
+        bonusCredits: holdWelcome ? 0 : config().welcomeCredits,
+        welcomeGranted: !holdWelcome,
+        welcomePending: holdWelcome ? config().welcomeCredits : 0,
         teamMembers: [],
         referralCode: newReferralCode(),
         referredBy: "",
@@ -505,7 +508,7 @@ function install(ctx) {
     const byok = Boolean(ownKey) && Boolean(ent.plan.features.byok);
     const pending = { userId: auth.user.id, payerId: ent.payerId, action, cost, ownKey, byok, exempt: ent.exempt, charged: false, chargedCredits: 0, costUsd: 0, ledgerEntry: null };
     if (!ent.exempt && !byok && cost > 0 && balanceOf(ent.acc) < cost) {
-      return { gate: paywall("AI_CREDITS", "Créditos de IA insuficientes.", { action, cost, balance: balanceOf(ent.acc), planId: ent.plan.id }) };
+      return { gate: paywall("AI_CREDITS", "Créditos de IA insuficientes.", { action, cost, balance: balanceOf(ent.acc), planId: ent.plan.id, welcomePending: Math.max(0, Number((ent.ownAcc || ent.acc).welcomePending) || 0) }) };
     }
     als.enterWith(pending);
     return { pending };
@@ -606,6 +609,19 @@ function install(ctx) {
     return paywall(feature === "whatsappChip" ? "WHATSAPP_CHIP" : "FEATURE_LOCKED", "Recurso disponível como add-on pago.", { feature });
   }
 
+  /** v153: libera os créditos de boas-vindas retidos (e-mail confirmado). Retorna quantos liberou. */
+  function releaseWelcome(user) {
+    if (!user) return 0;
+    const acc = account(user.id);
+    const n = Math.max(0, Number(acc.welcomePending) || 0);
+    if (!n) return 0;
+    acc.bonusCredits = (acc.bonusCredits || 0) + n;
+    acc.welcomePending = 0;
+    acc.welcomeGranted = true;
+    saveDb();
+    return n;
+  }
+
   function onRegister(user, refCode) {
     const acc = account(user.id);
     const cfg = config();
@@ -673,7 +689,7 @@ function install(ctx) {
         pastDue: own.status === "past_due"
       },
       portal: Boolean(own.stripeCustomerId && gatewayReady()),
-      credits: { monthly: Math.max(0, acc.monthlyCredits || 0), bonus: Math.max(0, acc.bonusCredits || 0), balance: balanceOf(acc), resetAt: acc.creditsResetAt, monthlyQuota: ent.plan.limits.aiCreditsMonthly },
+      credits: { monthly: Math.max(0, acc.monthlyCredits || 0), bonus: Math.max(0, acc.bonusCredits || 0), balance: balanceOf(acc), resetAt: acc.creditsResetAt, monthlyQuota: ent.plan.limits.aiCreditsMonthly, welcomePending: Math.max(0, Number(own.welcomePending) || 0) },
       usage: {
         storageBytes: used, storageLimitMb: ent.plan.limits.storageMb,
         projects: counts.pro, projectsLimit: ent.plan.limits.projects,
@@ -1074,7 +1090,7 @@ function install(ctx) {
   }
 
   return {
-    handle, aiPrecheck, onAiSuccess, onRegister, entitlement, account, meView, publicPricing,
+    handle, aiPrecheck, onAiSuccess, onRegister, releaseWelcome, entitlement, account, meView, publicPricing,
     balanceFor, costOf, chargeCredits, hasFeature, featurePaywall, costUsdOf, meteredCredits, addAiUsage, currentAction,
     checkProjectCreate, checkCollaborator, checkStorage, applyPaidCheckout, adminOverview, store
   };

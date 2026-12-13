@@ -98,6 +98,16 @@ const DEFAULT_INBOUND_DOMAIN = (() => {
   return "myplan.digitalinpulse.com.br";
 })();
 const INBOUND_EMAIL_DOMAIN = (process.env.INBOUND_EMAIL_DOMAIN || DEFAULT_INBOUND_DOMAIN).trim().toLowerCase().replace(/^@+/, "") || DEFAULT_INBOUND_DOMAIN;
+/* v153: domínio dos NOVOS endereços de cartões (ex.: in.zizaplan.com). INBOUND_EMAIL_DOMAIN segue
+   sendo o host do servidor de e-mail (TLS, DKIM, no-reply). Todos os domínios aceitos recebem pelo
+   mesmo prefixo, então endereços antigos continuam funcionando depois da troca. */
+const INBOUND_CARD_DOMAIN = (process.env.INBOUND_CARD_DOMAIN || INBOUND_EMAIL_DOMAIN).trim().toLowerCase().replace(/^@+/, "") || INBOUND_EMAIL_DOMAIN;
+const INBOUND_ACCEPTED_DOMAINS = new Set([
+  INBOUND_CARD_DOMAIN,
+  INBOUND_EMAIL_DOMAIN,
+  "myplan.digitalinpulse.com.br",
+  ...String(process.env.INBOUND_EMAIL_ALIAS_DOMAINS || "").split(",").map(s => s.trim().toLowerCase().replace(/^@+/, ""))
+].filter(Boolean));
 const INBOUND_EMAIL_WEBHOOK_SECRET = (process.env.INBOUND_EMAIL_WEBHOOK_SECRET || "").trim();
 const INBOUND_SMTP_PORT = process.env.INBOUND_SMTP_PORT !== undefined && process.env.INBOUND_SMTP_PORT !== ""
   ? parseInt(process.env.INBOUND_SMTP_PORT, 10)
@@ -108,7 +118,10 @@ const SESSION_TTL_MS = Math.max(1, SESSION_TTL_HOURS) * 3600 * 1000;
 const PASS_RESET_TTL_MS = 30 * 60 * 1000; // 30 minutos
 const LOGIN_MAX_ATTEMPTS = Math.max(3, parseInt(process.env.LOGIN_MAX_ATTEMPTS || "8", 10) || 8);
 const LOGIN_IP_MAX_FAILURES = Math.max(5, parseInt(process.env.LOGIN_IP_MAX_FAILURES || "40", 10) || 40);
-const SIGNUP_MAX_ATTEMPTS = Math.max(5, parseInt(process.env.SIGNUP_MAX_ATTEMPTS || "20", 10) || 20);
+const INVITES_PER_HOUR = Math.max(1, parseInt(process.env.INVITES_PER_HOUR || "15", 10) || 15);
+const WELCOME_REQUIRES_EMAIL_VERIFICATION =process.env.WELCOME_REQUIRES_EMAIL_VERIFICATION !== "0";
+const SIGNUP_NEW_PER_DAY =Math.max(1, parseInt(process.env.SIGNUP_NEW_PER_DAY || "3", 10) || 3);
+const SIGNUP_MAX_ATTEMPTS =Math.max(5, parseInt(process.env.SIGNUP_MAX_ATTEMPTS || "20", 10) || 20);
 const SCHEDULER_TICK_MS = Math.max(5000, parseInt(process.env.SCHEDULER_TICK_MS || "60000", 10) || 60000);
 const BACKUP_INTERVAL_HOURS = Math.max(0, parseInt(process.env.BACKUP_INTERVAL_HOURS || "24", 10) || 0);
 const BACKUP_RETENTION = Math.max(3, parseInt(process.env.BACKUP_RETENTION || "15", 10) || 15);
@@ -1001,6 +1014,10 @@ function checkRateLimit(bucketKey, maxHits, windowMs) {
   rec.count++;
   return { allowed: true, retryAfterSec: 0 };
 }
+
+/* v153: gerações de IA em andamento por usuário (libera quando a resposta termina). */
+const aiInflight = new Set();
+const AI_MAX_PER_MINUTE = Math.max(1, parseInt(process.env.AI_MAX_PER_MINUTE || "15", 10) || 15);
 
 function clearRateLimit(bucketKey) {
   rateLimitBuckets.delete(bucketKey);
@@ -3585,15 +3602,22 @@ async function sendProjectInviteEmail({ req, trip, share, inviterUser }) {
 }
 
 /* ---------- EMAIL-TO-CARD (ENDEREÇO ÚNICO POR PROJETO & WEBHOOK INBOUND) ---------- */
-function slugifyInboundLocalPart(name) {
+/** v153: "Planejamento F-39 2027" -> "planejamento_f-39_2027" (espa\u00e7os viram "_", h\u00edfens ficam). */
+function slugifyInboundLocalPart(name, maxLen = 40) {
   const clean = String(name || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "")
-    .slice(0, 40);
+    .replace(/[\s_]+/g, "_")
+    .replace(/[^a-z0-9_-]+/g, "")
+    .replace(/_{2,}/g, "_")
+    .replace(/-{2,}/g, "-")
+    .slice(0, maxLen)
+    .replace(/^[_-]+|[_-]+$/g, "");
   return clean || "projeto";
 }
+const inboundLocalPart = addr => String(addr || "").trim().toLowerCase().split("@")[0] || "";
+const inboundDomainOf = addr => String(addr || "").trim().toLowerCase().split("@")[1] || "";
 
 function formatDateYYYYMMDD(ms) {
   const d = new Date(Number(ms) || Date.now());
@@ -3606,37 +3630,52 @@ function formatDateYYYYMMDD(ms) {
 function isInboundEmailTaken(addr, excludeTripId = "") {
   const low = String(addr || "").trim().toLowerCase();
   if (!low) return false;
-  return Object.values(db.trips || {}).some(t =>
-    t && t.id !== excludeTripId && String(t.inboundEmail || "").trim().toLowerCase() === low
-  );
+  // v153: o mesmo prefixo vale em todos os domínios aceitos — conflito é pelo prefixo.
+  const local = inboundLocalPart(low);
+  const accepted = INBOUND_ACCEPTED_DOMAINS.has(inboundDomainOf(low));
+  return Object.values(db.trips || {}).some(t => {
+    if (!t || t.id === excludeTripId) return false;
+    const cur = String(t.inboundEmail || "").trim().toLowerCase();
+    if (cur === low) return true;
+    return accepted && INBOUND_ACCEPTED_DOMAINS.has(inboundDomainOf(cur)) && inboundLocalPart(cur) === local;
+  });
 }
 
 function generateUniqueInboundEmail(projectName, createdAtMs = Date.now(), excludeTripId = "") {
   const baseSlug = slugifyInboundLocalPart(projectName);
-  const cand1 = `${baseSlug}@${INBOUND_EMAIL_DOMAIN}`;
+  const cand1 = `${baseSlug}@${INBOUND_CARD_DOMAIN}`;
   if (!isInboundEmailTaken(cand1, excludeTripId)) return cand1;
 
   const ymd = formatDateYYYYMMDD(createdAtMs);
-  const cand2 = `${baseSlug}${ymd}@${INBOUND_EMAIL_DOMAIN}`;
+  const cand2 = `${baseSlug}_${ymd}@${INBOUND_CARD_DOMAIN}`;
   if (!isInboundEmailTaken(cand2, excludeTripId)) return cand2;
 
   for (let n = 2; n <= 999; n++) {
-    const candN = `${baseSlug}${ymd}-${n}@${INBOUND_EMAIL_DOMAIN}`;
+    const candN = `${baseSlug}_${ymd}-${n}@${INBOUND_CARD_DOMAIN}`;
     if (!isInboundEmailTaken(candN, excludeTripId)) return candN;
   }
   const rnd = crypto.randomBytes(2).toString("hex");
-  return `${baseSlug}${ymd}-${rnd}@${INBOUND_EMAIL_DOMAIN}`;
+  return `${baseSlug}_${ymd}-${rnd}@${INBOUND_CARD_DOMAIN}`;
 }
 
 function ensureTripInboundEmail(trip) {
   if (!trip || typeof trip !== "object") return false;
   let changed = false;
   const curEmail = String(trip.inboundEmail || "").trim().toLowerCase();
-  const hasPlaceholderDomain = INBOUND_EMAIL_DOMAIN !== "in.myplan.app" && curEmail.endsWith("@in.myplan.app");
+  const hasPlaceholderDomain = INBOUND_CARD_DOMAIN !== "in.myplan.app" && curEmail.endsWith("@in.myplan.app");
+  // v153: endereço num domínio antigo aceito passa a exibir o domínio novo (mesmo prefixo; o antigo
+  // continua recebendo, pois todos os domínios aceitos roteiam pelo prefixo).
+  if (curEmail && curEmail.includes("@") && !hasPlaceholderDomain) {
+    const curDomain = inboundDomainOf(curEmail);
+    if (curDomain !== INBOUND_CARD_DOMAIN && INBOUND_ACCEPTED_DOMAINS.has(curDomain)) {
+      const moved = `${inboundLocalPart(curEmail)}@${INBOUND_CARD_DOMAIN}`;
+      if (!isInboundEmailTaken(moved, trip.id)) { trip.inboundEmail = moved; changed = true; }
+    }
+  }
   if (!curEmail || !curEmail.includes("@") || hasPlaceholderDomain) {
     const customPrefix = hasPlaceholderDomain ? curEmail.split("@")[0] : "";
-    if (customPrefix && !isInboundEmailTaken(`${customPrefix}@${INBOUND_EMAIL_DOMAIN}`, trip.id)) {
-      trip.inboundEmail = `${customPrefix}@${INBOUND_EMAIL_DOMAIN}`;
+    if (customPrefix && !isInboundEmailTaken(`${customPrefix}@${INBOUND_CARD_DOMAIN}`, trip.id)) {
+      trip.inboundEmail = `${customPrefix}@${INBOUND_CARD_DOMAIN}`;
     } else {
       trip.inboundEmail = generateUniqueInboundEmail(
         trip.name || trip.data?.title || "projeto",
@@ -3724,7 +3763,32 @@ function normalizeInboundWebhookPayload(body) {
     }))
     .filter(a => a.base64Data.length > 0);
 
-  return { toList: uniqueTo, from, subject, text: cleanBody, attachments };
+  const headers = {};
+  const hdrSrc = src.headers && typeof src.headers === "object" ? src.headers : {};
+  const hdrList = Array.isArray(hdrSrc) ? hdrSrc : Object.entries(hdrSrc).map(([Name, Value]) => ({ Name, Value }));
+  for (const h of hdrList) {
+    const k = String(h?.Name || h?.name || h?.[0] || "").trim().toLowerCase();
+    if (k) headers[k] = String(h?.Value ?? h?.value ?? h?.[1] ?? "");
+  }
+  for (const k of ["auto-submitted", "precedence", "x-autoreply", "x-autorespond", "x-auto-response-suppress"]) {
+    if (src[k] !== undefined && headers[k] === undefined) headers[k] = String(src[k]);
+  }
+  return { toList: uniqueTo, from, subject, text: cleanBody, attachments, headers };
+}
+
+/* v153: respostas automáticas (férias, "fora do escritório", devoluções) não viram cartões
+   — evita loops de e-mail e enxurrada de avisos. */
+function isInboundAutoReply(norm, envelopeFrom = "") {
+  const h = norm?.headers || {};
+  const auto = String(h["auto-submitted"] || "").trim().toLowerCase();
+  if (auto && auto !== "no") return true;
+  if (/^(auto_reply|bulk|junk)$/i.test(String(h["precedence"] || "").trim())) return true;
+  if (String(h["x-autoreply"] || h["x-autorespond"] || "").trim()) return true;
+  if (/\b(oof|autoreply)\b/i.test(String(h["x-auto-response-suppress"] || "")) && /^(auto|automatic|out of office|resposta autom|respuesta autom|abwesend|r[ée]ponse automatique|risposta automatica)/i.test(String(norm?.subject || ""))) return true;
+  const sender = extractEmailAddress(norm?.from || "") || extractEmailAddress(envelopeFrom || "");
+  if (/^(mailer-daemon|postmaster)@/i.test(sender)) return true;
+  const subj = String(norm?.subject || "").trim();
+  return /^(out of office|automatic reply|auto(matic)?[- ]?reply|resposta autom[áa]tica|respuesta autom[áa]tica|r[ée]ponse automatique|risposta automatica|abwesenheitsnotiz|automatische antwort|undeliverable|delivery status notification|mail delivery (failed|failure)|returned mail|n[ãa]o foi poss[íi]vel entregar)\b/i.test(subj);
 }
 
 function findTripForInboundRecipients(toList) {
@@ -3736,6 +3800,16 @@ function findTripForInboundRecipients(toList) {
     ensureTripInboundEmail(t);
     const full = String(t.inboundEmail || "").trim().toLowerCase();
     if (full && lowSet.has(full)) return t;
+  }
+  // 1b. v153: mesmo prefixo em qualquer domínio aceito (domínio antigo e novo recebem juntos)
+  for (const rcpt of lowSet) {
+    if (!INBOUND_ACCEPTED_DOMAINS.has(inboundDomainOf(rcpt))) continue;
+    const local = inboundLocalPart(rcpt);
+    const byLocal = local && trips.find(t => {
+      const cur = String(t.inboundEmail || "").trim().toLowerCase();
+      return INBOUND_ACCEPTED_DOMAINS.has(inboundDomainOf(cur)) && inboundLocalPart(cur) === local;
+    });
+    if (byLocal) return byLocal;
   }
   // 2. Match por subaddressing (+prefixo@qualquerdominio) ou local-part idêntico
   for (const rcpt of lowSet) {
@@ -3754,7 +3828,9 @@ function findTripForInboundRecipients(toList) {
 
 /* ---------- C2: POLÍTICA DE REMETENTES DO EMAIL-TO-CARD ---------- */
 const INBOUND_SENDER_POLICIES = new Set(["members", "any"]);
-const INBOUND_MAX_CARDS_PER_HOUR = Math.max(5, parseInt(process.env.INBOUND_MAX_CARDS_PER_HOUR || "60", 10) || 60);
+// v153: 20 por hora e 100 por dia por projeto (ajustáveis no .env)
+const INBOUND_MAX_CARDS_PER_HOUR = Math.max(5, parseInt(process.env.INBOUND_MAX_CARDS_PER_HOUR || "20", 10) || 20);
+const INBOUND_MAX_CARDS_PER_DAY = Math.max(10, parseInt(process.env.INBOUND_MAX_CARDS_PER_DAY || "100", 10) || 100);
 const INBOUND_MAX_TOTAL_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 
 function extractEmailAddress(raw) {
@@ -3829,6 +3905,10 @@ function processInboundEmailPayload(rawPayload, { forcedTripId = "", envelopeFro
   if (trip.inboundEmailEnabled === false && !forcedTripId) {
     return { ok: false, status: 403, error: "Recebimento por e-mail desativado neste projeto." };
   }
+  if (!forcedTripId && isInboundAutoReply(norm, envelopeFrom)) {
+    // Aceita sem criar cartão nem avisar ninguém: recusar geraria outra resposta automática (loop).
+    return { ok: true, ignored: "auto_reply", status: 202 };
+  }
   if (!forcedTripId) {
     // Remetente (cabeçalho From; se ausente, o envelope SMTP) precisa ser membro do projeto ou estar na lista permitida.
     // Envelope não é exigido junto porque encaminhamentos (SRS do Gmail, gateways corporativos) reescrevem o MAIL FROM.
@@ -3838,7 +3918,8 @@ function processInboundEmailPayload(rawPayload, { forcedTripId = "", envelopeFro
         detail: `Remetente não autorizado (${extractEmailAddress(norm.from) || "desconhecido"}) para o projeto ${trip.id}`
       });
       // v125: o bloqueio deixa de ser silencioso — o dono recebe um aviso no sininho.
-      pushNotificationToUser(trip.ownerId, {
+      // v153: no máximo 1 aviso por projeto a cada hora (spam em massa não enche o sininho).
+      if (checkRateLimit(`inbound_reject_notice:${trip.id}`, 1, 60 * 60 * 1000).allowed) pushNotificationToUser(trip.ownerId, {
         kind: "share",
         actionKey: "email_card_rejected",
         actorName: extractEmailAddress(senderForCheck) || String(norm.from || ""),
@@ -3856,7 +3937,8 @@ function processInboundEmailPayload(rawPayload, { forcedTripId = "", envelopeFro
       return { ok: false, status: 403, error: "Remetente não autorizado para este projeto." };
     }
     const rl = checkRateLimit(`inbound_trip:${trip.id}`, INBOUND_MAX_CARDS_PER_HOUR, 60 * 60 * 1000);
-    if (!rl.allowed) {
+    const rlDay = rl.allowed ? checkRateLimit(`inbound_trip_day:${trip.id}`, INBOUND_MAX_CARDS_PER_DAY, 24 * 60 * 60 * 1000) : rl;
+    if (!rl.allowed || !rlDay.allowed) {
       return { ok: false, status: 429, error: "Limite de cartões por e-mail atingido. Tente novamente mais tarde." };
     }
   }
@@ -3880,16 +3962,20 @@ function processInboundEmailPayload(rawPayload, { forcedTripId = "", envelopeFro
   });
   const cardTitle = norm.subject || "Sem assunto";
   const footer = `Recebido via e-mail de: ${norm.from} em ${dtStr}`;
-  const notes = norm.text ? `${norm.text}\n\n---\n${footer}` : footer;
+  let notes = norm.text ? `${norm.text}\n\n---\n${footer}` : footer;
 
   const cardId = uid("act_");
   const savedAttachments = [];
   let totalAttBytes = 0;
+  let quotaSkipped = 0;
+  const storageOwnerUser = db.users[trip.ownerId] || null;
   for (const att of norm.attachments.slice(0, 10)) {
     try {
       const buf = Buffer.from(att.base64Data, "base64");
       if (!buf.length || buf.length > 10 * 1024 * 1024) continue;
       if (totalAttBytes + buf.length > INBOUND_MAX_TOTAL_ATTACHMENT_BYTES) break;
+      // v153: respeita a cota de armazenamento do dono do projeto antes de gravar o anexo.
+      if (storageOwnerUser && getBilling().checkStorage(storageOwnerUser, buf.length)) { quotaSkipped++; continue; }
       totalAttBytes += buf.length;
       const attId = uid("att_");
       const fileName = safeFileName(att.fileName);
@@ -3916,6 +4002,7 @@ function processInboundEmailPayload(rawPayload, { forcedTripId = "", envelopeFro
       });
     } catch {}
   }
+  if (quotaSkipped) notes += `\n(${quotaSkipped} anexo(s) não salvo(s): espaço de armazenamento do plano esgotado.)`;
 
   const newCard = mode === "professional"
     ? {
@@ -4114,7 +4201,15 @@ function parseRawMimeEmail(rawEmailStrOrBuf, envelopeTo = [], envelopeFrom = "")
     subject,
     text: textBody,
     html: htmlBody,
-    attachments
+    attachments,
+    // v153: cabeçalhos usados para ignorar respostas automáticas (evita loops de e-mail)
+    headers: {
+      "auto-submitted": rootHeaders["auto-submitted"] || "",
+      "precedence": rootHeaders["precedence"] || "",
+      "x-autoreply": rootHeaders["x-autoreply"] || "",
+      "x-autorespond": rootHeaders["x-autorespond"] || "",
+      "x-auto-response-suppress": rootHeaders["x-auto-response-suppress"] || ""
+    }
   };
 }
 
@@ -4477,6 +4572,82 @@ function resolveBackupFileSafe(rawName) {
   const resolved = path.resolve(BACKUPS_DIR, clean);
   if (!resolved.startsWith(base) || !fs.existsSync(resolved)) return null;
   return { filename: clean, resolved };
+}
+
+/* ---------- v153: anti-abuso no cadastro ---------- */
+const DISPOSABLE_EMAIL_DOMAINS = new Set([
+  "mailinator.com", "guerrillamail.com", "guerrillamail.net", "guerrillamail.org", "sharklasers.com", "grr.la",
+  "10minutemail.com", "10minutemail.net", "tempmail.com", "temp-mail.org", "temp-mail.io", "tempmail.net", "tempmailo.com",
+  "tempr.email", "tmpmail.org", "tmpmail.net", "throwawaymail.com", "yopmail.com", "yopmail.fr", "yopmail.net",
+  "getnada.com", "nada.email", "dispostable.com", "maildrop.cc", "mailnesia.com", "mintemail.com", "trashmail.com",
+  "trashmail.de", "trashmail.net", "mohmal.com", "fakeinbox.com", "emailondeck.com", "spamgourmet.com", "mailcatch.com",
+  "moakt.com", "burnermail.io", "discard.email", "emailfake.com", "fakemail.net", "inboxkitten.com", "mytemp.email",
+  "tempinbox.com", "spambox.us", "33mail.com", "mail.tm", "mail.gw", "linshiyouxiang.net", "byom.de", "trbvm.com",
+  "1secmail.com", "1secmail.net", "1secmail.org", "emltmp.com", "minuteinbox.com", "mailpoof.com", "dropmail.me",
+  "harakirimail.com", "spam4.me", "tempail.com", "luxusmail.org", "cuvox.de", "dayrep.com", "einrot.com", "fleckens.hu",
+  "gustr.com", "jourrapide.com", "rhyta.com", "superrito.com", "teleworm.us", "armyspy.com"
+]);
+function isDisposableEmail(email) {
+  const domain = String(email || "").trim().toLowerCase().split("@")[1] || "";
+  if (!domain) return false;
+  const extra = String(process.env.BLOCKED_EMAIL_DOMAINS || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  const parts = domain.split(".");
+  for (let i = 0; i < parts.length - 1; i++) {
+    const d = parts.slice(i).join(".");
+    if (DISPOSABLE_EMAIL_DOMAINS.has(d) || extra.includes(d)) return true;
+  }
+  return false;
+}
+const EMAIL_VERIFY_TTL_MS = 7 * 24 * 3600 * 1000;
+function buildVerifyEmailContent(name, verifyUrl, credits) {
+  const safeName = String(name || "Usuário").replace(/[<>&"]/g, "");
+  const text = [
+    `Olá, ${safeName}!`,
+    "",
+    `Confirme seu e-mail para ativar sua conta no Ziza${credits ? ` e liberar seus ${credits} créditos de IA de boas-vindas` : ""}:`,
+    "",
+    verifyUrl,
+    "",
+    "O link vale por 7 dias. Se você não criou esta conta, ignore este e-mail."
+  ].join("\n");
+  const html = `
+  <div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#f8fafc;color:#0f172a">
+    <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:28px">
+      <h2 style="margin:0 0 12px;color:#1e293b">Confirme seu e-mail — Ziza</h2>
+      <p style="margin:0 0 14px;line-height:1.55">Olá, <b>${safeName}</b>!</p>
+      <p style="margin:0 0 20px;line-height:1.55">Confirme seu e-mail para ativar sua conta${credits ? ` e liberar seus <b>${credits} créditos de IA</b> de boas-vindas` : ""}.</p>
+      <p style="margin:0 0 22px;text-align:center">
+        <a href="${verifyUrl}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#1d4ed8;color:#ffffff;font-weight:700;text-decoration:none">Confirmar meu e-mail</a>
+      </p>
+      <p style="margin:0 0 8px;font-size:13px;color:#475569">Ou copie e cole este endereço no seu navegador:</p>
+      <p style="margin:0 0 18px;font-size:12px;word-break:break-all;color:#1d4ed8">${verifyUrl}</p>
+      <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0">
+      <p style="margin:0;font-size:12px;color:#64748b">O link vale por 7 dias. Se você não criou esta conta, ignore este e-mail.</p>
+    </div>
+  </div>`;
+  return { subject: "Ziza — Confirme seu e-mail", text, html };
+}
+/** Gera um link novo (invalida o anterior) e envia. Lança erro se o envio falhar. */
+async function sendEmailVerification(req, user) {
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  user.emailVerifyTokenHash = hashResetToken(rawToken);
+  user.emailVerifyExpiresAt = Date.now() + EMAIL_VERIFY_TTL_MS;
+  saveDb();
+  const verifyUrl = `${getAppBaseUrl(req)}/api/auth/verify-email?token=${encodeURIComponent(rawToken)}`;
+  let credits = 0;
+  try { credits = Number(getBilling().account(user.id).welcomePending) || 0; } catch {}
+  await sendTransactionalEmail({ to: user.email, ...buildVerifyEmailContent(user.name, verifyUrl, credits) });
+}
+function markEmailVerified(user) {
+  if (!user) return 0;
+  user.emailVerified = true;
+  delete user.welcomeHold;
+  delete user.emailVerifyTokenHash;
+  delete user.emailVerifyExpiresAt;
+  let released = 0;
+  try { released = getBilling().releaseWelcome(user); } catch {}
+  saveDb();
+  return released;
 }
 
 function buildResetEmailContent(name, resetUrl) {
@@ -5554,6 +5725,23 @@ const server = http.createServer(async (req, res) => {
     if (pathname.startsWith("/api/")) {
       const aiGate = getBilling().aiPrecheck(req, pathname);
       if (aiGate?.gate) return sendJson(res, aiGate.gate.status, aiGate.gate.body);
+      // v153: uma geração de IA por vez por usuário (clique duplo, várias abas) e no máximo 15 por minuto.
+      if (aiGate?.pending) {
+        const aiUid = aiGate.pending.userId;
+        if (aiInflight.has(aiUid)) {
+          return sendJson(res, 429, { ok: false, code: "AI_BUSY", error: "Já existe uma geração de IA em andamento na sua conta. Aguarde ela terminar." });
+        }
+        const aiRl = checkRateLimit(`ai_min:${aiUid}`, AI_MAX_PER_MINUTE, 60 * 1000);
+        if (!aiRl.allowed) {
+          res.setHeader("Retry-After", String(aiRl.retryAfterSec));
+          return sendJson(res, 429, { ok: false, code: "AI_RATE_LIMIT", error: "Muitas gerações de IA em pouco tempo. Aguarde um instante." });
+        }
+        aiInflight.add(aiUid);
+        let released = false;
+        const release = () => { if (!released) { released = true; aiInflight.delete(aiUid); } };
+        res.once("finish", release);
+        res.once("close", release);
+      }
       if ((pathname.startsWith("/api/billing/") || pathname.startsWith("/api/admin/billing")) && await getBilling().handle(req, res, pathname)) return;
       /* ---------- COPILOTO WHATSAPP (v126): Evolution API v2 ---------- */
       if ((pathname.startsWith("/api/whatsapp/") || pathname.startsWith("/api/admin/whatsapp") || pathname.startsWith("/api/webhooks/evolution")) && await getWhatsApp().handle(req, res, pathname)) return;
@@ -5574,7 +5762,7 @@ const server = http.createServer(async (req, res) => {
         hasMaps: Boolean(sys.gmapsKey),
         hasWallet: Boolean(sys.walletIssuerId && sys.walletSaJson),
         hasEmailSender: isEmailTransportConfigured(),
-        inboundEmailDomain: INBOUND_EMAIL_DOMAIN,
+        inboundEmailDomain: INBOUND_CARD_DOMAIN,
         inboundSmtpPort: inboundSmtpListeningPort
       });
     }
@@ -5613,13 +5801,30 @@ const server = http.createServer(async (req, res) => {
       if (exists) {
         return sendJson(res, 409, { ok: false, error: "Este e-mail já está cadastrado." });
       }
+      // v153: e-mails temporários/descartáveis não criam conta (fazenda de créditos grátis).
+      if (isDisposableEmail(email)) {
+        auditLog("auth.register_blocked", { email, ip, detail: "E-mail descartável" });
+        return sendJson(res, 400, { ok: false, code: "DISPOSABLE_EMAIL", error: "Use um e-mail pessoal ou corporativo permanente. E-mails temporários não são aceitos." });
+      }
+      // v153: no máximo 3 contas novas por dia vindas do mesmo IP.
+      // (loopback = acesso local/testes; atrás do nginx o IP real vem no X-Real-IP)
+      const isLoopbackIp = /^(127\.|::1$|::ffff:127\.)/.test(String(ip));
+      const rlNew = isLoopbackIp ? { allowed: true } : checkRateLimit(`signup_new:${ip}`, SIGNUP_NEW_PER_DAY, 24 * 60 * 60 * 1000);
+      if (!rlNew.allowed) {
+        auditLog("auth.register_throttled", { email, ip, detail: "Limite diário de contas por IP" });
+        return sendJson(res, 429, { ok: false, error: "Limite de novas contas por dia atingido nesta rede. Tente novamente amanhã ou entre com o Google." });
+      }
       const userId = uid("u_");
       const now = Date.now();
+      // v153: os créditos de boas-vindas ficam retidos até o e-mail ser confirmado (só quando há envio de e-mail).
+      const holdWelcome = WELCOME_REQUIRES_EMAIL_VERIFICATION && isEmailTransportConfigured() && !isSuperAdminEmail(email);
       db.users[userId] = {
         id: userId,
         name,
         email,
         passwordHash: hashPassword(password),
+        emailVerified: false,
+        ...(holdWelcome ? { welcomeHold: true } : {}),
         createdAt: now,
         lastLoginAt: now
       };
@@ -5627,6 +5832,9 @@ const server = http.createServer(async (req, res) => {
       try { getBilling().onRegister(db.users[userId], body.ref); } catch {}
       if (isSuperAdminEmail(email)) ensureAdminSeedDemoData(db.users[userId]);
       auditLog("auth.register", { userId, email, ip, detail: "Cadastro com e-mail e senha" });
+      if (holdWelcome) {
+        sendEmailVerification(req, db.users[userId]).catch(err => console.error("[verify-email] falha no envio:", err?.message || err));
+      }
       const token = createSession(userId, req);
       setSessionCookie(req, res, token);
       return sendJson(res, 201, {
@@ -5634,6 +5842,39 @@ const server = http.createServer(async (req, res) => {
         user: publicUser(db.users[userId]),
         legacyData: Object.keys(db.trips).filter(k => !db.trips[k]?.isDemoTrip).length === 0 ? getLegacyMigrationData() : null
       });
+    }
+
+    /* v153: confirmação de e-mail (libera os créditos de boas-vindas) */
+    if (pathname === "/api/auth/verify-email" && req.method === "GET") {
+      const raw = String(url.searchParams.get("token") || "");
+      const h = raw ? hashResetToken(raw) : "";
+      const user = h ? Object.values(db.users).find(u => u && u.emailVerifyTokenHash && u.emailVerifyTokenHash === h) : null;
+      let status = "invalid";
+      if (user && Number(user.emailVerifyExpiresAt) > Date.now()) {
+        const released = markEmailVerified(user);
+        auditLog("auth.email_verified", { userId: user.id, email: user.email, ip: getClientIp(req), detail: released ? `${released} créditos liberados` : "" });
+        status = "ok";
+      } else if (user) {
+        status = "expired";
+      }
+      res.writeHead(302, { Location: `/?emailVerified=${status}`, "Cache-Control": "no-store" });
+      return res.end();
+    }
+    if (pathname === "/api/auth/verify-email/resend" && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Faça login novamente." });
+      const user = auth.user;
+      if (user.emailVerified !== false && !user.welcomeHold) return sendJson(res, 200, { ok: true, already: true });
+      const rl = checkRateLimit(`verify_resend:${user.id}`, 3, 60 * 60 * 1000);
+      if (!rl.allowed) return sendJson(res, 429, { ok: false, error: `Aguarde ${Math.ceil(rl.retryAfterSec / 60)} min para pedir outro e-mail.` });
+      if (!isEmailTransportConfigured()) return sendJson(res, 503, { ok: false, error: "O envio de e-mails não está configurado neste servidor." });
+      try {
+        await sendEmailVerification(req, user);
+        return sendJson(res, 200, { ok: true });
+      } catch (err) {
+        console.error("[verify-email] falha no reenvio:", err?.message || err);
+        return sendJson(res, 500, { ok: false, error: "Não foi possível enviar o e-mail agora. Tente novamente em alguns minutos." });
+      }
     }
 
     if (pathname === "/api/auth/login" && req.method === "POST") {
@@ -5713,6 +5954,8 @@ const server = http.createServer(async (req, res) => {
         if (!user.avatar && info.picture) user.avatar = info.picture;
         user.lastLoginAt = now;
       }
+      // v153: e-mail validado pelo Google libera os créditos de boas-vindas retidos.
+      if (info.email_verified !== false && String(info.email_verified) !== "false" && (user.welcomeHold || user.emailVerified === false)) markEmailVerified(user);
       linkSharesForUser(user);
       if (isSuperAdminEmail(user.email)) ensureAdminSeedDemoData(user);
       auditLog("auth.google", { userId: user.id, email: user.email, ip, detail: "Login OAuth Google validado" });
@@ -7312,6 +7555,11 @@ const server = http.createServer(async (req, res) => {
       if (getUserVerifiedEmails(auth.user).includes(targetEmail)) {
         return sendJson(res, 400, { ok: false, error: "Você já é o dono desta viagem." });
       }
+      // v153: no máximo 15 convites por hora por usuário (o servidor não vira disparador de e-mails).
+      const invRl = checkRateLimit(`invites:${auth.user.id}`, INVITES_PER_HOUR, 60 * 60 * 1000);
+      if (!invRl.allowed) {
+        return sendJson(res, 429, { ok: false, code: "INVITE_RATE_LIMIT", error: `Limite de convites por hora atingido. Tente novamente em ${Math.ceil(invRl.retryAfterSec / 60)} min.` });
+      }
       const existing = db.shares.find(s => s.tripId === trip.id && s.targetEmail === targetEmail);
       const recipient = findUserByAnyEmail(targetEmail);
       if (existing) {
@@ -7355,6 +7603,10 @@ const server = http.createServer(async (req, res) => {
       }
       const share = db.shares.find(s => s.id === shareResendMatch[2] && s.tripId === trip.id);
       if (!share) return sendJson(res, 404, { ok: false, error: "Convite não encontrado." });
+      const invRl = checkRateLimit(`invites:${auth.user.id}`, INVITES_PER_HOUR, 60 * 60 * 1000);
+      if (!invRl.allowed) {
+        return sendJson(res, 429, { ok: false, code: "INVITE_RATE_LIMIT", error: `Limite de convites por hora atingido. Tente novamente em ${Math.ceil(invRl.retryAfterSec / 60)} min.` });
+      }
       const emailResult = await sendProjectInviteEmail({ req, trip, share, inviterUser: auth.user });
       saveDb();
       return sendJson(res, 200, { ok: true, share, emailStatus: emailResult, inviteUrl: emailResult.inviteUrl });
@@ -9833,13 +10085,16 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "")
             .toLowerCase()
-            .replace(/[^a-z0-9-]+/g, "")
-            .replace(/^-+|-+$/g, "")
-            .slice(0, 48);
-          if (!cleanPrefix || cleanPrefix.length < 3) {
+            .replace(/[\s_]+/g, "_")
+            .replace(/[^a-z0-9_-]+/g, "")
+            .replace(/_{2,}/g, "_")
+            .replace(/^[_-]+|[_-]+$/g, "")
+            .slice(0, 48)
+            .replace(/[_-]+$/g, "");
+          if (!cleanPrefix || cleanPrefix.replace(/[_-]/g, "").length < 3) {
             return sendJson(res, 400, { ok: false, error: "O prefixo deve ter ao menos 3 caracteres alfanuméricos." });
           }
-          const candidate = `${cleanPrefix}@${INBOUND_EMAIL_DOMAIN}`;
+          const candidate = `${cleanPrefix}@${INBOUND_CARD_DOMAIN}`;
           if (isInboundEmailTaken(candidate, trip.id)) {
             return sendJson(res, 409, { ok: false, error: "Este endereço de e-mail já está em uso por outro projeto." });
           }

@@ -1380,7 +1380,9 @@
     "policyAny": "Any sender (not recommended)",
     "allowedSenders": "Authorized external senders (one per line: email or @domain.com)",
     "saveSenders": "Save senders",
-    "sendersSaved": "Sender rules saved!"
+    "sendersSaved": "Sender rules saved!",
+    "prefixPrompt": "New email prefix (letters, numbers, _ and -):",
+    "prefixSaved": "Email-to-card address updated!"
   },
   "assoc.cardTitle": "Associate Users & Assignees",
   "assoc.cardSub": "Merge manual assignees into invited accounts or link multiple emails belonging to the same person",
@@ -2931,7 +2933,11 @@
       "seePlans": "See plans from {price}/mo",
       "storageBody": "You've used {used} of {limit}. Upgrade to keep attaching files. Nothing you've already saved will be deleted.",
       "storageTitle": "You're out of storage",
-      "trial": "Try {plan} free for {days} days"
+      "trial": "Try {plan} free for {days} days",
+      "ownKey": "Use my own Gemini key",
+      "ownKeyHint": "With your Gemini key saved in My Profile & Credentials, the AI works without spending credits.",
+      "welcomePending": "Confirm your email to unlock {n} free welcome credits.",
+      "resendVerify": "Resend confirmation email"
     },
     "refBody": "Anyone who signs up with your link gets {n} credits. Referrals: {count}.",
     "refLanding": "Refer friends and earn {n} AI credits per sign-up.",
@@ -2979,7 +2985,11 @@
     "viaTeam": "via team",
     "yearly": "Yearly",
     "yourPlan": "Your plan",
-    "portal": "Manage payment and invoices"
+    "portal": "Manage payment and invoices",
+    "verifySent": "Confirmation email sent. Check your inbox.",
+    "emailVerifiedOk": "Email confirmed! Your welcome credits are now available.",
+    "emailVerifyExpired": "The confirmation link has expired. Request a new one in Plans and credits.",
+    "emailVerifyInvalid": "Invalid or already used confirmation link."
   },
   "rpt": {
     "title": "Full report",

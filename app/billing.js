@@ -21,6 +21,7 @@
   const ICO = {
     spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
     check: '<polyline points="20 6 9 17 4 12"/>',
+    key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
     close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
     box: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
     disk: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/>',
@@ -174,19 +175,26 @@
     const costLine = info.reason === "AI_CREDITS" && info.cost
       ? `<div class="mpb-costline">${SVG(ICO.spark, 14)} ${esc(T("billing.pw.costLine", "Esta geração usa {cost} crédito(s) · seu saldo: {balance}", { cost: info.cost, balance: info.balance ?? 0 }))}</div>` : "";
     const ownerNote = info.ownerQuota ? `<p class="mpb-note">${esc(T("billing.pw.ownerQuota", "O espaço usado é o do dono deste projeto. Peça a ele para fazer upgrade."))}</p>` : "";
+    // v153: créditos de boas-vindas retidos até confirmar o e-mail
+    const welcomePending = Number(info.welcomePending || state.me?.credits?.welcomePending || 0);
+    const verifyNote = info.reason === "AI_CREDITS" && welcomePending > 0
+      ? `<div class="mpb-costline">${SVG(ICO.gift, 14)} ${esc(T("billing.pw.welcomePending", "Confirme seu e-mail para liberar {n} créditos grátis de boas-vindas.", { n: welcomePending }))}
+          <button type="button" class="mpb-btn link" data-mpb="resend-verify">${esc(T("billing.pw.resendVerify", "Reenviar e-mail de confirmação"))}</button></div>` : "";
     openDialog(`
       ${head("", "", "")}
       <div class="mpb-paywall">
         <div class="mpb-hero-ico">${SVG(r.ico, 30)}</div>
         <h2 class="mpb-pw-title" id="mpbTitle">${esc(T(...r.title, vars))}</h2>
         <p class="mpb-pw-body">${esc(T(r.body[0], r.body[1], vars))}</p>
-        ${costLine}${ownerNote}
+        ${costLine}${verifyNote}${ownerNote}
         <div class="mpb-pw-actions">
           ${cheap ? `<button type="button" class="mpb-btn primary" data-mpb="plans">${esc(T("billing.pw.seePlans", "Ver planos a partir de {price}/mês", { price: money(cheap.prices[cur].month, cur) }))}</button>` : ""}
           ${info.reason === "AI_CREDITS" && pack ? `<button type="button" class="mpb-btn" data-mpb="buy-pack" data-pack="${esc(pack.id)}">${SVG(ICO.box, 15)} ${esc(T("billing.pw.buyPack", "Comprar só {n} créditos · {price}", { n: pack.credits, price: money(pack.prices[cur], cur) }))}</button>` : ""}
           ${canTrial && trialPlan ? `<button type="button" class="mpb-btn ghost" data-mpb="trial">${SVG(ICO.gift, 15)} ${esc(T("billing.pw.trial", "Testar {plan} grátis por {days} dias", { plan: trialPlan.name, days: trial.days }))}</button>` : ""}
+          ${info.reason === "AI_CREDITS" ? `<button type="button" class="mpb-btn ghost" data-mpb="own-key">${SVG(ICO.key, 15)} ${esc(T("billing.pw.ownKey", "Usar minha própria chave do Gemini"))}</button>` : ""}
           <button type="button" class="mpb-btn link" data-mpb="close">${esc(T("billing.pw.notNow", "Agora não"))}</button>
         </div>
+        ${info.reason === "AI_CREDITS" ? `<p class="mpb-note">${esc(T("billing.pw.ownKeyHint", "Com a sua chave do Gemini cadastrada em Meu Perfil & Credenciais, a IA funciona sem gastar créditos."))}</p>` : ""}
       </div>`);
   }
 
@@ -384,6 +392,28 @@
     if (act === "close") return closeDialog();
     if (act === "done") return closeDialog();
     if (act === "paywall") return renderPaywall();
+    if (act === "resend-verify") {
+      el.disabled = true;
+      const r = await api().resendEmailVerification().catch(err => ({ ok: false, error: err.message }));
+      const m = r.ok ? T("billing.verifySent", "E-mail de confirmação enviado. Confira sua caixa de entrada.") : (r.error || T("billing.err", "Não foi possível concluir."));
+      if (typeof root.toast === "function") root.toast(m);
+      if (!r.ok) el.disabled = false;
+      return;
+    }
+    if (act === "own-key") {
+      closeDialog();
+      const btn = doc.getElementById("btnMenuProfile") || doc.getElementById("btnOpenProfile");
+      if (btn) btn.click();
+      root.setTimeout(() => {
+        const f = doc.getElementById("prof-geminiKey");
+        if (!f) return;
+        const det = f.closest("details");
+        if (det) det.open = true;
+        f.scrollIntoView({ block: "center" });
+        f.focus();
+      }, 300);
+      return;
+    }
     if (act === "plans") { tab = "plans"; return renderPlans(); }
     if (act === "plans-back") { return renderPlans(); }
     if (act === "tab") { tab = el.dataset.tab; if (tab === "account") loadMe().then(() => tab === "account" && dlg?.open && renderPlans()); return renderPlans(); }
@@ -540,6 +570,20 @@
   async function handleGatewayReturn() {
     let params;
     try { params = new URLSearchParams(root.location.search); } catch { return; }
+    // v153: retorno do link de confirmação de e-mail (?emailVerified=ok|expired|invalid)
+    const ev = params.get("emailVerified");
+    if (ev) {
+      try {
+        const clean = new URL(root.location.href);
+        clean.searchParams.delete("emailVerified");
+        root.history.replaceState(root.history.state, "", clean.pathname + clean.search + clean.hash);
+      } catch {}
+      const evMsg = ev === "ok" ? T("billing.emailVerifiedOk", "E-mail confirmado! Seus créditos de boas-vindas foram liberados.")
+        : ev === "expired" ? T("billing.emailVerifyExpired", "O link de confirmação expirou. Peça um novo em Planos e créditos.")
+          : T("billing.emailVerifyInvalid", "Link de confirmação inválido ou já utilizado.");
+      if (typeof root.toast === "function") root.toast(evMsg);
+      if (ev === "ok") loadMe();
+    }
     const flag = params.get("billing");
     if (!flag) return;
     const coId = params.get("co") || "";

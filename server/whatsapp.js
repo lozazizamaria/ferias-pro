@@ -19,6 +19,7 @@ const Phone = require("./utils/phone-e164");
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
+const OTP_RESEND_MS = 60 * 1000;
 const LOG_MAX = 5000;
 const HISTORY_MAX = 8; // v150: histórico menor = menos tokens reenviados a cada mensagem
 const SESSION_TTL_MS = 6 * 3600 * 1000;
@@ -33,7 +34,9 @@ const MSG = {
     otp: "Ziza: seu código de verificação é {code}. Ele vale por 10 minutos. Não compartilhe este código com ninguém.",
     welcome: "Ziza: WhatsApp vinculado! Eu sou o seu Copiloto. O que posso fazer por aqui:\n\n*1. Projetos e cartões* - resumos, busca e criação, edição, conclusão, subtarefas, listas e lixeira.\n*2. Áudio, foto e PDF* - mande um bilhete, comprovante ou recado de voz e eu crio ou preencho o cartão.\n*3. Arquivos* - peço e envio os anexos dos seus cartões, ou anexo o que você me mandar.\n*4. Links diretos* - qualquer projeto, cartão ou evento abre no app com um toque.\n*5. Exportações* - calendário anual em imagem (PNG), relatório Word e planilha dos cartões.\n*6. Lembretes* - resumo diário, prazos e aviso antes de reuniões e embarques, com links e anexos. Diga \"ativar notificações\".\n*7. Google Agenda* - sincronização automática dos projetos.\n\nExperimente: \"o que tenho para hoje?\", \"resumo do projeto Férias\", \"me manda o calendário anual em PNG\".",
     notLinked: "Ziza: este número ainda não está vinculado a uma conta. No app, abra Meu Perfil & Credenciais > Copiloto WhatsApp para vincular: {url}",
-    paywall: "Ziza: suas {free} interações gratuitas do Copiloto WhatsApp terminaram e o saldo de créditos de IA é insuficiente (necessário: {cost}, saldo: {balance}). Adicione créditos ou mude de plano em {url}",
+    paywall: "Ziza: seus créditos de IA acabaram (necessário: {cost}, saldo: {balance}). Para continuar usando o Copiloto você pode:\n1) assinar um plano ou comprar um pacote de créditos em {url}\n2) cadastrar sua própria chave do Gemini em Meu Perfil & Credenciais e usar a IA sem gastar créditos.",
+    slowDown: "Ziza: recebi muitas mensagens em pouco tempo. Aguarde alguns instantes antes de enviar novos comandos, por favor.",
+    audioTooLong: "Ziza: este áudio passa de {max} minutos. Envie áudios de até {max} minutos ou escreva um resumo em texto.",
     error: "Ziza: não consegui processar sua mensagem agora. Tente novamente em instantes.",
     noAi: "Ziza: a IA não está configurada nesta conta. Cadastre uma chave Gemini em Meu Perfil & Credenciais ou fale com o administrador.",
     aiLimit: "Ziza: a IA atingiu o limite de uso por agora. Tente novamente mais tarde.",
@@ -46,7 +49,9 @@ const MSG = {
     otp: "Ziza: your verification code is {code}. It is valid for 10 minutes. Do not share this code with anyone.",
     welcome: "Ziza: WhatsApp linked! I am your Copilot. Here is what I can do:\n\n*1. Projects and cards* - summaries, search and creation, editing, completing, subtasks, lists and trash.\n*2. Audio, photo and PDF* - send a ticket, receipt or voice note and I create or fill in the card.\n*3. Files* - I send the attachments of your cards, or attach what you send me.\n*4. Direct links* - any project, card or event opens in the app with one tap.\n*5. Exports* - annual calendar as an image (PNG), Word report and card spreadsheet.\n*6. Reminders* - daily summary, deadlines and alerts before meetings and boarding, with links and attachments. Say \"turn on notifications\".\n*7. Google Calendar* - automatic sync of your projects.\n\nTry: \"what do I have today?\", \"summary of the Vacation project\", \"send me the annual calendar as PNG\".",
     notLinked: "Ziza: this number is not linked to an account yet. In the app, open My Profile & Credentials > WhatsApp Copilot to link it: {url}",
-    paywall: "Ziza: your {free} free WhatsApp Copilot interactions are used up and your AI credit balance is too low (required: {cost}, balance: {balance}). Add credits or change your plan at {url}",
+    paywall: "Ziza: your AI credits have run out (required: {cost}, balance: {balance}). To keep using the Copilot you can:\n1) subscribe to a plan or buy a credit pack at {url}\n2) add your own Gemini key in My Profile & Credentials and use the AI without spending credits.",
+    slowDown: "Ziza: I received many messages in a short time. Please wait a few moments before sending new commands.",
+    audioTooLong: "Ziza: this audio is longer than {max} minutes. Send audios of up to {max} minutes or write a short summary.",
     error: "Ziza: I could not process your message right now. Please try again shortly.",
     noAi: "Ziza: AI is not configured for this account. Add a Gemini key in My Profile & Credentials or contact the administrator.",
     aiLimit: "Ziza: the AI has reached its usage limit for now. Please try again later.",
@@ -59,7 +64,9 @@ const MSG = {
     otp: "Ziza: tu código de verificación es {code}. Es válido por 10 minutos. No compartas este código con nadie.",
     welcome: "Ziza: ¡WhatsApp vinculado! Soy tu Copiloto. Esto es lo que puedo hacer:\n\n*1. Proyectos y tarjetas* - resúmenes, búsqueda y creación, edición, conclusión, subtareas, listas y papelera.\n*2. Audio, foto y PDF* - envía un billete, recibo o nota de voz y creo o completo la tarjeta.\n*3. Archivos* - te envío los adjuntos de tus tarjetas o adjunto lo que me mandes.\n*4. Enlaces directos* - cualquier proyecto, tarjeta o evento se abre en la app con un toque.\n*5. Exportaciones* - calendario anual en imagen (PNG), informe Word y hoja de cálculo de tarjetas.\n*6. Recordatorios* - resumen diario, plazos y avisos antes de reuniones y embarques, con enlaces y adjuntos. Di \"activar notificaciones\".\n*7. Google Calendar* - sincronización automática de los proyectos.\n\nPrueba: \"¿qué tengo hoy?\", \"resumen del proyecto Vacaciones\", \"envíame el calendario anual en PNG\".",
     notLinked: "Ziza: este número todavía no está vinculado a una cuenta. En la app, abre Mi Perfil y Credenciales > Copiloto WhatsApp para vincularlo: {url}",
-    paywall: "Ziza: tus {free} interacciones gratuitas del Copiloto WhatsApp se agotaron y el saldo de créditos de IA es insuficiente (necesario: {cost}, saldo: {balance}). Añade créditos o cambia de plan en {url}",
+    paywall: "Ziza: tus créditos de IA se agotaron (necesario: {cost}, saldo: {balance}). Para seguir usando el Copiloto puedes:\n1) suscribirte a un plan o comprar un paquete de créditos en {url}\n2) registrar tu propia clave de Gemini en Mi Perfil y Credenciales y usar la IA sin gastar créditos.",
+    slowDown: "Ziza: recibí muchos mensajes en poco tiempo. Espera unos instantes antes de enviar nuevos comandos, por favor.",
+    audioTooLong: "Ziza: este audio supera los {max} minutos. Envía audios de hasta {max} minutos o escribe un resumen.",
     error: "Ziza: no pude procesar tu mensaje ahora. Inténtalo de nuevo en unos instantes.",
     noAi: "Ziza: la IA no está configurada en esta cuenta. Registra una clave Gemini en Mi Perfil y Credenciales o contacta al administrador.",
     aiLimit: "Ziza: la IA alcanzó su límite de uso por ahora. Inténtalo de nuevo más tarde.",
@@ -72,7 +79,9 @@ const MSG = {
     otp: "Ziza : votre code de vérification est {code}. Il est valable 10 minutes. Ne partagez ce code avec personne.",
     welcome: "Ziza : WhatsApp associé ! Je suis votre Copilote. Voici ce que je peux faire :\n\n*1. Projets et cartes* - résumés, recherche et création, modification, clôture, sous-tâches, listes et corbeille.\n*2. Audio, photo et PDF* - envoyez un billet, un reçu ou un message vocal et je crée ou complète la carte.\n*3. Fichiers* - j'envoie les pièces jointes de vos cartes ou j'ajoute ce que vous m'envoyez.\n*4. Liens directs* - tout projet, carte ou événement s'ouvre dans l'app en un geste.\n*5. Exports* - calendrier annuel en image (PNG), rapport Word et tableur des cartes.\n*6. Rappels* - résumé quotidien, échéances et alertes avant réunions et embarquements, avec liens et pièces jointes. Dites \"activer les notifications\".\n*7. Google Agenda* - synchronisation automatique des projets.\n\nEssayez : \"qu'est-ce que j'ai aujourd'hui ?\", \"résumé du projet Vacances\", \"envoie-moi le calendrier annuel en PNG\".",
     notLinked: "Ziza : ce numéro n'est pas encore associé à un compte. Dans l'app, ouvrez Mon Profil et Identifiants > Copilote WhatsApp pour l'associer : {url}",
-    paywall: "Ziza : vos {free} interactions gratuites du Copilote WhatsApp sont épuisées et votre solde de crédits IA est insuffisant (requis : {cost}, solde : {balance}). Ajoutez des crédits ou changez d'offre sur {url}",
+    paywall: "Ziza : vos crédits IA sont épuisés (requis : {cost}, solde : {balance}). Pour continuer à utiliser le Copilote, vous pouvez :\n1) souscrire une offre ou acheter un pack de crédits sur {url}\n2) ajouter votre propre clé Gemini dans Mon Profil et Identifiants et utiliser l'IA sans dépenser de crédits.",
+    slowDown: "Ziza : j'ai reçu beaucoup de messages en peu de temps. Merci de patienter quelques instants avant d'envoyer de nouvelles commandes.",
+    audioTooLong: "Ziza : cet audio dépasse {max} minutes. Envoyez des audios de {max} minutes maximum ou écrivez un résumé.",
     error: "Ziza : je n'ai pas pu traiter votre message pour le moment. Réessayez dans un instant.",
     noAi: "Ziza : l'IA n'est pas configurée pour ce compte. Ajoutez une clé Gemini dans Mon Profil et Identifiants ou contactez l'administrateur.",
     aiLimit: "Ziza : l'IA a atteint sa limite d'utilisation pour le moment. Réessayez plus tard.",
@@ -85,7 +94,9 @@ const MSG = {
     otp: "Ziza: il tuo codice di verifica è {code}. È valido per 10 minuti. Non condividere questo codice con nessuno.",
     welcome: "Ziza: WhatsApp collegato! Sono il tuo Copilota. Ecco cosa posso fare:\n\n*1. Progetti e schede* - riepiloghi, ricerca e creazione, modifica, completamento, sottoattività, liste e cestino.\n*2. Audio, foto e PDF* - invia un biglietto, una ricevuta o un vocale e creo o compilo la scheda.\n*3. File* - ti invio gli allegati delle schede o allego ciò che mi mandi.\n*4. Link diretti* - ogni progetto, scheda o evento si apre nell'app con un tocco.\n*5. Esportazioni* - calendario annuale come immagine (PNG), report Word e foglio delle schede.\n*6. Promemoria* - riepilogo giornaliero, scadenze e avvisi prima di riunioni e imbarchi, con link e allegati. Scrivi \"attiva notifiche\".\n*7. Google Calendar* - sincronizzazione automatica dei progetti.\n\nProva: \"cosa ho oggi?\", \"riepilogo del progetto Vacanze\", \"mandami il calendario annuale in PNG\".",
     notLinked: "Ziza: questo numero non è ancora collegato a un account. Nell'app apri Il mio profilo e credenziali > Copilota WhatsApp per collegarlo: {url}",
-    paywall: "Ziza: le tue {free} interazioni gratuite del Copilota WhatsApp sono terminate e il saldo dei crediti IA è insufficiente (necessari: {cost}, saldo: {balance}). Aggiungi crediti o cambia piano su {url}",
+    paywall: "Ziza: i tuoi crediti IA sono esauriti (necessari: {cost}, saldo: {balance}). Per continuare a usare il Copilota puoi:\n1) abbonarti a un piano o acquistare un pacchetto di crediti su {url}\n2) inserire la tua chiave Gemini in Il mio profilo e credenziali e usare l'IA senza consumare crediti.",
+    slowDown: "Ziza: ho ricevuto molti messaggi in poco tempo. Attendi qualche istante prima di inviare nuovi comandi.",
+    audioTooLong: "Ziza: questo audio supera i {max} minuti. Invia audio fino a {max} minuti o scrivi un riassunto.",
     error: "Ziza: non sono riuscito a elaborare il tuo messaggio. Riprova tra poco.",
     noAi: "Ziza: l'IA non è configurata per questo account. Aggiungi una chiave Gemini in Il mio profilo e credenziali o contatta l'amministratore.",
     aiLimit: "Ziza: l'IA ha raggiunto il limite di utilizzo per ora. Riprova più tardi.",
@@ -98,7 +109,9 @@ const MSG = {
     otp: "Ziza: Ihr Bestätigungscode lautet {code}. Er ist 10 Minuten gültig. Geben Sie diesen Code an niemanden weiter.",
     welcome: "Ziza: WhatsApp verknüpft! Ich bin Ihr Copilot. Das kann ich hier für Sie tun:\n\n*1. Projekte und Karten* - Zusammenfassungen, Suche und Erstellung, Bearbeitung, Abschluss, Unteraufgaben, Listen und Papierkorb.\n*2. Audio, Foto und PDF* - senden Sie ein Ticket, einen Beleg oder eine Sprachnachricht und ich lege die Karte an oder fülle sie aus.\n*3. Dateien* - ich sende die Anhänge Ihrer Karten oder hänge an, was Sie mir schicken.\n*4. Direktlinks* - jedes Projekt, jede Karte und jedes Ereignis öffnet sich mit einem Tipp in der App.\n*5. Exporte* - Jahreskalender als Bild (PNG), Word-Bericht und Kartentabelle.\n*6. Erinnerungen* - Tageszusammenfassung, Fristen und Hinweise vor Meetings und Boarding, mit Links und Anhängen. Schreiben Sie \"Benachrichtigungen aktivieren\".\n*7. Google Kalender* - automatische Synchronisierung der Projekte.\n\nProbieren Sie: \"Was habe ich heute?\", \"Zusammenfassung des Projekts Urlaub\", \"schick mir den Jahreskalender als PNG\".",
     notLinked: "Ziza: Diese Nummer ist noch mit keinem Konto verknüpft. Öffnen Sie in der App Mein Profil und Zugangsdaten > WhatsApp-Copilot, um sie zu verknüpfen: {url}",
-    paywall: "Ziza: Ihre {free} kostenlosen Interaktionen mit dem WhatsApp-Copiloten sind aufgebraucht und Ihr KI-Guthaben reicht nicht aus (benötigt: {cost}, Guthaben: {balance}). Laden Sie Guthaben auf oder wechseln Sie den Tarif unter {url}",
+    paywall: "Ziza: Ihr KI-Guthaben ist aufgebraucht (benötigt: {cost}, Guthaben: {balance}). Um den Copiloten weiter zu nutzen, können Sie:\n1) einen Tarif abschließen oder ein Guthabenpaket kaufen unter {url}\n2) Ihren eigenen Gemini-Schlüssel unter Mein Profil und Zugangsdaten hinterlegen und die KI ohne Guthaben nutzen.",
+    slowDown: "Ziza: Ich habe in kurzer Zeit viele Nachrichten erhalten. Bitte warten Sie einen Moment, bevor Sie neue Befehle senden.",
+    audioTooLong: "Ziza: Diese Audiodatei ist länger als {max} Minuten. Senden Sie Audios bis {max} Minuten oder schreiben Sie eine kurze Zusammenfassung.",
     error: "Ziza: Ihre Nachricht konnte gerade nicht verarbeitet werden. Bitte versuchen Sie es gleich noch einmal.",
     noAi: "Ziza: Für dieses Konto ist keine KI eingerichtet. Hinterlegen Sie einen Gemini-Schlüssel unter Mein Profil und Zugangsdaten oder wenden Sie sich an den Administrator.",
     aiLimit: "Ziza: Die KI hat ihr Nutzungslimit vorerst erreicht. Bitte versuchen Sie es später erneut.",
@@ -111,7 +124,9 @@ const MSG = {
     otp: "Ziza：您的验证码是 {code}，10 分钟内有效。请勿将此验证码告诉任何人。",
     welcome: "Ziza：WhatsApp 绑定成功！我是您的助手，可以帮您：\n\n*1. 项目和卡片* - 摘要、搜索与创建、编辑、完成、子任务、列表和回收站。\n*2. 语音、照片和 PDF* - 发送票据、收据或语音，我来创建或填写卡片。\n*3. 文件* - 发送卡片附件，或把您发来的文件附加到卡片。\n*4. 直达链接* - 任何项目、卡片或事件一点即可在应用中打开。\n*5. 导出* - 年度日历图片（PNG）、Word 报告和卡片表格。\n*6. 提醒* - 每日摘要、截止日期以及会议和登机前的提醒，附带链接和附件。发送“开启通知”即可。\n*7. Google 日历* - 项目自动同步。\n\n试试：“我今天有什么安排？”、“度假项目摘要”、“把年度日历以 PNG 发给我”。",
     notLinked: "Ziza：此号码尚未绑定任何账户。请在应用中打开“我的资料与凭据 > WhatsApp 助手”进行绑定：{url}",
-    paywall: "Ziza：您的 {free} 次 WhatsApp 助手免费互动已用完，AI 点数余额不足（需要：{cost}，余额：{balance}）。请在 {url} 充值点数或更换套餐。",
+    paywall: "Ziza：您的 AI 点数已用完（需要：{cost}，余额：{balance}）。如需继续使用助手，您可以：\n1) 在 {url} 订阅套餐或购买点数包\n2) 在“我的资料与凭据”中添加您自己的 Gemini 密钥，使用 AI 不消耗点数。",
+    slowDown: "Ziza：短时间内收到的消息过多。请稍候片刻再发送新指令。",
+    audioTooLong: "Ziza：此语音超过 {max} 分钟。请发送不超过 {max} 分钟的语音，或改用文字简述。",
     error: "Ziza：暂时无法处理您的消息，请稍后再试。",
     noAi: "Ziza：此账户尚未配置 AI。请在“我的资料与凭据”中添加 Gemini 密钥，或联系管理员。",
     aiLimit: "Ziza：AI 暂时已达到使用上限，请稍后再试。",
@@ -151,6 +166,18 @@ function msg(lang, key, vars = {}) {
   return String(dict[key] || MSG["en-US"][key] || "").replace(/\{(\w+)\}/g, (m, n) => (vars[n] ?? m));
 }
 const sha256 = s => crypto.createHash("sha256").update(String(s)).digest("hex");
+function intEnv(v, d) {
+  const n = parseInt(v ?? "", 10);
+  return Number.isFinite(n) ? n : d;
+}
+/** "2000-6000" -> [2000, 6000]; "0" -> [0, 0]. */
+function rangeEnv(v, d) {
+  if (v === undefined || v === null || v === "") return d;
+  const p = String(v).split("-").map(x => Math.max(0, parseInt(x, 10) || 0));
+  return [p[0], Math.max(p[0], p[1] ?? p[0])];
+}
+const randIn = ([a, b]) => a + Math.floor(Math.random() * (b - a + 1));
+const sleep = ms => new Promise(r => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
 function safeEqual(a, b) {
   const x = Buffer.from(String(a || ""));
   const y = Buffer.from(String(b || ""));
@@ -169,7 +196,15 @@ function install(ctx) {
     globalKey: String(env.EVOLUTION_GLOBAL_KEY || "").trim(),
     webhookSecret: String(env.EVOLUTION_WEBHOOK_SECRET || env.EVOLUTION_GLOBAL_KEY || "").trim(),
     master: String(env.WHATSAPP_MASTER_INSTANCE || "myplan_copilot_master").trim(),
-    freeInteractions: Math.max(0, parseInt(env.WHATSAPP_FREE_INTERACTIONS ?? "5", 10) || 0),
+    // v153: créditos unificados — o WhatsApp desconta do mesmo saldo do app (0 interações grátis à parte).
+    freeInteractions: Math.max(0, parseInt(env.WHATSAPP_FREE_INTERACTIONS ?? "0", 10) || 0),
+    // v153: ritmo natural e proteção do número (configuráveis pelo .env)
+    debounceMs: Math.max(0, intEnv(env.WHATSAPP_DEBOUNCE_MS, 3500)),
+    replyDelay: rangeEnv(env.WHATSAPP_REPLY_DELAY_MS, [1000, 3000]),
+    sendGap: rangeEnv(env.WHATSAPP_SEND_GAP_MS, [2000, 6000]),
+    turns5m: Math.max(1, intEnv(env.WHATSAPP_TURNS_5MIN, 10)),
+    turnsHour: Math.max(1, intEnv(env.WHATSAPP_TURNS_HOUR, 40)),
+    audioMaxSec: Math.max(30, intEnv(env.WHATSAPP_AUDIO_MAX_SECONDS, 300)),
     webhookUrl: String(env.WHATSAPP_WEBHOOK_URL || "").trim(),
     appUrl: String(env.APP_BASE_URL || "https://zizaplan.com").replace(/\/+$/, "")
   });
@@ -820,7 +855,7 @@ function install(ctx) {
     if (kind === "audio" && (!mimeType || mimeType === "audio/ogg")) mimeType = "audio/ogg";
     if (kind === "image" && !mimeType) mimeType = "image/jpeg";
     if (kind === "document" && !/^(application\/pdf|image\/|text\/plain)/.test(mimeType)) kind = "unsupported";
-    return { text, kind, mimeType, fileName: sub?.fileName || "", inlineBase64: String(raw.base64 || data.base64 || "").replace(/^data:[^,]*,/, "") };
+    return { text, kind, mimeType, fileName: sub?.fileName || "", seconds: Math.max(0, Number(sub?.seconds) || 0), inlineBase64: String(raw.base64 || data.base64 || "").replace(/^data:[^,]*,/, "") };
   }
   async function loadMedia(instance, data, parsed) {
     if (!["image", "audio", "document"].includes(parsed.kind)) return null;
@@ -1403,6 +1438,12 @@ function install(ctx) {
     }
     notifyRunning = true;
     const sent = [];
+    // v153: fila com intervalo aleatório entre envios proativos (evita rajadas no mesmo segundo).
+    let paced = false;
+    const pace = async () => {
+      if (paced) { const ms = randIn(cfg().sendGap); if (ms > 0) await sleep(ms); }
+      paced = true;
+    };
     try {
       pruneSent();
       const db = ctx.getDb();
@@ -1422,6 +1463,7 @@ function install(ctx) {
         const dKey = `d:${link.userId}:${lp.date}:${n.dailyTime}`;
         if (n.dailyOn && lp.mins >= target && lp.mins < target + 180 && !store().sent[dKey] && retryOk(dKey)) {
           const text = buildDigest(trips, n, lp.date, lang);
+          await pace();
           if (await trySend(cfg().master, link.digits, text)) { store().sent[dKey] = now(); sent.push(`daily:${link.userId}`); }
           else markFail(dKey);
         }
@@ -1443,6 +1485,7 @@ function install(ctx) {
               lines.push(linkTo(trip, { card: a.id }));
               if (files.length) lines.push(L.files);
               const inst = instanceForTrip(trip);
+              await pace();
               if (!(await trySend(inst, link.digits, lines.join("\n")))) { markFail(eKey); continue; }
               store().sent[eKey] = now();
               for (const meta of files) { try { await sendFile(inst, link.digits, meta); } catch (err) { log("lembrete anexo:", err.message); } }
@@ -1506,6 +1549,110 @@ function install(ctx) {
     }
   }
 
+  /* ---------- v153: agrupamento (debounce) + fila serial por número ---------- */
+  const turnQueues = new Map();
+  /** Pega as próximas mensagens da fila: todos os textos até a 2ª mídia (a IA lê uma mídia por vez). */
+  function takeBatch(items) {
+    let media = 0, n = 0;
+    for (const it of items) {
+      const isMedia = ["image", "audio", "document"].includes(it.parsed.kind);
+      if (isMedia && media >= 1) break;
+      if (isMedia) media++;
+      n++;
+    }
+    return items.splice(0, Math.max(1, n));
+  }
+  function enqueueTurn(key, item, runner) {
+    return new Promise(resolve => {
+      let q = turnQueues.get(key);
+      if (!q) { q = { items: [], timer: null, running: false }; turnQueues.set(key, q); }
+      q.items.push({ ...item, resolve });
+      scheduleTurn(key, q, runner);
+    });
+  }
+  function scheduleTurn(key, q, runner) {
+    if (q.running) return; // o laço em andamento pega as novas mensagens
+    if (q.timer) clearTimeout(q.timer);
+    const ms = cfg().debounceMs;
+    if (ms <= 0) { q.timer = null; drainTurns(key, q, runner); return; }
+    q.timer = setTimeout(() => drainTurns(key, q, runner), ms);
+  }
+  async function drainTurns(key, q, runner) {
+    q.timer = null;
+    q.running = true;
+    try {
+      while (q.items.length) {
+        const batch = takeBatch(q.items);
+        try { await runner(batch); } catch (err) { log("fila:", err.message); batch.forEach(it => { if (it.entry.status === "received") it.entry.status = "error"; }); }
+        save();
+        batch.forEach(it => it.resolve(it.entry));
+      }
+    } finally {
+      q.running = false;
+      if (q.items.length) scheduleTurn(key, q, runner);
+      else turnQueues.delete(key);
+    }
+  }
+  /** Avisa uma única vez por janela (evita responder a cada mensagem bloqueada). */
+  function noticeOnce(key, ttlMs) {
+    const w = store();
+    const last = w.notices[key] || 0;
+    if (now() - last < ttlMs) return false;
+    w.notices[key] = now();
+    return true;
+  }
+
+  /** Uma "conversa" do Copiloto: junta os textos do lote, aplica limites e responde uma vez. */
+  async function masterTurn(instanceName, digits, link, user, lang, batch) {
+    const c = cfg();
+    const entries = batch.map(it => it.entry);
+    const setAll = st => entries.forEach(e => { e.status = st; });
+    entries.forEach(e => { e.userId = user.id; });
+    const usable = batch.filter(it => it.parsed.kind !== "unsupported");
+    if (!usable.length) { setAll("unsupported"); await reply(instanceName, digits, msg(lang, "unsupported")); return; }
+    // Limite equilibrado por pessoa (conta conversas, não mensagens picadas).
+    const r5 = ctx.checkRateLimit ? ctx.checkRateLimit(`wa_turn5:${user.id}`, c.turns5m, 5 * 60 * 1000) : { allowed: true };
+    const rH = r5.allowed && ctx.checkRateLimit ? ctx.checkRateLimit(`wa_turnH:${user.id}`, c.turnsHour, 60 * 60 * 1000) : r5;
+    if (!r5.allowed || !rH.allowed) {
+      setAll("rate_limited");
+      if (noticeOnce(`slow:${digits}`, 5 * 60 * 1000)) await reply(instanceName, digits, msg(lang, "slowDown"));
+      return;
+    }
+    let mediaItem = usable.find(it => it.parsed.kind !== "text") || null;
+    if (mediaItem && mediaItem.parsed.kind === "audio" && mediaItem.parsed.seconds > c.audioMaxSec) {
+      mediaItem.entry.status = "audio_too_long";
+      await reply(instanceName, digits, msg(lang, "audioTooLong", { max: Math.round(c.audioMaxSec / 60) }));
+      mediaItem = null;
+    }
+    const text = usable.map(it => it.parsed.text).filter(Boolean).join("\n").slice(0, 8000);
+    if (!mediaItem && !text) { entries.forEach(e => { if (e.status === "received") e.status = "audio_too_long"; }); return; }
+    const primary = (mediaItem || usable[usable.length - 1]).entry;
+    entries.forEach(e => { if (e !== primary && e.status === "received") e.status = "merged"; });
+    const started = now();
+    const lastData = (mediaItem || usable[usable.length - 1]).data;
+    const stopTyping = startTyping(instanceName, digits, lastData);
+    try {
+      const media = mediaItem ? await loadMedia(instanceName, mediaItem.data, mediaItem.parsed) : null;
+      const r = await chargedAgent(user, media, {
+        user, trips: userTrips(user), allowCreate: true, autoCards: false, lang, media, from: digits, tz: notifyOf(link).tz,
+        sessionKey: `${instanceName}:${digits}`, text
+      });
+      primary.status = r.status;
+      primary.charged = r.charged || 0;
+      // Envio natural: "digitando…" por pelo menos 1 a 3 s antes da resposta.
+      const wait = randIn(c.replyDelay) - (now() - started);
+      if (wait > 0) await sleep(wait);
+      stopTyping();
+      await reply(instanceName, digits, r.reply);
+      await deliverFiles(instanceName, digits, r.files, lang);
+    } catch (err) {
+      stopTyping();
+      log("copiloto:", err.message);
+      primary.status = "error";
+      await reply(instanceName, digits, msg(lang, "error"));
+    }
+  }
+
   async function handleIncoming(instanceName, data) {
     const w = store();
     const key = data.key || {};
@@ -1546,27 +1693,8 @@ function install(ctx) {
         save();
         await reply(instanceName, digits, msg(lang, "welcome"));
       }
-      if (parsed.kind === "unsupported") { await reply(instanceName, digits, msg(lang, "unsupported")); entry.status = "unsupported"; save(); return entry; }
-      const stopTyping = startTyping(instanceName, digits, data);
-      try {
-        const media = await loadMedia(instanceName, data, parsed);
-        const r = await chargedAgent(user, media, {
-          user, trips: userTrips(user), allowCreate: true, autoCards: false, lang, media, from: digits, tz: notifyOf(link).tz,
-          sessionKey: `${instanceName}:${digits}`, text: parsed.text
-        });
-        entry.status = r.status;
-        entry.charged = r.charged || 0;
-        stopTyping();
-        await reply(instanceName, digits, r.reply);
-        await deliverFiles(instanceName, digits, r.files, lang);
-      } catch (err) {
-        stopTyping();
-        log("copiloto:", err.message);
-        entry.status = "error";
-        await reply(instanceName, digits, msg(lang, "error"));
-      }
-      save();
-      return entry;
+      // v153: mensagens picadas em poucos segundos viram uma única conversa (fila por número).
+      return enqueueTurn(`${instanceName}:${digits}`, { entry, data, parsed }, batch => masterTurn(instanceName, digits, link, user, lang, batch));
     }
 
     /* Chip exclusivo do projeto */
@@ -1779,9 +1907,22 @@ function install(ctx) {
       if (!configured()) return fail(503, "WA_NOT_CONFIGURED");
       const n = Phone.normalizeE164(body.phone || body.number || "", body.dial || body.country || "");
       if (!n.ok) return fail(400, "INVALID_PHONE");
-      const rlU = ctx.checkRateLimit(`wa_otp_u:${user.id}`, 5, 60 * 60 * 1000);
-      const rlP = ctx.checkRateLimit(`wa_otp_p:${n.digits}`, 3, 10 * 60 * 1000);
-      if (!rlU.allowed || !rlP.allowed) return fail(429, "RATE_LIMIT", { retryAfterSec: Math.max(rlU.retryAfterSec || 0, rlP.retryAfterSec || 0) });
+      // v153: anti "OTP bombing" — 60 s entre reenvios; 3/h e 5/dia por conta; 3/10 min e 5/dia por número; 10/dia por IP.
+      const prevOtp = w.links[user.id] && w.links[user.id].otp;
+      if (prevOtp && prevOtp.sentAt && now() - prevOtp.sentAt < OTP_RESEND_MS) {
+        return fail(429, "RATE_LIMIT", { retryAfterSec: Math.ceil((OTP_RESEND_MS - (now() - prevOtp.sentAt)) / 1000) });
+      }
+      const ip = ctx.getClientIp ? String(ctx.getClientIp(req) || "") : "";
+      const DAY = 24 * 60 * 60 * 1000;
+      const checks = [
+        [`wa_otp_u:${user.id}`, 3, 60 * 60 * 1000], [`wa_otp_ud:${user.id}`, 5, DAY],
+        [`wa_otp_p:${n.digits}`, 3, 10 * 60 * 1000], [`wa_otp_pd:${n.digits}`, 5, DAY],
+        ...(ip ? [[`wa_otp_ip:${ip}`, 10, DAY]] : [])
+      ];
+      for (const [k, max, win] of checks) {
+        const rl = ctx.checkRateLimit(k, max, win);
+        if (!rl.allowed) return fail(429, "RATE_LIMIT", { retryAfterSec: rl.retryAfterSec || 60 });
+      }
       const other = Object.values(w.links).find(l => l && l.verified && l.userId !== user.id && Phone.samePhone(l.digits, n.digits));
       if (other) return fail(409, "PHONE_IN_USE");
       const masterInst = w.instances[c.master];

@@ -1380,7 +1380,9 @@
     "policyAny": "N'importe quel expéditeur (déconseillé)",
     "allowedSenders": "Expéditeurs externes autorisés (un par ligne : e-mail ou @domaine.com)",
     "saveSenders": "Enregistrer les expéditeurs",
-    "sendersSaved": "Règles d'expéditeurs enregistrées !"
+    "sendersSaved": "Règles d'expéditeurs enregistrées !",
+    "prefixPrompt": "Nouveau préfixe de l'e-mail (lettres, chiffres, _ et -) :",
+    "prefixSaved": "Adresse e-mail des cartes mise à jour !"
   },
   "assoc.cardTitle": "Associer Utilisateurs et Responsables",
   "assoc.cardSub": "Fusionnez des responsables manuels avec des comptes invités ou liez plusieurs e-mails d'une même personne",
@@ -2931,7 +2933,11 @@
       "seePlans": "Voir les forfaits dès {price}/mois",
       "storageBody": "Vous avez utilisé {used} sur {limit}. Passez à un forfait supérieur pour continuer à joindre des fichiers. Rien de ce que vous avez enregistré ne sera supprimé.",
       "storageTitle": "Votre espace de stockage est plein",
-      "trial": "Essayer {plan} gratuitement pendant {days} jours"
+      "trial": "Essayer {plan} gratuitement pendant {days} jours",
+      "ownKey": "Utiliser ma propre clé Gemini",
+      "ownKeyHint": "Avec votre clé Gemini enregistrée dans Mon Profil et Identifiants, l'IA fonctionne sans dépenser de crédits.",
+      "welcomePending": "Confirmez votre e-mail pour débloquer {n} crédits de bienvenue gratuits.",
+      "resendVerify": "Renvoyer l'e-mail de confirmation"
     },
     "refBody": "Toute personne qui s'inscrit avec votre lien reçoit {n} crédits. Parrainages : {count}.",
     "refLanding": "Parrainez vos amis et gagnez {n} crédits d'IA par inscription.",
@@ -2979,7 +2985,11 @@
     "viaTeam": "via l'équipe",
     "yearly": "Annuel",
     "yourPlan": "Votre forfait",
-    "portal": "Gérer le paiement et les factures"
+    "portal": "Gérer le paiement et les factures",
+    "verifySent": "E-mail de confirmation envoyé. Consultez votre boîte de réception.",
+    "emailVerifiedOk": "E-mail confirmé ! Vos crédits de bienvenue sont disponibles.",
+    "emailVerifyExpired": "Le lien de confirmation a expiré. Demandez-en un nouveau dans Offres et crédits.",
+    "emailVerifyInvalid": "Lien de confirmation invalide ou déjà utilisé."
   },
   "rpt": {
     "title": "Rapport complet",

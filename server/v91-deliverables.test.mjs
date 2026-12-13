@@ -147,6 +147,7 @@ test.before(async () => {
     cwd: process.cwd(),
     env: {
       ...process.env,
+      WELCOME_REQUIRES_EMAIL_VERIFICATION: "0",
       PORT: String(PORT),
       HOST: "127.0.0.1",
       DATA_DIR: TMP_DIR,
@@ -202,12 +203,12 @@ test("v92: GET /api/trips/:id retorna inboundEmail automático (@myplan.digitali
     body: { name: "Operação Ártemis", mode: "professional", data: { mode: "professional", title: "Operação Ártemis", columns: cols, activities: [] } }
   });
   assert.equal(p1.status, 201);
-  assert.equal(p1.data.trip.inboundEmail, "operacaoartemis@myplan.digitalinpulse.com.br");
+  assert.equal(p1.data.trip.inboundEmail, "operacao_artemis@myplan.digitalinpulse.com.br");
 
   // Validar que GET /api/trips/:id retorna inboundEmail, inboundEmailEnabled e inboundListId!
   const getP1 = await api(`/api/trips/${p1.data.trip.id}`, { cookie: ownerCookie });
   assert.equal(getP1.status, 200);
-  assert.equal(getP1.data.trip.inboundEmail, "operacaoartemis@myplan.digitalinpulse.com.br");
+  assert.equal(getP1.data.trip.inboundEmail, "operacao_artemis@myplan.digitalinpulse.com.br");
   assert.equal(getP1.data.trip.inboundEmailEnabled, true);
 
   const p2 = await api("/api/trips", {
@@ -215,14 +216,14 @@ test("v92: GET /api/trips/:id retorna inboundEmail automático (@myplan.digitali
     cookie: ownerCookie,
     body: { name: "Operação Ártemis", mode: "professional", data: { mode: "professional", title: "Operação Ártemis", columns: cols, activities: [] } }
   });
-  assert.match(p2.data.trip.inboundEmail, /^operacaoartemis\d{8}@myplan\.digitalinpulse\.com\.br$/);
+  assert.match(p2.data.trip.inboundEmail, /^operacao_artemis_\d{8}@myplan\.digitalinpulse\.com\.br$/);
 
   const p3 = await api("/api/trips", {
     method: "POST",
     cookie: ownerCookie,
     body: { name: "Operação Ártemis", mode: "professional", data: { mode: "professional", title: "Operação Ártemis", columns: cols, activities: [] } }
   });
-  assert.match(p3.data.trip.inboundEmail, /^operacaoartemis\d{8}-2@myplan\.digitalinpulse\.com\.br$/);
+  assert.match(p3.data.trip.inboundEmail, /^operacao_artemis_\d{8}-2@myplan\.digitalinpulse\.com\.br$/);
 
   const tripId = p1.data.trip.id;
 
@@ -284,7 +285,7 @@ test("v92: GET /api/trips/:id retorna inboundEmail automático (@myplan.digitali
   // 4.1 C2: remetente externo NÃO autorizado é rejeitado (política padrão "members")
   const spoofMime = [
     `From: "Externo" <intruso@spam.test>`,
-    `To: <operacaoartemis@myplan.digitalinpulse.com.br>`,
+    `To: <operacao_artemis@myplan.digitalinpulse.com.br>`,
     `Subject: Tentativa externa`,
     `Content-Type: text/plain; charset="UTF-8"`,
     ``,
@@ -294,7 +295,7 @@ test("v92: GET /api/trips/:id retorna inboundEmail automático (@myplan.digitali
   const rejectTranscript = await sendRawSmtpSession(smtpPort, [
     "EHLO spam.test",
     "MAIL FROM:<intruso@spam.test>",
-    "RCPT TO:<operacaoartemis@myplan.digitalinpulse.com.br>",
+    "RCPT TO:<operacao_artemis@myplan.digitalinpulse.com.br>",
     "DATA",
     spoofMime,
     "QUIT"
@@ -317,7 +318,7 @@ test("v92: GET /api/trips/:id retorna inboundEmail automático (@myplan.digitali
   const pdfAttachmentB64 = Buffer.from("%PDF-1.4 Conteudo de teste PDF", "utf8").toString("base64");
   const rawMime = [
     `From: "Diretoria Executiva" <diretoria@empresa.com.br>`,
-    `To: <operacaoartemis@myplan.digitalinpulse.com.br>`,
+    `To: <operacao_artemis@myplan.digitalinpulse.com.br>`,
     `Subject: =?UTF-8?B?${utf8SubjB64}?=`,
     `MIME-Version: 1.0`,
     `Content-Type: multipart/mixed; boundary="BOUND_MYPLAN_92"`,
@@ -341,7 +342,7 @@ test("v92: GET /api/trips/:id retorna inboundEmail automático (@myplan.digitali
     "EHLO mail.google.com",
     "MAIL FROM:<diretoria@empresa.com.br>",
     "RCPT TO:<inexistente@myplan.digitalinpulse.com.br>",
-    "RCPT TO:<operacaoartemis@myplan.digitalinpulse.com.br>",
+    "RCPT TO:<operacao_artemis@myplan.digitalinpulse.com.br>",
     "DATA",
     rawMime,
     "QUIT"

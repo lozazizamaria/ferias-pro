@@ -1380,7 +1380,9 @@
     "policyAny": "Qualquer remetente (não recomendado)",
     "allowedSenders": "Remetentes externos autorizados (um por linha: e-mail ou @dominio.com)",
     "saveSenders": "Salvar remetentes",
-    "sendersSaved": "Regras de remetentes salvas!"
+    "sendersSaved": "Regras de remetentes salvas!",
+    "prefixPrompt": "Novo prefixo do e-mail (letras, números, _ e -):",
+    "prefixSaved": "Endereço do e-mail para cartões atualizado!"
   },
   "assoc.cardTitle": "Associar Usuários e Responsáveis",
   "assoc.cardSub": "Unifique responsáveis manuais a contas convidadas ou vincule múltiplos e-mails da mesma pessoa",
@@ -2931,7 +2933,11 @@
       "seePlans": "Ver planos a partir de {price}/mês",
       "storageBody": "Você usou {used} de {limit}. Faça upgrade para continuar anexando arquivos. Nada do que você já guardou será apagado.",
       "storageTitle": "Seu espaço de armazenamento acabou",
-      "trial": "Testar {plan} grátis por {days} dias"
+      "trial": "Testar {plan} grátis por {days} dias",
+      "ownKey": "Usar minha própria chave do Gemini",
+      "ownKeyHint": "Com a sua chave do Gemini cadastrada em Meu Perfil & Credenciais, a IA funciona sem gastar créditos.",
+      "welcomePending": "Confirme seu e-mail para liberar {n} créditos grátis de boas-vindas.",
+      "resendVerify": "Reenviar e-mail de confirmação"
     },
     "refBody": "Quem se cadastrar pelo seu link ganha {n} créditos. Indicações: {count}.",
     "refLanding": "Indique amigos e ganhe {n} créditos de IA por cadastro.",
@@ -2979,7 +2985,11 @@
     "viaTeam": "via equipe",
     "yearly": "Anual",
     "yourPlan": "Seu plano",
-    "portal": "Gerenciar pagamento e faturas"
+    "portal": "Gerenciar pagamento e faturas",
+    "verifySent": "E-mail de confirmação enviado. Confira sua caixa de entrada.",
+    "emailVerifiedOk": "E-mail confirmado! Seus créditos de boas-vindas foram liberados.",
+    "emailVerifyExpired": "O link de confirmação expirou. Peça um novo em Planos e créditos.",
+    "emailVerifyInvalid": "Link de confirmação inválido ou já utilizado."
   },
   "rpt": {
     "title": "Relatório completo",

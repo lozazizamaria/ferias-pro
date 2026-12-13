@@ -1380,7 +1380,9 @@
     "policyAny": "Jeder Absender (nicht empfohlen)",
     "allowedSenders": "Autorisierte externe Absender (einer pro Zeile: E-Mail oder @domain.com)",
     "saveSenders": "Absender speichern",
-    "sendersSaved": "Absenderregeln gespeichert!"
+    "sendersSaved": "Absenderregeln gespeichert!",
+    "prefixPrompt": "Neues E-Mail-Präfix (Buchstaben, Zahlen, _ und -):",
+    "prefixSaved": "E-Mail-Adresse für Karten aktualisiert!"
   },
   "assoc.cardTitle": "Benutzer & Verantwortliche verknüpfen",
   "assoc.cardSub": "Führe manuelle Verantwortliche mit eingeladenen Konten zusammen oder verknüpfe mehrere E-Mails derselben Person",
@@ -2931,7 +2933,11 @@
       "seePlans": "Tarife ab {price}/Monat ansehen",
       "storageBody": "Sie haben {used} von {limit} genutzt. Upgraden Sie, um weiter Dateien anzuhängen. Nichts von dem, was Sie gespeichert haben, wird gelöscht.",
       "storageTitle": "Ihr Speicherplatz ist voll",
-      "trial": "{plan} {days} Tage kostenlos testen"
+      "trial": "{plan} {days} Tage kostenlos testen",
+      "ownKey": "Eigenen Gemini-Schlüssel verwenden",
+      "ownKeyHint": "Mit Ihrem Gemini-Schlüssel unter Mein Profil und Zugangsdaten funktioniert die KI ohne Guthabenverbrauch.",
+      "welcomePending": "Bestätigen Sie Ihre E-Mail, um {n} kostenlose Willkommens-Credits freizuschalten.",
+      "resendVerify": "Bestätigungs-E-Mail erneut senden"
     },
     "refBody": "Wer sich über Ihren Link registriert, erhält {n} Credits. Empfehlungen: {count}.",
     "refLanding": "Empfehlen Sie Freunde und erhalten Sie {n} KI-Credits pro Registrierung.",
@@ -2979,7 +2985,11 @@
     "viaTeam": "über Team",
     "yearly": "Jährlich",
     "yourPlan": "Ihr Tarif",
-    "portal": "Zahlung und Rechnungen verwalten"
+    "portal": "Zahlung und Rechnungen verwalten",
+    "verifySent": "Bestätigungs-E-Mail gesendet. Prüfen Sie Ihren Posteingang.",
+    "emailVerifiedOk": "E-Mail bestätigt! Ihre Willkommens-Credits sind freigeschaltet.",
+    "emailVerifyExpired": "Der Bestätigungslink ist abgelaufen. Fordern Sie unter Tarife und Guthaben einen neuen an.",
+    "emailVerifyInvalid": "Ungültiger oder bereits verwendeter Bestätigungslink."
   },
   "rpt": {
     "title": "Vollständiger Bericht",

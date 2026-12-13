@@ -478,7 +478,7 @@ function save(msg, skipRender = false) {
 
 /* ---------- TEMA DIA / NOITE & PERSONALIZAÇÃO DE APARÊNCIA (PALETAS + LOGOS) ---------- */
 const APPEARANCE_STORAGE_KEY = "myplan-appearance-v1";
-const DEFAULT_APP_LOGO = "icons/icon.svg?v=152";
+const DEFAULT_APP_LOGO = "icons/icon.svg?v=153";
 const DEFAULT_APP_NAME = "Ziza";
 const HEAVY_CANVAS_VIEWS = new Set(["gantt", "personal-map", "pro-gantt", "pro-map"]);
 
@@ -7360,11 +7360,11 @@ function renderEmailToCardPanel(modeKey) {
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "")
+      .replace(/[\s_]+/g, "_")
+      .replace(/[^a-z0-9_-]+/g, "")
+      .replace(/^[_-]+|[_-]+$/g, "")
       .slice(0, 40) || "projeto";
-    const hostDomain = (window.location.hostname && window.location.hostname !== "localhost" && !/^\d+\.\d+\.\d+\.\d+$/.test(window.location.hostname))
-      ? window.location.hostname.toLowerCase()
-      : "myplan.digitalinpulse.com.br";
+    const hostDomain = window.MyPlanInboundDomain || "myplan.digitalinpulse.com.br";
     trip.inboundEmail = `${rawName}@${hostDomain}`;
   }
   if (addrInp) {
@@ -7426,13 +7426,14 @@ function renderEmailToCardPanel(modeKey) {
     btnEdit.disabled = isReadOnly;
     btnEdit.onclick = async () => {
       const curLocal = String(trip.inboundEmail || "").split("@")[0] || "";
-      const nextPfx = prompt("Novo prefixo do e-mail (somente letras, números e hífen):", curLocal);
+      const tr = (k, fb) => (window.MyPlanI18n?.t ? window.MyPlanI18n.t(k, null, fb) : fb);
+      const nextPfx = prompt(tr("e2c.prefixPrompt", "Novo prefixo do e-mail (letras, números, _ e -):"), curLocal);
       if (!nextPfx || !nextPfx.trim() || nextPfx.trim() === curLocal) return;
       try {
         const res = await window.FeriasApi.updateInboundEmailConfig(trip.id, { prefix: nextPfx.trim() });
         trip.inboundEmail = res.inboundEmail;
         if (addrInp) addrInp.value = res.inboundEmail;
-        toast("Endereço Email-to-Card atualizado!");
+        toast(tr("e2c.prefixSaved", "Endereço do e-mail para cartões atualizado!"));
       } catch (err) {
         toast("" + err.message);
       }
