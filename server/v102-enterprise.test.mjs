@@ -364,3 +364,22 @@ test("IA: contexto sem dados financeiros e citações validadas contra IDs reais
   assert.deepEqual(card.assignees, ["Ana"]);
   assert.deepEqual(card.subtasks, ["Pauta"]);
 });
+
+test("deps v154: sucessores escolhidos no cartão gravam a dependência nos outros cartões", () => {
+  const acts = [
+    { id: "A" },
+    { id: "B", deps: [{ id: "X", type: "SS", lag: 2 }] },
+    { id: "C", deps: [{ id: "A" }] },
+    { id: "D" }
+  ];
+  const n = Deps.setSuccessors(acts, "A", [{ id: "B", type: "FS", lag: 1 }, { id: "D", type: "FF", lag: 0 }]);
+  assert.equal(n, 3);
+  assert.deepEqual(acts[1].deps, [{ id: "X", type: "SS", lag: 2 }, { id: "A", type: "FS", lag: 1 }]);
+  assert.deepEqual(acts[2].deps, [], "C deixou de ser sucessor");
+  assert.deepEqual(acts[3].deps, [{ id: "A", type: "FF", lag: 0 }]);
+  assert.equal(Deps.setSuccessors(acts, "A", [{ id: "B", type: "FS", lag: 1 }, { id: "D", type: "FF", lag: 0 }]), 0, "idempotente");
+  // cartão novo: id provisório (alias) é trocado pelo id definitivo
+  const acts2 = [{ id: "NEW" }, { id: "E", deps: [{ id: "tmp1" }] }];
+  Deps.setSuccessors(acts2, "NEW", [{ id: "E", type: "FS", lag: 0 }], "tmp1");
+  assert.deepEqual(acts2[1].deps, [{ id: "NEW", type: "FS", lag: 0 }]);
+});

@@ -1635,7 +1635,16 @@
       "pickTwoCards": "Elige dos tarjetas diferentes para vincular.",
       "linkCreated": "¡Dependencia creada!",
       "shownToast": "Dependencias visibles",
-      "hiddenToast": "Dependencias ocultas"
+      "hiddenToast": "Dependencias ocultas",
+      "predTitle": "Predecesores",
+      "predHint": "esta tarjeta solo empieza después de ellas",
+      "succTitle": "Sucesores",
+      "succHint": "solo empiezan después de esta tarjeta",
+      "noneSucc": "Ninguna tarjeta depende de esta.",
+      "searchPred": "Buscar tarjeta que va antes…",
+      "searchSucc": "Buscar tarjeta que va después…",
+      "addSucc": "Añadir sucesor",
+      "noMatch": "No se encontró ninguna tarjeta."
     },
     "tpl": {
       "title": "Plantillas con fechas relativas",
@@ -3788,5 +3797,17 @@
     "noConflicts": "Sin conflictos: nadie está en dos viajes o compromisos el mismo día.",
     "loadLead": "Tarjetas abiertas por persona en cada semana (próximas 12). Pasa el ratón para ver cuáles.",
     "conflicts": "Conflictos de agenda"
+  },
+  "pwa": {
+    "title": "Instalar Ziza",
+    "desc": "Instala Ziza en tu móvil: icono en la pantalla de inicio, pantalla completa y más rápido.",
+    "descIos": "Añade Ziza a la pantalla de inicio para abrirlo en pantalla completa, como una app.",
+    "install": "Instalar",
+    "howBtn": "Cómo instalar",
+    "later": "Ahora no",
+    "howIos": "Toca Compartir (cuadrado con flecha) en la barra de Safari y elige Añadir a pantalla de inicio.",
+    "howIosOther": "En iPhone, abre esta dirección en Safari, toca Compartir y luego Añadir a pantalla de inicio.",
+    "howAndroid": "Abre el menú (tres puntos) del navegador y toca Instalar aplicación. Evita Crear acceso directo, que abre con la barra de direcciones.",
+    "howSamsung": "Toca el menú (tres líneas) del navegador y elige Añadir página a > Pantalla de inicio."
   }
 }

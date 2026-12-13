@@ -1635,7 +1635,16 @@
       "pickTwoCards": "Escolha dois cartões diferentes para vincular.",
       "linkCreated": "Dependência criada!",
       "shownToast": "Dependências visíveis",
-      "hiddenToast": "Dependências ocultas"
+      "hiddenToast": "Dependências ocultas",
+      "predTitle": "Predecessores",
+      "predHint": "este cartão só começa depois deles",
+      "succTitle": "Sucessores",
+      "succHint": "eles só começam depois deste cartão",
+      "noneSucc": "Nenhum cartão depende deste.",
+      "searchPred": "Buscar cartão que vem antes…",
+      "searchSucc": "Buscar cartão que vem depois…",
+      "addSucc": "Adicionar sucessor",
+      "noMatch": "Nenhum cartão encontrado."
     },
     "tpl": {
       "title": "Modelos com datas relativas",
@@ -3788,5 +3797,17 @@
     "noConflicts": "Nenhum conflito: ninguém está em duas viagens ou compromissos no mesmo dia.",
     "loadLead": "Cartões abertos por pessoa em cada semana (próximas 12). Passe o mouse para ver quais.",
     "conflicts": "Conflitos de agenda"
+  },
+  "pwa": {
+    "title": "Instalar o Ziza",
+    "desc": "Instale o Ziza no celular: ícone na tela inicial, abre em tela cheia e mais rápido.",
+    "descIos": "Adicione o Ziza à Tela de Início para abrir em tela cheia, como um aplicativo.",
+    "install": "Instalar",
+    "howBtn": "Como instalar",
+    "later": "Agora não",
+    "howIos": "Toque em Compartilhar (quadrado com seta) na barra do Safari e escolha Adicionar à Tela de Início.",
+    "howIosOther": "No iPhone, abra este endereço no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.",
+    "howAndroid": "Abra o menu (três pontos) do navegador e toque em Instalar aplicativo. Evite Criar atalho, que abre com a barra de endereço.",
+    "howSamsung": "Toque no menu (três linhas) do navegador e escolha Adicionar página a > Tela inicial."
   }
 }

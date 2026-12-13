@@ -214,7 +214,14 @@
     const inset = open && vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
     document.documentElement.classList.toggle("kb-open", open);
     document.documentElement.style.setProperty("--kb-inset", `${inset}px`);
+    // v154: mantém o campo em foco visível acima do teclado (checklist, buscas, formulários)
+    if (open && ae && ae !== kbLastScrolled) {
+      kbLastScrolled = ae;
+      requestAnimationFrame(() => { try { ae.scrollIntoView({ block: "center", inline: "nearest" }); } catch {} });
+    }
+    if (!open) kbLastScrolled = null;
   }
+  let kbLastScrolled = null;
   let kbTimer = 0;
   const scheduleKb = () => { clearTimeout(kbTimer); kbTimer = setTimeout(keyboardCheck, 60); };
   window.visualViewport?.addEventListener("resize", scheduleKb, { passive: true });

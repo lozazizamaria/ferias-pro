@@ -317,8 +317,38 @@
     };
   }
 
+  /**
+   * Motor puro: faz exatamente os cartões de `succ` dependerem de `selfId`
+   * (tipo e defasagem de cada um) e remove a dependência dos demais.
+   * `aliasId` cobre o id provisório de um cartão novo. Retorna quantos mudaram.
+   */
+  function setSuccessors(activities, selfId, succ, aliasId) {
+    const self = String(selfId || "");
+    const alias = String(aliasId || self);
+    if (!self || !Array.isArray(activities)) return 0;
+    const want = new Map((succ || []).map(s => [String(s.id), s]));
+    let changed = 0;
+    activities.forEach(c => {
+      if (!c || String(c.id) === self) return;
+      const id = String(c.id);
+      const cur = normalizeDeps(c.deps, id);
+      const had = cur.find(d => d.id === self || d.id === alias);
+      const w = want.get(id);
+      let next = cur.filter(d => d.id !== self && d.id !== alias);
+      if (w) next = [...next, { id: self, type: w.type, lag: w.lag }];
+      const norm = normalizeDeps(next, id);
+      const wantDep = norm.find(d => d.id === self);
+      const same = had && wantDep ? (had.id === self && had.type === wantDep.type && had.lag === wantDep.lag) : (!had && !wantDep);
+      if (same) return;
+      c.deps = norm;
+      changed++;
+    });
+    return changed;
+  }
+
   const engine = {
     DEP_TYPES,
+    setSuccessors,
     normalizeDeps,
     wouldCreateCycle,
     detectCycles,
@@ -978,66 +1008,130 @@
   }
   if (U().registerSaveHook) U().registerSaveHook(autoScheduleHook);
 
-  /* ---------- Modal do cartão: predecessores e prazo final ---------- */
+  /* ---------- Modal do cartão: predecessores, sucessores (v154) e prazo final ---------- */
   let modalState = null;
+  const foldTxt = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  /** Grafo com as edições pendentes do modal (deps do próprio cartão + sucessores escolhidos). */
+  function pendingGraph(st) {
+    const succIds = new Map(st.succ.map(s => [s.id, s]));
+    const others = st.cards.map(c => {
+      const id = String(c.id);
+      const base = normalizeDeps(c.deps, id).filter(d => d.id !== st.selfId);
+      const s = succIds.get(id);
+      return { id, deps: s ? [...base, { id: st.selfId, type: s.type, lag: s.lag }] : base };
+    });
+    return [...others, { id: st.selfId, deps: st.deps }];
+  }
   function mountCardPanel(host, opts) {
     if (!host) return;
     const { card, cards, cardId, onOpenCard } = opts;
     const selfId = String(cardId || card?.id || "");
+    const pool = (cards || []).filter(c => c && String(c.id) !== selfId && !c.archived);
+    const initialSucc = pool
+      .map(c => ({ c, d: normalizeDeps(c.deps, c.id).find(x => x.id === selfId) }))
+      .filter(x => x.d)
+      .map(x => ({ id: String(x.c.id), type: x.d.type, lag: x.d.lag }));
     modalState = {
       dirty: false,
+      succDirty: false,
       selfId,
       deps: normalizeDeps(card?.deps, selfId),
+      succ: initialSucc,
+      initialSucc: initialSucc.map(s => ({ ...s })),
       deadline: String(card?.deadline || ""),
-      cards: (cards || []).filter(c => c && String(c.id) !== selfId && !c.archived)
+      cards: pool
     };
+    const toast = msg => root.MyPlanHubCore?.toast?.(msg);
+    const depRow = (kind, d, i, byId) => `
+            <div class="pm-dep-row">
+              <button type="button" class="linklike pm-dep-name" data-pm-open="${esc(d.id)}">${esc(byId.get(d.id)?.name || d.id)}</button>
+              <select data-pm-type="${kind}:${i}" aria-label="${esc(t("pm.deps.type", null, "Tipo"))}">
+                ${DEP_TYPES.map(tp => `<option value="${tp}" ${tp === d.type ? "selected" : ""}>${esc(t(`pm.deps.types.${tp}`, null, tp))}</option>`).join("")}
+              </select>
+              <label class="pm-lag">${esc(t("pm.deps.lag", null, "Defasagem"))} <input type="number" inputmode="numeric" min="-365" max="365" step="1" value="${d.lag}" data-pm-lag="${kind}:${i}" aria-label="${esc(t("pm.deps.lagDays", null, "Defasagem em dias"))}"></label>
+              <button type="button" class="icon-btn" data-pm-del="${kind}:${i}" aria-label="${esc(t("pm.common.remove", null, "Remover"))}">${ico("x")}</button>
+            </div>`;
+    const picker = kind => `
+        <div class="pm-pick" data-pm-pick="${kind}">
+          <input type="search" enterkeyhint="search" autocomplete="off" data-pm-q="${kind}"
+            placeholder="${esc(kind === "pred" ? t("pm.deps.searchPred", null, "Buscar cartão que vem antes…") : t("pm.deps.searchSucc", null, "Buscar cartão que vem depois…"))}"
+            aria-label="${esc(kind === "pred" ? t("pm.deps.addPred", null, "Adicionar predecessor") : t("pm.deps.addSucc", null, "Adicionar sucessor"))}">
+          <div class="pm-pick-list" data-pm-list="${kind}" role="listbox" hidden></div>
+        </div>`;
     const render = () => {
       const st = modalState;
       const byId = indexCards(st.cards);
-      const optList = st.cards
-        .filter(c => !st.deps.some(d => d.id === String(c.id)))
-        .sort((a, b) => String(a.start || "9").localeCompare(String(b.start || "9")))
-        .map(c => `<option value="${esc(c.id)}">${esc(c.name || "")}${c.start ? ` · ${esc(c.start)}` : ""}</option>`).join("");
       const fakeAll = [...st.cards, { ...(card || {}), id: selfId, deps: st.deps, start: card?.start, end: card?.end }];
       const viol = findViolations(fakeAll);
       const mine = viol.deps.filter(v => v.cardId === selfId);
       host.innerHTML = `
         <div class="route-head-row"><span class="route-title">${ico("link", 15)} ${esc(t("pm.deps.cardTitle", null, "Dependências e prazo"))}</span></div>
-        <div class="pm-dep-rows">
-          ${st.deps.length ? st.deps.map((d, i) => `
-            <div class="pm-dep-row">
-              <button type="button" class="linklike pm-dep-name" data-pm-open="${esc(d.id)}">${esc(byId.get(d.id)?.name || d.id)}</button>
-              <select data-pm-type="${i}" aria-label="${esc(t("pm.deps.type", null, "Tipo"))}">
-                ${DEP_TYPES.map(tp => `<option value="${tp}" ${tp === d.type ? "selected" : ""}>${esc(t(`pm.deps.types.${tp}`, null, tp))}</option>`).join("")}
-              </select>
-              <label class="pm-lag">${esc(t("pm.deps.lag", null, "Defasagem"))} <input type="number" inputmode="numeric" min="-365" max="365" step="1" value="${d.lag}" data-pm-lag="${i}" aria-label="${esc(t("pm.deps.lagDays", null, "Defasagem em dias"))}"></label>
-              <button type="button" class="icon-btn" data-pm-del="${i}" aria-label="${esc(t("pm.common.remove", null, "Remover"))}">${ico("x")}</button>
-            </div>`).join("") : `<p class="muted small">${esc(t("pm.deps.none", null, "Sem predecessores. Este cartão pode começar a qualquer momento."))}</p>`}
+        <div class="pm-dep-sec">
+          <p class="pm-dep-lbl"><b>${esc(t("pm.deps.predTitle", null, "Predecessores"))}</b> <span class="muted small">${esc(t("pm.deps.predHint", null, "este cartão só começa depois deles"))}</span></p>
+          <div class="pm-dep-rows">
+            ${st.deps.length ? st.deps.map((d, i) => depRow("pred", d, i, byId)).join("") : `<p class="muted small">${esc(t("pm.deps.none", null, "Sem predecessores. Este cartão pode começar a qualquer momento."))}</p>`}
+          </div>
+          ${picker("pred")}
+        </div>
+        <div class="pm-dep-sec">
+          <p class="pm-dep-lbl"><b>${esc(t("pm.deps.succTitle", null, "Sucessores"))}</b> <span class="muted small">${esc(t("pm.deps.succHint", null, "eles só começam depois deste cartão"))}</span></p>
+          <div class="pm-dep-rows">
+            ${st.succ.length ? st.succ.map((d, i) => depRow("succ", d, i, byId)).join("") : `<p class="muted small">${esc(t("pm.deps.noneSucc", null, "Nenhum cartão depende deste."))}</p>`}
+          </div>
+          ${picker("succ")}
         </div>
         <div class="pm-row pm-dep-add">
-          <select data-pm-add aria-label="${esc(t("pm.deps.addPred", null, "Adicionar predecessor"))}"><option value="">${esc(t("pm.deps.addPred", null, "Adicionar predecessor"))}…</option>${optList}</select>
           <label class="pm-deadline">${esc(t("pm.deps.deadline", null, "Prazo final"))} <input type="date" data-pm-deadline value="${esc(st.deadline)}"></label>
         </div>
         ${mine.length ? `<p class="pm-alert is-warn">${ico("alertTriangle")} ${esc(t("pm.deps.cardViolation", { date: mine.reduce((m, v) => v.requiredStart > m ? v.requiredStart : m, "") }, `Pelas dependências, este cartão só pode começar em ${mine[0].requiredStart}.`))}</p>` : ""}
         ${st.deadline && card?.end && card.end > st.deadline ? `<p class="pm-alert is-bad">${ico("alertTriangle")} ${esc(t("pm.deps.cardDeadlineOver", { deadline: st.deadline }, `Término após o prazo final (${st.deadline}).`))}</p>` : ""}`;
-      host.querySelectorAll("[data-pm-type]").forEach(sel => { sel.onchange = () => { st.deps[+sel.dataset.pmType].type = sel.value; st.dirty = true; render(); }; });
-      host.querySelectorAll("[data-pm-lag]").forEach(inp => { inp.onchange = () => { st.deps[+inp.dataset.pmLag].lag = Math.max(-365, Math.min(365, Math.round(Number(inp.value) || 0))); st.dirty = true; render(); }; });
-      host.querySelectorAll("[data-pm-del]").forEach(b => { b.onclick = () => { st.deps.splice(+b.dataset.pmDel, 1); st.dirty = true; render(); }; });
+      const listOf = kind => kind === "pred" ? st.deps : st.succ;
+      const touch = kind => { if (kind === "pred") st.dirty = true; else st.succDirty = true; };
+      const at = v => { const [kind, i] = String(v).split(":"); return { kind, i: +i }; };
+      host.querySelectorAll("[data-pm-type]").forEach(sel => { sel.onchange = () => { const { kind, i } = at(sel.dataset.pmType); listOf(kind)[i].type = sel.value; touch(kind); render(); }; });
+      host.querySelectorAll("[data-pm-lag]").forEach(inp => { inp.onchange = () => { const { kind, i } = at(inp.dataset.pmLag); listOf(kind)[i].lag = Math.max(-365, Math.min(365, Math.round(Number(inp.value) || 0))); touch(kind); render(); }; });
+      host.querySelectorAll("[data-pm-del]").forEach(b => { b.onclick = () => { const { kind, i } = at(b.dataset.pmDel); listOf(kind).splice(i, 1); touch(kind); render(); }; });
       host.querySelectorAll("[data-pm-open]").forEach(b => { b.onclick = () => onOpenCard && onOpenCard(b.dataset.pmOpen); });
       host.querySelector("[data-pm-deadline]").onchange = e => { st.deadline = e.target.value || ""; st.dirty = true; render(); };
-      host.querySelector("[data-pm-add]").onchange = e => {
-        const pid = e.target.value;
-        if (!pid) return;
-        const graph = [...st.cards, { id: selfId, deps: st.deps }];
-        if (wouldCreateCycle(graph, selfId, pid)) {
-          root.MyPlanHubCore?.toast?.(t("pm.deps.cycleBlocked", null, "Bloqueado: essa dependência criaria um ciclo."));
-          e.target.value = "";
-          return;
-        }
-        st.deps.push({ id: pid, type: "FS", lag: 0 });
-        st.dirty = true;
+      const add = (kind, id) => {
+        const graph = pendingGraph(st);
+        const cyc = kind === "pred" ? wouldCreateCycle(graph, selfId, id) : wouldCreateCycle(graph, id, selfId);
+        if (cyc) { toast(t("pm.deps.cycleBlocked", null, "Bloqueado: essa dependência criaria um ciclo.")); return false; }
+        listOf(kind).push({ id, type: "FS", lag: 0 });
+        touch(kind);
         render();
+        const q = host.querySelector(`[data-pm-q="${kind}"]`);
+        if (q) q.focus({ preventScroll: true });
+        return true;
       };
+      host.querySelectorAll("[data-pm-pick]").forEach(box => {
+        const kind = box.dataset.pmPick;
+        const q = box.querySelector("[data-pm-q]");
+        const list = box.querySelector("[data-pm-list]");
+        const fill = () => {
+          const taken = new Set([...st.deps, ...st.succ].map(d => d.id));
+          const needle = foldTxt(q.value);
+          const hits = st.cards
+            .filter(c => !taken.has(String(c.id)) && (!needle || foldTxt(c.name).includes(needle)))
+            .sort((a, b) => String(a.start || "9").localeCompare(String(b.start || "9")))
+            .slice(0, 8);
+          list.innerHTML = hits.length
+            ? hits.map(c => `<button type="button" role="option" class="pm-pick-opt" data-pm-pick-id="${esc(c.id)}"><span>${esc(c.name || "")}</span>${c.start ? `<small class="muted">${esc(c.start)}</small>` : ""}</button>`).join("")
+            : `<p class="muted small pm-pick-empty">${esc(t("pm.deps.noMatch", null, "Nenhum cartão encontrado."))}</p>`;
+          list.hidden = false;
+          list.querySelectorAll("[data-pm-pick-id]").forEach(b => {
+            b.onpointerdown = ev => ev.preventDefault();
+            b.onclick = () => add(kind, b.dataset.pmPickId);
+          });
+        };
+        q.onfocus = fill;
+        q.oninput = fill;
+        q.onkeydown = ev => {
+          if (ev.key === "Enter") { ev.preventDefault(); const first = list.querySelector("[data-pm-pick-id]"); if (first) add(kind, first.dataset.pmPickId); }
+          else if (ev.key === "Escape") { ev.stopPropagation(); q.value = ""; list.hidden = true; }
+        };
+        q.onblur = () => setTimeout(() => { if (!box.contains(document.activeElement)) list.hidden = true; }, 150);
+      });
     };
     render();
   }
@@ -1045,6 +1139,17 @@
   function readModalExtras() {
     if (!modalState || !modalState.dirty) return null;
     return { deps: normalizeDeps(modalState.deps, modalState.selfId), deadline: modalState.deadline };
+  }
+  /** true se os sucessores foram alterados no modal (para o aviso de "não salvo"). */
+  function hasSuccessorEdits() { return Boolean(modalState && modalState.succDirty); }
+  /**
+   * v154: grava os sucessores escolhidos no modal nos outros cartões (a dependência
+   * fica no cartão sucessor). Retorna a quantidade de cartões alterados.
+   */
+  function applySuccessorEdits(activities, savedId) {
+    const st = modalState;
+    if (!st || !st.succDirty || !Array.isArray(activities)) return 0;
+    return setSuccessors(activities, String(savedId || st.selfId), st.succ, st.selfId);
   }
   function resetModal() { modalState = null; }
 
@@ -1055,6 +1160,8 @@
     openGanttMenu,
     mountCardPanel,
     readModalExtras,
+    hasSuccessorEdits,
+    applySuccessorEdits,
     resetModal,
     getPmParams
   });

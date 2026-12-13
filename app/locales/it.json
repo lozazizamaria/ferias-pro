@@ -1635,7 +1635,16 @@
       "pickTwoCards": "Scegli due schede diverse da collegare.",
       "linkCreated": "Dipendenza creata!",
       "shownToast": "Dipendenze visibili",
-      "hiddenToast": "Dipendenze nascoste"
+      "hiddenToast": "Dipendenze nascoste",
+      "predTitle": "Predecessori",
+      "predHint": "questa scheda inizia solo dopo di loro",
+      "succTitle": "Successori",
+      "succHint": "iniziano solo dopo questa scheda",
+      "noneSucc": "Nessuna scheda dipende da questa.",
+      "searchPred": "Cerca una scheda che viene prima…",
+      "searchSucc": "Cerca una scheda che viene dopo…",
+      "addSucc": "Aggiungi successore",
+      "noMatch": "Nessuna scheda trovata."
     },
     "tpl": {
       "title": "Modelli con date relative",
@@ -3788,5 +3797,17 @@
     "noConflicts": "Nessun conflitto: nessuno ha due viaggi o impegni nello stesso giorno.",
     "loadLead": "Schede aperte per persona in ogni settimana (prossime 12). Passa il mouse per vedere quali.",
     "conflicts": "Conflitti di agenda"
+  },
+  "pwa": {
+    "title": "Installa Ziza",
+    "desc": "Installa Ziza sul telefono: icona nella schermata Home, schermo intero e più veloce.",
+    "descIos": "Aggiungi Ziza alla schermata Home per aprirlo a schermo intero, come un’app.",
+    "install": "Installa",
+    "howBtn": "Come installare",
+    "later": "Non ora",
+    "howIos": "Tocca Condividi (quadrato con freccia) nella barra di Safari e scegli Aggiungi alla schermata Home.",
+    "howIosOther": "Su iPhone, apri questo indirizzo in Safari, tocca Condividi e poi Aggiungi alla schermata Home.",
+    "howAndroid": "Apri il menu (tre puntini) del browser e tocca Installa app. Evita Crea scorciatoia, che si apre con la barra degli indirizzi.",
+    "howSamsung": "Tocca il menu (tre linee) del browser e scegli Aggiungi pagina a > Schermata Home."
   }
 }

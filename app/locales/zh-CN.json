@@ -1635,7 +1635,16 @@
       "pickTwoCards": "请选择两张不同的卡片进行关联。",
       "linkCreated": "依赖关系已创建！",
       "shownToast": "依赖关系已显示",
-      "hiddenToast": "依赖关系已隐藏"
+      "hiddenToast": "依赖关系已隐藏",
+      "predTitle": "前置任务",
+      "predHint": "此卡片在它们之后才开始",
+      "succTitle": "后续任务",
+      "succHint": "它们在此卡片之后才开始",
+      "noneSucc": "没有卡片依赖此卡片。",
+      "searchPred": "搜索在此之前的卡片…",
+      "searchSucc": "搜索在此之后的卡片…",
+      "addSucc": "添加后续任务",
+      "noMatch": "未找到卡片。"
     },
     "tpl": {
       "title": "相对日期模板",
@@ -3788,5 +3797,17 @@
     "noConflicts": "没有冲突：没有人在同一天有两个行程或安排。",
     "loadLead": "每人每周的未完成卡片（未来 12 周）。悬停查看详情。",
     "conflicts": "日程冲突"
+  },
+  "pwa": {
+    "title": "安装 Ziza",
+    "desc": "在手机上安装 Ziza：主屏幕图标、全屏打开、速度更快。",
+    "descIos": "将 Ziza 添加到主屏幕，像应用一样全屏打开。",
+    "install": "安装",
+    "howBtn": "如何安装",
+    "later": "暂不",
+    "howIos": "在 Safari 工具栏点按“共享”（带箭头的方框），然后选择“添加到主屏幕”。",
+    "howIosOther": "在 iPhone 上用 Safari 打开此地址，点按“共享”，再选择“添加到主屏幕”。",
+    "howAndroid": "打开浏览器菜单（三个点），点按“安装应用”。不要选“创建快捷方式”，它会带地址栏打开。",
+    "howSamsung": "点按浏览器菜单（三条线），选择“添加页面到 > 主屏幕”。"
   }
 }

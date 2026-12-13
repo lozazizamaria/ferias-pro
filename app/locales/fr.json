@@ -1635,7 +1635,16 @@
       "pickTwoCards": "Choisissez deux cartes différentes à lier.",
       "linkCreated": "Dépendance créée !",
       "shownToast": "Dépendances affichées",
-      "hiddenToast": "Dépendances masquées"
+      "hiddenToast": "Dépendances masquées",
+      "predTitle": "Prédécesseurs",
+      "predHint": "cette carte ne commence qu’après elles",
+      "succTitle": "Successeurs",
+      "succHint": "elles ne commencent qu’après cette carte",
+      "noneSucc": "Aucune carte ne dépend de celle-ci.",
+      "searchPred": "Chercher une carte qui vient avant…",
+      "searchSucc": "Chercher une carte qui vient après…",
+      "addSucc": "Ajouter un successeur",
+      "noMatch": "Aucune carte trouvée."
     },
     "tpl": {
       "title": "Modèles à dates relatives",
@@ -3788,5 +3797,17 @@
     "noConflicts": "Aucun conflit : personne n'a deux voyages ou engagements le même jour.",
     "loadLead": "Cartes ouvertes par personne et par semaine (12 prochaines). Survolez pour voir lesquelles.",
     "conflicts": "Conflits d'agenda"
+  },
+  "pwa": {
+    "title": "Installer Ziza",
+    "desc": "Installez Ziza sur votre téléphone : icône sur l’écran d’accueil, plein écran et plus rapide.",
+    "descIos": "Ajoutez Ziza à l’écran d’accueil pour l’ouvrir en plein écran, comme une app.",
+    "install": "Installer",
+    "howBtn": "Comment installer",
+    "later": "Pas maintenant",
+    "howIos": "Touchez Partager (carré avec une flèche) dans la barre de Safari puis Sur l’écran d’accueil.",
+    "howIosOther": "Sur iPhone, ouvrez cette adresse dans Safari, touchez Partager puis Sur l’écran d’accueil.",
+    "howAndroid": "Ouvrez le menu (trois points) du navigateur et touchez Installer l’application. Évitez Créer un raccourci, qui s’ouvre avec la barre d’adresse.",
+    "howSamsung": "Touchez le menu (trois lignes) du navigateur et choisissez Ajouter la page à > Écran d’accueil."
   }
 }

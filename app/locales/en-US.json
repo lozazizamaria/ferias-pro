@@ -1635,7 +1635,16 @@
       "pickTwoCards": "Pick two different cards to link.",
       "linkCreated": "Dependency created!",
       "shownToast": "Dependencies visible",
-      "hiddenToast": "Dependencies hidden"
+      "hiddenToast": "Dependencies hidden",
+      "predTitle": "Predecessors",
+      "predHint": "this card starts only after them",
+      "succTitle": "Successors",
+      "succHint": "they start only after this card",
+      "noneSucc": "No card depends on this one.",
+      "searchPred": "Search a card that comes before…",
+      "searchSucc": "Search a card that comes after…",
+      "addSucc": "Add successor",
+      "noMatch": "No card found."
     },
     "tpl": {
       "title": "Templates with relative dates",
@@ -3788,5 +3797,17 @@
     "noConflicts": "No conflicts: nobody is on two trips or commitments on the same day.",
     "loadLead": "Open cards per person in each week (next 12). Hover to see which.",
     "conflicts": "Schedule conflicts"
+  },
+  "pwa": {
+    "title": "Install Ziza",
+    "desc": "Install Ziza on your phone: home screen icon, full screen and faster.",
+    "descIos": "Add Ziza to your Home Screen to open it full screen, like an app.",
+    "install": "Install",
+    "howBtn": "How to install",
+    "later": "Not now",
+    "howIos": "Tap Share (square with an arrow) in the Safari bar and choose Add to Home Screen.",
+    "howIosOther": "On iPhone, open this address in Safari, tap Share and then Add to Home Screen.",
+    "howAndroid": "Open the browser menu (three dots) and tap Install app. Avoid Create shortcut, which opens with the address bar.",
+    "howSamsung": "Tap the browser menu (three lines) and choose Add page to > Home screen."
   }
 }

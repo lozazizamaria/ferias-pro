@@ -19968,6 +19968,18 @@ dialog.mp-ape-dialog { width: min(860px, 96vw); }
 @media (max-width: 768px) {
   html.kb-open body.mb-shell .app-main-wrap { padding-bottom: 0 !important; }
 }
+/* v154 — teclado aberto dentro de um cartão: recolhe a barra de ações do topo e
+   solta o rodapé fixo, deixando o checklist e o campo digitado visíveis */
+@media (max-width: 768px) {
+  html.kb-open dialog[open] .pro-card-head-actions,
+  html.kb-open dialog[open] .pro-modal-cover { display: none !important; }
+  html.kb-open dialog[open] > .modal-head,
+  html.kb-open dialog[open] > form > .modal-head { padding-bottom: 6px; margin-bottom: 8px; }
+  html.kb-open dialog[open] > .modal-actions,
+  html.kb-open dialog[open] > form > .modal-actions,
+  html.kb-open dialog[open] .pmob-sticky-actions { position: static !important; box-shadow: none; }
+  html.kb-open dialog[open] > form { padding-bottom: var(--kb-inset, 0px); }
+}
 
 /* v149 — Super Admin › Ícone do app */
 .brand-adm { display: grid; gap: 12px; min-width: 0; }
@@ -20026,3 +20038,7 @@ dialog.mp-ape-dialog { width: min(860px, 96vw); }
 .pro-load-legend .pro-load-cell { display: inline-block; width: 16px; min-width: 16px; height: 12px; border-radius: 3px; }
 .pro-load-conflicts { margin: 0; padding-left: 18px; font-size: 0.85rem; display: grid; gap: 4px; }
 .pro-load-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+
+/* v154 — instruções de instalação dentro do convite */
+.pwa-howto { display: block; margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent, #4f46e5) 10%, transparent); color: var(--text); line-height: 1.45; overflow-wrap: anywhere; }
+.pwa-howto[hidden] { display: none; }

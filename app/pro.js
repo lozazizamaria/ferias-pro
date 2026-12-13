@@ -271,7 +271,7 @@
         getCandidateCards: () => getProAllActivitiesForRelations(),
         onOpenCard: (targetId) => {
           if (!targetId) return;
-          const dirty = !proModalSaved && !proModalForceClose && JSON.stringify(readProCardForm()) !== proModalInitialSnapshot;
+          const dirty = !proModalSaved && !proModalForceClose && (JSON.stringify(readProCardForm()) !== proModalInitialSnapshot || Boolean(window.MyPlanDeps?.hasSuccessorEdits?.()));
           if (!dirty) {
             proModalForceClose = true;
             $("#proCardModal")?.close();
@@ -11780,7 +11780,7 @@
   }
 
   function confirmProModalLeave() {
-    const dirty = JSON.stringify(readProCardForm()) !== proModalInitialSnapshot;
+    const dirty = (JSON.stringify(readProCardForm()) !== proModalInitialSnapshot || Boolean(window.MyPlanDeps?.hasSuccessorEdits?.()));
     if (dirty && !confirm(tPro("pm.deps.leaveUnsaved", null, "Há alterações não salvas neste cartão. Descartar e abrir o outro cartão?"))) return false;
     proModalForceClose = true;
     $("#proCardModal").close();
@@ -12888,7 +12888,7 @@
     function isProCardDirty() {
       if (proModalSaved || proModalForceClose) return false;
       try {
-        return JSON.stringify(readProCardForm()) !== proModalInitialSnapshot;
+        return (JSON.stringify(readProCardForm()) !== proModalInitialSnapshot || Boolean(window.MyPlanDeps?.hasSuccessorEdits?.()));
       } catch {
         return false;
       }
@@ -13142,6 +13142,7 @@
         proModalSubtasks.push({ id: core.uid(), text: txt, done: false });
         inp.value = "";
         renderProModalSubtasks();
+        if (inp && document.activeElement === inp) requestAnimationFrame(() => inp.scrollIntoView({ block: "center", inline: "nearest" }));
       };
       $("#btnProAddSubtask").onclick = addSub;
       if ($("#pc-newSubtask")) {
@@ -13888,6 +13889,7 @@
           savedCardObj = { id: proModalDraftId || core.uid(), createdAt: new Date().toISOString(), ...data };
           tgtData.activities.push(savedCardObj);
         }
+        if (savedCardObj) window.MyPlanDeps?.applySuccessorEdits?.(tgtData.activities, savedCardObj.id);
         syncSavedProCardRelations(savedCardObj, prevRelatedIds, [targetTrip]);
         const promoted = completePromoteProSubtask(targetTrip);
         const nextOpenId = proPendingOpenAfterSave;

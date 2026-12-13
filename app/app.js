@@ -478,7 +478,7 @@ function save(msg, skipRender = false) {
 
 /* ---------- TEMA DIA / NOITE & PERSONALIZAÇÃO DE APARÊNCIA (PALETAS + LOGOS) ---------- */
 const APPEARANCE_STORAGE_KEY = "myplan-appearance-v1";
-const DEFAULT_APP_LOGO = "icons/icon.svg?v=153";
+const DEFAULT_APP_LOGO = "icons/icon.svg?v=154";
 const DEFAULT_APP_NAME = "Ziza";
 const HEAVY_CANVAS_VIEWS = new Set(["gantt", "personal-map", "pro-gantt", "pro-map"]);
 
@@ -9712,7 +9712,7 @@ function setupPwaInstall() {
   const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
   if (isStandalone) return;
 
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const isMobile = isIOS || window.innerWidth <= 900 || /android|mobile/i.test(navigator.userAgent);
   const dismissedAt = Number(localStorage.getItem(PWA_DISMISS_KEY) || 0);
   const recentlyDismissed = Date.now() - dismissedAt < 3 * DAY;
@@ -9730,6 +9730,24 @@ function setupPwaInstall() {
     setTimeout(() => showPwaBanner(isIOS), 700);
   }
 
+  const howTo = () => {
+    const ua = navigator.userAgent || "";
+    if (isIOS) {
+      if (/CriOS|FxiOS|EdgiOS|Instagram|FBAN|FBAV/i.test(ua)) return tPwa("howIosOther", "No iPhone, abra este endereço no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.");
+      return tPwa("howIos", "Toque em Compartilhar (quadrado com seta) na barra do Safari e escolha Adicionar à Tela de Início.");
+    }
+    if (/SamsungBrowser/i.test(ua)) return tPwa("howSamsung", "Toque no menu (três linhas) do navegador e escolha Adicionar página a > Tela inicial.");
+    return tPwa("howAndroid", "Abra o menu (três pontos) do navegador e toque em Instalar aplicativo. Evite Criar atalho, que abre com a barra de endereço.");
+  };
+  const showHowTo = () => {
+    const el = $("#pwaHowTo");
+    if (!el) return;
+    el.textContent = howTo();
+    el.hidden = false;
+    $("#btnPwaInstall").hidden = true;
+    $("#pwaInstallBanner").hidden = false;
+  };
+
   $("#btnPwaInstall").onclick = async () => {
     if (deferredInstallPrompt) {
       const promptEv = deferredInstallPrompt;
@@ -9737,32 +9755,34 @@ function setupPwaInstall() {
       await promptEv.prompt();
       const res = await promptEv.userChoice.catch(() => ({ outcome: "dismissed" }));
       if (res && res.outcome === "accepted") $("#pwaInstallBanner").hidden = true;
-    } else if (isIOS) {
-      alert("No iPhone/iPad: toque no botão Compartilhar (quadrado com seta ) no Safari e escolha 'Adicionar à Tela de Início' para instalar o Ziza em tela cheia.");
-      $("#pwaInstallBanner").hidden = true;
     } else {
-      alert("Para instalar em tela cheia (sem barra de endereço): abra o menu (⋮) do Chrome e toque em 'Instalar aplicativo' (evite 'Criar atalho'). Se já tiver uma versão antiga instalada, desinstale o ícone anterior e instale novamente.");
-      $("#pwaInstallBanner").hidden = true;
+      showHowTo();
     }
   };
 
-  $("#btnMenuInstall").onclick = () => $("#btnPwaInstall").click();
+  $("#btnMenuInstall").onclick = () => {
+    if (deferredInstallPrompt) $("#btnPwaInstall").click();
+    else { showPwaBanner(isIOS); showHowTo(); }
+  };
   $("#btnPwaDismiss").onclick = () => {
     localStorage.setItem(PWA_DISMISS_KEY, String(Date.now()));
     $("#pwaInstallBanner").hidden = true;
   };
 }
 
+function tPwa(key, fallback) {
+  return window.MyPlanI18n?.t ? window.MyPlanI18n.t("pwa." + key, null, fallback) : fallback;
+}
+
 function showPwaBanner(isIOS) {
   const banner = $("#pwaInstallBanner");
   if (!banner || $("#appShell").hidden) return;
-  if (isIOS) {
-    $("#pwaPromptDesc").textContent = "Toque em Compartilhar () e 'Adicionar à Tela de Início' para instalar o app Ziza.";
-    $("#btnPwaInstall").textContent = "Baixar App";
-  } else {
-    $("#pwaPromptDesc").textContent = "Baixe o aplicativo Ziza no seu celular com ícone direto na tela inicial.";
-    $("#btnPwaInstall").textContent = "Baixar App";
-  }
+  $("#pwaPromptDesc").textContent = isIOS
+    ? tPwa("descIos", "Adicione o Ziza à Tela de Início para abrir em tela cheia, como um aplicativo.")
+    : tPwa("desc", "Instale o Ziza no celular: ícone na tela inicial, abre em tela cheia e mais rápido.");
+  $("#btnPwaInstall").textContent = isIOS ? tPwa("howBtn", "Como instalar") : tPwa("install", "Instalar");
+  $("#btnPwaInstall").hidden = false;
+  if ($("#pwaHowTo")) $("#pwaHowTo").hidden = true;
   banner.hidden = false;
 }
 
@@ -16417,6 +16437,7 @@ function bindPersonalCardProFeatures() {
     modalSubtasks.push({ id: uid(), text: txt, done: false });
     inp.value = "";
     renderPersonalModalSubtasks();
+        if (inp && document.activeElement === inp) requestAnimationFrame(() => inp.scrollIntoView({ block: "center", inline: "nearest" }));
   };
   if ($("#btnActAddSubtask")) $("#btnActAddSubtask").onclick = addSub;
   if ($("#f-newSubtask")) {

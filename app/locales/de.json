@@ -1635,7 +1635,16 @@
       "pickTwoCards": "Wählen Sie zwei verschiedene Karten zum Verknüpfen.",
       "linkCreated": "Abhängigkeit erstellt!",
       "shownToast": "Abhängigkeiten sichtbar",
-      "hiddenToast": "Abhängigkeiten ausgeblendet"
+      "hiddenToast": "Abhängigkeiten ausgeblendet",
+      "predTitle": "Vorgänger",
+      "predHint": "diese Karte beginnt erst danach",
+      "succTitle": "Nachfolger",
+      "succHint": "sie beginnen erst nach dieser Karte",
+      "noneSucc": "Keine Karte hängt von dieser ab.",
+      "searchPred": "Karte suchen, die davor kommt…",
+      "searchSucc": "Karte suchen, die danach kommt…",
+      "addSucc": "Nachfolger hinzufügen",
+      "noMatch": "Keine Karte gefunden."
     },
     "tpl": {
       "title": "Vorlagen mit relativen Terminen",
@@ -3788,5 +3797,17 @@
     "noConflicts": "Keine Konflikte: Niemand hat zwei Reisen oder Termine am selben Tag.",
     "loadLead": "Offene Karten pro Person und Woche (nächste 12). Zeigen Sie darauf, um sie zu sehen.",
     "conflicts": "Terminkonflikte"
+  },
+  "pwa": {
+    "title": "Ziza installieren",
+    "desc": "Installiere Ziza auf dem Handy: Symbol auf dem Startbildschirm, Vollbild und schneller.",
+    "descIos": "Füge Ziza zum Home-Bildschirm hinzu, um es im Vollbild wie eine App zu öffnen.",
+    "install": "Installieren",
+    "howBtn": "So installierst du",
+    "later": "Nicht jetzt",
+    "howIos": "Tippe in der Safari-Leiste auf Teilen (Quadrat mit Pfeil) und wähle Zum Home-Bildschirm.",
+    "howIosOther": "Öffne diese Adresse auf dem iPhone in Safari, tippe auf Teilen und dann auf Zum Home-Bildschirm.",
+    "howAndroid": "Öffne das Browsermenü (drei Punkte) und tippe auf App installieren. Vermeide Verknüpfung erstellen, das mit Adressleiste öffnet.",
+    "howSamsung": "Tippe auf das Browsermenü (drei Linien) und wähle Seite hinzufügen zu > Startbildschirm."
   }
 }
