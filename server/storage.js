@@ -57,7 +57,7 @@ function createJsonStorage({ dbFile, emptyDb }) {
     fs.mkdirSync(path.dirname(dbFile), { recursive: true });
     const payload = JSON.stringify(db);
     const tmp = `${dbFile}.${process.pid}.${Date.now()}.${++tmpSeq}.tmp`;
-    fs.writeFileSync(tmp, payload, "utf8");
+    fs.writeFileSync(tmp, payload, { encoding: "utf8", mode: 0o600 }); // v145: banco legível só pelo dono
     fs.renameSync(tmp, dbFile);
   }
 
@@ -65,7 +65,7 @@ function createJsonStorage({ dbFile, emptyDb }) {
     fs.mkdirSync(path.dirname(dbFile), { recursive: true });
     const payload = JSON.stringify(db);
     const tmp = `${dbFile}.${process.pid}.${Date.now()}.${++tmpSeq}.tmp`;
-    await fs.promises.writeFile(tmp, payload, "utf8");
+    await fs.promises.writeFile(tmp, payload, { encoding: "utf8", mode: 0o600 }); // v145: banco legível só pelo dono
     if (typeof isStale === "function" && isStale()) {
       await fs.promises.unlink(tmp).catch(() => {});
       return false;

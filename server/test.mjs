@@ -408,9 +408,13 @@ test("Storage Fallback JSON -> Migração Automática SQLite WAL & Rate Limit An
   assert.equal(got429, true, "Rate limit deve disparar 429 mesmo rotacionando X-Forwarded-For com TRUST_PROXY=0");
 
   // Verifica db.json compacto gravado em disco
+  // v145: espera a gravação assíncrona terminar (com a bateria inteira em paralelo, 150 ms às vezes não bastava)
+  const dbJsonPath = path.join(tmpDir, "db.json");
+  for (let waited = 0; waited < 5000 && !fs.existsSync(dbJsonPath); waited += 50) {
+    await new Promise(r => setTimeout(r, 50));
+  }
   await new Promise(r => setTimeout(r, 150));
   await srv.stop();
-  const dbJsonPath = path.join(tmpDir, "db.json");
   assert.ok(fs.existsSync(dbJsonPath), "db.json deve existir no modo json-atomic");
   assert.equal(fs.readFileSync(dbJsonPath, "utf8").includes("\n  "), false, "db.json deve ser compacto");
 

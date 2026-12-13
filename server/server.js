@@ -105,6 +105,7 @@ const SESSION_TTL_HOURS = parseInt(process.env.SESSION_TTL_HOURS || "720", 10); 
 const SESSION_TTL_MS = Math.max(1, SESSION_TTL_HOURS) * 3600 * 1000;
 const PASS_RESET_TTL_MS = 30 * 60 * 1000; // 30 minutos
 const LOGIN_MAX_ATTEMPTS = Math.max(3, parseInt(process.env.LOGIN_MAX_ATTEMPTS || "8", 10) || 8);
+const LOGIN_IP_MAX_FAILURES = Math.max(5, parseInt(process.env.LOGIN_IP_MAX_FAILURES || "40", 10) || 40);
 const SIGNUP_MAX_ATTEMPTS = Math.max(5, parseInt(process.env.SIGNUP_MAX_ATTEMPTS || "20", 10) || 20);
 const SCHEDULER_TICK_MS = Math.max(5000, parseInt(process.env.SCHEDULER_TICK_MS || "60000", 10) || 60000);
 const BACKUP_INTERVAL_HOURS = Math.max(0, parseInt(process.env.BACKUP_INTERVAL_HOURS || "24", 10) || 0);
@@ -5456,8 +5457,7 @@ const server = http.createServer(async (req, res) => {
         hasWallet: Boolean(sys.walletIssuerId && sys.walletSaJson),
         hasEmailSender: isEmailTransportConfigured(),
         inboundEmailDomain: INBOUND_EMAIL_DOMAIN,
-        inboundSmtpPort: inboundSmtpListeningPort,
-        backupsCount: listBackups().length
+        inboundSmtpPort: inboundSmtpListeningPort
       });
     }
 
@@ -5530,11 +5530,22 @@ const server = http.createServer(async (req, res) => {
         saveDb();
         return sendJson(res, 429, { ok: false, error: `Muitas tentativas de login. Aguarde ${Math.ceil(rl.retryAfterSec / 60)} min e tente novamente.` });
       }
+      // v145: teto de FALHAS por IP somando todos os e-mails (barra testar uma senha em muitas contas).
+      // Só falhas contam: muitas pessoas da mesma rede entrando certo não são bloqueadas.
+      const ipFailKey = `loginfail:${ip}`;
+      const ipFail = rateLimitBuckets.get(ipFailKey);
+      if (ipFail && ipFail.resetAt > Date.now() && ipFail.count >= LOGIN_IP_MAX_FAILURES) {
+        const retryAfterSec = Math.max(1, Math.ceil((ipFail.resetAt - Date.now()) / 1000));
+        auditLog("auth.login_throttled_ip", { email, ip, detail: `Falhas demais deste IP; bloqueado por ${retryAfterSec}s` });
+        saveDb();
+        return sendJson(res, 429, { ok: false, error: `Muitas tentativas de login. Aguarde ${Math.ceil(retryAfterSec / 60)} min e tente novamente.` });
+      }
       const user = Object.values(db.users).find(u => u.email === email);
       if (user && !user.passwordHash) {
         return sendJson(res, 401, { ok: false, error: "Esta conta usa login pelo Google e ainda não possui senha. Entre pelo Google ou clique em 'Esqueci minha senha' para criar uma senha." });
       }
       if (!user || !verifyPassword(password, user.passwordHash)) {
+        checkRateLimit(ipFailKey, LOGIN_IP_MAX_FAILURES, 15 * 60 * 1000);
         auditLog("auth.login_failed", { email, ip, detail: "Credenciais inválidas" });
         saveDb();
         return sendJson(res, 401, { ok: false, error: "E-mail ou senha inválidos." });
@@ -5755,7 +5766,10 @@ const server = http.createServer(async (req, res) => {
       } catch (err) {
         delete db.passwordResets[tokenHash];
         saveDb();
-        return sendJson(res, 500, { ok: false, error: "Falha ao enviar o e-mail de redefinição: " + (err.message || err) });
+        // v145: rota pública — detalhe técnico do servidor de e-mail só no log interno
+        console.error("[forgot-password] falha no envio:", err?.message || err);
+        auditLog("auth.reset_email_failed", { email, ip, detail: String(err?.message || err).slice(0, 160) });
+        return sendJson(res, 500, { ok: false, error: "Não foi possível enviar o e-mail de redefinição agora. Tente novamente em alguns minutos." });
       }
     }
 
@@ -9418,6 +9432,8 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
 
     /* ---------- BANCO ONLINE DE VEÍCULOS (EPA FuelEconomy.gov 1984–2026) ---------- */
     if (pathname === "/api/vehicles/epa" && req.method === "GET") {
+      // v145: consulta só para quem está logado (antes servia de proxy aberto)
+      if (!getAuthUser(req)) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const action = url.searchParams.get("action") || "makes";
       const year = url.searchParams.get("year") || "2024";
       const make = url.searchParams.get("make") || "";
