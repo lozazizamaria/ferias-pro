@@ -349,6 +349,14 @@
     if (!view || !view.classList.contains("nv-landing") || view.dataset.nvReady) return;
     view.dataset.nvReady = "1";
     const nav = $("nvLandNav");
+    /* v147: idioma, "Saiba mais" e Dia/Noite saem do cartão de login e vão para o cabeçalho.
+       Movemos os mesmos elementos (ids e eventos preservados); o visual anterior não é afetado. */
+    const navAct = nav && nav.querySelector(".nv-lnav-act");
+    const authTools = view.querySelector(".auth-top-actions");
+    if (navAct && authTools && !navAct.contains(authTools)) {
+      authTools.classList.add("nv-lnav-tools");
+      navAct.prepend(authTools);
+    }
     const onScroll = () => {
       const y = Math.max(root.scrollY || 0, doc.documentElement.scrollTop || 0, view.scrollTop || 0);
       nav?.classList.toggle("is-scrolled", y > 8);

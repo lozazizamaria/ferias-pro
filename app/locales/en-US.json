@@ -3401,7 +3401,16 @@
     "waKicker": "WhatsApp Copilot",
     "waSub": "Send text, audio, photos or PDFs. Ziza understands, creates the card in the right place and replies with the link.",
     "waTitle": "Talk to your projects like you talk to a person.",
-    "yesterday": "yesterday"
+    "yesterday": "yesterday",
+    "tSub": "Security isn't an add-on: it's in every layer of Ziza, from sign-in to backup.",
+    "t5t": "Passwords with scrypt",
+    "t5": "Your password is never stored: only an irreversible hash with a unique salt per account.",
+    "t6t": "HTTPS everywhere",
+    "t6": "TLS 1.2/1.3 encrypted connection with HSTS and a Content Security Policy (CSP).",
+    "t7t": "Payments by Stripe",
+    "t7": "Card details go straight to Stripe. Ziza never sees or stores the number.",
+    "t8t": "Minimal Google access",
+    "t8": "Sign-in and calendar use Google's official authorization; Ziza only touches the calendars it creates."
   },
   "ape": {
     "editProfile": "Edit profile",

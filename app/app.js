@@ -1,7 +1,7 @@
 /* ===== Ziza — Aplicação Principal (Modo Pessoal + Modo Profissional) ===== */
 const LEGACY_KEY_1 = "ferias-pro-state-v1";
 const LEGACY_KEY_2 = "ferias-planner-v1";
-const THEME_KEY = "ferias-pro-theme";
+const THEME_KEY = "ziza-theme"; // v147: chave nova => todos voltam a abrir no modo claro; escolha manual continua salva
 const PWA_DISMISS_KEY = "ferias-pro-pwa-dismissed";
 const APP_MODE_KEY = "myplan-app-mode";
 const SELECTED_TRIPS_PRO_KEY = "myplan-selected-trips-pro";
@@ -3369,7 +3369,7 @@ let themeRenderReady = false;
 function isDarkTheme() { return document.documentElement.getAttribute("data-theme") !== "light"; }
 function initTheme() {
   loadAppearanceFromLocal();
-  applyTheme(localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark");
+  applyTheme(localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light");
 }
 
 /* ---------- UTILS ---------- */

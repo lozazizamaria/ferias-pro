@@ -12,7 +12,7 @@
   }
 
   // 0. Alternador Modo Dia / Noite (navbar + rodapé), persistido no navegador
-  const THEME_KEY = "myplan-landing-theme";
+  const THEME_KEY = "ziza-landing-theme";
   const themeBtns = () => [document.getElementById("lpThemeBtnNav"), document.getElementById("lpThemeBtnFooter")].filter(Boolean);
   const currentTheme = () => (document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
   const applyTheme = (theme) => {

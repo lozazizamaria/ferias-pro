@@ -789,6 +789,25 @@ html[data-theme="light"] .nv-landing::before { opacity: 0.55; }
 .nv-lnav-act { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .nv-lnav-act .btn { min-height: 38px; border-radius: 12px; }
 .nv-lnav .nv-icon-btn { width: 38px; height: 38px; padding: 0; }
+/* v147: idioma · Saiba mais · Dia/Noite no cabeçalho */
+.nv-lnav-tools { display: flex; align-items: center; gap: 6px; padding-right: 10px; margin-right: 2px; border-right: 1px solid var(--border); }
+.nv-lnav-tools .btn { min-height: 38px; border-radius: 12px; background: transparent; border-color: transparent; box-shadow: none; color: var(--muted); }
+.nv-lnav-tools .btn:hover { color: var(--text-strong); background: var(--surface-hover); }
+.nv-lnav-tools .icon-only { width: 38px; padding: 0; justify-content: center; }
+.nv-landing .auth-split > .auth-card > .auth-top:not(:has(.auth-top-actions)) { display: none; }
+@media (max-width: 1100px) {
+  .nv-llinks { display: none; }
+}
+@media (max-width: 700px) {
+  .nv-lnav-tools { padding-right: 0; gap: 0; border-right: 0; margin-right: 0; }
+  .nv-lnav-tools .btn { padding: 0 8px; font-size: 0.82rem; }
+  .nv-lnav-tools .icon-only { width: 34px; }
+  .nv-lnav-act > [data-nv-auth="login"] { display: none; }
+  .nv-lnav-act > [data-nv-auth="register"] { padding: 0 12px; font-size: 0.82rem; }
+}
+@media (max-width: 380px) {
+  .nv-lnav-act > [data-nv-auth="register"] { display: none; }
+}
 
 /* Hero */
 .nv-hero {
@@ -1101,6 +1120,8 @@ html[data-theme="light"] .nv-fcard .nv-tag { color: #0f7a45; }
 html[data-theme="light"] .nv-tcard .mp-ico { color: #15803d; }
 .nv-tcard > b { display: block; margin-top: 12px; color: var(--text-strong); }
 .nv-tcard > span { display: block; margin-top: 4px; font-size: 0.86rem; line-height: 1.5; color: var(--muted); }
+.nv-trust-badges { list-style: none; margin: 26px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.nv-trust-badges li { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--nv-l-card); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.01em; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
 /* Chamada final */
 .nv-final { padding: 30px 0 90px; }

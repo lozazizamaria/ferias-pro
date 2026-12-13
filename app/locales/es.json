@@ -3401,7 +3401,16 @@
     "waKicker": "Copiloto WhatsApp",
     "waSub": "Envía texto, audio, foto o PDF. Ziza entiende, crea la tarjeta en el lugar correcto y responde con el enlace.",
     "waTitle": "Habla con tus proyectos como hablas con una persona.",
-    "yesterday": "ayer"
+    "yesterday": "ayer",
+    "tSub": "La seguridad no es un extra: está en cada capa de Ziza, del inicio de sesión a la copia de seguridad.",
+    "t5t": "Contraseñas con scrypt",
+    "t5": "Tu contraseña nunca se guarda: solo un resumen irreversible con sal única por cuenta.",
+    "t6t": "HTTPS en todo",
+    "t6": "Conexión cifrada TLS 1.2/1.3 con HSTS y política de seguridad de contenido (CSP).",
+    "t7t": "Pagos con Stripe",
+    "t7": "Los datos de la tarjeta van directo a Stripe. Ziza nunca ve ni guarda el número.",
+    "t8t": "Acceso mínimo a Google",
+    "t8": "Inicio de sesión y agenda con autorización oficial de Google; Ziza solo toca los calendarios que crea."
   },
   "ape": {
     "editProfile": "Editar perfil",
