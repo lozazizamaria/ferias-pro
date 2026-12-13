@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Lixeira (soft delete 30 dias) e Trilha de Auditoria do cartão.
+   Ziza — Lixeira (soft delete 30 dias) e Trilha de Auditoria do cartão.
    Os cartões excluídos ficam em data.trash com anexos preservados; o servidor
    mantém o histórico append-only por cartão em /api/trips/:id/audit.
    ========================================================================== */

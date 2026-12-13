@@ -1,4 +1,4 @@
-/* ===== Lista de Países (DDI), Validação WhatsApp Brasil & Resumo — My Plan ===== */
+/* ===== Lista de Países (DDI), Validação WhatsApp Brasil & Resumo — Ziza ===== */
 (function () {
   const COUNTRIES = [
     { dial: "+55", iso: "BR", name: "Brasil" },
@@ -257,7 +257,7 @@
     const { fmtBR, money, num, hmHuman } = helpers;
     const t = totalsObj;
     const lines = [
-      `*${state.title || "Planejamento My Plan"}*`,
+      `*${state.title || "Planejamento Ziza"}*`,
       `Veículo: ${state.vehicle?.name || "-"} (${state.vehicle?.powertrain || "-"})`,
       `Viajantes: ${state.params?.travelers || 1} · Duração: ${t.totalDays || 0} dia(s)`,
       ""

@@ -1,4 +1,4 @@
-/* My Plan — Visual "Nova" (v138)
+/* Ziza — Visual "Nova" (v138)
    Menu "Todas as funções", WhatsApp em destaque no menu e no celular, e as
    interações da landing pública. Só aparência: cada ação apenas aciona botões
    que já existem no app; nenhuma regra de negócio mora aqui. */
@@ -242,7 +242,7 @@
       $("btnTheme") ? { icon: SVG(ICO.sun, 20), label: T("nova.l.theme", "Alternar Dia / Noite"), run: () => $("btnTheme").click() } : null,
       fromButton("btnMenuUserAdmin"),
       fromButton("btnMenuAdmin"),
-      { icon: SVG(ICO.book, 20), label: T("nova.l.howTo", "Como usar o My Plan"), run: () => { root.location.href = "/como-usar.html"; } }
+      { icon: SVG(ICO.book, 20), label: T("nova.l.howTo", "Como usar o Ziza"), run: () => { root.location.href = "/como-usar.html"; } }
     ];
     return [
       { id: "wa", title: T("nova.g.wa", "WhatsApp"), items: waGroup },
@@ -290,7 +290,7 @@
     dlg._items = items;
     dlg.innerHTML = `<div class="nv-launch-head">
         <div class="nv-launch-top">
-          <div><h2 class="nv-launch-title" id="nvLaunchTitle">${esc(T("nova.launch", "Todas as funções"))}</h2><p class="nv-launch-sub">${esc(T("nova.launchSub", "Tudo o que o My Plan faz, a um toque."))}</p></div>
+          <div><h2 class="nv-launch-title" id="nvLaunchTitle">${esc(T("nova.launch", "Todas as funções"))}</h2><p class="nv-launch-sub">${esc(T("nova.launchSub", "Tudo o que o Ziza faz, a um toque."))}</p></div>
           <button type="button" class="btn ghost icon-only" data-nv-close aria-label="${esc(T("nova.close", "Fechar"))}" title="${esc(T("nova.close", "Fechar"))}">${SVG(ICO.close, 18)}</button>
         </div>
         <label class="nv-launch-search">${SVG(ICO.search, 18)}<input type="search" id="nvLaunchQ" autocomplete="off" placeholder="${esc(T("nova.searchPh", "Buscar função..."))}" aria-label="${esc(T("nova.searchPh", "Buscar função..."))}"></label>

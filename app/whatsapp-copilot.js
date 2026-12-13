@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Copiloto WhatsApp (v126)
+   Ziza — Copiloto WhatsApp (v126)
    - Meu Perfil & Credenciais: vincular o próprio WhatsApp (DDI pesquisável,
      pré-selecionado pelo idioma) com código OTP de 6 dígitos.
    - Configurações do projeto: Chip WhatsApp exclusivo (QR Code com polling a
@@ -60,7 +60,7 @@
       WA_NOT_CONFIGURED: T("wa.err.notConfigured", "O Copiloto WhatsApp ainda não foi ativado neste servidor."),
       INVALID_PHONE: T("wa.err.invalidPhone", "Número inválido. Confira o DDI e o número completo."),
       PHONE_IN_USE: T("wa.err.phoneInUse", "Este número já está vinculado a outra conta."),
-      SAME_AS_MASTER: T("wa.err.sameAsMaster", "Este é o número oficial do My Plan. Vincule o seu WhatsApp pessoal, um número diferente do oficial."),
+      SAME_AS_MASTER: T("wa.err.sameAsMaster", "Este é o número oficial do Ziza. Vincule o seu WhatsApp pessoal, um número diferente do oficial."),
       RATE_LIMIT: T("wa.err.rateLimit", "Muitas tentativas. Aguarde alguns minutos e tente de novo."),
       OTP_NONE: T("wa.err.otpNone", "Peça um novo código primeiro."),
       OTP_EXPIRED: T("wa.err.otpExpired", "O código expirou. Peça um novo código."),
@@ -179,7 +179,7 @@
     return stepsHtml(cur, [
       [T("wa.step.s1t", "Digite seu número"), T("wa.step.s1", "Escolha o país e digite seu WhatsApp com DDD. Toque em Enviar código.")],
       [T("wa.step.s2t", "Confirme o código"), T("wa.step.s2", "Ele chega em segundos no seu WhatsApp. Digite os 6 números aqui.")],
-      [T("wa.step.s3t", "Pronto: é só conversar"), T("wa.step.s3", "Mande texto, áudio ou foto para o My Plan e ative os avisos.")]
+      [T("wa.step.s3t", "Pronto: é só conversar"), T("wa.step.s3", "Mande texto, áudio ou foto para o Ziza e ative os avisos.")]
     ], "wa.step.title", "Conecte em 1 minuto");
   }
   function examplesHtml() {
@@ -236,7 +236,7 @@
           <button type="button" class="btn primary small" data-wa="send">${SVG(ICO.send, 14)} ${esc(T("wa.sendCode", "Enviar código"))}</button>
         </div>
         ${usage}`;
-      if (!st.masterConnected) html += `<div class="wa-note">${SVG(ICO.alert, 15)}<span>${esc(T("wa.masterOffline", "O número oficial do My Plan está desconectado no momento. O envio do código pode falhar."))}</span></div>`;
+      if (!st.masterConnected) html += `<div class="wa-note">${SVG(ICO.alert, 15)}<span>${esc(T("wa.masterOffline", "O número oficial do Ziza está desconectado no momento. O envio do código pode falhar."))}</span></div>`;
       else if (st.masterNumber) html += `<p class="muted small" style="margin:0">${esc(T("wa.useOtherNumber", "O código chega pelo número oficial {phone}. Informe aqui o seu WhatsApp pessoal, diferente dele.", { phone: st.masterNumber }))}</p>`;
     }
     html += `<div class="wa-err" id="waProfErr" hidden></div>`;
@@ -285,7 +285,7 @@
     const toggle = (id, on, title, hint) => `<label class="wa-toggle"><input type="checkbox" id="${id}" ${on ? "checked" : ""}><span><b>${esc(title)}</b>${hint ? `<small class="muted">${esc(hint)}</small>` : ""}</span></label>`;
     return `<div class="wa-notify" id="waNotify">
         <b class="wa-notify-h">${SVG(ICO.bell, 15)} ${esc(T("wa.nf.title", "Notificações pelo WhatsApp"))}</b>
-        <p class="muted small" style="margin:0">${esc(T("wa.nf.desc", "O My Plan manda mensagens automáticas para o seu WhatsApp, com links e anexos dos cartões."))}</p>
+        <p class="muted small" style="margin:0">${esc(T("wa.nf.desc", "O Ziza manda mensagens automáticas para o seu WhatsApp, com links e anexos dos cartões."))}</p>
         ${toggle("waNfOn", n.enabled, T("wa.nf.enable", "Ativar notificações"), "")}
         <fieldset class="wa-nf-body" ${n.enabled ? "" : "disabled"}>
           <div class="wa-nf-row">${toggle("waNfDaily", n.dailyOn, T("wa.nf.daily", "Resumo diário"), T("wa.nf.dailyHint", "Hoje, prazos, atrasados e amanhã."))}
@@ -493,7 +493,7 @@
     if (!d.configured) {
       html = `<div class="wa-note">${SVG(ICO.alert, 15)}<span>${esc(T("wa.err.notConfigured", "O Copiloto WhatsApp ainda não foi ativado neste servidor."))}</span></div>`;
     } else if (!inst || inst.status === "missing") {
-      html = `<p class="small">${esc(chip.master ? T("wa.admin.help", "Conecte o número oficial do My Plan. É por ele que os usuários recebem o código e conversam com o Copiloto Central.") : T("wa.chip.desc", "Conecte um número dedicado a este projeto. As mensagens recebidas (texto, áudio, imagem ou PDF) ficam presas a ele e podem virar cartões automaticamente."))}</p>
+      html = `<p class="small">${esc(chip.master ? T("wa.admin.help", "Conecte o número oficial do Ziza. É por ele que os usuários recebem o código e conversam com o Copiloto Central.") : T("wa.chip.desc", "Conecte um número dedicado a este projeto. As mensagens recebidas (texto, áudio, imagem ou PDF) ficam presas a ele e podem virar cartões automaticamente."))}</p>
         ${!chip.master && !d.chipEnabled ? `<p class="muted small">${esc(T("wa.chip.addon", "Recurso pago: incluído nos planos Pro e Team ou como add-on."))}</p>` : ""}
         <div class="wa-note subtle">${SVG(ICO.alert, 15)}<span>${esc(T("wa.chip.risk", "Use um número dedicado. A conexão usa o protocolo do WhatsApp Web (não oficial) e o WhatsApp pode restringir números que enviam mensagens em massa."))}</span></div>
         <div class="wa-row"><button type="button" class="btn primary small" data-wa-c="connect">${SVG(ICO.qr, 14)} ${esc(T("wa.chip.connect", "Conectar número"))}</button></div>`;

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Ações Adotadas por Cartão (Log Cronológico + Anexos) (v80)
+   Ziza — Ações Adotadas por Cartão (Log Cronológico + Anexos) (v80)
    Compartilhado entre Modo Profissional (#proCardModal) e Modo Pessoal (#modal)
    ========================================================================== */
 (function () {

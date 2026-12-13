@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Rotas enterprise (v103+)
+   Ziza — Rotas enterprise (v103+)
    · IA do Projeto: E-mail→Cartão, Briefing executivo, "Pergunte ao Projeto"
      com citações validadas contra IDs reais de cartões/RAID.
    Funções puras exportadas para testes; rotas instaladas via install(ctx).
@@ -336,7 +336,7 @@ function install(ctx) {
       const lang = resolveRequestLang(req, body, auth.user);
       const today = isIso(body.today) ? body.today : todayIsoUtc();
       const types = (Array.isArray(body.types) ? body.types : []).map(x => clip(x, 40)).filter(Boolean).slice(0, 40);
-      const sys = `Você converte e-mails, mensagens ou ditados de voz em UM cartão de tarefa do gerenciador de projetos My Plan.
+      const sys = `Você converte e-mails, mensagens ou ditados de voz em UM cartão de tarefa do gerenciador de projetos Ziza.
 HOJE é ${today}. Resolva datas relativas ("amanhã", "sexta que vem", "dia 12") a partir de HOJE no formato YYYY-MM-DD.
 Tipos permitidos: ${types.length ? types.join(", ") : "Tarefa, Reunião, Evento, Viagem"}. Prioridades: Crítica, Alta, Média, Baixa.
 Não invente responsáveis, datas ou locais que não estejam no texto; deixe vazio quando ausente.

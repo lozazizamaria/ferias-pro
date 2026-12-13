@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Filtros da Central de Gestão (Modo Profissional).
+   Ziza — Filtros da Central de Gestão (Modo Profissional).
    Um único conjunto de filtros aplicado a TODAS as abas da Gestão
    (Meu Dia, Portfólio, Capacidade, Riscos & Decisões, Modelos, IA, Lixeira):
    · Responsável: todos os usuários, só os meus cartões ou uma pessoa

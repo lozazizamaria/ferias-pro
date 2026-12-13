@@ -1,4 +1,4 @@
-# Prints em Modo Diurno (Light Mode) — Landing Page My Plan
+# Prints em Modo Diurno (Light Mode) — Landing Page Ziza
 
 Substitua qualquer arquivo abaixo pelo seu print real em **Modo Diurno** (PNG/JPG/WebP) mantendo o mesmo nome de arquivo:
 

@@ -1,4 +1,4 @@
-/* ===== Cliente API (Auth, Multi-Planejamentos, Modos, Compartilhamento, Anexos e Sync) — My Plan ===== */
+/* ===== Cliente API (Auth, Multi-Planejamentos, Modos, Compartilhamento, Anexos e Sync) — Ziza ===== */
 (function () {
   const ACTIVE_TRIP_KEY = "ferias-pro-active-trip";
   const ACTIVE_PRO_TRIP_KEY = "myplan-active-trip-pro";

@@ -1,5 +1,5 @@
 /* ============================================================================
-   My Plan — Exportador Seletivo Clean (.pptx + .pdf 16:9) — QT F-39 & F-5 (v86)
+   Ziza — Exportador Seletivo Clean (.pptx + .pdf 16:9) — QT F-39 & F-5 (v86)
    Fundo branco puro (#FFFFFF) e tipografia preta/grafite (#000000 / #111827).
    ============================================================================ */
 (function () {
@@ -469,7 +469,7 @@
       metaLines: [
         `QT F-39 (${years[0]} → ${years[years.length - 1]}): ${sim.f39Yearly.find(r => r.year === years[0])?.totalPilots || 0} → ${sim.f39Yearly.find(r => r.year === years[years.length - 1])?.totalPilots || 0} pilotos`,
         `Abertura 2ª Base F-39: ${sim.secondBase.openingYear || "Não atingido no horizonte"} | Drenagem Total F-5: ${sim.kpis.totalDrainedF5} piloto(s)`,
-        `Gerado em ${new Date().toLocaleDateString("pt-BR")} · My Plan Super Admin`
+        `Gerado em ${new Date().toLocaleDateString("pt-BR")} · Ziza Super Admin`
       ]
     });
 

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Jornada da Viagem com IA (Exclusivo Modo Pessoal, v68)
+   Ziza — Jornada da Viagem com IA (Exclusivo Modo Pessoal, v68)
    Resumo visual compartilhável estilo Spotify Wrapped / Cartão Postal
    Formatos: Card Vertical 9:16 (Stories/Status) & Resumo Horizontal/PDF
    Privacidade Estrita: ZERO dados financeiros ou Splitwise
@@ -812,7 +812,7 @@
     ctx.textAlign = "right";
     ctx.fillStyle = theme.accent;
     ctx.font = `700 25px ${getJourneyFont()}`;
-    ctx.fillText("My Plan ", W - padX, H - 72);
+    ctx.fillText("Ziza ", W - padX, H - 72);
 
     return canvas;
   }
@@ -982,7 +982,7 @@
     ctx.textAlign = "right";
     ctx.fillStyle = theme.lightHeroEnd;
     ctx.font = `700 19px ${getJourneyFont()}`;
-    ctx.fillText("My Plan ", W - padX, H - 34);
+    ctx.fillText("Ziza ", W - padX, H - 34);
 
     return canvas;
   }
@@ -1066,7 +1066,7 @@
       toast?.("Permita pop-ups para gerar o PDF da Jornada da Viagem.");
       return;
     }
-    const docTitle = `${facts?.projectTitle || "My Plan"} — Jornada da Viagem`;
+    const docTitle = `${facts?.projectTitle || "Ziza"} — Jornada da Viagem`;
     win.document.write(`<!DOCTYPE html>
 <html lang="pt-BR">
 <head>

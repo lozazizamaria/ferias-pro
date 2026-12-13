@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Landing: seção "Planos / Prices" (v119)
+   Ziza — Landing: seção "Planos / Prices" (v119)
    Lê GET /api/billing/public: o que o Super Admin edita aparece aqui na hora.
    Moeda: Português (pt-BR) => Real por padrão; demais idiomas => Dólar.
    O visitante pode trocar a moeda (fica salvo no navegador).

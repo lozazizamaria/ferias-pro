@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Divisão de Custos Estilo Splitwise (Modo Pessoal, v63)
+   Ziza — Divisão de Custos Estilo Splitwise (Modo Pessoal, v63)
    100% Determinístico (Integer Cents, Zero IA), Algoritmo Min-Cash-Flow,
    BR Code Pix EMV (CRC16-CCITT) + Gerador QR Code SVG Zero-Dependências.
    ========================================================================== */
@@ -587,7 +587,7 @@
   function buildWhatsAppBillingUrl({ fromName, toName, amountCents, pixCode, paymentInfo, tripTitle }) {
     const pix = isPixMode();
     const lines = [
-      `*${tSw("splitwise.title", null, "Split Expenses").replace(/^[^\s]+\s*/, "")} — ${tripTitle || "My Plan"}*`,
+      `*${tSw("splitwise.title", null, "Split Expenses").replace(/^[^\s]+\s*/, "")} — ${tripTitle || "Ziza"}*`,
       `*${tSw("splitwise.paysTo", { from: fromName, amount: formatCents(amountCents), to: toName }, `${fromName} pays ${formatCents(amountCents)} to ${toName}`)}*`
     ];
     if (pix && pixCode) {

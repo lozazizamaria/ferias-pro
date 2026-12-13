@@ -1,4 +1,4 @@
-# My Plan
+# Ziza
 
 Planejador inteligente Pessoal e Profissional (Quadro Trello, Gantt avançado em Tela Cheia, Fluxo de Caixa, cálculo automático de rotas, paradas e pedágios via **Google Maps Platform**, IA Gemini multimodal, Google Agenda, Carteira do Google e **sincronização automática em nuvem na sua VPS**).
 
@@ -14,7 +14,7 @@ Planejador inteligente Pessoal e Profissional (Quadro Trello, Gantt avançado em
   - Autocomplete de endereços e cidades (`Places API New`).
   - Regra automática de paradas: **1 parada a cada 4 horas** de viagem com **1 hora** por parada (configurável na aba Parâmetros).
 - **Sincronização automática PC ⇄ Celular (VPS)**:
-  - Servidor leve em Node.js puro (`server/server.js`, sem dependências externas) que persiste as alterações no servidor atrás do Nginx (`https://myplan.digitalinpulse.com.br`), sincronizando automaticamente entre computador e celular.
+  - Servidor leve em Node.js puro (`server/server.js`, sem dependências externas) que persiste as alterações no servidor atrás do Nginx (`https://zizaplan.com`), sincronizando automaticamente entre computador e celular.
 - **Dashboard & Tabela 100% reativos**:
   - Qualquer alteração no Cronograma, Tabela ou Parâmetros recalcula automaticamente todos os KPIs, custos de combustível, recargas EV, pedágios, orçamento por viajante e cenários.
 - **Aba Parâmetros completa & Modo Dia / Noite**:

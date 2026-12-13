@@ -129,7 +129,7 @@ test("Unit — Shared Utils (esc, safeCmpIso, sanitizeStyleAttr, sanitizeMinuteH
   );
 });
 
-test("My Plan Backend (SQLite WAL) — Segurança, CSRF, Multi-Usuário, Drive, Anexos RFC 5987, Export & Reinício", async t => {
+test("Ziza Backend (SQLite WAL) — Segurança, CSRF, Multi-Usuário, Drive, Anexos RFC 5987, Export & Reinício", async t => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "myplan-test-sqlite-"));
   const port = await getFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;

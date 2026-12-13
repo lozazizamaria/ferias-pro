@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — RAID (Riscos, Premissas, Problemas, Dependências) com matriz
+   Ziza — RAID (Riscos, Premissas, Problemas, Dependências) com matriz
    Probabilidade × Impacto 5×5 e Registro de Decisões. Carregado sob demanda.
    ========================================================================== */
 (function (root, factory) {

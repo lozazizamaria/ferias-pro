@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan PRO — Módulo Completo de Atas de Reunião (v46)
+   Ziza PRO — Módulo Completo de Atas de Reunião (v46)
    Editor estilo Word, Ações em Parágrafos, IA com Histórico de Versões,
    Apresentações Clean (Branco/Preto) e Exportação DOCX / PDF / PPTX
    ========================================================================== */

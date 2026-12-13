@@ -1,6 +1,6 @@
 "use strict";
 /* ==========================================================================
-   My Plan — Copiloto WhatsApp (v126) via Evolution API v2
+   Ziza — Copiloto WhatsApp (v126) via Evolution API v2
    --------------------------------------------------------------------------
    1. Copiloto Central: o usuário vincula o próprio WhatsApp (OTP de 6 dígitos,
       10 min) e conversa com TODOS os seus projetos Pessoal/Profissional pelo
@@ -30,95 +30,95 @@ const WEBHOOK_EVENTS = ["QRCODE_UPDATED", "CONNECTION_UPDATE", "MESSAGES_UPSERT"
 /* ---------- Mensagens do sistema (7 idiomas, sem emojis) ---------- */
 const MSG = {
   "pt-BR": {
-    otp: "My Plan: seu código de verificação é {code}. Ele vale por 10 minutos. Não compartilhe este código com ninguém.",
-    welcome: "My Plan: WhatsApp vinculado! Eu sou o seu Copiloto. O que posso fazer por aqui:\n\n*1. Projetos e cartões* - resumos, busca e criação, edição, conclusão, subtarefas, listas e lixeira.\n*2. Áudio, foto e PDF* - mande um bilhete, comprovante ou recado de voz e eu crio ou preencho o cartão.\n*3. Arquivos* - peço e envio os anexos dos seus cartões, ou anexo o que você me mandar.\n*4. Links diretos* - qualquer projeto, cartão ou evento abre no app com um toque.\n*5. Exportações* - calendário anual em imagem (PNG), relatório Word e planilha dos cartões.\n*6. Lembretes* - resumo diário, prazos e aviso antes de reuniões e embarques, com links e anexos. Diga \"ativar notificações\".\n*7. Google Agenda* - sincronização automática dos projetos.\n\nExperimente: \"o que tenho para hoje?\", \"resumo do projeto Férias\", \"me manda o calendário anual em PNG\".",
-    notLinked: "My Plan: este número ainda não está vinculado a uma conta. No app, abra Meu Perfil & Credenciais > Copiloto WhatsApp para vincular: {url}",
-    paywall: "My Plan: suas {free} interações gratuitas do Copiloto WhatsApp terminaram e o saldo de créditos de IA é insuficiente (necessário: {cost}, saldo: {balance}). Adicione créditos ou mude de plano em {url}",
-    error: "My Plan: não consegui processar sua mensagem agora. Tente novamente em instantes.",
-    noAi: "My Plan: a IA não está configurada nesta conta. Cadastre uma chave Gemini em Meu Perfil & Credenciais ou fale com o administrador.",
-    aiLimit: "My Plan: a IA atingiu o limite de uso por agora. Tente novamente mais tarde.",
-    cardCreated: "My Plan: cartão \"{title}\" criado na lista \"{list}\" do projeto \"{project}\".",
-    fileFailed: "My Plan: não consegui enviar o arquivo \"{name}\" agora. Baixe-o pelo aplicativo.",
-    unsupported: "My Plan: este tipo de mensagem ainda não é suportado. Envie texto, áudio, imagem ou PDF.",
-    unlinked: "My Plan: este WhatsApp foi desvinculado da sua conta."
+    otp: "Ziza: seu código de verificação é {code}. Ele vale por 10 minutos. Não compartilhe este código com ninguém.",
+    welcome: "Ziza: WhatsApp vinculado! Eu sou o seu Copiloto. O que posso fazer por aqui:\n\n*1. Projetos e cartões* - resumos, busca e criação, edição, conclusão, subtarefas, listas e lixeira.\n*2. Áudio, foto e PDF* - mande um bilhete, comprovante ou recado de voz e eu crio ou preencho o cartão.\n*3. Arquivos* - peço e envio os anexos dos seus cartões, ou anexo o que você me mandar.\n*4. Links diretos* - qualquer projeto, cartão ou evento abre no app com um toque.\n*5. Exportações* - calendário anual em imagem (PNG), relatório Word e planilha dos cartões.\n*6. Lembretes* - resumo diário, prazos e aviso antes de reuniões e embarques, com links e anexos. Diga \"ativar notificações\".\n*7. Google Agenda* - sincronização automática dos projetos.\n\nExperimente: \"o que tenho para hoje?\", \"resumo do projeto Férias\", \"me manda o calendário anual em PNG\".",
+    notLinked: "Ziza: este número ainda não está vinculado a uma conta. No app, abra Meu Perfil & Credenciais > Copiloto WhatsApp para vincular: {url}",
+    paywall: "Ziza: suas {free} interações gratuitas do Copiloto WhatsApp terminaram e o saldo de créditos de IA é insuficiente (necessário: {cost}, saldo: {balance}). Adicione créditos ou mude de plano em {url}",
+    error: "Ziza: não consegui processar sua mensagem agora. Tente novamente em instantes.",
+    noAi: "Ziza: a IA não está configurada nesta conta. Cadastre uma chave Gemini em Meu Perfil & Credenciais ou fale com o administrador.",
+    aiLimit: "Ziza: a IA atingiu o limite de uso por agora. Tente novamente mais tarde.",
+    cardCreated: "Ziza: cartão \"{title}\" criado na lista \"{list}\" do projeto \"{project}\".",
+    fileFailed: "Ziza: não consegui enviar o arquivo \"{name}\" agora. Baixe-o pelo aplicativo.",
+    unsupported: "Ziza: este tipo de mensagem ainda não é suportado. Envie texto, áudio, imagem ou PDF.",
+    unlinked: "Ziza: este WhatsApp foi desvinculado da sua conta."
   },
   "en-US": {
-    otp: "My Plan: your verification code is {code}. It is valid for 10 minutes. Do not share this code with anyone.",
-    welcome: "My Plan: WhatsApp linked! I am your Copilot. Here is what I can do:\n\n*1. Projects and cards* - summaries, search and creation, editing, completing, subtasks, lists and trash.\n*2. Audio, photo and PDF* - send a ticket, receipt or voice note and I create or fill in the card.\n*3. Files* - I send the attachments of your cards, or attach what you send me.\n*4. Direct links* - any project, card or event opens in the app with one tap.\n*5. Exports* - annual calendar as an image (PNG), Word report and card spreadsheet.\n*6. Reminders* - daily summary, deadlines and alerts before meetings and boarding, with links and attachments. Say \"turn on notifications\".\n*7. Google Calendar* - automatic sync of your projects.\n\nTry: \"what do I have today?\", \"summary of the Vacation project\", \"send me the annual calendar as PNG\".",
-    notLinked: "My Plan: this number is not linked to an account yet. In the app, open My Profile & Credentials > WhatsApp Copilot to link it: {url}",
-    paywall: "My Plan: your {free} free WhatsApp Copilot interactions are used up and your AI credit balance is too low (required: {cost}, balance: {balance}). Add credits or change your plan at {url}",
-    error: "My Plan: I could not process your message right now. Please try again shortly.",
-    noAi: "My Plan: AI is not configured for this account. Add a Gemini key in My Profile & Credentials or contact the administrator.",
-    aiLimit: "My Plan: the AI has reached its usage limit for now. Please try again later.",
-    cardCreated: "My Plan: card \"{title}\" created in list \"{list}\" of project \"{project}\".",
-    fileFailed: "My Plan: I could not send the file \"{name}\" right now. Download it in the app.",
-    unsupported: "My Plan: this message type is not supported yet. Send text, audio, image or PDF.",
-    unlinked: "My Plan: this WhatsApp has been unlinked from your account."
+    otp: "Ziza: your verification code is {code}. It is valid for 10 minutes. Do not share this code with anyone.",
+    welcome: "Ziza: WhatsApp linked! I am your Copilot. Here is what I can do:\n\n*1. Projects and cards* - summaries, search and creation, editing, completing, subtasks, lists and trash.\n*2. Audio, photo and PDF* - send a ticket, receipt or voice note and I create or fill in the card.\n*3. Files* - I send the attachments of your cards, or attach what you send me.\n*4. Direct links* - any project, card or event opens in the app with one tap.\n*5. Exports* - annual calendar as an image (PNG), Word report and card spreadsheet.\n*6. Reminders* - daily summary, deadlines and alerts before meetings and boarding, with links and attachments. Say \"turn on notifications\".\n*7. Google Calendar* - automatic sync of your projects.\n\nTry: \"what do I have today?\", \"summary of the Vacation project\", \"send me the annual calendar as PNG\".",
+    notLinked: "Ziza: this number is not linked to an account yet. In the app, open My Profile & Credentials > WhatsApp Copilot to link it: {url}",
+    paywall: "Ziza: your {free} free WhatsApp Copilot interactions are used up and your AI credit balance is too low (required: {cost}, balance: {balance}). Add credits or change your plan at {url}",
+    error: "Ziza: I could not process your message right now. Please try again shortly.",
+    noAi: "Ziza: AI is not configured for this account. Add a Gemini key in My Profile & Credentials or contact the administrator.",
+    aiLimit: "Ziza: the AI has reached its usage limit for now. Please try again later.",
+    cardCreated: "Ziza: card \"{title}\" created in list \"{list}\" of project \"{project}\".",
+    fileFailed: "Ziza: I could not send the file \"{name}\" right now. Download it in the app.",
+    unsupported: "Ziza: this message type is not supported yet. Send text, audio, image or PDF.",
+    unlinked: "Ziza: this WhatsApp has been unlinked from your account."
   },
   es: {
-    otp: "My Plan: tu código de verificación es {code}. Es válido por 10 minutos. No compartas este código con nadie.",
-    welcome: "My Plan: ¡WhatsApp vinculado! Soy tu Copiloto. Esto es lo que puedo hacer:\n\n*1. Proyectos y tarjetas* - resúmenes, búsqueda y creación, edición, conclusión, subtareas, listas y papelera.\n*2. Audio, foto y PDF* - envía un billete, recibo o nota de voz y creo o completo la tarjeta.\n*3. Archivos* - te envío los adjuntos de tus tarjetas o adjunto lo que me mandes.\n*4. Enlaces directos* - cualquier proyecto, tarjeta o evento se abre en la app con un toque.\n*5. Exportaciones* - calendario anual en imagen (PNG), informe Word y hoja de cálculo de tarjetas.\n*6. Recordatorios* - resumen diario, plazos y avisos antes de reuniones y embarques, con enlaces y adjuntos. Di \"activar notificaciones\".\n*7. Google Calendar* - sincronización automática de los proyectos.\n\nPrueba: \"¿qué tengo hoy?\", \"resumen del proyecto Vacaciones\", \"envíame el calendario anual en PNG\".",
-    notLinked: "My Plan: este número todavía no está vinculado a una cuenta. En la app, abre Mi Perfil y Credenciales > Copiloto WhatsApp para vincularlo: {url}",
-    paywall: "My Plan: tus {free} interacciones gratuitas del Copiloto WhatsApp se agotaron y el saldo de créditos de IA es insuficiente (necesario: {cost}, saldo: {balance}). Añade créditos o cambia de plan en {url}",
-    error: "My Plan: no pude procesar tu mensaje ahora. Inténtalo de nuevo en unos instantes.",
-    noAi: "My Plan: la IA no está configurada en esta cuenta. Registra una clave Gemini en Mi Perfil y Credenciales o contacta al administrador.",
-    aiLimit: "My Plan: la IA alcanzó su límite de uso por ahora. Inténtalo de nuevo más tarde.",
-    cardCreated: "My Plan: tarjeta \"{title}\" creada en la lista \"{list}\" del proyecto \"{project}\".",
-    fileFailed: "My Plan: no pude enviar el archivo \"{name}\" ahora. Descárgalo en la aplicación.",
-    unsupported: "My Plan: este tipo de mensaje aún no es compatible. Envía texto, audio, imagen o PDF.",
-    unlinked: "My Plan: este WhatsApp fue desvinculado de tu cuenta."
+    otp: "Ziza: tu código de verificación es {code}. Es válido por 10 minutos. No compartas este código con nadie.",
+    welcome: "Ziza: ¡WhatsApp vinculado! Soy tu Copiloto. Esto es lo que puedo hacer:\n\n*1. Proyectos y tarjetas* - resúmenes, búsqueda y creación, edición, conclusión, subtareas, listas y papelera.\n*2. Audio, foto y PDF* - envía un billete, recibo o nota de voz y creo o completo la tarjeta.\n*3. Archivos* - te envío los adjuntos de tus tarjetas o adjunto lo que me mandes.\n*4. Enlaces directos* - cualquier proyecto, tarjeta o evento se abre en la app con un toque.\n*5. Exportaciones* - calendario anual en imagen (PNG), informe Word y hoja de cálculo de tarjetas.\n*6. Recordatorios* - resumen diario, plazos y avisos antes de reuniones y embarques, con enlaces y adjuntos. Di \"activar notificaciones\".\n*7. Google Calendar* - sincronización automática de los proyectos.\n\nPrueba: \"¿qué tengo hoy?\", \"resumen del proyecto Vacaciones\", \"envíame el calendario anual en PNG\".",
+    notLinked: "Ziza: este número todavía no está vinculado a una cuenta. En la app, abre Mi Perfil y Credenciales > Copiloto WhatsApp para vincularlo: {url}",
+    paywall: "Ziza: tus {free} interacciones gratuitas del Copiloto WhatsApp se agotaron y el saldo de créditos de IA es insuficiente (necesario: {cost}, saldo: {balance}). Añade créditos o cambia de plan en {url}",
+    error: "Ziza: no pude procesar tu mensaje ahora. Inténtalo de nuevo en unos instantes.",
+    noAi: "Ziza: la IA no está configurada en esta cuenta. Registra una clave Gemini en Mi Perfil y Credenciales o contacta al administrador.",
+    aiLimit: "Ziza: la IA alcanzó su límite de uso por ahora. Inténtalo de nuevo más tarde.",
+    cardCreated: "Ziza: tarjeta \"{title}\" creada en la lista \"{list}\" del proyecto \"{project}\".",
+    fileFailed: "Ziza: no pude enviar el archivo \"{name}\" ahora. Descárgalo en la aplicación.",
+    unsupported: "Ziza: este tipo de mensaje aún no es compatible. Envía texto, audio, imagen o PDF.",
+    unlinked: "Ziza: este WhatsApp fue desvinculado de tu cuenta."
   },
   fr: {
-    otp: "My Plan : votre code de vérification est {code}. Il est valable 10 minutes. Ne partagez ce code avec personne.",
-    welcome: "My Plan : WhatsApp associé ! Je suis votre Copilote. Voici ce que je peux faire :\n\n*1. Projets et cartes* - résumés, recherche et création, modification, clôture, sous-tâches, listes et corbeille.\n*2. Audio, photo et PDF* - envoyez un billet, un reçu ou un message vocal et je crée ou complète la carte.\n*3. Fichiers* - j'envoie les pièces jointes de vos cartes ou j'ajoute ce que vous m'envoyez.\n*4. Liens directs* - tout projet, carte ou événement s'ouvre dans l'app en un geste.\n*5. Exports* - calendrier annuel en image (PNG), rapport Word et tableur des cartes.\n*6. Rappels* - résumé quotidien, échéances et alertes avant réunions et embarquements, avec liens et pièces jointes. Dites \"activer les notifications\".\n*7. Google Agenda* - synchronisation automatique des projets.\n\nEssayez : \"qu'est-ce que j'ai aujourd'hui ?\", \"résumé du projet Vacances\", \"envoie-moi le calendrier annuel en PNG\".",
-    notLinked: "My Plan : ce numéro n'est pas encore associé à un compte. Dans l'app, ouvrez Mon Profil et Identifiants > Copilote WhatsApp pour l'associer : {url}",
-    paywall: "My Plan : vos {free} interactions gratuites du Copilote WhatsApp sont épuisées et votre solde de crédits IA est insuffisant (requis : {cost}, solde : {balance}). Ajoutez des crédits ou changez d'offre sur {url}",
-    error: "My Plan : je n'ai pas pu traiter votre message pour le moment. Réessayez dans un instant.",
-    noAi: "My Plan : l'IA n'est pas configurée pour ce compte. Ajoutez une clé Gemini dans Mon Profil et Identifiants ou contactez l'administrateur.",
-    aiLimit: "My Plan : l'IA a atteint sa limite d'utilisation pour le moment. Réessayez plus tard.",
-    cardCreated: "My Plan : carte \"{title}\" créée dans la liste \"{list}\" du projet \"{project}\".",
-    fileFailed: "My Plan : impossible d’envoyer le fichier \"{name}\" maintenant. Téléchargez-le dans l’application.",
-    unsupported: "My Plan : ce type de message n'est pas encore pris en charge. Envoyez du texte, un audio, une image ou un PDF.",
-    unlinked: "My Plan : ce WhatsApp a été dissocié de votre compte."
+    otp: "Ziza : votre code de vérification est {code}. Il est valable 10 minutes. Ne partagez ce code avec personne.",
+    welcome: "Ziza : WhatsApp associé ! Je suis votre Copilote. Voici ce que je peux faire :\n\n*1. Projets et cartes* - résumés, recherche et création, modification, clôture, sous-tâches, listes et corbeille.\n*2. Audio, photo et PDF* - envoyez un billet, un reçu ou un message vocal et je crée ou complète la carte.\n*3. Fichiers* - j'envoie les pièces jointes de vos cartes ou j'ajoute ce que vous m'envoyez.\n*4. Liens directs* - tout projet, carte ou événement s'ouvre dans l'app en un geste.\n*5. Exports* - calendrier annuel en image (PNG), rapport Word et tableur des cartes.\n*6. Rappels* - résumé quotidien, échéances et alertes avant réunions et embarquements, avec liens et pièces jointes. Dites \"activer les notifications\".\n*7. Google Agenda* - synchronisation automatique des projets.\n\nEssayez : \"qu'est-ce que j'ai aujourd'hui ?\", \"résumé du projet Vacances\", \"envoie-moi le calendrier annuel en PNG\".",
+    notLinked: "Ziza : ce numéro n'est pas encore associé à un compte. Dans l'app, ouvrez Mon Profil et Identifiants > Copilote WhatsApp pour l'associer : {url}",
+    paywall: "Ziza : vos {free} interactions gratuites du Copilote WhatsApp sont épuisées et votre solde de crédits IA est insuffisant (requis : {cost}, solde : {balance}). Ajoutez des crédits ou changez d'offre sur {url}",
+    error: "Ziza : je n'ai pas pu traiter votre message pour le moment. Réessayez dans un instant.",
+    noAi: "Ziza : l'IA n'est pas configurée pour ce compte. Ajoutez une clé Gemini dans Mon Profil et Identifiants ou contactez l'administrateur.",
+    aiLimit: "Ziza : l'IA a atteint sa limite d'utilisation pour le moment. Réessayez plus tard.",
+    cardCreated: "Ziza : carte \"{title}\" créée dans la liste \"{list}\" du projet \"{project}\".",
+    fileFailed: "Ziza : impossible d’envoyer le fichier \"{name}\" maintenant. Téléchargez-le dans l’application.",
+    unsupported: "Ziza : ce type de message n'est pas encore pris en charge. Envoyez du texte, un audio, une image ou un PDF.",
+    unlinked: "Ziza : ce WhatsApp a été dissocié de votre compte."
   },
   it: {
-    otp: "My Plan: il tuo codice di verifica è {code}. È valido per 10 minuti. Non condividere questo codice con nessuno.",
-    welcome: "My Plan: WhatsApp collegato! Sono il tuo Copilota. Ecco cosa posso fare:\n\n*1. Progetti e schede* - riepiloghi, ricerca e creazione, modifica, completamento, sottoattività, liste e cestino.\n*2. Audio, foto e PDF* - invia un biglietto, una ricevuta o un vocale e creo o compilo la scheda.\n*3. File* - ti invio gli allegati delle schede o allego ciò che mi mandi.\n*4. Link diretti* - ogni progetto, scheda o evento si apre nell'app con un tocco.\n*5. Esportazioni* - calendario annuale come immagine (PNG), report Word e foglio delle schede.\n*6. Promemoria* - riepilogo giornaliero, scadenze e avvisi prima di riunioni e imbarchi, con link e allegati. Scrivi \"attiva notifiche\".\n*7. Google Calendar* - sincronizzazione automatica dei progetti.\n\nProva: \"cosa ho oggi?\", \"riepilogo del progetto Vacanze\", \"mandami il calendario annuale in PNG\".",
-    notLinked: "My Plan: questo numero non è ancora collegato a un account. Nell'app apri Il mio profilo e credenziali > Copilota WhatsApp per collegarlo: {url}",
-    paywall: "My Plan: le tue {free} interazioni gratuite del Copilota WhatsApp sono terminate e il saldo dei crediti IA è insufficiente (necessari: {cost}, saldo: {balance}). Aggiungi crediti o cambia piano su {url}",
-    error: "My Plan: non sono riuscito a elaborare il tuo messaggio. Riprova tra poco.",
-    noAi: "My Plan: l'IA non è configurata per questo account. Aggiungi una chiave Gemini in Il mio profilo e credenziali o contatta l'amministratore.",
-    aiLimit: "My Plan: l'IA ha raggiunto il limite di utilizzo per ora. Riprova più tardi.",
-    cardCreated: "My Plan: scheda \"{title}\" creata nella lista \"{list}\" del progetto \"{project}\".",
-    fileFailed: "My Plan: non sono riuscito a inviare il file \"{name}\" ora. Scaricalo dall’app.",
-    unsupported: "My Plan: questo tipo di messaggio non è ancora supportato. Invia testo, audio, immagine o PDF.",
-    unlinked: "My Plan: questo WhatsApp è stato scollegato dal tuo account."
+    otp: "Ziza: il tuo codice di verifica è {code}. È valido per 10 minuti. Non condividere questo codice con nessuno.",
+    welcome: "Ziza: WhatsApp collegato! Sono il tuo Copilota. Ecco cosa posso fare:\n\n*1. Progetti e schede* - riepiloghi, ricerca e creazione, modifica, completamento, sottoattività, liste e cestino.\n*2. Audio, foto e PDF* - invia un biglietto, una ricevuta o un vocale e creo o compilo la scheda.\n*3. File* - ti invio gli allegati delle schede o allego ciò che mi mandi.\n*4. Link diretti* - ogni progetto, scheda o evento si apre nell'app con un tocco.\n*5. Esportazioni* - calendario annuale come immagine (PNG), report Word e foglio delle schede.\n*6. Promemoria* - riepilogo giornaliero, scadenze e avvisi prima di riunioni e imbarchi, con link e allegati. Scrivi \"attiva notifiche\".\n*7. Google Calendar* - sincronizzazione automatica dei progetti.\n\nProva: \"cosa ho oggi?\", \"riepilogo del progetto Vacanze\", \"mandami il calendario annuale in PNG\".",
+    notLinked: "Ziza: questo numero non è ancora collegato a un account. Nell'app apri Il mio profilo e credenziali > Copilota WhatsApp per collegarlo: {url}",
+    paywall: "Ziza: le tue {free} interazioni gratuite del Copilota WhatsApp sono terminate e il saldo dei crediti IA è insufficiente (necessari: {cost}, saldo: {balance}). Aggiungi crediti o cambia piano su {url}",
+    error: "Ziza: non sono riuscito a elaborare il tuo messaggio. Riprova tra poco.",
+    noAi: "Ziza: l'IA non è configurata per questo account. Aggiungi una chiave Gemini in Il mio profilo e credenziali o contatta l'amministratore.",
+    aiLimit: "Ziza: l'IA ha raggiunto il limite di utilizzo per ora. Riprova più tardi.",
+    cardCreated: "Ziza: scheda \"{title}\" creata nella lista \"{list}\" del progetto \"{project}\".",
+    fileFailed: "Ziza: non sono riuscito a inviare il file \"{name}\" ora. Scaricalo dall’app.",
+    unsupported: "Ziza: questo tipo di messaggio non è ancora supportato. Invia testo, audio, immagine o PDF.",
+    unlinked: "Ziza: questo WhatsApp è stato scollegato dal tuo account."
   },
   de: {
-    otp: "My Plan: Ihr Bestätigungscode lautet {code}. Er ist 10 Minuten gültig. Geben Sie diesen Code an niemanden weiter.",
-    welcome: "My Plan: WhatsApp verknüpft! Ich bin Ihr Copilot. Das kann ich hier für Sie tun:\n\n*1. Projekte und Karten* - Zusammenfassungen, Suche und Erstellung, Bearbeitung, Abschluss, Unteraufgaben, Listen und Papierkorb.\n*2. Audio, Foto und PDF* - senden Sie ein Ticket, einen Beleg oder eine Sprachnachricht und ich lege die Karte an oder fülle sie aus.\n*3. Dateien* - ich sende die Anhänge Ihrer Karten oder hänge an, was Sie mir schicken.\n*4. Direktlinks* - jedes Projekt, jede Karte und jedes Ereignis öffnet sich mit einem Tipp in der App.\n*5. Exporte* - Jahreskalender als Bild (PNG), Word-Bericht und Kartentabelle.\n*6. Erinnerungen* - Tageszusammenfassung, Fristen und Hinweise vor Meetings und Boarding, mit Links und Anhängen. Schreiben Sie \"Benachrichtigungen aktivieren\".\n*7. Google Kalender* - automatische Synchronisierung der Projekte.\n\nProbieren Sie: \"Was habe ich heute?\", \"Zusammenfassung des Projekts Urlaub\", \"schick mir den Jahreskalender als PNG\".",
-    notLinked: "My Plan: Diese Nummer ist noch mit keinem Konto verknüpft. Öffnen Sie in der App Mein Profil und Zugangsdaten > WhatsApp-Copilot, um sie zu verknüpfen: {url}",
-    paywall: "My Plan: Ihre {free} kostenlosen Interaktionen mit dem WhatsApp-Copiloten sind aufgebraucht und Ihr KI-Guthaben reicht nicht aus (benötigt: {cost}, Guthaben: {balance}). Laden Sie Guthaben auf oder wechseln Sie den Tarif unter {url}",
-    error: "My Plan: Ihre Nachricht konnte gerade nicht verarbeitet werden. Bitte versuchen Sie es gleich noch einmal.",
-    noAi: "My Plan: Für dieses Konto ist keine KI eingerichtet. Hinterlegen Sie einen Gemini-Schlüssel unter Mein Profil und Zugangsdaten oder wenden Sie sich an den Administrator.",
-    aiLimit: "My Plan: Die KI hat ihr Nutzungslimit vorerst erreicht. Bitte versuchen Sie es später erneut.",
-    cardCreated: "My Plan: Karte \"{title}\" in der Liste \"{list}\" des Projekts \"{project}\" erstellt.",
-    fileFailed: "My Plan: Die Datei \"{name}\" konnte gerade nicht gesendet werden. Lade sie in der App herunter.",
-    unsupported: "My Plan: Dieser Nachrichtentyp wird noch nicht unterstützt. Senden Sie Text, Audio, Bild oder PDF.",
-    unlinked: "My Plan: Dieses WhatsApp wurde von Ihrem Konto getrennt."
+    otp: "Ziza: Ihr Bestätigungscode lautet {code}. Er ist 10 Minuten gültig. Geben Sie diesen Code an niemanden weiter.",
+    welcome: "Ziza: WhatsApp verknüpft! Ich bin Ihr Copilot. Das kann ich hier für Sie tun:\n\n*1. Projekte und Karten* - Zusammenfassungen, Suche und Erstellung, Bearbeitung, Abschluss, Unteraufgaben, Listen und Papierkorb.\n*2. Audio, Foto und PDF* - senden Sie ein Ticket, einen Beleg oder eine Sprachnachricht und ich lege die Karte an oder fülle sie aus.\n*3. Dateien* - ich sende die Anhänge Ihrer Karten oder hänge an, was Sie mir schicken.\n*4. Direktlinks* - jedes Projekt, jede Karte und jedes Ereignis öffnet sich mit einem Tipp in der App.\n*5. Exporte* - Jahreskalender als Bild (PNG), Word-Bericht und Kartentabelle.\n*6. Erinnerungen* - Tageszusammenfassung, Fristen und Hinweise vor Meetings und Boarding, mit Links und Anhängen. Schreiben Sie \"Benachrichtigungen aktivieren\".\n*7. Google Kalender* - automatische Synchronisierung der Projekte.\n\nProbieren Sie: \"Was habe ich heute?\", \"Zusammenfassung des Projekts Urlaub\", \"schick mir den Jahreskalender als PNG\".",
+    notLinked: "Ziza: Diese Nummer ist noch mit keinem Konto verknüpft. Öffnen Sie in der App Mein Profil und Zugangsdaten > WhatsApp-Copilot, um sie zu verknüpfen: {url}",
+    paywall: "Ziza: Ihre {free} kostenlosen Interaktionen mit dem WhatsApp-Copiloten sind aufgebraucht und Ihr KI-Guthaben reicht nicht aus (benötigt: {cost}, Guthaben: {balance}). Laden Sie Guthaben auf oder wechseln Sie den Tarif unter {url}",
+    error: "Ziza: Ihre Nachricht konnte gerade nicht verarbeitet werden. Bitte versuchen Sie es gleich noch einmal.",
+    noAi: "Ziza: Für dieses Konto ist keine KI eingerichtet. Hinterlegen Sie einen Gemini-Schlüssel unter Mein Profil und Zugangsdaten oder wenden Sie sich an den Administrator.",
+    aiLimit: "Ziza: Die KI hat ihr Nutzungslimit vorerst erreicht. Bitte versuchen Sie es später erneut.",
+    cardCreated: "Ziza: Karte \"{title}\" in der Liste \"{list}\" des Projekts \"{project}\" erstellt.",
+    fileFailed: "Ziza: Die Datei \"{name}\" konnte gerade nicht gesendet werden. Lade sie in der App herunter.",
+    unsupported: "Ziza: Dieser Nachrichtentyp wird noch nicht unterstützt. Senden Sie Text, Audio, Bild oder PDF.",
+    unlinked: "Ziza: Dieses WhatsApp wurde von Ihrem Konto getrennt."
   },
   "zh-CN": {
-    otp: "My Plan：您的验证码是 {code}，10 分钟内有效。请勿将此验证码告诉任何人。",
-    welcome: "My Plan：WhatsApp 绑定成功！我是您的助手，可以帮您：\n\n*1. 项目和卡片* - 摘要、搜索与创建、编辑、完成、子任务、列表和回收站。\n*2. 语音、照片和 PDF* - 发送票据、收据或语音，我来创建或填写卡片。\n*3. 文件* - 发送卡片附件，或把您发来的文件附加到卡片。\n*4. 直达链接* - 任何项目、卡片或事件一点即可在应用中打开。\n*5. 导出* - 年度日历图片（PNG）、Word 报告和卡片表格。\n*6. 提醒* - 每日摘要、截止日期以及会议和登机前的提醒，附带链接和附件。发送“开启通知”即可。\n*7. Google 日历* - 项目自动同步。\n\n试试：“我今天有什么安排？”、“度假项目摘要”、“把年度日历以 PNG 发给我”。",
-    notLinked: "My Plan：此号码尚未绑定任何账户。请在应用中打开“我的资料与凭据 > WhatsApp 助手”进行绑定：{url}",
-    paywall: "My Plan：您的 {free} 次 WhatsApp 助手免费互动已用完，AI 点数余额不足（需要：{cost}，余额：{balance}）。请在 {url} 充值点数或更换套餐。",
-    error: "My Plan：暂时无法处理您的消息，请稍后再试。",
-    noAi: "My Plan：此账户尚未配置 AI。请在“我的资料与凭据”中添加 Gemini 密钥，或联系管理员。",
-    aiLimit: "My Plan：AI 暂时已达到使用上限，请稍后再试。",
-    cardCreated: "My Plan：已在项目“{project}”的列表“{list}”中创建卡片“{title}”。",
-    fileFailed: "My Plan：暂时无法发送文件“{name}”，请在应用中下载。",
-    unsupported: "My Plan：暂不支持此类消息。请发送文字、语音、图片或 PDF。",
-    unlinked: "My Plan：此 WhatsApp 已与您的账户解除绑定。"
+    otp: "Ziza：您的验证码是 {code}，10 分钟内有效。请勿将此验证码告诉任何人。",
+    welcome: "Ziza：WhatsApp 绑定成功！我是您的助手，可以帮您：\n\n*1. 项目和卡片* - 摘要、搜索与创建、编辑、完成、子任务、列表和回收站。\n*2. 语音、照片和 PDF* - 发送票据、收据或语音，我来创建或填写卡片。\n*3. 文件* - 发送卡片附件，或把您发来的文件附加到卡片。\n*4. 直达链接* - 任何项目、卡片或事件一点即可在应用中打开。\n*5. 导出* - 年度日历图片（PNG）、Word 报告和卡片表格。\n*6. 提醒* - 每日摘要、截止日期以及会议和登机前的提醒，附带链接和附件。发送“开启通知”即可。\n*7. Google 日历* - 项目自动同步。\n\n试试：“我今天有什么安排？”、“度假项目摘要”、“把年度日历以 PNG 发给我”。",
+    notLinked: "Ziza：此号码尚未绑定任何账户。请在应用中打开“我的资料与凭据 > WhatsApp 助手”进行绑定：{url}",
+    paywall: "Ziza：您的 {free} 次 WhatsApp 助手免费互动已用完，AI 点数余额不足（需要：{cost}，余额：{balance}）。请在 {url} 充值点数或更换套餐。",
+    error: "Ziza：暂时无法处理您的消息，请稍后再试。",
+    noAi: "Ziza：此账户尚未配置 AI。请在“我的资料与凭据”中添加 Gemini 密钥，或联系管理员。",
+    aiLimit: "Ziza：AI 暂时已达到使用上限，请稍后再试。",
+    cardCreated: "Ziza：已在项目“{project}”的列表“{list}”中创建卡片“{title}”。",
+    fileFailed: "Ziza：暂时无法发送文件“{name}”，请在应用中下载。",
+    unsupported: "Ziza：暂不支持此类消息。请发送文字、语音、图片或 PDF。",
+    unlinked: "Ziza：此 WhatsApp 已与您的账户解除绑定。"
   }
 };
 const LANG_LABEL = {
@@ -127,13 +127,13 @@ const LANG_LABEL = {
 
 /* ---------- v136: textos das notificações proativas (7 idiomas, sem emojis) ---------- */
 const NOTIFY = {
-  "pt-BR": { empty: "Nada agendado para hoje, sem prazos nem atrasos. Bom dia!", title: "My Plan - seu dia {date}", today: "Hoje", due: "Prazo em {n} dia(s)", overdue: "Atrasados", tomorrow: "Amanhã", more: "...e mais {n}", soon: "My Plan - lembrete: *{title}* começa às {time}.", project: "Projeto", place: "Local / link", files: "Anexos do cartão a seguir." },
-  "en-US": { empty: "Nothing scheduled today, no deadlines or overdue items. Have a good day!", title: "My Plan - your day {date}", today: "Today", due: "Due in {n} day(s)", overdue: "Overdue", tomorrow: "Tomorrow", more: "...and {n} more", soon: "My Plan - reminder: *{title}* starts at {time}.", project: "Project", place: "Place / link", files: "Card attachments below." },
-  es: { empty: "Nada programado para hoy, sin plazos ni atrasos. ¡Buen día!", title: "My Plan - tu día {date}", today: "Hoy", due: "Vence en {n} día(s)", overdue: "Atrasadas", tomorrow: "Mañana", more: "...y {n} más", soon: "My Plan - recordatorio: *{title}* empieza a las {time}.", project: "Proyecto", place: "Lugar / enlace", files: "Adjuntos de la tarjeta a continuación." },
-  fr: { empty: "Rien de prévu aujourd'hui, ni échéance ni retard. Bonne journée !", title: "My Plan - votre journée {date}", today: "Aujourd'hui", due: "Échéance dans {n} jour(s)", overdue: "En retard", tomorrow: "Demain", more: "...et {n} de plus", soon: "My Plan - rappel : *{title}* commence à {time}.", project: "Projet", place: "Lieu / lien", files: "Pièces jointes de la carte ci-dessous." },
-  it: { empty: "Niente in programma oggi, nessuna scadenza o ritardo. Buona giornata!", title: "My Plan - la tua giornata {date}", today: "Oggi", due: "Scadenza tra {n} giorno/i", overdue: "In ritardo", tomorrow: "Domani", more: "...e altri {n}", soon: "My Plan - promemoria: *{title}* inizia alle {time}.", project: "Progetto", place: "Luogo / link", files: "Allegati della scheda qui sotto." },
-  de: { empty: "Heute nichts geplant, keine Fristen oder Überfälliges. Einen schönen Tag!", title: "My Plan - Ihr Tag {date}", today: "Heute", due: "Fällig in {n} Tag(en)", overdue: "Überfällig", tomorrow: "Morgen", more: "...und {n} weitere", soon: "My Plan - Erinnerung: *{title}* beginnt um {time}.", project: "Projekt", place: "Ort / Link", files: "Anhänge der Karte folgen." },
-  "zh-CN": { empty: "今天没有安排，也没有到期或逾期事项。祝您愉快！", title: "My Plan - 您的日程 {date}", today: "今天", due: "{n} 天后到期", overdue: "已逾期", tomorrow: "明天", more: "……还有 {n} 项", soon: "My Plan 提醒：*{title}* 将于 {time} 开始。", project: "项目", place: "地点 / 链接", files: "卡片附件如下。" }
+  "pt-BR": { empty: "Nada agendado para hoje, sem prazos nem atrasos. Bom dia!", title: "Ziza - seu dia {date}", today: "Hoje", due: "Prazo em {n} dia(s)", overdue: "Atrasados", tomorrow: "Amanhã", more: "...e mais {n}", soon: "Ziza - lembrete: *{title}* começa às {time}.", project: "Projeto", place: "Local / link", files: "Anexos do cartão a seguir." },
+  "en-US": { empty: "Nothing scheduled today, no deadlines or overdue items. Have a good day!", title: "Ziza - your day {date}", today: "Today", due: "Due in {n} day(s)", overdue: "Overdue", tomorrow: "Tomorrow", more: "...and {n} more", soon: "Ziza - reminder: *{title}* starts at {time}.", project: "Project", place: "Place / link", files: "Card attachments below." },
+  es: { empty: "Nada programado para hoy, sin plazos ni atrasos. ¡Buen día!", title: "Ziza - tu día {date}", today: "Hoy", due: "Vence en {n} día(s)", overdue: "Atrasadas", tomorrow: "Mañana", more: "...y {n} más", soon: "Ziza - recordatorio: *{title}* empieza a las {time}.", project: "Proyecto", place: "Lugar / enlace", files: "Adjuntos de la tarjeta a continuación." },
+  fr: { empty: "Rien de prévu aujourd'hui, ni échéance ni retard. Bonne journée !", title: "Ziza - votre journée {date}", today: "Aujourd'hui", due: "Échéance dans {n} jour(s)", overdue: "En retard", tomorrow: "Demain", more: "...et {n} de plus", soon: "Ziza - rappel : *{title}* commence à {time}.", project: "Projet", place: "Lieu / lien", files: "Pièces jointes de la carte ci-dessous." },
+  it: { empty: "Niente in programma oggi, nessuna scadenza o ritardo. Buona giornata!", title: "Ziza - la tua giornata {date}", today: "Oggi", due: "Scadenza tra {n} giorno/i", overdue: "In ritardo", tomorrow: "Domani", more: "...e altri {n}", soon: "Ziza - promemoria: *{title}* inizia alle {time}.", project: "Progetto", place: "Luogo / link", files: "Allegati della scheda qui sotto." },
+  de: { empty: "Heute nichts geplant, keine Fristen oder Überfälliges. Einen schönen Tag!", title: "Ziza - Ihr Tag {date}", today: "Heute", due: "Fällig in {n} Tag(en)", overdue: "Überfällig", tomorrow: "Morgen", more: "...und {n} weitere", soon: "Ziza - Erinnerung: *{title}* beginnt um {time}.", project: "Projekt", place: "Ort / Link", files: "Anhänge der Karte folgen." },
+  "zh-CN": { empty: "今天没有安排，也没有到期或逾期事项。祝您愉快！", title: "Ziza - 您的日程 {date}", today: "今天", due: "{n} 天后到期", overdue: "已逾期", tomorrow: "明天", more: "……还有 {n} 项", soon: "Ziza 提醒：*{title}* 将于 {time} 开始。", project: "项目", place: "地点 / 链接", files: "卡片附件如下。" }
 };
 const NOTIFY_DEFAULTS = { enabled: false, dailyOn: true, dailyTime: "08:00", dueDays: 1, overdueOn: true, eventsOn: true, eventMinutes: 30, eventFiles: true, tz: "America/Sao_Paulo", projects: [] };
 
@@ -171,7 +171,7 @@ function install(ctx) {
     master: String(env.WHATSAPP_MASTER_INSTANCE || "myplan_copilot_master").trim(),
     freeInteractions: Math.max(0, parseInt(env.WHATSAPP_FREE_INTERACTIONS ?? "5", 10) || 0),
     webhookUrl: String(env.WHATSAPP_WEBHOOK_URL || "").trim(),
-    appUrl: String(env.APP_BASE_URL || "https://myplan.digitalinpulse.com.br").replace(/\/+$/, "")
+    appUrl: String(env.APP_BASE_URL || "https://zizaplan.com").replace(/\/+$/, "")
   });
   const configured = () => Boolean(cfg().globalKey);
   const billing = () => ctx.getBilling();
@@ -831,7 +831,7 @@ function install(ctx) {
     },
     notification_settings: {
       name: "notification_settings",
-      description: "Show or change the user's proactive WhatsApp notifications (sent by My Plan without the user asking): daily summary at daily_time (today, deadlines, overdue, tomorrow, with links), deadline alerts due_days before, reminders event_minutes before timed events/meetings/boardings with the card link, meeting link and attachments. action 'show' or 'update'. projects = list of project_ids (empty = all).",
+      description: "Show or change the user's proactive WhatsApp notifications (sent by Ziza without the user asking): daily summary at daily_time (today, deadlines, overdue, tomorrow, with links), deadline alerts due_days before, reminders event_minutes before timed events/meetings/boardings with the card link, meeting link and attachments. action 'show' or 'update'. projects = list of project_ids (empty = all).",
       parameters: {
         type: "object",
         properties: {
@@ -845,7 +845,7 @@ function install(ctx) {
     },
     google_calendar_sync: {
       name: "google_calendar_sync",
-      description: "Automatic Google Calendar sync of a project: every change in My Plan (create, edit, move dates, delete) is applied to a dedicated Google calendar within about a minute. action 'status', 'enable', 'disable' or 'sync_now'. If Google is not connected yet, give the user the returned connect_link (one-time authorization in the app).",
+      description: "Automatic Google Calendar sync of a project: every change in Ziza (create, edit, move dates, delete) is applied to a dedicated Google calendar within about a minute. action 'status', 'enable', 'disable' or 'sync_now'. If Google is not connected yet, give the user the returned connect_link (one-time authorization in the app).",
       parameters: { type: "object", properties: { project_id: { type: "string" }, action: { type: "string", description: "status, enable, disable or sync_now" } }, required: ["action"] }
     },
     create_card: {
@@ -905,16 +905,16 @@ function install(ctx) {
     const label = LANG_LABEL[normLang(scope.lang) || "en-US"];
     const projectLines = scope.trips.slice(0, 40).map(t => `- ${t.id}: ${tripTitle(t)} (${tripMode(t)})`).join("\n");
     const system = [
-      "You are the My Plan Copilot, an assistant inside WhatsApp for the My Plan planner (Personal and Professional projects, Kanban boards with lists and cards).",
+      "You are the Ziza Copilot, an assistant inside WhatsApp for the Ziza planner (Personal and Professional projects, Kanban boards with lists and cards).",
       `Today is ${todayIso()}. Always reply in ${label}, unless the user clearly writes in another language.`,
-      "LINKS: every project, card/event and file result has a direct 'link' (or 'card_link') URL that opens it in the My Plan app. Whenever the user asks for a link, URL or 'where to open' something, find it with the tools and paste the exact URL on its own line. Never say links cannot be generated and never invent or alter URLs.",
+      "LINKS: every project, card/event and file result has a direct 'link' (or 'card_link') URL that opens it in the Ziza app. Whenever the user asks for a link, URL or 'where to open' something, find it with the tools and paste the exact URL on its own line. Never say links cannot be generated and never invent or alter URLs.",
       "Use the tools to read real data; never invent projects or cards. Keep replies short for WhatsApp (max ~12 lines), plain text with *bold* allowed, no emojis.",
       "When the user asks to create a task/card, call create_card. If the project is ambiguous, ask which one.",
       scope.allowCreate ? "You CAN do everything the app does with cards: edit any field (update_card), move between lists, complete or reopen, change dates, priority, progress, assignee, tags, notes, amount, manage subtasks (edit_subtasks), delete to the Trash (delete_card, restorable 30 days), restore (restore_card) and create/rename lists (manage_lists). Never say editing is not possible. First find the card with search_cards (use get_card for details); if several cards match, ask which one. You may call several tools to do bulk changes. After changing, confirm briefly what changed." : "",
       "Audio: transcribe and act on the request. Images/PDFs: read the content (tickets, receipts, documents) and use it.",
       "EXPORTS: you CAN generate and send files with export_file: calendar images (annual_calendar = annual calendar by type lanes, gantt = Gantt chart, monthly_calendar = month grid), a Word report, a CSV spreadsheet and an .ics file, for one project, several or all projects. When the user asks for \"the calendar\" without saying which, send annual_calendar of the current year with weeks only (show_days false). Turn every filter the user dictates (type, list, tag, assignee, priority, status, text, period) into export_file arguments; only show day numbers when asked. Never say you cannot access the app screen or that a calendar type or filter is not possible.",
       scope.user ? "NOTIFICATIONS: you CAN turn on proactive WhatsApp notifications (daily summary, deadlines, overdue, reminders before meetings/boardings with links and attachments) with notification_settings. They are also configurable in the app at My Profile > WhatsApp Copilot. Never say proactive notifications are not supported." : "",
-      scope.user ? "GOOGLE CALENDAR: you CAN turn on automatic Google Calendar sync per project with google_calendar_sync (changes in My Plan are applied to Google Calendar automatically, deletions included). Never say it is not possible." : "",
+      scope.user ? "GOOGLE CALENDAR: you CAN turn on automatic Google Calendar sync per project with google_calendar_sync (changes in Ziza are applied to Google Calendar automatically, deletions included). Never say it is not possible." : "",
       "Files: you CAN send stored project files to the user. When asked for a file/document/attachment, call search_files and then send_file with the right file_id (several files allowed, max 5). Never say you cannot send files.",
       scope.media && scope.allowCreate ? "The user attached a file in this message. If they ask to attach/save it to an existing card, find the card with search_cards and call attach_to_card; if they ask for a new card, create_card attaches it automatically." : "",
       scope.autoCards ? "AUTO-CARDS MODE: whenever the message describes a task, request, booking, document or reminder, create a card for it with a clear title and the useful details in notes." : "",
@@ -1088,7 +1088,7 @@ function install(ctx) {
         activities.push({ ...a, _project: tripTitle(t), _list: col ? col.title : "" });
       }
     }
-    return { id: "all", mode: pro ? "professional" : "personal", name: "My Plan", data: { title: "My Plan", mode: pro ? "professional" : "personal", activities, params: {} } };
+    return { id: "all", mode: pro ? "professional" : "personal", name: "Ziza", data: { title: "Ziza", mode: pro ? "professional" : "personal", activities, params: {} } };
   }
   function exportFile(trip, args, lang) {
     const X = require("./wa-exports");

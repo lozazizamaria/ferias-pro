@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Landing Page Interativa (Abas, Fallback de Prints & Scroll Reveal)
+   Ziza — Landing Page Interativa (Abas, Fallback de Prints & Scroll Reveal)
    ========================================================================== */
 (() => {
   const syncYear = () => {

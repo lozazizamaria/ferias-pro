@@ -1,4 +1,4 @@
-# My Plan — E-mails que chegam (convites, senha, confirmações)
+# Ziza — E-mails que chegam (convites, senha, confirmações)
 
 Hoje o app envia **direto da VPS** como `no-reply@myplan.digitalinpulse.com.br`.
 O SPF já autoriza o IP da VPS. Faltam o DKIM e um remetente autenticado.
@@ -6,7 +6,7 @@ O SPF já autoriza o IP da VPS. Faltam o DKIM e um remetente autenticado.
 ## 1. Remetente autenticado da Hostinger (definitivo, recomendado)
 
 1. hPanel > **E-mails** > `digitalinpulse.com.br` > **Criar conta de e-mail**: `no-reply@digitalinpulse.com.br` (defina a senha).
-2. No My Plan > **Super Admin > Cofre de Credenciais > SMTP**, clique no botão **Hostinger** (preenche host, porta e TLS) e complete:
+2. No Ziza > **Super Admin > Cofre de Credenciais > SMTP**, clique no botão **Hostinger** (preenche host, porta e TLS) e complete:
 
 | Campo | Valor |
 |---|---|
@@ -15,7 +15,7 @@ O SPF já autoriza o IP da VPS. Faltam o DKIM e um remetente autenticado.
 | Segurança | `TLS Direto (465)` |
 | Usuário | `no-reply@digitalinpulse.com.br` |
 | Senha | a senha da caixa criada no passo 1 |
-| Remetente (From) | `My Plan <no-reply@digitalinpulse.com.br>` |
+| Remetente (From) | `Ziza <no-reply@digitalinpulse.com.br>` |
 
 3. Clique em **Testar SMTP**. Se o SMTP falhar algum dia, o app cai sozinho na entrega direta (v127.1).
 

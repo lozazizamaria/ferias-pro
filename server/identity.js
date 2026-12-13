@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Conta Unificada Simétrica (v105)
+   Ziza — Conta Unificada Simétrica (v105)
    Dois ou mais e-mails vinculados formam um único `identityGroupId`:
    · tudo se soma (projetos, cartões, permissões) e qualquer login do grupo
      administra o perfil unificado;

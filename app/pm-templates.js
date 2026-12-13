@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Modelos de Projeto com datas relativas (D-60, D, D+5…)
+   Ziza — Modelos de Projeto com datas relativas (D-60, D, D+5…)
    Motor puro (Node) + UI na Central de Gestão. Lazy: loadLazyModule("templates").
    ========================================================================== */
 (function (root, factory) {

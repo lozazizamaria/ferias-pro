@@ -1,4 +1,4 @@
-/* ===== My Plan — Aplicação Principal (Modo Pessoal + Modo Profissional) ===== */
+/* ===== Ziza — Aplicação Principal (Modo Pessoal + Modo Profissional) ===== */
 const LEGACY_KEY_1 = "ferias-pro-state-v1";
 const LEGACY_KEY_2 = "ferias-planner-v1";
 const THEME_KEY = "ferias-pro-theme";
@@ -478,8 +478,8 @@ function save(msg, skipRender = false) {
 
 /* ---------- TEMA DIA / NOITE & PERSONALIZAÇÃO DE APARÊNCIA (PALETAS + LOGOS) ---------- */
 const APPEARANCE_STORAGE_KEY = "myplan-appearance-v1";
-const DEFAULT_APP_LOGO = "icons/icon.svg?v=66";
-const DEFAULT_APP_NAME = "My Plan";
+const DEFAULT_APP_LOGO = "icons/icon.svg?v=146";
+const DEFAULT_APP_NAME = "Ziza";
 const HEAVY_CANVAS_VIEWS = new Set(["gantt", "personal-map", "pro-gantt", "pro-map"]);
 
 const APPEARANCE_PALETTE_VARS = [
@@ -495,7 +495,7 @@ const APPEARANCE_PALETTE_VARS = [
 const APPEARANCE_PALETTES = [
   {
     id: "default",
-    name: "Padrão My Plan",
+    name: "Padrão Ziza",
     swatches: {
       personal: { dark: ["#7c5cff", "#22d3ee", "#0b0f1a"], light: ["#5b45e8", "#0284c7", "#f1f5f9"] },
       professional: { dark: ["#2563eb", "#38bdf8", "#050c19"], light: ["#1d4ed8", "#0369a1", "#edf2f8"] }
@@ -751,7 +751,7 @@ const APPEARANCE_PALETTES = [
 
 const UI_STYLE_PRESETS = [
   { id: "nova", nameKey: "appearance.styles.nova.name", descKey: "appearance.styles.nova.desc", fallbackName: "Nova (Super App)", fallbackDesc: "Visual premium: WhatsApp em destaque, menu de funções e superfícies modernas", swatches: ["#0b0f1c", "#7c6cff", "#25d366"] },
-  { id: "default", nameKey: "appearance.styles.default.name", descKey: "appearance.styles.default.desc", fallbackName: "Clássico", fallbackDesc: "Visual original equilibrado do My Plan" },
+  { id: "default", nameKey: "appearance.styles.default.name", descKey: "appearance.styles.default.desc", fallbackName: "Clássico", fallbackDesc: "Visual original equilibrado do Ziza" },
   { id: "organic-bento", nameKey: "appearance.styles.organic-bento.name", descKey: "appearance.styles.organic-bento.desc", fallbackName: "Organic Bento", fallbackDesc: "Cards amplos, menu flutuante e cápsulas suaves" },
   { id: "glassmorphism", nameKey: "appearance.styles.glassmorphism.name", descKey: "appearance.styles.glassmorphism.desc", fallbackName: "Glass Studio", fallbackDesc: "Vidro translúcido, blur ambiental e micro-bordas" },
   { id: "soft-tactile", nameKey: "appearance.styles.soft-tactile.name", descKey: "appearance.styles.soft-tactile.desc", fallbackName: "Soft Skeuo / Tátil 3D", fallbackDesc: "Relevo suave, profundidade física e controles táteis" },
@@ -1540,7 +1540,7 @@ function updateContextBar() {
     const selTrips = typeof getSelectedTrips === "function" ? getSelectedTrips() : [];
     const projName = selTrips.length > 1
       ? `${selTrips.length} ${i18n?.t("cmdk.groupProjects", null, "projetos").replace(/^[^\s]+\s*/, "") || "planejamentos"}`
-      : (activeTrip?.name || state?.title || (isPro ? "My Plan Pro" : "My Plan"));
+      : (activeTrip?.name || state?.title || (isPro ? "Ziza Pro" : "Ziza"));
     projEl.textContent = projName;
   }
 
@@ -5162,7 +5162,7 @@ function renderGantt(allSorted) {
         container: annualWrap,
         cards: s,
         state,
-        projectTitle: activeTrip?.name || state?.title || "My Plan",
+        projectTitle: activeTrip?.name || state?.title || "Ziza",
         dateFrom: effFrom,
         dateTo: effTo,
         fitEvents: ganttFitEvents,
@@ -6154,7 +6154,7 @@ function renderPersonalSplitwise() {
       container: host,
       state,
       tripId: activeTrip?.id || "",
-      tripTitle: activeTrip?.name || state?.title || "My Plan",
+      tripTitle: activeTrip?.name || state?.title || "Ziza",
       activities: sorted(),
       getActivityCostCents: getPersonalActivityCostCents,
       externalFilter: typeof personalUnifiedFilter !== "undefined" ? personalUnifiedFilter : null,
@@ -6201,7 +6201,7 @@ async function openPublicSplitwiseGuestMode(token) {
       window.MyPlanSplitwise.renderSplitwiseView({
         container: host,
         state: guestState,
-        tripTitle: data.tripTitle || "My Plan",
+        tripTitle: data.tripTitle || "Ziza",
         guestMode: true,
         fmtBR,
         toast,
@@ -9736,7 +9736,7 @@ function setupPwaInstall() {
       const res = await promptEv.userChoice.catch(() => ({ outcome: "dismissed" }));
       if (res && res.outcome === "accepted") $("#pwaInstallBanner").hidden = true;
     } else if (isIOS) {
-      alert("No iPhone/iPad: toque no botão Compartilhar (quadrado com seta ) no Safari e escolha 'Adicionar à Tela de Início' para instalar o My Plan em tela cheia.");
+      alert("No iPhone/iPad: toque no botão Compartilhar (quadrado com seta ) no Safari e escolha 'Adicionar à Tela de Início' para instalar o Ziza em tela cheia.");
       $("#pwaInstallBanner").hidden = true;
     } else {
       alert("Para instalar em tela cheia (sem barra de endereço): abra o menu (⋮) do Chrome e toque em 'Instalar aplicativo' (evite 'Criar atalho'). Se já tiver uma versão antiga instalada, desinstale o ícone anterior e instale novamente.");
@@ -9755,10 +9755,10 @@ function showPwaBanner(isIOS) {
   const banner = $("#pwaInstallBanner");
   if (!banner || $("#appShell").hidden) return;
   if (isIOS) {
-    $("#pwaPromptDesc").textContent = "Toque em Compartilhar () e 'Adicionar à Tela de Início' para instalar o app My Plan.";
+    $("#pwaPromptDesc").textContent = "Toque em Compartilhar () e 'Adicionar à Tela de Início' para instalar o app Ziza.";
     $("#btnPwaInstall").textContent = "Baixar App";
   } else {
-    $("#pwaPromptDesc").textContent = "Baixe o aplicativo My Plan no seu celular com ícone direto na tela inicial.";
+    $("#pwaPromptDesc").textContent = "Baixe o aplicativo Ziza no seu celular com ícone direto na tela inicial.";
     $("#btnPwaInstall").textContent = "Baixar App";
   }
   banner.hidden = false;
@@ -10979,7 +10979,7 @@ function renderShareEmailFeedback(resObj, email) {
               smtpSecure: "1",
               smtpUser: uVal,
               smtpPass: pVal,
-              smtpFrom: `My Plan <${uVal}>`
+              smtpFrom: `Ziza <${uVal}>`
             });
           }
           if (resObj?.id) {
@@ -11611,7 +11611,7 @@ async function loadAndRenderAdminVault() {
                 <input type="password" id="vlt-gmapsKey" value="${s.vaultHasMaps ? "••••••••" : ""}" placeholder="${s.hasMaps ? "Ativo — digite apenas para trocar" : "AIza..."}">
               </label>
               <label>APP_BASE_URL (Links de reset de senha)
-                <input type="url" id="vlt-appBaseUrl" value="${esc(s.appBaseUrl || "")}" placeholder="https://myplan.digitalinpulse.com.br">
+                <input type="url" id="vlt-appBaseUrl" value="${esc(s.appBaseUrl || "")}" placeholder="https://zizaplan.com">
               </label>
               <label>Teto de chamadas de IA por dia (0 = sem limite)
                 <input type="number" min="0" step="1" id="vlt-aiDailyCallLimit" value="${esc(String(s.aiDailyCallLimit ?? ""))}" ${aiU.limits?.dailySource === "env" ? "disabled title=\"Definido no .env do servidor\"" : ""}>
@@ -11653,7 +11653,7 @@ async function loadAndRenderAdminVault() {
                 <input type="password" id="vlt-smtpPass" value="${s.vaultHasSmtpPass ? "••••••••" : ""}" placeholder="${s.hasSmtpPass ? "Ativo — digite apenas para trocar" : "Senha/App Password SMTP"}">
               </label>
               <label>SMTP_FROM
-                <input type="text" id="vlt-smtpFrom" value="${esc(s.smtpFrom || "")}" placeholder="My Plan &lt;no-reply@...&gt;">
+                <input type="text" id="vlt-smtpFrom" value="${esc(s.smtpFrom || "")}" placeholder="Ziza &lt;no-reply@...&gt;">
               </label>
               <label>RESEND_API_KEY (alternativa ao SMTP)
                 <input type="password" id="vlt-resendApiKey" value="${s.vaultHasResend ? "••••••••" : ""}" placeholder="${s.hasResendApiKey ? "Ativo" : "re_..."}">
@@ -12301,7 +12301,7 @@ async function executeSmartCalendarSync() {
   const calTitle = state.title || activeTrip?.name || "Planejamento";
   const dedicatedCalName = window.FeriasCalendar.getCalendarSummaryName
     ? window.FeriasCalendar.getCalendarSummaryName(calTitle, calMode)
-    : `My Plan — ${calTitle}`;
+    : `Ziza — ${calTitle}`;
 
   if (!cid) {
     btnNow.hidden = true;
@@ -12326,7 +12326,7 @@ async function executeSmartCalendarSync() {
             <a class="btn ghost small" href="${esc(webcalUrl)}">Assinar no iPhone / Mac</a>
             <button type="button" class="btn ghost small" id="btnCopyCalFeed"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='8' y='2' width='8' height='4' rx='1'/><path d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/><path d='M9 12h6'/><path d='M9 16h6'/></svg> Copiar link</button>
           </div>
-          ${isLocalHost ? `<p class="muted small">A assinatura automática por link webcal funciona no domínio público (<code>https://myplan.digitalinpulse.com.br</code>). Localmente, use o botão <b>Baixar .ics agora</b> abaixo.</p>` : `<p class="muted small">Ao assinar, este evento aparece como um calendário separado no seu Google Agenda sem misturar com outros planejamentos.</p>`}
+          ${isLocalHost ? `<p class="muted small">A assinatura automática por link webcal funciona no domínio público (<code>https://zizaplan.com</code>). Localmente, use o botão <b>Baixar .ics agora</b> abaixo.</p>` : `<p class="muted small">Ao assinar, este evento aparece como um calendário separado no seu Google Agenda sem misturar com outros planejamentos.</p>`}
         </div>
       ` : ""}
 
@@ -12420,7 +12420,7 @@ async function executeSmartCalendarSync() {
 async function syncSingleActivityToCalendar(a, tripRefOpt = null) {
   const tr = tripRefOpt || editingTripRef || activeTrip;
   const tripMode = getTripMode(tr) === "professional" || appMode === "professional" ? "professional" : "personal";
-  const tripName = tr?.data?.title || tr?.name || state.title || "My Plan";
+  const tripName = tr?.data?.title || tr?.name || state.title || "Ziza";
   const tripId = tr?.id || activeTrip?.id || "default";
   const cid = getEffectiveCalendarClientId();
   const rem = tr?.data?.params?.calendarReminderTime || state.params?.calendarReminderTime || "09:00";
@@ -13921,7 +13921,7 @@ async function setupSharePkpassButton(btn, pkpassUrl, filename, title) {
       if (!resp.ok) throw new Error("Passe expirado. Gere novamente.");
       const blob = await resp.blob();
       const file = new File([blob], filename || "passe_my_plan.pkpass", { type: "application/vnd.apple.pkpass" });
-      await navigator.share({ files: [file], title: title || "Carteira do Google — My Plan" });
+      await navigator.share({ files: [file], title: title || "Carteira do Google — Ziza" });
     } catch (err) {
       if (err?.name !== "AbortError") toast("" + (err.message || "Falha ao compartilhar o passe."));
     } finally {
@@ -14007,7 +14007,7 @@ async function openWalletPassForCurrentActivity(actOpt = null, titleOpt = null) 
 async function openWalletPassDirect(act, tripTitle = "", triggerBtn = null) {
   const a = act || readForm();
   if (!a.id) a.id = editing || modalDraftId || uid();
-  const title = tripTitle || state.title || "My Plan";
+  const title = tripTitle || state.title || "Ziza";
   if (!a.name) return toast("Preencha o título antes de adicionar à Carteira.");
 
   const sig = walletActSig(a);
@@ -15077,7 +15077,7 @@ if ($("#btnImpCalAnalyze")) {
     const st = $("#impCalStatus");
     const btn = $("#btnImpCalAnalyze");
     btn.disabled = true;
-    st.innerHTML = `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> My Plan IA analisando ${impCalFiles.length} imagem(ns) e extraindo datas e eventos...</span>`;
+    st.innerHTML = `<span><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg> Ziza IA analisando ${impCalFiles.length} imagem(ns) e extraindo datas e eventos...</span>`;
     try {
       const res = await window.FeriasApi.aiImportCalendar({
         mode: appMode,
@@ -15813,7 +15813,7 @@ if ($("#filePlanImport")) $("#filePlanImport").onchange = async e => {
   if (!f) return;
   let parsed = null;
   try { parsed = parsePlanImportFile(JSON.parse(await f.text())); } catch { parsed = null; }
-  if (!parsed) return toast(planImportT("planImport.invalid", "Arquivo JSON inválido: use um Backup (.json) exportado pelo My Plan."));
+  if (!parsed) return toast(planImportT("planImport.invalid", "Arquivo JSON inválido: use um Backup (.json) exportado pelo Ziza."));
   openPlanImportDialog(parsed, f.name);
 };
 $("#fileXlsx").onchange = async e => {
@@ -16192,7 +16192,7 @@ function renderPersonalModalSegments() {
       const sg = modalTravelSegments[parseInt(btn.dataset.psegWallet, 10)];
       if (!sg) return;
       try {
-        const res = await window.FeriasApi.generateWalletSegmentLink(sg, { name: $("#f-name")?.value || "Viagem" }, state.title || "My Plan");
+        const res = await window.FeriasApi.generateWalletSegmentLink(sg, { name: $("#f-name")?.value || "Viagem" }, state.title || "Ziza");
         if (res?.saveUrl) window.open(res.saveUrl, "_blank", "noopener");
         else toast("Configure Google Wallet em Parâmetros ou use o botão Carteira no topo.");
       } catch (err) { toast("" + (err.message || "Falha ao abrir Carteira.")); }
@@ -16311,7 +16311,7 @@ function bindPersonalCardProFeatures() {
   }
   if ($("#btnHeadWhatsApp")) {
     $("#btnHeadWhatsApp").onclick = () => {
-      const title = ($("#f-name")?.value || "").trim() || "Cartão My Plan";
+      const title = ($("#f-name")?.value || "").trim() || "Cartão Ziza";
       const desc = ($("#f-notes")?.value || "").trim();
       const endIso = ($("#f-end")?.value || $("#f-start")?.value || "").trim();
       const parts = [`*${title}*`];

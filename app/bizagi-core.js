@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Bizagi Pro: núcleo puro (sem DOM).
+   Ziza — Bizagi Pro: núcleo puro (sem DOM).
    Modelo BPMN 2.0 (piscina, raias, eventos, tarefas, gateways, artefatos),
    auto-layout, roteamento ortogonal, sincronização bidirecional com o
    Checklist do cartão, simulação passo a passo, materialização no Gantt,

@@ -1,4 +1,4 @@
-/* ===== My Plan v132 — Barra de armazenamento do projeto (Documentos e Gestão) =====
+/* ===== Ziza v132 — Barra de armazenamento do projeto (Documentos e Gestão) =====
  * Barra discreta: largura = limite do plano do dono do projeto; segmentos coloridos por tipo
  * (documentos, imagens, áudio/vídeo, outros arquivos, cartões, documentos ricos, demais dados,
  * outros projetos da conta). Mostra MB/GB e porcentagem.

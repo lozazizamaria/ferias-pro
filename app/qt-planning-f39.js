@@ -1,5 +1,5 @@
 /* ============================================================================
-   My Plan — Interface Executiva 5 Abas: Planejamento QT F-39 & F-5 (v87)
+   Ziza — Interface Executiva 5 Abas: Planejamento QT F-39 & F-5 (v87)
    Acesso exclusivo: Modo Profissional + Conta Super Admin.
    ============================================================================ */
 (function () {

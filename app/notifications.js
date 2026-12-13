@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Central de Notificações ("Sininho de Aviso") (v79)
+   Ziza — Central de Notificações ("Sininho de Aviso") (v79)
    Atualizações do Software (Changelog) + Avisos Bidirecionais Compartilhados
    + Deep-Linking Direto (Desktop Popover / Mobile Drawer)
    ========================================================================== */

@@ -1,5 +1,5 @@
 /* ============================================================================
-   My Plan — Sidebar Desktop (v117)
+   Ziza — Sidebar Desktop (v117)
    Somente desktop (>= 1024px) com o menu em Lateral Esquerda/Direita, nos
    Modos Profissional e Pessoal. No mobile/tablet nada muda: este módulo não
    toca a bottom bar, o cabeçalho nem o menu original.

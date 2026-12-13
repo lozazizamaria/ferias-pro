@@ -1,5 +1,5 @@
 /* ============================================================================
-   My Plan — Shell Mobile (v100)
+   Ziza — Shell Mobile (v100)
    Carregado sob demanda (≤768px). Barra inferior com 4 destinos + "Mais",
    FAB "+" e gaveta (bottom sheet) com os demais destinos e ações rápidas.
    Não duplica lógica: cada botão apenas aciona o controle original do app.

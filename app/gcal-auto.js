@@ -1,8 +1,8 @@
 /* ==========================================================================
-   My Plan — Sincronização automática com o Google Agenda (v136)
+   Ziza — Sincronização automática com o Google Agenda (v136)
    Painel no modal "Sincronizar com Google Agenda": autoriza uma vez (Google
    Identity Services, fluxo "code" em popup) e liga/desliga a sincronização
-   do projeto. O servidor aplica cada alteração do My Plan na agenda dedicada.
+   do projeto. O servidor aplica cada alteração do Ziza na agenda dedicada.
    ========================================================================== */
 (function (root) {
   "use strict";
@@ -48,7 +48,7 @@
   function errText(code) {
     return ({
       GOOGLE_NOT_CONFIGURED: T("gcal.auto.notConfigured", "Indisponível neste servidor: o administrador precisa cadastrar o Client Secret do Google no Cofre de Credenciais."),
-      NO_REFRESH_TOKEN: T("gcal.auto.noRefresh", "O Google não devolveu a autorização permanente. Remova o acesso do My Plan em myaccount.google.com/permissions e conecte de novo."),
+      NO_REFRESH_TOKEN: T("gcal.auto.noRefresh", "O Google não devolveu a autorização permanente. Remova o acesso do Ziza em myaccount.google.com/permissions e conecte de novo."),
       SCOPE_NOT_GRANTED: T("gcal.auto.scope", "A permissão do Google Agenda não foi concedida. Conecte de novo e marque a opção da Agenda."),
       GOOGLE_ACCESS_REVOKED: T("gcal.auto.revoked", "O acesso ao Google Agenda foi revogado. Conecte de novo.")
     })[code] || T("gcal.auto.error", "Não foi possível concluir com o Google Agenda. Tente novamente.");
@@ -79,12 +79,12 @@
     } else if (!st.connected || st.revoked) {
       if (st.revoked) html += `<div class="wa-note">${SVG(ICO.alert)}<span>${esc(errText("GOOGLE_ACCESS_REVOKED"))}</span></div>`;
       html += `<div class="key-actions-row"><button type="button" class="btn primary small" data-gcal="connect">${SVG(ICO.link)} ${esc(T("gcal.auto.connect", "Conectar Google Agenda e sincronizar este projeto"))}</button></div>
-        <p class="muted small">${esc(T("gcal.auto.privacy", "O My Plan só acessa as agendas que ele mesmo cria. Você pode desconectar quando quiser."))}</p>`;
+        <p class="muted small">${esc(T("gcal.auto.privacy", "O Ziza só acessa as agendas que ele mesmo cria. Você pode desconectar quando quiser."))}</p>`;
     } else {
       const p = st.project || {};
       const when = p.syncedAt ? new Date(p.syncedAt).toLocaleString(lang()) : "";
       html += `<div class="gcal-auto">
-          <label class="wa-toggle"><input type="checkbox" data-gcal="toggle" ${p.enabled ? "checked" : ""}><span><b>${esc(T("gcal.auto.toggle", "Sincronizar este projeto automaticamente"))}</b><small class="muted">${esc(T("gcal.auto.toggleHint", "Cria a agenda \"My Plan · nome do projeto\" na sua conta Google."))}</small></span></label>
+          <label class="wa-toggle"><input type="checkbox" data-gcal="toggle" ${p.enabled ? "checked" : ""}><span><b>${esc(T("gcal.auto.toggle", "Sincronizar este projeto automaticamente"))}</b><small class="muted">${esc(T("gcal.auto.toggleHint", "Cria a agenda \"Ziza · nome do projeto\" na sua conta Google."))}</small></span></label>
           <div class="gcal-auto-status">
             <span class="wa-badge ok">${SVG(ICO.check)} ${esc(T("gcal.auto.connected", "Google conectado"))}</span>
             ${p.enabled && when ? `<span class="muted small">${esc(T("gcal.auto.lastSync", "Última sincronização: {when}", { when }))}</span>` : ""}

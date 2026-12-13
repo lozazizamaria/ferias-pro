@@ -1,5 +1,5 @@
 /* =====================================================================
-   My Plan — Travel Consolidation Engine (v84)
+   Ziza — Travel Consolidation Engine (v84)
    Fonte Única de Verdade para Viagens, Controle, Dashboard e Exportações.
 
    Regras (puras, determinísticas e testáveis em Node e no navegador):

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Retorno visual de salvamento (v137)
+   Ziza — Retorno visual de salvamento (v137)
    - Barra de progresso no topo enquanto qualquer gravação (POST/PUT/PATCH/
      DELETE em /api/) estiver em andamento, sempre por cima de modais (popover).
    - Botões de salvar/confirmar ficam "trabalhando" (spinner, aria-busy) até a

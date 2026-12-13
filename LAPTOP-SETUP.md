@@ -1,4 +1,4 @@
-# Abrir e Editar o My Plan no Laptop (Guia Rápido)
+# Abrir e Editar o Ziza no Laptop (Guia Rápido)
 
 Todo o código, o arquivo `GEMINI.md`, as regras e os plugins completos de arquitetura (`ferias-pro-architect` e `ads-intelligence-architect`) agora moram **dentro do próprio repositório Git** (em `.agents/plugins/`). Você não precisa copiar pastas do outro computador para editar no aeroporto!
 

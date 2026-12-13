@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Painel "Admin" do Usuário (Separado do Super Painel / Super Admin) (v80)
+   Ziza — Painel "Admin" do Usuário (Separado do Super Painel / Super Admin) (v80)
    Gerenciamento exclusivo dos compartilhamentos, pendências e conexões do usuário
    ========================================================================== */
 (function () {

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Meu Dia / Caixa de Entrada e Roadmap de Portfólio.
+   Ziza — Meu Dia / Caixa de Entrada e Roadmap de Portfólio.
    Lazy: loadLazyModule("myday").
    ========================================================================== */
 (function (root, factory) {

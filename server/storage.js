@@ -1,7 +1,7 @@
 "use strict";
 
 /* ==========================================================================
-   My Plan — Camada de Persistência Zero-Dependências (SQLite WAL + JSON Fallback)
+   Ziza — Camada de Persistência Zero-Dependências (SQLite WAL + JSON Fallback)
    Usa node:sqlite (DatabaseSync, nativo no Node >= 22.5) em modo WAL com
    migração automática de db.json, ou fallback transparente para db.json atômico.
    ========================================================================== */

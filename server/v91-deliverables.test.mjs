@@ -256,7 +256,7 @@ test("v92: GET /api/trips/:id retorna inboundEmail automático (@myplan.digitali
           {
             id: "doc_test_1",
             title: "Plano Operacional 2026",
-            html: "<h1>Escopo</h1><p>Documento rico criado no My Plan.</p>",
+            html: "<h1>Escopo</h1><p>Documento rico criado no Ziza.</p>",
             cardId: "",
             createdAt: Date.now(),
             updatedAt: Date.now(),

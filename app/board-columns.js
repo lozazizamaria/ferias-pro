@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — v118: Colunas do Quadro (Kanban) no desktop
+   Ziza — v118: Colunas do Quadro (Kanban) no desktop
    - Reordenar colunas arrastando o cabeçalho (pointer events, sem conflito
      com o drag & drop nativo dos cartões).
    - Arquivar coluna / Arquivar e recriar com o mesmo nome / Restaurar /

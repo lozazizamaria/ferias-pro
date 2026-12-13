@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Publica a versão atual de `main` na VPS do My Plan: git pull + restart do serviço,
+  Publica a versão atual de `main` na VPS do Ziza: git pull + restart do serviço,
   com verificação automática da versão que ficou no ar.
 
 .DESCRIPTION
@@ -50,7 +50,7 @@ function Write-Step {
   Write-Host "=== $Text ===" -ForegroundColor Cyan
 }
 
-Write-Host "=== My Plan — Deploy na VPS ===" -ForegroundColor Cyan
+Write-Host "=== Ziza — Deploy na VPS ===" -ForegroundColor Cyan
 
 # ----------------------------------------------------------------------------
 # 0. Pré-requisitos

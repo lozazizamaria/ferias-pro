@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Prova real do escalonamento de Tenentes (1T) no QT do F-39
+   Ziza — Prova real do escalonamento de Tenentes (1T) no QT do F-39
    --------------------------------------------------------------------------
    Imprime e valida, para 2026–2036, a tupla
    (Ano, Turmas Entrando, 1T, CP, MJ, TC, Total) nas DUAS regras de promoção:

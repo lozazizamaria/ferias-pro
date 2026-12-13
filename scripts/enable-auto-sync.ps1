@@ -4,7 +4,7 @@
 
 $ErrorActionPreference = "Stop"
 
-Write-Host "=== My Plan — Ativando Sincronização Automática Multi-PC ===" -ForegroundColor Cyan
+Write-Host "=== Ziza — Ativando Sincronização Automática Multi-PC ===" -ForegroundColor Cyan
 Write-Host "Pasta monitorada: $RepoPath"
 
 # 1. Instalar Git Hook post-commit (envia para o GitHub automaticamente após cada commit)
@@ -13,7 +13,7 @@ if (Test-Path $hooksDir) {
   $postCommitPath = Join-Path $hooksDir "post-commit"
   $hookContent = @"
 #!/bin/sh
-# Envio automatico para o GitHub apos cada commit (My Plan)
+# Envio automatico para o GitHub apos cada commit (Ziza)
 git push origin main >/dev/null 2>&1 || true
 "@
   [System.IO.File]::WriteAllText($postCommitPath, $hookContent.Replace("`r`n", "`n"), (New-Object System.Text.UTF8Encoding($false)))

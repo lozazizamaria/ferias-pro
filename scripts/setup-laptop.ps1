@@ -6,7 +6,7 @@
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-Write-Host "=== My Plan — Setup Rápido de Ambiente no Laptop ===" -ForegroundColor Cyan
+Write-Host "=== Ziza — Setup Rápido de Ambiente no Laptop ===" -ForegroundColor Cyan
 Write-Host "Pasta do projeto: $repoRoot"
 
 # 1. Verificar Git e Node.js (>= 18.10)

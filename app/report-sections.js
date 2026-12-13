@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — v120: Relatório Completo (Modo Profissional)
+   Ziza — v120: Relatório Completo (Modo Profissional)
    1. Janela "O que incluir no relatório?" (escolhas lembradas por usuário/navegador)
    2. Seções extras: Mapa com mapa de fundo real, Linha do tempo (Gantt), Quadro Kanban,
       Financeiro, Checklists, Fluxos Bizagi e Ficha detalhada dos cartões.

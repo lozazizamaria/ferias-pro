@@ -188,8 +188,8 @@
       "syncDrive": "Sync Google Drive",
       "whatsapp": "Share on WhatsApp",
       "calendarAll": "Send to Google Calendar",
-      "howToUse": "How to use My Plan",
-      "install": "Install My Plan App",
+      "howToUse": "How to use Ziza",
+      "install": "Install Ziza App",
       "aiPlan": "Plan with AI (Audio/Images)",
       "importCalImg": "Import calendar from image (AI)",
       "exportIcs": "Download Calendar (.ics)",
@@ -598,7 +598,7 @@
     "currentBadge": "Active"
   },
   "landing": {
-    "pageTitle": "My Plan — Executive Project Management & Personal Life in One Place",
+    "pageTitle": "Ziza — Executive Project Management & Personal Life in One Place",
     "navFeatures": "Features",
     "navModes": "Professional vs. Personal",
     "navAi": "Artificial Intelligence",
@@ -657,7 +657,7 @@
     "p2Li3": "<strong>Live summary sidebar:</strong> total days per city, monthly breakdown and transport/city filters synced with the schedule.",
     "p3Kicker": "Pillar 03 · Practical AI",
     "p3H2": "Artificial Intelligence That Actually Works for You",
-    "p3Sub": "No generic chatbot gimmicks. My Plan AI plugs straight into your workflows to save hours of typing and produce ready-to-share outputs.",
+    "p3Sub": "No generic chatbot gimmicks. Ziza AI plugs straight into your workflows to save hours of typing and produce ready-to-share outputs.",
     "p3Li1": "<strong>Audio → Executive Minutes:</strong> record a meeting and get structured, versioned minutes with Word/PowerPoint export.",
     "p3Li2": "<strong>Screenshot, PDF or Audio → Card/Trip:</strong> drop a ticket or booking and AI extracts legs, times and confirmation codes <em>without overwriting your notes</em>.",
     "p3Li3": "<strong>AI Trip Journey:</strong> turn your itinerary into an inspiring <em>Wrapped</em>-style visual card (9:16 Stories or landscape PDF) with strict privacy (zero amounts shown).",
@@ -689,7 +689,7 @@
     "ctaSub": "Your account starts with a complete interactive trip (flights, road legs, map, checklist and group expense split) isolated and freely editable — plus Professional Mode ready for real projects.",
     "ctaBtn": "Get started — it's free",
     "ctaFoot": "100% Web &amp; Installable PWA · Light and Dark modes available inside the app",
-    "footerCopy": "<span id=\"lpYear\">2026</span> My Plan · Smart Professional &amp; Personal Planner. All rights reserved.",
+    "footerCopy": "<span id=\"lpYear\">2026</span> Ziza · Smart Professional &amp; Personal Planner. All rights reserved.",
     "footerOpenApp": "Open App",
     "heroCtaTertiary": "See the ecosystem",
     "navEco": "Ecosystem",
@@ -734,7 +734,7 @@
     "navPlans": "Prices",
     "plansKicker": "Plans & Prices",
     "plansH2": "Start free. Pay only when you need more.",
-    "plansSub": "Every My Plan view is unlocked from day one. Paid plans expand AI, storage, projects and teams."
+    "plansSub": "Every Ziza view is unlocked from day one. Paid plans expand AI, storage, projects and teams."
   },
   "appearance": {
     "appNameTitle": "App Name (White-Label)",
@@ -761,7 +761,7 @@
     "paletteTitle": "Color Palette ({mode})",
     "paletteSub": "Calibrated for Light & Dark",
     "palettes": {
-      "default": "My Plan Default",
+      "default": "Ziza Default",
       "ocean": "Royal Ocean",
       "emerald": "Emerald",
       "graphite": "Executive Graphite",
@@ -812,7 +812,7 @@
     "toastTopBarOff": "Top bar hidden.",
     "styles": {
       "default": {
-        "desc": "The original balanced My Plan look",
+        "desc": "The original balanced Ziza look",
         "name": "Classic"
       },
       "nova": {
@@ -1146,7 +1146,7 @@
   "appearance.styles.cmdkGroup": "Visual Styles",
   "appearance.styles.cmdkPrefix": "Switch UI Style:",
   "appearance.styles.default.name": "Default (Current)",
-  "appearance.styles.default.desc": "Balanced original look of My Plan",
+  "appearance.styles.default.desc": "Balanced original look of Ziza",
   "appearance.styles.organic-bento.name": "Organic Bento",
   "appearance.styles.organic-bento.desc": "Generous rounded cards, floating sidebar, and pill charts",
   "appearance.styles.glassmorphism.name": "Glass Studio",
@@ -1336,7 +1336,7 @@
   },
   "docs": {
     "newDocBtn": "New Document",
-    "nativeBadge": "My Plan Document",
+    "nativeBadge": "Ziza Document",
     "newUnsaved": "New document",
     "metaLine": "Updated {date} · by {author}",
     "onlyImages": "Please select a valid image file.",
@@ -2165,7 +2165,7 @@
     "pIdealHours": "Ideal hours per pilot",
     "pPipeline": "AFA → F-39 pipeline via A-29",
     "pBase2": "2nd Base opening",
-    "srcEngine": "F-39 roster planning engine (My Plan)",
+    "srcEngine": "F-39 roster planning engine (Ziza)",
     "srcCards": "Project activity board",
     "srcPortfolio": "Project dashboard",
     "srcRoster": "Nominal roster from the F-39 module",
@@ -2394,7 +2394,7 @@
       "fail": "Could not generate the file.",
       "fitOne": "PDF: force 1 page (do not split long flows)",
       "footer": "Institutional footer / Prepared by",
-      "footerDefault": "Prepared by {who} — My Plan · Bizagi Pro",
+      "footerDefault": "Prepared by {who} — Ziza · Bizagi Pro",
       "generating": "Generating file...",
       "header": "Header / Flow title",
       "legend": "BPMN Legend",
@@ -2910,7 +2910,7 @@
     "popular": "Most popular",
     "pw": {
       "aiBody": "Turn audio, photos, PDFs and text into cards, minutes and flows in seconds. Your content is still here: just activate and generate.",
-      "aiTitle": "Unlock My Plan AI",
+      "aiTitle": "Unlock Ziza AI",
       "buyPack": "Just buy {n} credits · {price}",
       "collabBody": "This project already has {used} of the {limit} collaborators in your plan. Upgrade to work with your whole team.",
       "collabTitle": "Invite more people",
@@ -3038,7 +3038,7 @@
     "going": "Importing...",
     "done": "Plan \"{name}\" imported with {n} card(s)!",
     "fail": "Could not import the plan.",
-    "invalid": "Invalid JSON file: use a Backup (.json) exported by My Plan."
+    "invalid": "Invalid JSON file: use a Backup (.json) exported by Ziza."
   },
   "wa": {
     "err": {
@@ -3055,7 +3055,7 @@
       "evolution": "The WhatsApp server did not respond. Please try again shortly.",
       "generic": "Could not complete. Please try again.",
       "codeLength": "Enter the 6 digits of the code.",
-      "sameAsMaster": "This is the official My Plan number. Link your personal WhatsApp, a number different from the official one."
+      "sameAsMaster": "This is the official Ziza number. Link your personal WhatsApp, a number different from the official one."
     },
     "country": {
       "search": "Search country or code",
@@ -3077,13 +3077,13 @@
     "phoneLabel": "Your WhatsApp number",
     "phonePlaceholder": "Number with area code",
     "sendCode": "Send code",
-    "masterOffline": "The official My Plan number is disconnected right now. Sending the code may fail.",
+    "masterOffline": "The official Ziza number is disconnected right now. Sending the code may fail.",
     "admin": {
       "title": "Official SaaS number (Super Admin)",
       "connected": "Connected: {phone}",
       "disconnected": "Disconnected. Scan the QR Code with the official number's WhatsApp.",
       "connect": "Connect official number",
-      "help": "Connect the official My Plan number. Users receive their code and talk to the Central Copilot through it."
+      "help": "Connect the official Ziza number. Users receive their code and talk to the Central Copilot through it."
     },
     "expiresIn": "The code expires in {time}.",
     "codeSentToast": "Code sent on WhatsApp.",
@@ -3132,7 +3132,7 @@
     "useOtherNumber": "The code is sent from the official number {phone}. Enter your personal WhatsApp here, a different number.",
     "nf": {
       "title": "WhatsApp notifications",
-      "desc": "My Plan sends automatic messages to your WhatsApp, with card links and attachments.",
+      "desc": "Ziza sends automatic messages to your WhatsApp, with card links and attachments.",
       "enable": "Turn on notifications",
       "daily": "Daily summary",
       "dailyHint": "Today, deadlines, overdue and tomorrow.",
@@ -3164,7 +3164,7 @@
       "s1t": "Enter your number",
       "s2": "It arrives on your WhatsApp in seconds. Type the 6 digits here.",
       "s2t": "Confirm the code",
-      "s3": "Send text, audio or photos to My Plan and turn on alerts.",
+      "s3": "Send text, audio or photos to Ziza and turn on alerts.",
       "s3t": "Done: just chat",
       "title": "Connect in 1 minute",
       "tryTitle": "Try sending"
@@ -3194,14 +3194,14 @@
       "loading": "Loading...",
       "desc": "Every change in this project (in the app, via WhatsApp or by collaborators) is applied automatically to its own Google calendar within about 1 minute: creation, dates, times and deletions.",
       "notConfigured": "Unavailable on this server: the administrator must add the Google Client Secret in the Credentials Vault.",
-      "noRefresh": "Google did not return a permanent authorization. Remove My Plan's access at myaccount.google.com/permissions and connect again.",
+      "noRefresh": "Google did not return a permanent authorization. Remove Ziza's access at myaccount.google.com/permissions and connect again.",
       "scope": "Google Calendar permission was not granted. Connect again and tick the Calendar option.",
       "revoked": "Google Calendar access was revoked. Connect again.",
       "error": "Could not complete with Google Calendar. Please try again.",
       "connect": "Connect Google Calendar and sync this project",
-      "privacy": "My Plan only accesses the calendars it creates. You can disconnect at any time.",
+      "privacy": "Ziza only accesses the calendars it creates. You can disconnect at any time.",
       "toggle": "Sync this project automatically",
-      "toggleHint": "Creates the calendar \"My Plan · project name\" in your Google account.",
+      "toggleHint": "Creates the calendar \"Ziza · project name\" in your Google account.",
       "connected": "Google connected",
       "lastSync": "Last sync: {when}",
       "syncNow": "Sync now",
@@ -3236,7 +3236,7 @@
     },
     "l": {
       "aiD": "Speak, snap a photo or paste text: AI builds the plan.",
-      "howTo": "How to use My Plan",
+      "howTo": "How to use Ziza",
       "newItem": "New: {item}",
       "newPlan": "New plan",
       "theme": "Toggle Day / Night",
@@ -3251,7 +3251,7 @@
       "waNotifyD": "Daily summary, deadlines, overdue items and reminders."
     },
     "launch": "All features",
-    "launchSub": "Everything My Plan does, one tap away.",
+    "launchSub": "Everything Ziza does, one tap away.",
     "new": "New",
     "noResults": "No feature found.",
     "restoreBtn": "Back to the previous look",
@@ -3277,7 +3277,7 @@
     }
   },
   "nvl": {
-    "authHello": "Welcome to My Plan",
+    "authHello": "Welcome to Ziza",
     "authSub": "Sign in or create your free account in seconds.",
     "chat1": "Create a card: client meeting tomorrow at 10am",
     "chat2": "Client meeting — tomorrow, 10:00, in Project Alpha › To do. Reminder 30 min before.",
@@ -3327,7 +3327,7 @@
     "fTitle": "A super app to plan and execute.",
     "finalCta": "Create free account",
     "finalLogin": "I already have an account",
-    "finalSub": "Create your free account, connect your WhatsApp and let My Plan handle the reminders.",
+    "finalSub": "Create your free account, connect your WhatsApp and let Ziza handle the reminders.",
     "finalTitle": "Your next plan starts now.",
     "footHow": "How to use",
     "footTag": "Personal and professional planning.",
@@ -3367,14 +3367,14 @@
     "nf4t": "Reminder before the event",
     "nfKicker": "WhatsApp notifications",
     "nfSub": "Choose what to receive and when. Alerts arrive on WhatsApp with the card link and attachments.",
-    "nfTitle": "Never miss a deadline. My Plan reminds you.",
+    "nfTitle": "Never miss a deadline. Ziza reminds you.",
     "now": "now",
     "push1": "In 30 min: Flight GRU → LIS at 08:00. Boarding pass attached.",
-    "push1t": "My Plan · Reminder",
+    "push1t": "Ziza · Reminder",
     "push2": "Today: 3 tasks · Tomorrow: 2 deadlines · 1 overdue",
-    "push2t": "My Plan · Daily summary",
+    "push2t": "Ziza · Daily summary",
     "push3": "Deliver quarterly report — tap to open the card.",
-    "push3t": "My Plan · Due tomorrow",
+    "push3t": "Ziza · Due tomorrow",
     "t1": "Keys and integrations stored in an encrypted vault.",
     "t1t": "AES-256-GCM encryption",
     "t2": "HttpOnly cookie, attempt limits and hashed tokens.",
@@ -3399,14 +3399,14 @@
     "wa5": "Connect a SIM just for the project and turn messages into cards.",
     "wa5t": "Dedicated number per project",
     "waKicker": "WhatsApp Copilot",
-    "waSub": "Send text, audio, photos or PDFs. My Plan understands, creates the card in the right place and replies with the link.",
+    "waSub": "Send text, audio, photos or PDFs. Ziza understands, creates the card in the right place and replies with the link.",
     "waTitle": "Talk to your projects like you talk to a person.",
     "yesterday": "yesterday"
   },
   "ape": {
     "editProfile": "Edit profile",
     "impersonate": "Sign in as user",
-    "impConfirm": "Sign in to {name}'s account? You will see and use My Plan exactly as this user (session up to 2 hours). Use the bar at the top to return.",
+    "impConfirm": "Sign in to {name}'s account? You will see and use Ziza exactly as this user (session up to 2 hours). Use the bar at the top to return.",
     "impBanner": "You are in {name}'s account as Super Admin.",
     "impStop": "Back to Super Admin",
     "title": "Edit profile: {name}",

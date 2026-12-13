@@ -1,5 +1,5 @@
 /* ============================================================================
-   My Plan — Estúdio de Relatórios (.docx nativo e 100% editável) — v107
+   Ziza — Estúdio de Relatórios (.docx nativo e 100% editável) — v107
    ----------------------------------------------------------------------------
    Dois pontos de entrada:
      · menu "Relatórios" do Modo Profissional (qualquer assunto);
@@ -318,7 +318,7 @@
       ],
       aligns: ["left", "right"],
       widths: [62, 38],
-      source: t("srcEngine", "Motor de planejamento QT F-39 (My Plan)")
+      source: t("srcEngine", "Motor de planejamento QT F-39 (Ziza)")
     };
   }
 
@@ -337,7 +337,7 @@
         String(r.fleet.qtMaxSupported)
       ]),
       aligns: ["center", ...ranks.map(() => "right"), "right", "right"],
-      source: t("srcEngine", "Motor de planejamento QT F-39 (My Plan)")
+      source: t("srcEngine", "Motor de planejamento QT F-39 (Ziza)")
     };
   }
 
@@ -359,7 +359,7 @@
         ];
       }),
       aligns: ["center", "right", "right", "right", "right", "right"],
-      source: t("srcEngine", "Motor de planejamento QT F-39 (My Plan)")
+      source: t("srcEngine", "Motor de planejamento QT F-39 (Ziza)")
     };
   }
 
@@ -375,7 +375,7 @@
         String(r.activeCount)
       ]),
       aligns: ["center", "right", "right", "right"],
-      source: t("srcEngine", "Motor de planejamento QT F-39 (My Plan)")
+      source: t("srcEngine", "Motor de planejamento QT F-39 (Ziza)")
     };
   }
 
@@ -394,7 +394,7 @@
       ]),
       aligns: ["center", "left", "right", "right", "right"],
       widths: [12, 46, 14, 14, 14],
-      source: t("srcEngine", "Motor de planejamento QT F-39 (My Plan)")
+      source: t("srcEngine", "Motor de planejamento QT F-39 (Ziza)")
     };
   }
 
@@ -410,7 +410,7 @@
       ],
       aligns: ["left", "right"],
       widths: [62, 38],
-      source: t("srcEngine", "Motor de planejamento QT F-39 (My Plan)")
+      source: t("srcEngine", "Motor de planejamento QT F-39 (Ziza)")
     };
   }
 
@@ -422,7 +422,7 @@
       header: [t("colYear", "Ano"), ...Eng.EXP_BANDS.map(b => b.label)],
       rows: rows.map(r => [String(r.year), ...Eng.EXP_BANDS.map(b => String(r.expBands[b.id] || 0))]),
       aligns: ["center", ...Eng.EXP_BANDS.map(() => "right")],
-      source: t("srcEngine", "Motor de planejamento QT F-39 (My Plan)")
+      source: t("srcEngine", "Motor de planejamento QT F-39 (Ziza)")
     };
   }
 
@@ -438,7 +438,7 @@
         return [String(r.year), String(r.totalPilots), String(b ? b.totalPilots : "—"), `${d > 0 ? "+" : ""}${d}`];
       }),
       aligns: ["center", "right", "right", "right"],
-      source: t("srcEngine", "Motor de planejamento QT F-39 (My Plan)")
+      source: t("srcEngine", "Motor de planejamento QT F-39 (Ziza)")
     };
   }
 
@@ -729,7 +729,7 @@
 
   /** Origem dos dados — uma única linha "Fonte:" por figura ou tabela. */
   function dataSourceLabel() {
-    if (rs.source === "qt") return t("srcEngine", "Motor de planejamento QT F-39 (My Plan)");
+    if (rs.source === "qt") return t("srcEngine", "Motor de planejamento QT F-39 (Ziza)");
     if (rs.source === "cards") return t("srcCards", "Painel de atividades do projeto");
     if (rs.source === "portfolio") return t("srcPortfolio", "Painel do projeto");
     return "";

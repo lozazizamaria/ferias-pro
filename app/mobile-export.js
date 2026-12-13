@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Central "Exportar para Celular" (Vertical 9:16 + Lote PNG/ZIP/PDF)
+   Ziza — Central "Exportar para Celular" (Vertical 9:16 + Lote PNG/ZIP/PDF)
    Zero-dependências: Canvas 2D (1080x1920), ZIP Store (CRC-32) e PDF 1.4 nativo.
    ========================================================================== */
 (() => {
@@ -260,7 +260,7 @@
     ctx.fillRect(56, H - 72, W - 112, 1.5);
     ctx.font = "600 20px Outfit, Arial, sans-serif";
     ctx.fillStyle = "#64748b";
-    ctx.fillText(`${meta.appName || "My Plan"} · Emitido em ${meta.emittedAt || ""}`, 56, H - 34);
+    ctx.fillText(`${meta.appName || "Ziza"} · Emitido em ${meta.emittedAt || ""}`, 56, H - 34);
     const pageTxt = `${meta.slideIndex || 1} / ${meta.slideTotal || 1}`;
     ctx.textAlign = "right";
     ctx.fillText(pageTxt, W - 56, H - 34);
@@ -1261,7 +1261,7 @@
 
     const canvases = [];
     const pngFiles = [];
-    const baseMeta = { projectTitle, periodLabel: ds.periodLabel, filterSummary: ds.filterSummary, emittedAt, appName: "My Plan", slideTotal: queue.length };
+    const baseMeta = { projectTitle, periodLabel: ds.periodLabel, filterSummary: ds.filterSummary, emittedAt, appName: "Ziza", slideTotal: queue.length };
 
     try {
       for (let i = 0; i < queue.length; i++) {
@@ -1488,7 +1488,7 @@
       shareBtn.onclick = async () => {
         if (!lastGeneratedFiles.length || !navigator.share) return;
         try {
-          await navigator.share({ files: lastGeneratedFiles, title: "My Plan — Exportação para Celular" });
+          await navigator.share({ files: lastGeneratedFiles, title: "Ziza — Exportação para Celular" });
         } catch {}
       };
     }

@@ -1,7 +1,7 @@
 "use strict";
 
 /* ==========================================================================
-   My Plan — Estúdio de Relatórios: Gerador Word (.docx) OpenXML Institucional
+   Ziza — Estúdio de Relatórios: Gerador Word (.docx) OpenXML Institucional
    --------------------------------------------------------------------------
    Zero dependências npm: ZIP real (DEFLATE via node:zlib) + OpenXML escrito à
    mão, 100% editável no Microsoft Word / LibreOffice.
@@ -765,8 +765,8 @@ function buildReportDocx(specRaw) {
   const coreXml = `${DECL}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"`
     + ` xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">`
     + `<dc:title>${xmlEsc(docTitle)}</dc:title>`
-    + `<dc:creator>${xmlEsc(sigName || orgTop || "My Plan")}</dc:creator>`
-    + `<cp:lastModifiedBy>${xmlEsc(sigName || "My Plan")}</cp:lastModifiedBy>`
+    + `<dc:creator>${xmlEsc(sigName || orgTop || "Ziza")}</dc:creator>`
+    + `<cp:lastModifiedBy>${xmlEsc(sigName || "Ziza")}</cp:lastModifiedBy>`
     + `<dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString()}</dcterms:created>`
     + `</cp:coreProperties>`;
 

@@ -1,6 +1,6 @@
 "use strict";
 /* ==========================================================================
-   My Plan — Telefones E.164 globais (v126, Copiloto WhatsApp)
+   Ziza — Telefones E.164 globais (v126, Copiloto WhatsApp)
    - normalizeE164: aceita "+", prefixo internacional "00" e zero nacional
      (tronco) quando um DDI padrão é informado. Total de 7 a 15 dígitos.
    - phoneVariants: formas equivalentes que o WhatsApp usa na prática

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Bizagi Pro (servidor): criação/enriquecimento de fluxogramas BPMN
+   Ziza — Bizagi Pro (servidor): criação/enriquecimento de fluxogramas BPMN
    com IA Gemini a partir de várias fontes combinadas (áudios, imagens,
    PDFs, documentos Office, planilhas/CSV, textos e contexto do cartão).
    Rota: POST /api/bizagi/generate-ai

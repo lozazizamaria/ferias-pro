@@ -1,7 +1,7 @@
 "use strict";
 
 /* ==========================================================================
-   My Plan — Texto de e-mails recebidos (Email-to-Card)
+   Ziza — Texto de e-mails recebidos (Email-to-Card)
    Funções puras, sem estado: charset (A3), quoted-printable, RFC 2047 e
    limpeza do corpo que vira descrição do cartão (A4). Extraído do server.js (E1).
    ========================================================================== */

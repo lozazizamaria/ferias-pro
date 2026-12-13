@@ -1,7 +1,7 @@
 "use strict";
 
 /* ==========================================================================
-   My Plan — Gerador Zero-Dependências de Word (.docx) e PowerPoint (.pptx)
+   Ziza — Gerador Zero-Dependências de Word (.docx) e PowerPoint (.pptx)
    OOXML válido e 100% editável usando apenas Node.js nativo (Buffer)
    ========================================================================== */
 
@@ -333,7 +333,7 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
 
   const slideXmlFiles = [];
   const slideRelsFiles = [];
-  const footerBrand = String(spec.footerLeft || spec.footerBrand || spec.projectTitle || "My Plan").trim();
+  const footerBrand = String(spec.footerLeft || spec.footerBrand || spec.projectTitle || "Ziza").trim();
 
   slides.forEach((sl, idx) => {
     const sNum = idx + 1;
@@ -526,7 +526,7 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
   const hasPng = mediaFiles.some(m => m.ext === "png");
   const hasJpg = mediaFiles.some(m => m.ext === "jpg");
   const nowIso = new Date().toISOString().replace(/\.\d+Z$/, "Z");
-  const deckTitle = String(spec.title || slides[0]?.title || "Apresentação My Plan").trim();
+  const deckTitle = String(spec.title || slides[0]?.title || "Apresentação Ziza").trim();
 
   const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -592,15 +592,15 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
   const corePropsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <dc:title>${xmlEsc(deckTitle)}</dc:title>
-  <dc:creator>My Plan</dc:creator>
-  <cp:lastModifiedBy>My Plan</cp:lastModifiedBy>
+  <dc:creator>Ziza</dc:creator>
+  <cp:lastModifiedBy>Ziza</cp:lastModifiedBy>
   <dcterms:created xsi:type="dcterms:W3CDTF">${nowIso}</dcterms:created>
   <dcterms:modified xsi:type="dcterms:W3CDTF">${nowIso}</dcterms:modified>
 </cp:coreProperties>`;
 
   const appPropsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">
-  <Application>My Plan</Application>
+  <Application>Ziza</Application>
   <PresentationFormat>Widescreen</PresentationFormat>
   <Slides>${slides.length}</Slides>
   <Notes>0</Notes>

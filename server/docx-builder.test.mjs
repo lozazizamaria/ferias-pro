@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Teste real de OpenXML do Estúdio de Relatórios (.docx)
+   Ziza — Teste real de OpenXML do Estúdio de Relatórios (.docx)
    --------------------------------------------------------------------------
    Gera dois documentos (QT F-39 & F-5, e Cartões selecionados), descompacta o
    ZIP com node:zlib e valida programaticamente a estrutura e a formatação.
@@ -147,7 +147,7 @@ const doc1 = buildReportDocx({
       ],
       aligns: ["left", "right"],
       widths: [62, 38],
-      source: "Motor de planejamento QT F-39 (My Plan)"
+      source: "Motor de planejamento QT F-39 (Ziza)"
     },
     { kind: "heading", level: 2, text: "Impacto no Efetivo de F-5" },
     {
@@ -156,7 +156,7 @@ const doc1 = buildReportDocx({
       header: ["Ano", "Ativos", "Saídas 5º ano", "Drenados F-39", "PFOs entrando", "Saldo"],
       rows: f5Rows,
       aligns: ["center", "right", "right", "right", "right", "right"],
-      source: "Motor de planejamento QT F-39 (My Plan)"
+      source: "Motor de planejamento QT F-39 (Ziza)"
     },
     { kind: "figure", caption: "Pilotos do F-39 por posto e por ano", dataUrl: PNG, source: "Gráfico 1 do módulo QT F-39" },
     { kind: "figure", caption: "Origem dos pilotos: F-5 frente ao A-29", dataUrl: PNG, source: "Gráfico 2 do módulo QT F-39" },

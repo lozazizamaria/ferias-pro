@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Utilitários Compartilhados Zero-Dependências (v58)
+   Ziza — Utilitários Compartilhados Zero-Dependências (v58)
    Browser (window.MyPlanUtils) + Node.js (module.exports p/ testes unitários)
    ========================================================================== */
 (function (root) {
@@ -692,7 +692,7 @@
   }
 
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "145";
+  const APP_ASSET_VER = "146";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);

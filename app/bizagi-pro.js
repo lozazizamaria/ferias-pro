@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Bizagi Pro (Modo Profissional).
+   Ziza — Bizagi Pro (Modo Profissional).
    Estúdio de fluxogramas BPMN/Bizagi: tela de diagramas do projeto, editor
    SVG (paleta, Quick-Connect, guias magnéticas, zoom/pan, mini-mapa,
    inspetor de cores), simulação passo a passo, materialização no Gantt,
@@ -2750,7 +2750,7 @@
       meta: true, owner: c ? K().cardAssigneeNames(c.card).map(resolveName).join(", ") : userName(),
       date: new Date().toISOString().slice(0, 10), version: st[d.status] || st.draft,
       pool: true, edgeLabels: true, badges: true, status: true, notes: true, legend: true,
-      footer: true, footerText: T("bizagi.exp.footerDefault", "Elaborado por {who} — My Plan · Bizagi Pro", { who: userName() || "My Plan" }),
+      footer: true, footerText: T("bizagi.exp.footerDefault", "Elaborado por {who} — Ziza · Bizagi Pro", { who: userName() || "Ziza" }),
       bg: "#FFFFFF"
     }, d.print || {});
   }

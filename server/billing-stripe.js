@@ -1,8 +1,8 @@
 /* ==========================================================================
-   My Plan — Adaptador do Stripe para a Monetização (v128)
+   Ziza — Adaptador do Stripe para a Monetização (v128)
    - Zero dependências: fetch nativo (Node >= 18) + node:crypto.
    - Checkout hospedado do Stripe com os preços do próprio app (price_data):
-     o Super Admin muda preços no My Plan e o Stripe cobra o valor novo,
+     o Super Admin muda preços no Ziza e o Stripe cobra o valor novo,
      sem cadastrar produtos/preços no painel do Stripe.
    - Webhook com verificação de assinatura (Stripe-Signature, HMAC-SHA256,
      tolerância de 5 min, comparação em tempo constante) e idempotência.
@@ -129,7 +129,7 @@ function create(opts = {}) {
         price_data: {
           currency,
           unit_amount: unitAmount,
-          product_data: { name: String(productName || "My Plan").slice(0, 250) },
+          product_data: { name: String(productName || "Ziza").slice(0, 250) },
           ...(recurring ? { recurring: { interval: co.interval === "year" ? "year" : "month" } } : {})
         }
       }]

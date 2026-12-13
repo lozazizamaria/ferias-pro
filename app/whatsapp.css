@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Copiloto WhatsApp (v126): perfil, seletor de DDI, OTP e chip
+   Ziza — Copiloto WhatsApp (v126): perfil, seletor de DDI, OTP e chip
    ========================================================================== */
 .wa-prof-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 10px; min-width: 0; }
 .wa-prof-body > *, .wa-chip-body > * { min-width: 0; }

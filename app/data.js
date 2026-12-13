@@ -1,4 +1,4 @@
-// Dados iniciais, catálogos uniformes (Pessoal & Profissional) e fábricas de planejamento — My Plan
+// Dados iniciais, catálogos uniformes (Pessoal & Profissional) e fábricas de planejamento — Ziza
 window.ACTIVITY_TYPES = {
   Tarefa:      { id: "Tarefa",      label: " Tarefa",                short: "Tarefa",      icon: '<svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>', cls: "Tarefa",      costLabel: "Custo estimado da tarefa" },
   Viagem:      { id: "Viagem",      label: " Viagem de Carro",       short: "Carro",       icon: '<svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg>',  cls: "Viagem",      isRoute: true,   costLabel: "Gastos extras da viagem (estacionamento, balsa...)" },

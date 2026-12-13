@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Central de Gestão (Modo Profissional).
+   Ziza — Central de Gestão (Modo Profissional).
    Abas: Meu Dia · Portfólio · Capacidade · Riscos & Decisões · Automações ·
    Modelos · IA · Lixeira · Agenda. Cada aba carrega seu módulo sob demanda.
    ========================================================================== */

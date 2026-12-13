@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Mapa de Calor de Capacidade por pessoa.
+   Ziza — Mapa de Calor de Capacidade por pessoa.
    Reaproveita o motor de viagens (travel-engine.js: responsáveis, trechos e
    períodos) e o resolvedor de identidade (user-identity-resolver.js) — sem
    duplicar regras. Lazy: loadLazyModule("capacity").

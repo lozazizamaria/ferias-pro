@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Super Admin: Monetização (v119)
+   Ziza — Super Admin: Monetização (v119)
    Editor de planos, preços (BRL/USD), limites, créditos de IA, pacotes,
    teste grátis, indicação, oferta de fundador e concessões manuais.
    Tudo o que é salvo aqui aparece na hora na landing page e no app

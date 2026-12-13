@@ -1,6 +1,6 @@
 "use strict";
 /* ==========================================================================
-   My Plan — Monetização (v119): planos, créditos de IA, limites, checkout
+   Ziza — Monetização (v119): planos, créditos de IA, limites, checkout
    --------------------------------------------------------------------------
    - Configuração 100% editável pelo Super Admin (db.billing.config).
    - Créditos de IA cobrados só quando a IA responde com sucesso
@@ -602,9 +602,9 @@ function install(ctx) {
   const baseUrl = req => String((ctx.getAppBaseUrl && ctx.getAppBaseUrl(req)) || "").replace(/\/+$/, "");
   function productName(co) {
     const plan = co.planId ? planById(co.planId) : null;
-    if (co.kind === "pack") return `My Plan · ${co.credits} AI credits`;
-    if (co.kind === "founder") return `My Plan ${plan ? plan.name : co.planId} · Lifetime`;
-    return `My Plan ${plan ? plan.name : co.planId} · ${co.interval === "year" ? "Annual" : "Monthly"}`;
+    if (co.kind === "pack") return `Ziza · ${co.credits} AI credits`;
+    if (co.kind === "founder") return `Ziza ${plan ? plan.name : co.planId} · Lifetime`;
+    return `Ziza ${plan ? plan.name : co.planId} · ${co.interval === "year" ? "Annual" : "Monthly"}`;
   }
   async function startGatewayCheckout(req, user, co) {
     const base = baseUrl(req);

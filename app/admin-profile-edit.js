@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — v139: Super Admin edita o perfil completo de qualquer usuário
+   Ziza — v139: Super Admin edita o perfil completo de qualquer usuário
    e "entra como" o usuário com um clique (sessão de personificação de 2 h,
    com faixa fixa para voltar ao Super Admin). Vanilla JS, sem dependências.
    ========================================================================== */

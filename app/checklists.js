@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Motor Unificado de Checklists (Global + Drag & Drop Desktop/Mobile)
+   Ziza — Motor Unificado de Checklists (Global + Drag & Drop Desktop/Mobile)
    Agregação automática dos itens de todos os cartões ativos (Pro e Pessoal),
    Filtros completos, Classificação, Drag & Drop de prioridade e Sincronização.
    ========================================================================== */

@@ -1,4 +1,4 @@
-/* ===== Modo Profissional (Quadro Trello, Gantt Avançado, Fluxo de Caixa & Parâmetros) — My Plan ===== */
+/* ===== Modo Profissional (Quadro Trello, Gantt Avançado, Fluxo de Caixa & Parâmetros) — Ziza ===== */
 (function () {
   let core = null;
   let proInitialized = false;
@@ -2598,7 +2598,7 @@
           container: annualWrap,
           cards: s,
           state: core.getState(),
-          projectTitle: core.getActiveTrip()?.name || core.getState()?.title || "My Plan",
+          projectTitle: core.getActiveTrip()?.name || core.getState()?.title || "Ziza",
           dateFrom: proDateFrom,
           dateTo: proDateTo,
           fitEvents: proGanttFitEvents,
@@ -7851,7 +7851,7 @@
           richDocObj: rd,
           tripId: tr.id,
           origin: "native",
-          originLabel: "Documento My Plan",
+          originLabel: "Documento Ziza",
           originShort: "Doc",
           legType: "",
           label: rd.updatedByName ? `Por ${rd.updatedByName}` : "Documento editável",
@@ -8284,7 +8284,7 @@
           <h3>${allDocs.length ? "Nenhum documento encontrado com os filtros atuais" : "Nenhum documento anexado ainda"}</h3>
           <p class="muted small">${allDocs.length
             ? "Ajuste a busca ou limpe os filtros para visualizar todos os anexos e bilhetes do projeto."
-            : "Crie documentos ricos diretamente aqui no My Plan ou anexe arquivos nos cartões para centralizá-los neste painel."}</p>
+            : "Crie documentos ricos diretamente aqui no Ziza ou anexe arquivos nos cartões para centralizá-los neste painel."}</p>
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px">
             <button type="button" class="btn primary small" id="btnProDocsEmptyNew"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg> <span>Novo Documento</span></button>
             ${allDocs.length ? `<button type="button" class="btn ghost small" id="btnProDocsEmptyReset">✕ Limpar filtros</button>` : ""}
@@ -10610,7 +10610,7 @@
         assignee: ($("#pc-assignee")?.value || "").trim(),
         travelDetails: { transport: $("#pc-travelTransport")?.value || "" }
       };
-      const tripName = editingProTripRef?.data?.title || core.getState()?.title || "My Plan";
+      const tripName = editingProTripRef?.data?.title || core.getState()?.title || "Ziza";
       const res = await window.FeriasApi.generateWalletSegmentLink(seg, draftCard, tripName);
       if (res && res.configured && res.saveUrl) {
         if (isMobile) {
@@ -11545,7 +11545,7 @@
     if (a) {
       U?.loadLazyModule?.("calendarLinks").then(m => {
         if (!m || proModalDraftId !== draftId) return;
-        m.mountCardButtons?.($("#pc-pmCal"), () => ({ ...readProCardForm(), id: draftId }), tripData?.title || "My Plan");
+        m.mountCardButtons?.($("#pc-pmCal"), () => ({ ...readProCardForm(), id: draftId }), tripData?.title || "Ziza");
       });
       const tripId = ctx?.trip?.id || editingProTripRef?.id || "";
       if (tripId && window.FeriasApi?.isServer?.()) {
@@ -13052,7 +13052,7 @@
     // PARTE 3: Botão de Encaminhar para WhatsApp no topo de cada Cartão
     if ($("#btnProCardHeadWhatsApp")) {
       $("#btnProCardHeadWhatsApp").onclick = () => {
-        const title = ($("#pc-name")?.value || "").trim() || "Cartão My Plan";
+        const title = ($("#pc-name")?.value || "").trim() || "Cartão Ziza";
         const desc = ($("#pc-notes")?.value || "").trim();
         const endIso = ($("#pc-end")?.value || "").trim();
         const parts = [`*${title}*`];

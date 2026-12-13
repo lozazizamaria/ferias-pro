@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — User Identity Resolver & Association Engine (v95)
+   Ziza — User Identity Resolver & Association Engine (v95)
    Camada centralizada (Node.js + Browser UMD) para:
    - Cenário A: Responsável Manual (local_responsible) -> Conta Autenticada / Outro Responsável
    - Cenário B: Associação entre Duas Contas / Múltiplos E-mails da mesma pessoa

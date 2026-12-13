@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — UI de Associação e Unificação de Usuários & Responsáveis (v95)
+   Ziza — UI de Associação e Unificação de Usuários & Responsáveis (v95)
    Cobre os 5 pontos integrados:
    1. Configurações (Modo Profissional e Modo Pessoal)
    2. Modal de Convite / Compartilhamento (Prevenção na origem)

@@ -1,4 +1,4 @@
-# My Plan — Memória de Projeto, Regras Permanentes, Credenciais & Operação
+# Ziza — Memória de Projeto, Regras Permanentes, Credenciais & Operação
 
 > **REGRA OBRIGATÓRIA DE ESPELHAMENTO (`GEMINI.md` ↔ `CLAUDE.md`):**
 > Os arquivos `GEMINI.md` (lido pelo Google Antigravity) e `CLAUDE.md` (lido pelo Claude Code) **DEVEM permanecer 100% idênticos em conteúdo, sempre**.
@@ -16,7 +16,7 @@
 - **Antes de iniciar qualquer análise ou edição na pasta**: execute `git pull --ff-only origin main` automaticamente para garantir que o workspace local esteja na última versão da nuvem (só interrompa e avise o usuário se houver conflito real).
 - **Ao concluir qualquer alteração no projeto**: após validar com `npm run check` e `npm test` e conferir que `git status` não inclui segredos (`.env`, `.master.key`, `server/data/`), execute automaticamente `git add -A`, `git commit -m "<resumo claro>"` e `git push origin main` — sem esperar o usuário pedir.
 - **Deploy automático na VPS ao final de TODA tarefa (Regra Obrigatória)**: logo após o push, publique na VPS de produção com `.\scripts\deploy-vps.ps1 -Yes` (git pull + `systemctl restart myplan` + conferência do commit e do `my-plan-vNN` no domínio público) — sem esperar o usuário pedir. A tarefa só termina com o código no GitHub **e** no ar na VPS.
-  - VPS: Hostinger KVM 1, Ubuntu 24.04, usuário SSH `root`, pasta `/var/www/MyPlan`, serviço `myplan`, URL `https://myplan.digitalinpulse.com.br`.
+  - VPS: Hostinger KVM 1, Ubuntu 24.04, usuário SSH `root`, pasta `/var/www/MyPlan`, serviço `myplan`, URL `https://zizaplan.com` (domínio antigo `https://myplan.digitalinpulse.com.br` mantém `/api/` e redireciona o resto). Nome do app: **Ziza** (identificadores internos `myplan-*`, `window.MyPlan*`, serviço `myplan` e pasta `/var/www/MyPlan` continuam iguais de propósito). Recebimento de e-mail nos cartões segue em `*@myplan.digitalinpulse.com.br` (o MX de `zizaplan.com` é da Hostinger).
   - O IP da VPS fica fora do Git, na variável de ambiente do Windows `MYPLAN_VPS_HOST` (em cada PC: `[Environment]::SetEnvironmentVariable("MYPLAN_VPS_HOST", "<ip>", "User")`).
   - Acesso somente por chave SSH (`~/.ssh/id_ed25519` autorizada em `/root/.ssh/authorized_keys`). A senha root nunca é digitada pelo agente nem gravada em arquivo algum; se o SSH por chave falhar, avise o usuário.
 - **Automação em segundo plano no Windows**: executada via `scripts/enable-auto-sync.ps1` (hook `post-commit` com push automático + tarefa agendada silenciosa `MyPlan-AutoPull` a cada 5 minutos e no logon).
@@ -35,7 +35,7 @@
 ## Autenticação Google OAuth
 - **Google OAuth Client ID (público / site e login)**: `1075987097030-j9htnv6l02rfdbt4spbjp84btj8bopqq.apps.googleusercontent.com`
 - **Google OAuth Client Secret**: armazenado localmente de forma segura no arquivo gitignored `.env` na variável `GOOGLE_CLIENT_SECRET` (nunca versionar em arquivos rastreados pelo Git).
-- **Lembrete Google Cloud**: manter nas origens JavaScript autorizadas `https://myplan.digitalinpulse.com.br` (além de `https://feriaspro.digitalinpulse.com.br` durante a transição e `http://127.0.0.1:4173` / `http://localhost:3080` se testar localmente).
+- **Lembrete Google Cloud**: manter nas origens JavaScript autorizadas `https://zizaplan.com` e `https://myplan.digitalinpulse.com.br` (além de `https://feriaspro.digitalinpulse.com.br` durante a transição e `http://127.0.0.1:4173` / `http://localhost:3080` se testar localmente).
 
 ## Arquitetura de Segurança, Credenciais & Operação
 - **Cofre Criptografado (`AES-256-GCM`)**: Segredos gravados pelo Super Admin (`db.systemSettings`) ou integrações de usuários (`geminiKeyEnc`, `gmapsKeyEnc`, `walletSaJsonEnc`) são cifrados com `MASTER_KEY` (`.env`, `>= 32` chars) ou `DATA_DIR/.master.key` (modo `0600` fora do `db.json` e dos backups). Credenciais já definidas no `.env` mantêm prioridade máxima.

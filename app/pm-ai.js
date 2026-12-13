@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — IA do Projeto (Gemini): E-mail/Texto→Cartão, Captura por Voz,
+   Ziza — IA do Projeto (Gemini): E-mail/Texto→Cartão, Captura por Voz,
    Briefing executivo e "Pergunte ao Projeto" com citações clicáveis.
    Carregado sob demanda pela Central de Gestão.
    ========================================================================== */

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Motor Profissional de Apresentação de Slides por Cartão (v82)
+   Ziza — Motor Profissional de Apresentação de Slides por Cartão (v82)
    Arquitetura Híbrida: Hidratação 100% + IA Complementar + Auto-Paginação Ilimitada
    Single Source of Truth (SlideModel[]) -> Preview 16:9 + PowerPoint (.pptx) + PDF 16:9 Nativo
    ========================================================================== */
@@ -233,7 +233,7 @@
     const linkedRichDocs = (Array.isArray(state?.richDocs) ? state.richDocs : []).filter(d => d && d.cardId === card.id);
     const cardOrigin = t("pres.origin_card", "Cartão");
     const actOrigin = t("actions.title", "Ações Adotadas");
-    const docOrigin = t("docs.nativeBadge", "Documento My Plan");
+    const docOrigin = t("docs.nativeBadge", "Documento Ziza");
     const attachments = [
       ...linkedRichDocs.map(rd => {
         const plain = String(rd.html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -288,7 +288,7 @@
     const { card, state, mode, minutes, checklist, actionsLog, assignees } = currentContext;
     const ai = currentAiResult?.synthesis || null;
     const atts = Array.isArray(currentAiResult?.attachments) ? currentAiResult.attachments : (currentContext.attachments || []);
-    const projectTitle = String(state?.title || "My Plan").trim();
+    const projectTitle = String(state?.title || "Ziza").trim();
     const cardTitle = String(card.name || t("pres.untitled", "Atividade sem título")).trim();
     const periodStr = card.start
       ? (card.end && card.end !== card.start ? `${fmtDateBr(card.start)} – ${fmtDateBr(card.end)}` : fmtDateBr(card.start))
@@ -692,7 +692,7 @@
   }
 
   function getFooterLeft() {
-    const p = String(currentContext?.state?.title || "My Plan").trim();
+    const p = String(currentContext?.state?.title || "Ziza").trim();
     const c = String(currentContext?.card?.name || "").trim();
     return c ? `${p}  •  ${c}` : p;
   }
@@ -1148,7 +1148,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           tripId: currentContext.tripId || "",
-          projectTitle: currentContext.state?.title || "My Plan",
+          projectTitle: currentContext.state?.title || "Ziza",
           mode: currentContext.mode || "professional",
           lang: window.MyPlanI18n?.getLang?.() || "pt-BR",
           includeFinancial: secPrefs.financial,
@@ -1204,7 +1204,7 @@
         body: JSON.stringify({
           title,
           fileName: `Apresentacao_${title}`,
-          projectTitle: currentContext?.state?.title || "My Plan",
+          projectTitle: currentContext?.state?.title || "Ziza",
           footerLeft,
           footerBrand: footerLeft,
           slides: currentSlides

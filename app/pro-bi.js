@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Central de Inteligência Analítica BI (v78)
+   Ziza — Central de Inteligência Analítica BI (v78)
    8 Abas Analíticas · 62 Cards Nativos + Explorador Dinâmico (Pivot / Custom)
    Cross-Filtering Power BI · Lazy Rendering · Cache Memoizado · 0 Emojis
    ========================================================================== */

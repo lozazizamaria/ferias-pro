@@ -1,4 +1,4 @@
-/* My Plan — Cartão flutuante de resumo (v113)
+/* Ziza — Cartão flutuante de resumo (v113)
    Ao parar o mouse sobre um evento no Gantt, na Linha do Tempo ou no
    Calendário Anual (modos Profissional e Pessoal), mostra um cartão compacto
    com datas, status, responsáveis, local, dependências e demais dados.

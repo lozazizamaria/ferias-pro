@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Global Internationalization (i18n) & Localization (l10n) Engine
+   Ziza — Global Internationalization (i18n) & Localization (l10n) Engine
    7 Official Languages: pt-BR, en-US (default fallback), es, fr, it, de, zh-CN
    Modular JSON Dictionaries (/locales/<lang>.json), Intl Formatters,
    Regional Business Rules (BR Military Module & Pix vs. Global Payments)

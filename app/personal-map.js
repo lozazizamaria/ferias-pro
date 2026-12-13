@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Modo Pessoal: Filtros Unificados, Mapa & Rotas Aéreas (v58)
+   Ziza — Modo Pessoal: Filtros Unificados, Mapa & Rotas Aéreas (v58)
    Extraído de app/app.js para modularização limpa (zero-build PWA)
    ========================================================================== */
 /* ---------- MODO PESSOAL: FILTROS UNIFICADOS + MAPA (SINCRONIZADO COM A BARRA DE CIDADES DO GANTT) ---------- */

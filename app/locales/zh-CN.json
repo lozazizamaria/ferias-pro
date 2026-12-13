@@ -598,7 +598,7 @@
     "currentBadge": "当前"
   },
   "landing": {
-    "pageTitle": "My Plan — 专业项目管理与个人生活规划一体化平台",
+    "pageTitle": "Ziza — 专业项目管理与个人生活规划一体化平台",
     "navFeatures": "核心功能",
     "navModes": "专业 vs 个人",
     "navAi": "人工智能",
@@ -689,7 +689,7 @@
     "ctaSub": "您的账号已预置完整可编辑的交互式旅行示例，同时专业模式随时就绪。",
     "ctaBtn": "立即开始——免费",
     "ctaFoot": "100% 网页与可安装 PWA · 应用内自由切换日间与夜间模式",
-    "footerCopy": "<span id=\"lpYear\">2026</span> My Plan · 智能专业与个人规划平台。保留所有权利。",
+    "footerCopy": "<span id=\"lpYear\">2026</span> Ziza · 智能专业与个人规划平台。保留所有权利。",
     "footerOpenApp": "打开应用",
     "heroCtaTertiary": "查看完整生态",
     "navEco": "生态体系",
@@ -734,7 +734,7 @@
     "navPlans": "价格",
     "plansKicker": "方案与价格",
     "plansH2": "免费开始，需要更多时再付费。",
-    "plansSub": "从第一天起即可使用 My Plan 的全部视图。付费方案扩展 AI、存储、项目和团队能力。"
+    "plansSub": "从第一天起即可使用 Ziza 的全部视图。付费方案扩展 AI、存储、项目和团队能力。"
   },
   "appearance": {
     "appNameTitle": "应用名称（白标定制）",
@@ -761,7 +761,7 @@
     "paletteTitle": "配色方案（{mode}）",
     "paletteSub": "已针对浅色与深色校准",
     "palettes": {
-      "default": "My Plan 默认",
+      "default": "Ziza 默认",
       "ocean": "皇家海洋",
       "emerald": "祖母绿",
       "graphite": "商务石墨",
@@ -812,7 +812,7 @@
     "toastTopBarOff": "已隐藏顶部导航栏。",
     "styles": {
       "default": {
-        "desc": "My Plan 原有的均衡外观",
+        "desc": "Ziza 原有的均衡外观",
         "name": "经典"
       },
       "nova": {
@@ -1146,7 +1146,7 @@
   "appearance.styles.cmdkGroup": "视觉风格",
   "appearance.styles.cmdkPrefix": "切换视觉风格：",
   "appearance.styles.default.name": "默认（当前）",
-  "appearance.styles.default.desc": "My Plan 经典均衡的原始界面",
+  "appearance.styles.default.desc": "Ziza 经典均衡的原始界面",
   "appearance.styles.organic-bento.name": "有机便当 (Bento)",
   "appearance.styles.organic-bento.desc": "大圆角卡片、悬浮侧边栏与胶囊图表",
   "appearance.styles.glassmorphism.name": "玻璃工作室 (Glass)",
@@ -1336,7 +1336,7 @@
   },
   "docs": {
     "newDocBtn": "新建文档",
-    "nativeBadge": "My Plan 文档",
+    "nativeBadge": "Ziza 文档",
     "newUnsaved": "新建文档",
     "metaLine": "更新于 {date} · 作者 {author}",
     "onlyImages": "请选择有效的图片文件。",
@@ -2165,7 +2165,7 @@
     "pIdealHours": "每位飞行员理想小时数",
     "pPipeline": "AFA → F-39（经 A-29）培养周期",
     "pBase2": "第二基地启用",
-    "srcEngine": "F-39 编制规划引擎（My Plan）",
+    "srcEngine": "F-39 编制规划引擎（Ziza）",
     "srcCards": "项目活动面板",
     "srcPortfolio": "项目仪表板",
     "srcRoster": "F-39 模块人员名册",
@@ -2394,7 +2394,7 @@
       "fail": "无法生成文件。",
       "fitOne": "PDF：强制 1 页（不拆分长流程）",
       "footer": "机构页脚 / 编制人",
-      "footerDefault": "编制人：{who} — My Plan · Bizagi Pro",
+      "footerDefault": "编制人：{who} — Ziza · Bizagi Pro",
       "generating": "正在生成文件...",
       "header": "页眉 / 流程标题",
       "legend": "BPMN 图例",
@@ -2910,7 +2910,7 @@
     "popular": "最受欢迎",
     "pw": {
       "aiBody": "几秒内把音频、照片、PDF 和文字变成卡片、会议纪要和流程图。您的内容都还在：开通后即可生成。",
-      "aiTitle": "解锁 My Plan 的 AI",
+      "aiTitle": "解锁 Ziza 的 AI",
       "buyPack": "只买 {n} 个点数 · {price}",
       "collabBody": "该项目已有 {used} 名协作者，达到您方案的 {limit} 名上限。升级后即可与整个团队协作。",
       "collabTitle": "邀请更多成员",
@@ -3038,7 +3038,7 @@
     "going": "正在导入...",
     "done": "计划“{name}”已导入，共 {n} 张卡片！",
     "fail": "无法导入计划。",
-    "invalid": "JSON 文件无效：请使用 My Plan 导出的备份（.json）。"
+    "invalid": "JSON 文件无效：请使用 Ziza 导出的备份（.json）。"
   },
   "wa": {
     "err": {
@@ -3055,7 +3055,7 @@
       "evolution": "WhatsApp 服务器没有响应。请稍后再试。",
       "generic": "无法完成。请重试。",
       "codeLength": "请输入 6 位验证码。",
-      "sameAsMaster": "这是 My Plan 的官方号码。请绑定您的个人 WhatsApp，即与官方号码不同的号码。"
+      "sameAsMaster": "这是 Ziza 的官方号码。请绑定您的个人 WhatsApp，即与官方号码不同的号码。"
     },
     "country": {
       "search": "搜索国家或区号",
@@ -3077,13 +3077,13 @@
     "phoneLabel": "您的 WhatsApp 号码",
     "phonePlaceholder": "含区号的号码",
     "sendCode": "发送验证码",
-    "masterOffline": "My Plan 官方号码目前未连接。验证码可能发送失败。",
+    "masterOffline": "Ziza 官方号码目前未连接。验证码可能发送失败。",
     "admin": {
       "title": "SaaS 官方号码（超级管理员）",
       "connected": "已连接：{phone}",
       "disconnected": "未连接。请用官方号码的 WhatsApp 扫描二维码。",
       "connect": "连接官方号码",
-      "help": "连接 My Plan 官方号码。用户通过它接收验证码并与中央助手对话。"
+      "help": "连接 Ziza 官方号码。用户通过它接收验证码并与中央助手对话。"
     },
     "expiresIn": "验证码将在 {time} 后过期。",
     "codeSentToast": "验证码已通过 WhatsApp 发送。",
@@ -3132,7 +3132,7 @@
     "useOtherNumber": "验证码将由官方号码 {phone} 发送。请在此输入您的个人 WhatsApp，需与官方号码不同。",
     "nf": {
       "title": "WhatsApp 通知",
-      "desc": "My Plan 会自动向您的 WhatsApp 发送消息，并附带卡片链接和附件。",
+      "desc": "Ziza 会自动向您的 WhatsApp 发送消息，并附带卡片链接和附件。",
       "enable": "开启通知",
       "daily": "每日摘要",
       "dailyHint": "今天、截止日期、逾期和明天。",
@@ -3164,7 +3164,7 @@
       "s1t": "输入你的号码",
       "s2": "几秒内就会发到你的 WhatsApp，在这里输入 6 位数字。",
       "s2t": "确认验证码",
-      "s3": "给 My Plan 发送文字、语音或照片，并开启提醒。",
+      "s3": "给 Ziza 发送文字、语音或照片，并开启提醒。",
       "s3t": "完成：直接对话",
       "title": "1 分钟完成连接",
       "tryTitle": "试着发送"
@@ -3194,14 +3194,14 @@
       "loading": "加载中...",
       "desc": "此项目中的任何更改（在应用中、通过 WhatsApp 或由协作者）都会在约 1 分钟内自动应用到专属的 Google 日历：创建、日期、时间和删除。",
       "notConfigured": "此服务器暂不可用：管理员需要在凭据保险库中添加 Google Client Secret。",
-      "noRefresh": "Google 未返回永久授权。请在 myaccount.google.com/permissions 移除 My Plan 的访问权限后重新连接。",
+      "noRefresh": "Google 未返回永久授权。请在 myaccount.google.com/permissions 移除 Ziza 的访问权限后重新连接。",
       "scope": "未授予 Google 日历权限。请重新连接并勾选日历选项。",
       "revoked": "Google 日历访问权限已被撤销。请重新连接。",
       "error": "无法完成 Google 日历操作，请重试。",
       "connect": "连接 Google 日历并同步此项目",
-      "privacy": "My Plan 只访问它自己创建的日历。您可以随时断开连接。",
+      "privacy": "Ziza 只访问它自己创建的日历。您可以随时断开连接。",
       "toggle": "自动同步此项目",
-      "toggleHint": "在您的 Google 账户中创建“My Plan · 项目名称”日历。",
+      "toggleHint": "在您的 Google 账户中创建“Ziza · 项目名称”日历。",
       "connected": "Google 已连接",
       "lastSync": "上次同步：{when}",
       "syncNow": "立即同步",
@@ -3236,7 +3236,7 @@
     },
     "l": {
       "aiD": "说话、拍照或粘贴文字：AI 为你生成计划。",
-      "howTo": "如何使用 My Plan",
+      "howTo": "如何使用 Ziza",
       "newItem": "新建：{item}",
       "newPlan": "新建计划",
       "theme": "切换日间 / 夜间",
@@ -3251,7 +3251,7 @@
       "waNotifyD": "每日摘要、截止日期、逾期事项和提醒。"
     },
     "launch": "全部功能",
-    "launchSub": "My Plan 的所有功能，一触即达。",
+    "launchSub": "Ziza 的所有功能，一触即达。",
     "new": "新",
     "noResults": "未找到功能。",
     "restoreBtn": "恢复之前的外观",
@@ -3277,7 +3277,7 @@
     }
   },
   "nvl": {
-    "authHello": "欢迎使用 My Plan",
+    "authHello": "欢迎使用 Ziza",
     "authSub": "几秒内登录或免费注册。",
     "chat1": "创建卡片：明天上午 10 点与客户开会",
     "chat2": "与客户开会 —— 明天 10:00，位于 项目 Alpha › 待办。提前 30 分钟提醒。",
@@ -3327,7 +3327,7 @@
     "fTitle": "规划与执行的超级应用。",
     "finalCta": "免费注册",
     "finalLogin": "我已有账户",
-    "finalSub": "免费注册，连接 WhatsApp，让 My Plan 负责提醒。",
+    "finalSub": "免费注册，连接 WhatsApp，让 Ziza 负责提醒。",
     "finalTitle": "你的下一个计划从现在开始。",
     "footHow": "使用指南",
     "footTag": "个人与专业规划。",
@@ -3367,14 +3367,14 @@
     "nf4t": "活动前提醒",
     "nfKicker": "WhatsApp 通知",
     "nfSub": "选择接收哪些内容以及时间。提醒会带着卡片链接和附件发到 WhatsApp。",
-    "nfTitle": "再也不会忘记截止日期。My Plan 会提醒你。",
+    "nfTitle": "再也不会忘记截止日期。Ziza 会提醒你。",
     "now": "刚刚",
     "push1": "30 分钟后：GRU → LIS 航班 08:00 起飞，已附登机牌。",
-    "push1t": "My Plan · 提醒",
+    "push1t": "Ziza · 提醒",
     "push2": "今天：3 项任务 · 明天：2 个截止 · 1 项逾期",
-    "push2t": "My Plan · 今日摘要",
+    "push2t": "Ziza · 今日摘要",
     "push3": "提交季度报告 —— 点按打开卡片。",
-    "push3t": "My Plan · 明天到期",
+    "push3t": "Ziza · 明天到期",
     "t1": "密钥和集成保存在加密保险库中。",
     "t1t": "AES-256-GCM 加密",
     "t2": "HttpOnly Cookie、尝试次数限制和哈希令牌。",
@@ -3399,14 +3399,14 @@
     "wa5": "为项目连接一张专用 SIM 卡，把消息变成卡片。",
     "wa5t": "每个项目的专属号码",
     "waKicker": "WhatsApp 副驾驶",
-    "waSub": "发送文字、语音、照片或 PDF。My Plan 能理解内容，在正确的位置创建卡片并回复链接。",
+    "waSub": "发送文字、语音、照片或 PDF。Ziza 能理解内容，在正确的位置创建卡片并回复链接。",
     "waTitle": "像和人聊天一样和你的项目对话。",
     "yesterday": "昨天"
   },
   "ape": {
     "editProfile": "编辑资料",
     "impersonate": "以该用户身份登录",
-    "impConfirm": "进入 {name} 的账户？您将完全以该用户身份查看和使用 My Plan（会话最长 2 小时）。使用顶部横幅返回。",
+    "impConfirm": "进入 {name} 的账户？您将完全以该用户身份查看和使用 Ziza（会话最长 2 小时）。使用顶部横幅返回。",
     "impBanner": "您正以超级管理员身份使用 {name} 的账户。",
     "impStop": "返回超级管理员",
     "title": "编辑资料：{name}",

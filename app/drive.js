@@ -1,4 +1,4 @@
-/* ===== Integração & Sincronização Google Drive (Zero Duplicidade) — My Plan ===== */
+/* ===== Integração & Sincronização Google Drive (Zero Duplicidade) — Ziza ===== */
 (function () {
   const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive";
   const DRIVE_API = "https://www.googleapis.com/drive/v3/files";
@@ -514,7 +514,7 @@
     }
 
     lines.push("");
-    lines.push(`Sincronizado pelo My Plan em ${new Date().toLocaleString("pt-BR")}`);
+    lines.push(`Sincronizado pelo Ziza em ${new Date().toLocaleString("pt-BR")}`);
     return lines.join("\n");
   }
 

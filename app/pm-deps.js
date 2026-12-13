@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Dependências (FS/SS/FF + lag), Caminho Crítico, Autoagendamento
+   Ziza — Dependências (FS/SS/FF + lag), Caminho Crítico, Autoagendamento
    e Linhas de Base. Carregado sob demanda (MyPlanUtils.loadLazyModule("deps")).
    Motor puro exportado para Node (testes) + UI (Gantt e modal do cartão).
    ========================================================================== */

@@ -1,5 +1,5 @@
 /* ============================================================================
-   My Plan — Cartões Relacionados (Vínculo Bidirecional + Navegação Rápida) (v89)
+   Ziza — Cartões Relacionados (Vínculo Bidirecional + Navegação Rápida) (v89)
    Compartilhado entre Modo Profissional (#proCardModal / Kanban Pro)
    e Modo Pessoal (#modal / Quadros Pessoais). UMD: Browser + Node.js.
    ============================================================================ */

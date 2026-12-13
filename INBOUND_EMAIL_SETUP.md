@@ -1,6 +1,6 @@
 # Email-to-Card 100% Automático — Operação & Produção (`INBOUND_EMAIL_SETUP.md`)
 
-O **My Plan (v92)** possui **Servidor SMTP de Entrada Nativo (porta 25) + Parser MIME RFC 5322 embutido diretamente no Node.js** — sem precisar de Cloudflare Worker, Mailgun, Postmark ou qualquer serviço pago externo.
+O **Ziza (v92)** possui **Servidor SMTP de Entrada Nativo (porta 25) + Parser MIME RFC 5322 embutido diretamente no Node.js** — sem precisar de Cloudflare Worker, Mailgun, Postmark ou qualquer serviço pago externo.
 
 ---
 

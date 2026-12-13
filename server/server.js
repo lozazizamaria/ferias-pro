@@ -1,4 +1,4 @@
-/* ===== My Plan — Servidor Completo (Auth, Modos Pessoal/Profissional, Compartilhamento, Anexos) ===== */
+/* ===== Ziza — Servidor Completo (Auth, Modos Pessoal/Profissional, Compartilhamento, Anexos) ===== */
 const http = require("node:http");
 const fs = require("node:fs");
 const net = require("node:net");
@@ -1081,8 +1081,8 @@ function getGlobalConfig() {
   const cleanEnvFrom = /@myplan\.app>?\s*$/i.test(rawEnvFrom) ? "" : rawEnvFrom;
   const rawVaultFrom = String(sys.smtpFrom || "").trim();
   const cleanVaultFrom = /@myplan\.app>?\s*$/i.test(rawVaultFrom) ? "" : rawVaultFrom;
-  const defaultDomainFrom = `My Plan <no-reply@${INBOUND_EMAIL_DOMAIN}>`;
-  const smtpFrom = cleanVaultFrom || cleanEnvFrom || (smtpUser ? `My Plan <${smtpUser}>` : defaultDomainFrom);
+  const defaultDomainFrom = `Ziza <no-reply@${INBOUND_EMAIL_DOMAIN}>`;
+  const smtpFrom = cleanVaultFrom || cleanEnvFrom || (smtpUser ? `Ziza <${smtpUser}>` : defaultDomainFrom);
   const resendApiKey = RESEND_API_KEY || decryptSecret(sys.resendApiKeyEnc);
   const appBaseUrl = (APP_BASE_URL || String(sys.appBaseUrl || "").trim()).replace(/\/+$/, "");
   const stripeSecretKey = ENV_STRIPE_SECRET_KEY || decryptSecret(sys.stripeSecretKeyEnc);
@@ -2501,7 +2501,7 @@ function getTripMode(trip) {
 function buildTripIcs(trip) {
   const data = trip.data || {};
   const isPro = getTripMode(trip) === "professional";
-  const tripName = trip.name || data.title || "My Plan";
+  const tripName = trip.name || data.title || "Ziza";
   const activities = Array.isArray(data.activities) ? data.activities : [];
   const colMap = new Map((Array.isArray(data.columns) ? data.columns : []).map(c => [c.id, c.title]));
   const remTime = data.params?.calendarReminderTime || "09:00";
@@ -2513,10 +2513,10 @@ function buildTripIcs(trip) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//My Plan//VPS Feed//PT-BR",
+    "PRODID:-//Ziza//VPS Feed//PT-BR",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    `X-WR-CALNAME:${escapeIcsText(`My Plan (${isPro ? "Pro" : "Pessoal"}) — ${tripName}`)}`,
+    `X-WR-CALNAME:${escapeIcsText(`Ziza (${isPro ? "Pro" : "Pessoal"}) — ${tripName}`)}`,
     "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
     "X-PUBLISHED-TTL:PT1H"
   ];
@@ -2578,7 +2578,7 @@ function buildTripIcs(trip) {
       `DESCRIPTION:${escapeIcsText(desc)}`,
       "BEGIN:VALARM",
       "ACTION:DISPLAY",
-      `DESCRIPTION:${escapeIcsText("Lembrete My Plan: " + summary)}`,
+      `DESCRIPTION:${escapeIcsText("Lembrete Ziza: " + summary)}`,
       `TRIGGER:-PT${minsBefore}M`,
       "END:VALARM",
       "END:VEVENT",
@@ -3128,7 +3128,7 @@ async function sendSmtpEmail({ host, port, secure, user, pass, from, replyTo = "
       const userDomain = userAddr.split("@")[1] || "";
       if (!fromAddr || isAutoNoReply || (fromDomain !== userDomain && /gmail\.com|hostinger\.com|outlook\.com|office365\.com|yahoo\.com|titan\.email/i.test(host))) {
         const dispMatch = String(from || "").match(/^([^<]+)</);
-        const dispName = (dispMatch ? dispMatch[1].trim() : "My Plan") || "My Plan";
+        const dispName = (dispMatch ? dispMatch[1].trim() : "Ziza") || "Ziza";
         effectiveFrom = `${dispName} <${userAddr}>`;
       }
     }
@@ -3220,7 +3220,7 @@ async function sendDirectMxEmail({ from, replyTo = "", to, subject, text, html }
     }
   }
 
-  const directFrom = `My Plan <no-reply@${INBOUND_EMAIL_DOMAIN}>`;
+  const directFrom = `Ziza <no-reply@${INBOUND_EMAIL_DOMAIN}>`;
   const dkimPublished = overrideHost ? false : await isDkimPublishedInDns();
   let lastErr = null;
   for (const mx of mxTargets) {
@@ -3369,71 +3369,71 @@ function buildProjectInviteEmail({ lang, inviterName, projectName, mode, role, i
     "pt-BR": {
       modeLbl: isPro ? "Modo Profissional" : "Modo Pessoal",
       roleLbl: isViewer ? "Visualizador (somente leitura)" : "Editor (pode editar e colaborar)",
-      subject: `My Plan — ${inviterName} convidou você para "${projectName}"`,
-      heading: "Convite para colaborar no My Plan",
+      subject: `Ziza — ${inviterName} convidou você para "${projectName}"`,
+      heading: "Convite para colaborar no Ziza",
       intro: `${inviterName} convidou você para participar do planejamento`,
       explain: "Você poderá acompanhar o cronograma, cartões, documentos e atualizações em tempo real diretamente no aplicativo.",
-      cta: "Abrir My Plan e Aceitar Convite",
+      cta: "Abrir Ziza e Aceitar Convite",
       footer: "Se você ainda não tem conta, basta criar uma conta gratuita com este mesmo e-mail para aceitar automaticamente."
     },
     "en-US": {
       modeLbl: isPro ? "Professional Mode" : "Personal Mode",
       roleLbl: isViewer ? "Viewer (read-only)" : "Editor (can edit and collaborate)",
-      subject: `My Plan — ${inviterName} invited you to "${projectName}"`,
-      heading: "You're invited to collaborate on My Plan",
+      subject: `Ziza — ${inviterName} invited you to "${projectName}"`,
+      heading: "You're invited to collaborate on Ziza",
       intro: `${inviterName} invited you to join the project`,
       explain: "You will be able to view and collaborate on schedules, cards, documents, and real-time updates directly in the app.",
-      cta: "Open My Plan & Accept Invite",
+      cta: "Open Ziza & Accept Invite",
       footer: "If you don't have an account yet, simply sign up with this same email address to accept your invite."
     },
     "es": {
       modeLbl: isPro ? "Modo Profesional" : "Modo Personal",
       roleLbl: isViewer ? "Lector (solo lectura)" : "Editor (puede editar y colaborar)",
-      subject: `My Plan — ${inviterName} te invitó a "${projectName}"`,
-      heading: "Invitación para colaborar en My Plan",
+      subject: `Ziza — ${inviterName} te invitó a "${projectName}"`,
+      heading: "Invitación para colaborar en Ziza",
       intro: `${inviterName} te invitó a participar en el proyecto`,
       explain: "Podrás consultar el cronograma, tarjetas, documentos y actualizaciones en tiempo real directamente en la aplicación.",
-      cta: "Abrir My Plan y Aceptar Invitación",
+      cta: "Abrir Ziza y Aceptar Invitación",
       footer: "Si aún no tienes cuenta, crea una cuenta gratuita con este mismo correo electrónico para aceptar la invitación."
     },
     "fr": {
       modeLbl: isPro ? "Mode Professionnel" : "Mode Personnel",
       roleLbl: isViewer ? "Lecteur (lecture seule)" : "Éditeur (peut modifier et collaborer)",
-      subject: `My Plan — ${inviterName} vous a invité à "${projectName}"`,
-      heading: "Invitation à collaborer sur My Plan",
+      subject: `Ziza — ${inviterName} vous a invité à "${projectName}"`,
+      heading: "Invitation à collaborer sur Ziza",
       intro: `${inviterName} vous a invité à rejoindre le projet`,
       explain: "Vous pourrez suivre le planning, les cartes, les documents et les mises à jour en temps réel dans l'application.",
-      cta: "Ouvrir My Plan et Accepter l'Invitation",
+      cta: "Ouvrir Ziza et Accepter l'Invitation",
       footer: "Si vous n'avez pas encore de compte, créez un compte gratuit avec cette même adresse e-mail."
     },
     "it": {
       modeLbl: isPro ? "Modalità Professionale" : "Modalità Personale",
       roleLbl: isViewer ? "Visualizzatore (sola lettura)" : "Editor (può modificare e collaborare)",
-      subject: `My Plan — ${inviterName} ti ha invitato a "${projectName}"`,
-      heading: "Invito a collaborare su My Plan",
+      subject: `Ziza — ${inviterName} ti ha invitato a "${projectName}"`,
+      heading: "Invito a collaborare su Ziza",
       intro: `${inviterName} ti ha invitato a partecipare al progetto`,
       explain: "Potrai seguire il programma, le schede, i documenti e gli aggiornamenti in tempo reale direttamente nell'app.",
-      cta: "Apri My Plan e Accetta l'Invito",
+      cta: "Apri Ziza e Accetta l'Invito",
       footer: "Se non hai ancora un account, registrati gratuitamente con questo stesso indirizzo email."
     },
     "de": {
       modeLbl: isPro ? "Professioneller Modus" : "Persönlicher Modus",
       roleLbl: isViewer ? "Betrachter (nur lesen)" : "Bearbeiter (kann bearbeiten und mitarbeiten)",
-      subject: `My Plan — ${inviterName} hat dich zu "${projectName}" eingeladen`,
-      heading: "Einladung zur Zusammenarbeit in My Plan",
+      subject: `Ziza — ${inviterName} hat dich zu "${projectName}" eingeladen`,
+      heading: "Einladung zur Zusammenarbeit in Ziza",
       intro: `${inviterName} hat dich eingeladen, dem Projekt beizutreten`,
       explain: "Du kannst Zeitpläne, Karten, Dokumente und Echtzeit-Updates direkt in der App einsehen und bearbeiten.",
-      cta: "My Plan öffnen & Einladung annehmen",
+      cta: "Ziza öffnen & Einladung annehmen",
       footer: "Wenn du noch kein Konto hast, registriere dich einfach mit dieser E-Mail-Adresse."
     },
     "zh-CN": {
       modeLbl: isPro ? "专业模式" : "个人模式",
       roleLbl: isViewer ? "查看者（仅查看）" : "编辑者（可编辑和协作）",
-      subject: `My Plan — ${inviterName} 邀请您加入「${projectName}」`,
-      heading: "My Plan 协作邀请",
+      subject: `Ziza — ${inviterName} 邀请您加入「${projectName}」`,
+      heading: "Ziza 协作邀请",
       intro: `${inviterName} 邀请您加入项目`,
       explain: "您可以直接在应用中查看和协作管理日程、卡片、文档和实时更新。",
-      cta: "打开 My Plan 并接受邀请",
+      cta: "打开 Ziza 并接受邀请",
       footer: "如果您还没有账号，请使用此邮箱免费注册即可自动接受邀请。"
     }
   }[L];
@@ -3474,7 +3474,7 @@ function buildProjectInviteEmail({ lang, inviterName, projectName, mode, role, i
 async function sendProjectInviteEmail({ req, trip, share, inviterUser }) {
   const mode = getTripMode(trip);
   const projectName = String(trip.name || trip.data?.title || (mode === "professional" ? "Projeto" : "Planejamento"));
-  const inviterName = String(inviterUser?.nickname || inviterUser?.name || inviterUser?.email || "My Plan").trim();
+  const inviterName = String(inviterUser?.nickname || inviterUser?.name || inviterUser?.email || "Ziza").trim();
   const baseUrl = getAppBaseUrl(req);
   const inviteUrl = `${baseUrl}/?project=${encodeURIComponent(trip.id)}&mode=${encodeURIComponent(mode)}&invite=${encodeURIComponent(share.id)}`;
   const lang = req?.headers?.["x-myplan-lang"] || inviterUser?.preferences?.lang || "pt-BR";
@@ -4418,7 +4418,7 @@ function buildResetEmailContent(name, resetUrl) {
   const text = [
     `Olá, ${safeName}!`,
     "",
-    "Recebemos uma solicitação para redefinir sua senha no My Plan.",
+    "Recebemos uma solicitação para redefinir sua senha no Ziza.",
     "Acesse o link abaixo para criar uma nova senha forte (válido por 30 minutos):",
     "",
     resetUrl,
@@ -4428,7 +4428,7 @@ function buildResetEmailContent(name, resetUrl) {
   const html = `
   <div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#f8fafc;color:#0f172a">
     <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:28px">
-      <h2 style="margin:0 0 12px;color:#1e293b">Redefinição de Senha — My Plan</h2>
+      <h2 style="margin:0 0 12px;color:#1e293b">Redefinição de Senha — Ziza</h2>
       <p style="margin:0 0 14px;line-height:1.55">Olá, <b>${safeName}</b>!</p>
       <p style="margin:0 0 20px;line-height:1.55">Recebemos uma solicitação para redefinir sua senha. Clique no botão abaixo para cadastrar uma nova senha forte (link válido por <b>30 minutos</b>):</p>
       <p style="margin:0 0 22px;text-align:center">
@@ -4440,7 +4440,7 @@ function buildResetEmailContent(name, resetUrl) {
       <p style="margin:0;font-size:12px;color:#64748b">Se você não pediu esta redefinição, ignore este e-mail — sua conta permanece protegida.</p>
     </div>
   </div>`;
-  return { subject: "My Plan — Link para redefinir sua senha", text, html };
+  return { subject: "Ziza — Link para redefinir sua senha", text, html };
 }
 
 function normalizeGeminiModelId(name) {
@@ -4567,8 +4567,8 @@ function assertAiGlobalBudget(apiKey) {
   }
   saveDb();
   const err = new Error(overMonth
-    ? "A IA do My Plan atingiu o limite de uso deste mês. Tente novamente mais tarde ou fale com o administrador."
-    : "A IA do My Plan atingiu o limite de uso de hoje. Tente novamente amanhã ou fale com o administrador.");
+    ? "A IA do Ziza atingiu o limite de uso deste mês. Tente novamente mais tarde ou fale com o administrador."
+    : "A IA do Ziza atingiu o limite de uso de hoje. Tente novamente amanhã ou fale com o administrador.");
   err.code = "AI_GLOBAL_LIMIT";
   err.status = 503;
   throw err;
@@ -4787,7 +4787,7 @@ function buildGoogleWalletSaveUrl(issuerId, saJsonStr, activity, tripName, origi
     state: "ACTIVE",
     genericType: "GENERIC_TYPE_UNSPECIFIED",
     hexBackgroundColor: typeBgColors[actType] || "#4f46e5",
-    cardTitle: { defaultValue: { language: "pt-BR", value: `My Plan · ${tripName || "Planejamento"}` } },
+    cardTitle: { defaultValue: { language: "pt-BR", value: `Ziza · ${tripName || "Planejamento"}` } },
     header: { defaultValue: { language: "pt-BR", value: act.name || "Reserva" } },
     subheader: { defaultValue: { language: "pt-BR", value: subParts.join(" · ") } },
     barcode: {
@@ -4805,7 +4805,7 @@ function buildGoogleWalletSaveUrl(issuerId, saJsonStr, activity, tripName, origi
     iat: Math.floor(Date.now() / 1000),
     origins: originHost ? [originHost] : [],
     payload: {
-      genericClasses: [{ id: classId, issuerName: "My Plan", reviewStatus: "UNDER_REVIEW" }],
+      genericClasses: [{ id: classId, issuerName: "Ziza", reviewStatus: "UNDER_REVIEW" }],
       genericObjects: [genericObj]
     }
   };
@@ -4943,7 +4943,7 @@ function buildGoogleWalletSegmentSaveUrl(issuerId, saJsonStr, segment, card, tri
     const objectId = `${issuerId}.mp_fltobj_${suffix}`;
     const flightClass = {
       id: classId,
-      issuerName: "My Plan",
+      issuerName: "Ziza",
       reviewStatus: "UNDER_REVIEW",
       localScheduledDepartureDateTime: depDt,
       flightHeader: {
@@ -5022,7 +5022,7 @@ function buildGoogleWalletSegmentSaveUrl(issuerId, saJsonStr, segment, card, tri
       state: "ACTIVE",
       genericType: "GENERIC_TYPE_UNSPECIFIED",
       hexBackgroundColor: bgByTransport[transport] || "#2563eb",
-      cardTitle: { defaultValue: { language: "pt-BR", value: `My Plan · ${legLabel} (${transport})` } },
+      cardTitle: { defaultValue: { language: "pt-BR", value: `Ziza · ${legLabel} (${transport})` } },
       header: { defaultValue: { language: "pt-BR", value: `${originTxt} → ${destTxt}` } },
       subheader: { defaultValue: { language: "pt-BR", value: [fmtDtBR(depDt), carrier, flightNum].filter(Boolean).join(" · ") || (tripName || "Viagem") } },
       barcode: {
@@ -5033,7 +5033,7 @@ function buildGoogleWalletSegmentSaveUrl(issuerId, saJsonStr, segment, card, tri
       textModulesData
     };
     payload = {
-      genericClasses: [{ id: classId, issuerName: "My Plan", reviewStatus: "UNDER_REVIEW" }],
+      genericClasses: [{ id: classId, issuerName: "Ziza", reviewStatus: "UNDER_REVIEW" }],
       genericObjects: [genericObj]
     };
   }
@@ -5154,7 +5154,7 @@ function buildPkpassBuffer(activity, tripName) {
   const act = activity && typeof activity === "object" ? activity : {};
   const suffix = crypto.createHash("md5").update(`${act.id || act.name || "pass"}-${act.start || ""}`).digest("hex").slice(0, 12);
   const actType = String(act.type || "Atividade");
-  const cleanName = String(act.name || "Reserva My Plan").trim();
+  const cleanName = String(act.name || "Reserva Ziza").trim();
   const dateLabel = act.end && act.end !== act.start ? `${act.start} a ${act.end}` : (act.start || "-");
   const totalCost = Number(act.extraCost) || 0;
   const ticketsArr = Array.isArray(act.tickets) ? act.tickets.filter(t => (Number(t.qty) || 0) > 0 && (Number(t.unitPrice) || 0) > 0) : [];
@@ -5202,9 +5202,9 @@ function buildPkpassBuffer(activity, tripName) {
     passTypeIdentifier: "pass.com.myplan.pass",
     serialNumber: `mp-${suffix}`,
     teamIdentifier: "MYPLAN1",
-    organizationName: "My Plan",
+    organizationName: "Ziza",
     description: `${cleanName} — ${tripName || "Planejamento"}`,
-    logoText: "My Plan",
+    logoText: "Ziza",
     backgroundColor: bgColors[actType] || "rgb(79, 70, 229)",
     foregroundColor: "rgb(255, 255, 255)",
     labelColor: "rgb(224, 231, 255)",
@@ -5219,7 +5219,7 @@ function buildPkpassBuffer(activity, tripName) {
 
   const isTravel = ["Viagem", "Voo", "Trem", "Ônibus", "Navio"].includes(actType);
   const secondaryFields = [
-    { key: "trip", label: "PLANEJAMENTO", value: String(tripName || "My Plan").slice(0, 48) },
+    { key: "trip", label: "PLANEJAMENTO", value: String(tripName || "Ziza").slice(0, 48) },
     { key: "date", label: isTravel ? "SAÍDA / CHEGADA" : "DATA", value: dateLabel }
   ];
   if (act.airline) {
@@ -5402,7 +5402,7 @@ function getGcal() {
     gcalRoutes = GcalSync.install({
       getDb: () => db, saveDb, getAuthUser, getTripAccess, getTripMode, sendJson, readBody, encryptSecret, decryptSecret,
       auditLog: (action, info) => auditLog(action, info),
-      appUrl: () => (getGlobalConfig().appBaseUrl || "https://myplan.digitalinpulse.com.br"),
+      appUrl: () => (getGlobalConfig().appBaseUrl || "https://zizaplan.com"),
       getGoogleOAuth: () => {
         const sys = getGlobalConfig();
         return { clientId: sys.googleClientId, clientSecret: sys.googleClientSecret };
@@ -6543,9 +6543,9 @@ const server = http.createServer(async (req, res) => {
       try {
         const result = await sendTransactionalEmail({
           to,
-          subject: "My Plan — Teste de E-mail / SMTP",
+          subject: "Ziza — Teste de E-mail / SMTP",
           text: `Teste de envio concluído com sucesso em ${new Date().toLocaleString("pt-BR")}.`,
-          html: `<p>Teste de envio do <b>My Plan</b> concluído com sucesso em ${new Date().toLocaleString("pt-BR")}.</p>`
+          html: `<p>Teste de envio do <b>Ziza</b> concluído com sucesso em ${new Date().toLocaleString("pt-BR")}.</p>`
         });
         auditLog("admin.test_smtp", { userId: auth.user.id, email: auth.user.email, ip: getClientIp(req), detail: `Enviado via ${result.transport} para ${maskEmail(to)}` });
         saveDb();
@@ -7030,11 +7030,11 @@ const server = http.createServer(async (req, res) => {
           ? `${entry.requestedByName} (${entry.requestedByEmail})`
           : entry.requestedByEmail;
         const expDateStr = new Date(entry.expiresAt).toLocaleDateString("pt-BR");
-        const subject = `My Plan — Solicitação de exclusão: "${entry.tripName}"`;
+        const subject = `Ziza — Solicitação de exclusão: "${entry.tripName}"`;
         const text = [
           `Olá ${owner.name || ""},`,
           "",
-          `${requesterLabel} solicitou a exclusão do planejamento "${entry.tripName}" criado por você no My Plan.`,
+          `${requesterLabel} solicitou a exclusão do planejamento "${entry.tripName}" criado por você no Ziza.`,
           "",
           `Regra de proteção (10 dias): Caso não haja resposta até ${expDateStr}, o planejamento será excluído automaticamente.`,
           "",
@@ -7046,13 +7046,13 @@ const server = http.createServer(async (req, res) => {
             <h2 style="margin:0 0 12px;color:#ffffff;font-size:20px">Solicitação de Exclusão de Planejamento</h2>
             <p style="margin:0 0 14px;line-height:1.6;color:#cbd5e1">
               <strong style="color:#ffffff">${escapeHtml(requesterLabel)}</strong> solicitou a exclusão do planejamento
-              <strong style="color:#38bdf8">"${escapeHtml(entry.tripName)}"</strong> criado por você no <strong>My Plan</strong>.
+              <strong style="color:#38bdf8">"${escapeHtml(entry.tripName)}"</strong> criado por você no <strong>Ziza</strong>.
             </p>
             <div style="padding:12px 14px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);margin:0 0 18px;color:#fde68a;font-size:14px;line-height:1.5">
               <strong>Regra de proteção de 10 dias:</strong> sem resposta até <strong>${escapeHtml(expDateStr)}</strong>, o planejamento será excluído automaticamente.
             </div>
             <p style="margin:0 0 18px">
-              <a href="${escapeHtml(appUrl)}" style="display:inline-block;padding:11px 20px;border-radius:10px;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700">Acessar My Plan para Aprovar ou Recusar</a>
+              <a href="${escapeHtml(appUrl)}" style="display:inline-block;padding:11px 20px;border-radius:10px;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700">Acessar Ziza para Aprovar ou Recusar</a>
             </p>
             <p style="margin:0;font-size:12px;color:#64748b">Se você deseja manter o planejamento, basta clicar em "Recusar" no alerta ao abrir o aplicativo.</p>
           </div>
@@ -7603,9 +7603,9 @@ const server = http.createServer(async (req, res) => {
         if (isEmailTransportConfigured()) {
           await sendTransactionalEmail({
             to: secEmail,
-            subject: `My Plan — Confirme seu e-mail secundário (${secEmail})`,
-            text: `Olá ${getUserDisplayName(u)},\n\nClique no link abaixo para confirmar ${secEmail} como e-mail secundário associado à sua conta My Plan (${u.email}):\n\n${confirmUrl}\n\nSe você não solicitou isso, ignore este e-mail.`,
-            html: `<p>Olá <strong>${escapeHtml(getUserDisplayName(u))}</strong>,</p><p>Clique no botão abaixo para confirmar <strong>${escapeHtml(secEmail)}</strong> como e-mail secundário associado à sua conta My Plan (<code>${escapeHtml(u.email)}</code>):</p><p><a href="${escapeHtml(confirmUrl)}" style="display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;text-decoration:none;border-radius:8px;font-weight:600">Confirmar E-mail Secundário</a></p><p style="font-size:12px;color:#64748b">Ou use o código: <code>${escapeHtml(rawToken)}</code></p>`
+            subject: `Ziza — Confirme seu e-mail secundário (${secEmail})`,
+            text: `Olá ${getUserDisplayName(u)},\n\nClique no link abaixo para confirmar ${secEmail} como e-mail secundário associado à sua conta Ziza (${u.email}):\n\n${confirmUrl}\n\nSe você não solicitou isso, ignore este e-mail.`,
+            html: `<p>Olá <strong>${escapeHtml(getUserDisplayName(u))}</strong>,</p><p>Clique no botão abaixo para confirmar <strong>${escapeHtml(secEmail)}</strong> como e-mail secundário associado à sua conta Ziza (<code>${escapeHtml(u.email)}</code>):</p><p><a href="${escapeHtml(confirmUrl)}" style="display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;text-decoration:none;border-radius:8px;font-weight:600">Confirmar E-mail Secundário</a></p><p style="font-size:12px;color:#64748b">Ou use o código: <code>${escapeHtml(rawToken)}</code></p>`
           });
           emailStatus = { status: "sent" };
         } else {
@@ -7661,7 +7661,7 @@ const server = http.createServer(async (req, res) => {
       saveDb();
       if (req.method === "GET") {
         res.writeHead(200, applySecurityHeaders(res, { "Content-Type": "text/html; charset=utf-8" }));
-        return res.end(`<!doctype html><html><head><meta charset="utf-8"><title>My Plan</title></head><body style="font-family:system-ui,sans-serif;padding:40px;text-align:center"><h2>E-mail secundário confirmado!</h2><p><strong>${escapeHtml(entry.email)}</strong> agora está vinculado à sua conta My Plan.</p><p><a href="/">Voltar para o My Plan</a></p></body></html>`);
+        return res.end(`<!doctype html><html><head><meta charset="utf-8"><title>Ziza</title></head><body style="font-family:system-ui,sans-serif;padding:40px;text-align:center"><h2>E-mail secundário confirmado!</h2><p><strong>${escapeHtml(entry.email)}</strong> agora está vinculado à sua conta Ziza.</p><p><a href="/">Voltar para o Ziza</a></p></body></html>`);
       }
       return sendJson(res, 200, { ok: true, email: entry.email, verified: true, user: publicUser(u) });
     }
@@ -7856,7 +7856,7 @@ const server = http.createServer(async (req, res) => {
         },
         audioPart
       ];
-      const sysTranscribe = `Você é um motor de transcrição exata de voz do aplicativo My Plan.
+      const sysTranscribe = `Você é um motor de transcrição exata de voz do aplicativo Ziza.
 Ouça atentamente o áudio enviado e transcreva palavra por palavra tudo que foi falado pelo usuário (mantendo datas, horários, cidades, nomes próprios, clientes, valores e tarefas exatamente como ditos).
 REGRAS INVIOLÁVEIS:
 1. Se o áudio estiver mudo, apenas ruído estático, vazio ou completamente incompreensível, retorne audible=false, transcript="" e warning explicando no idioma do usuário (${lang}) que nenhuma fala compreensível foi captada no microfone.
@@ -7904,7 +7904,7 @@ Retorne EXCLUSIVAMENTE JSON válido:
       const validTypes = isPro
         ? "Desenvolvimento | Reunião | Viagem | Recebimento | Despesa | Entrega | Marco | Proposta | Outro"
         : "Viagem | Voo | Trem | Ônibus | Navio | Hospedagem | Ingresso | Evento | Passeio | Restaurante | Período | Outro";
-      const sysImportCal = `Você é o extrator visual de calendários do aplicativo My Plan.
+      const sysImportCal = `Você é o extrator visual de calendários do aplicativo Ziza.
 O usuário enviou 1 ou mais imagens/PDFs contendo um calendário ou cronograma (ex.: planilha Excel, tabela de datas, calendário de parede/mensal, print de agenda, Trello, Notion, roteiro ou cronograma customizado).
 Leia CADA linha, célula, coluna ou bloco de data nas imagens e extraia TODOS os eventos encontrados em ordem cronológica.
 Regras:
@@ -7998,7 +7998,7 @@ REGRA CRÍTICA: Siga EXCLUSIVAMENTE o que o usuário pediu no texto e nos áudio
         });
       }
       const sysPrompt = isPro
-        ? `Você é o arquiteto executivo de projetos do aplicativo My Plan (Modo Profissional).
+        ? `Você é o arquiteto executivo de projetos do aplicativo Ziza (Modo Profissional).
 Analise TODOS os áudios, imagens (propostas, contratos, notas fiscais, pautas de reunião, passagens corporativas) e textos enviados pelo usuário.
 Baseie-se ESTRITAMENTE nas solicitações reais do usuário (sem inventar projetos genéricos ou dados aleatórios não solicitados).
 Retorne EXCLUSIVAMENTE um JSON válido com esta estrutura exata:
@@ -8036,7 +8036,7 @@ Retorne EXCLUSIVAMENTE um JSON válido com esta estrutura exata:
   ]
 }
 Regras: Converta datas relativas usando ${todayIso} no formato YYYY-MM-DD. Se o item for um recebimento/faturamento use type="Recebimento" e finDirection="income". Se for despesa/pagamento/passagem use finDirection="expense".`
-        : `Você é o planejador especialista do aplicativo My Plan.
+        : `Você é o planejador especialista do aplicativo Ziza.
 Analise TODOS os áudios, imagens (passagens aéreas, cruzeiros/navios, ingressos, reservas de hotel, documento CRLV de carro) e textos enviados pelo usuário.
 Baseie-se ESTRITAMENTE nas solicitações reais do usuário — NUNCA crie uma viagem aleatória diferente do que o usuário ditou/escreveu ou anexou.
 Retorne EXCLUSIVAMENTE um JSON válido com esta estrutura exata:
@@ -8152,7 +8152,7 @@ Regras: "drive" é em MINUTOS de direção (somente para type="Viagem"). Convert
       }
       try {
         const sysAnalyze = isPro
-          ? `Você é especialista em produtividade executiva e extração de dados para o My Plan (Modo Profissional).
+          ? `Você é especialista em produtividade executiva e extração de dados para o Ziza (Modo Profissional).
 Analise áudios, textos, prints de contratos, notas fiscais, convites de reunião e passagens corporativas. Converta datas relativas usando ${todayIso} para YYYY-MM-DD e retorne JSON:
 {
   "type": "Desenvolvimento | Reunião | Viagem | Recebimento | Despesa | Entrega | Marco | Proposta | Outro",
@@ -8173,7 +8173,7 @@ Analise áudios, textos, prints de contratos, notas fiscais, convites de reuniã
   "subtasks": [{ "text": "Subtarefa", "done": false }],
   "notes": "Detalhes, pauta ou escopo"
 }`
-          : `Você é especialista em leitura de áudios falados, textos, tickets aéreos, cartões de embarque, reservas de navio/cruzeiro, trem, ônibus, hotéis e ingressos para o My Plan.
+          : `Você é especialista em leitura de áudios falados, textos, tickets aéreos, cartões de embarque, reservas de navio/cruzeiro, trem, ônibus, hotéis e ingressos para o Ziza.
 Interprete automaticamente o meio de transporte ou tipo da atividade ("Voo" para passagem aérea/embarque, "Navio" para cruzeiro/balsa/barco, "Trem", "Ônibus", "Viagem", "Hospedagem", "Ingresso", "Evento", etc.), converta datas relativas usando ${todayIso} para YYYY-MM-DD, e preencha TODOS os campos identificados em JSON:
 {
   "type": "Viagem | Voo | Trem | Ônibus | Navio | Hospedagem | Ingresso | Evento | Passeio | Restaurante | Período | Outro",
@@ -8237,7 +8237,7 @@ Interprete automaticamente o meio de transporte ou tipo da atividade ("Voo" para
         if (p) parts.push(p);
       });
 
-      const sysTickets = `Você é um especialista em leitura de passagens aéreas, rodoviárias, ferroviárias e cartões de embarque (PDFs e imagens) para o My Plan.
+      const sysTickets = `Você é um especialista em leitura de passagens aéreas, rodoviárias, ferroviárias e cartões de embarque (PDFs e imagens) para o Ziza.
 Você pode receber 1 ou vários bilhetes simultaneamente (ida, conexões e volta).
 Analise CADA arquivo enviado e retorne EXCLUSIVAMENTE um JSON válido neste formato exato:
 {
@@ -9116,7 +9116,7 @@ REGRAS INVIOLÁVEIS:
         .filter(Boolean);
 
       const sysPrompt = [
-        "Você redige documentos oficiais em português do Brasil para o aplicativo My Plan.",
+        "Você redige documentos oficiais em português do Brasil para o aplicativo Ziza.",
         `Tom de voz exigido: ${tone}`,
         `Profundidade exigida: ${depth}`,
         "REGRAS INVIOLÁVEIS:",
@@ -9320,7 +9320,7 @@ REGRAS INVIOLÁVEIS:
       }
 
       const cardContext = {
-        projectTitle: String(body.projectTitle || trip?.name || "My Plan"),
+        projectTitle: String(body.projectTitle || trip?.name || "Ziza"),
         mode: String(body.mode || "professional"),
         name: String(card.name || ""),
         type: String(card.type || ""),
@@ -9521,7 +9521,7 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
           creds.walletSaJson,
           body.segment,
           body.card || {},
-          body.tripName || "My Plan",
+          body.tripName || "Ziza",
           originHost
         );
         return sendJson(res, 200, { ok: true, configured: true, saveUrl: built.saveUrl, objectType: built.objectType });
@@ -9541,7 +9541,7 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
       if (!body.activity) return sendJson(res, 400, { ok: false, error: "Dados da atividade ausentes." });
       try {
         const originHost = req.headers.origin || `${req.headers["x-forwarded-proto"] || "https"}://${req.headers.host}`;
-        const saveUrl = buildGoogleWalletSaveUrl(creds.walletIssuerId, creds.walletSaJson, body.activity, body.tripName || "My Plan", originHost);
+        const saveUrl = buildGoogleWalletSaveUrl(creds.walletIssuerId, creds.walletSaJson, body.activity, body.tripName || "Ziza", originHost);
         return sendJson(res, 200, { ok: true, configured: true, saveUrl });
       } catch (err) {
         return sendJson(res, 400, { ok: false, error: err.message || "Falha ao assinar passe da Carteira do Google." });
@@ -9554,7 +9554,7 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
       const body = await readBody(req);
       if (!body.activity) return sendJson(res, 400, { ok: false, error: "Dados da atividade ausentes." });
       try {
-        const pkBuf = buildPkpassBuffer(body.activity, body.tripName || "My Plan");
+        const pkBuf = buildPkpassBuffer(body.activity, body.tripName || "Ziza");
         const { token, filename } = storeWalletPkpass(pkBuf, body.activity.name);
         return sendJson(res, 200, {
           ok: true,
@@ -9807,6 +9807,6 @@ inboundSmtpServer = startInboundSmtpServer(INBOUND_SMTP_PORT);
 
 server.listen(PORT, HOST, () => {
   const sys = getGlobalConfig();
-  console.log(`My Plan Server ativo em http://${HOST}:${PORT}`);
+  console.log(`Ziza Server ativo em http://${HOST}:${PORT}`);
   console.log(`Storage: ${storage.engine} (${storage.filePath}) | Google OAuth: ${sys.googleClientId ? "Ativo" : "Não configurado"} | AES-256-GCM: Ativo`);
 });

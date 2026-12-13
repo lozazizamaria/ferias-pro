@@ -1,4 +1,4 @@
-/* ===== Relatórios PDF Horizontais, Gantt PNG/PDF, Mapa da Rota & Passe Wallet — My Plan ===== */
+/* ===== Relatórios PDF Horizontais, Gantt PNG/PDF, Mapa da Rota & Passe Wallet — Ziza ===== */
 (function () {
   const TYPE_COLORS = {
     Viagem: ["#0284c7", "#4f46e5"],
@@ -494,7 +494,7 @@
 
     ctx.fillStyle = isPro ? "#0a1628" : "#0f172a";
     ctx.font = "700 28px Outfit, system-ui, sans-serif";
-    ctx.fillText(`My Plan${isUnified ? " · Agenda Completa" : (isPro ? " Pro" : "")} — ${state.title || "Cronograma Gantt"}`, padX, 46);
+    ctx.fillText(`Ziza${isUnified ? " · Agenda Completa" : (isPro ? " Pro" : "")} — ${state.title || "Cronograma Gantt"}`, padX, 46);
     ctx.fillStyle = "#475569";
     ctx.font = "500 18px Outfit, system-ui, sans-serif";
     const modeSub = isUnified ? "Pessoal + Profissional · " : (isPro ? "Modo Profissional · " : "");
@@ -766,8 +766,8 @@
       <div class="sheet">
         <div class="sheet-head">
           <div>
-            <h1><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> Cronograma Gantt — ${esc(state.title || "My Plan")}</h1>
-            <div class="sub">${opts.isUnified ? "Agenda Completa (Pessoal + Profissional) · " : (isPro ? "My Plan Profissional · " : "My Plan · ")}Período: ${fmtBR(fromISO)} a ${fmtBR(toISO)} · Visão capturada em 1 página A4 horizontal</div>
+            <h1><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg> Cronograma Gantt — ${esc(state.title || "Ziza")}</h1>
+            <div class="sub">${opts.isUnified ? "Agenda Completa (Pessoal + Profissional) · " : (isPro ? "Ziza Profissional · " : "Ziza · ")}Período: ${fmtBR(fromISO)} a ${fmtBR(toISO)} · Visão capturada em 1 página A4 horizontal</div>
           </div>
           <div class="sub">${opts.filterLabel ? esc(opts.filterLabel) : ""}</div>
         </div>
@@ -829,8 +829,8 @@
       </style></head><body>
       <div class="rhead">
         <div>
-          <h1><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='12' y1='17' x2='12' y2='22'/><path d='M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z'/></svg> Linha do Tempo — ${esc(state.title || "My Plan")}</h1>
-          <div class="rhead-sub">My Plan${isPro ? " Profissional" : ""} · ${rows.length} item(ns) visíveis</div>
+          <h1><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='12' y1='17' x2='12' y2='22'/><path d='M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z'/></svg> Linha do Tempo — ${esc(state.title || "Ziza")}</h1>
+          <div class="rhead-sub">Ziza${isPro ? " Profissional" : ""} · ${rows.length} item(ns) visíveis</div>
         </div>
         <div class="rhead-sub">${new Date().toLocaleDateString("pt-BR")}</div>
       </div>
@@ -925,7 +925,7 @@
         .a4-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
         .a4-table tfoot td { background: #eef2ff; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       </style></head><body>
-      <h1>Planilha Completa — ${esc(state.title || "My Plan")}</h1>
+      <h1>Planilha Completa — ${esc(state.title || "Ziza")}</h1>
       <div class="sub">Largura ajustada à página A4 horizontal (${rows.length} registros)</div>
       ${tblHtml}
       </body></html>`;
@@ -995,7 +995,7 @@
     ctx.stroke();
     ctx.fillStyle = "#0f172a";
     ctx.font = "700 18px Outfit, sans-serif";
-    ctx.fillText(`Trajeto Rodoviário — ${String(stateTitle || "My Plan").slice(0, 28)} (${num(totalKm)} km)`, 40, 46);
+    ctx.fillText(`Trajeto Rodoviário — ${String(stateTitle || "Ziza").slice(0, 28)} (${num(totalKm)} km)`, 40, 46);
 
     if (stops.length < 2) {
       ctx.fillStyle = "#475569";
@@ -1310,10 +1310,10 @@
       <div class="rwrap">
         <header class="rhead">
           <div>
-            <h1><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'/></svg> Relatório da Viagem — ${esc(state.title || "My Plan")}</h1>
+            <h1><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'/></svg> Relatório da Viagem — ${esc(state.title || "Ziza")}</h1>
             <div class="rhead-sub">Período: ${minISO} a ${maxISO} · ${t.totalDays || sorted.length} dias planejados · ${state.params?.travelers || 1} viajante(s)</div>
           </div>
-          <div class="rhead-meta">Gerado em ${new Date().toLocaleDateString("pt-BR")}<br>${sorted.length} atividades · My Plan</div>
+          <div class="rhead-meta">Gerado em ${new Date().toLocaleDateString("pt-BR")}<br>${sorted.length} atividades · Ziza</div>
         </header>
 
         <section class="rsec">
@@ -1415,7 +1415,7 @@
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "700 19px Outfit, sans-serif";
-    ctx.fillText(`My Plan · ${tripName || "Carteira do Google"}`, 32, 48);
+    ctx.fillText(`Ziza · ${tripName || "Carteira do Google"}`, 32, 48);
 
     ctx.font = "700 30px Outfit, sans-serif";
     ctx.fillText(String(activity.name || "Atividade").slice(0, 30), 32, 130);
@@ -1544,8 +1544,8 @@
       </style></head><body>
       <div class="rhead">
         <div>
-          <h1>Planilha Executiva — ${esc(state.title || "My Plan")}</h1>
-          <div class="sub">My Plan Profissional · Largura ajustada à página A4 horizontal (${rows.length} cartões)</div>
+          <h1>Planilha Executiva — ${esc(state.title || "Ziza")}</h1>
+          <div class="sub">Ziza Profissional · Largura ajustada à página A4 horizontal (${rows.length} cartões)</div>
         </div>
         <div class="sub">${new Date().toLocaleDateString("pt-BR")}</div>
       </div>
@@ -1568,7 +1568,7 @@
 
     const nowDate = new Date();
     const emittedAt = `${nowDate.toLocaleDateString("pt-BR")} às ${nowDate.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
-    const appName = String(reportCtx?.appName || "My Plan").trim();
+    const appName = String(reportCtx?.appName || "Ziza").trim();
     const logoUrl = String(reportCtx?.logoUrl || "/icons/icon.svg").trim();
     const activeFilters = Array.isArray(reportCtx?.activeFilters) ? reportCtx.activeFilters.filter(Boolean) : [];
     const travelRep = reportCtx?.travelReport || null;

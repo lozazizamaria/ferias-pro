@@ -1,5 +1,5 @@
 /* ============================================================================
-   My Plan — Motor Matemático Único: Planejamento QT F-39 Gripen & F-5 (v86)
+   Ziza — Motor Matemático Único: Planejamento QT F-39 Gripen & F-5 (v86)
    Puro, determinístico e testável (Browser UMD + Node.js).
    Acesso exclusivo: Modo Profissional + Conta Super Admin.
    ============================================================================ */

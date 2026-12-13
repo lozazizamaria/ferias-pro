@@ -1,4 +1,4 @@
-# My Plan — copia diária dos backups da VPS para o computador (fora do Git).
+# Ziza — copia diária dos backups da VPS para o computador (fora do Git).
 # Não copia .master.key nem sessões: o arquivo levado ao PC não abre as chaves cifradas sem o .master.key,
 # que deve ficar guardado separadamente (gerenciador de senhas).
 #

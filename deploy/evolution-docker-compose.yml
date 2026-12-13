@@ -1,14 +1,14 @@
 # ==========================================================================
-# My Plan v126 — Evolution API v2 (Copiloto WhatsApp) + PostgreSQL
+# Ziza v126 — Evolution API v2 (Copiloto WhatsApp) + PostgreSQL
 # --------------------------------------------------------------------------
 # - A API fica publicada SOMENTE em 127.0.0.1:8080 (nunca exposta à internet).
-#   O app My Plan (systemd "myplan", porta 3080) fala com ela por
+#   O app Ziza (systemd "myplan", porta 3080) fala com ela por
 #   EVOLUTION_API_URL=http://127.0.0.1:8080.
 # - O webhook vai para a URL pública do app (o container não alcança o
-#   127.0.0.1 do host): https://myplan.digitalinpulse.com.br/api/webhooks/evolution
+#   127.0.0.1 do host): https://zizaplan.com/api/webhooks/evolution
 #   O app configura isso sozinho em cada instância que cria.
 # - Segredos: crie /opt/evolution/.env (fora do Git, chmod 600) com:
-#     EVOLUTION_GLOBAL_KEY=<mesma chave do .env do My Plan>
+#     EVOLUTION_GLOBAL_KEY=<mesma chave do .env do Ziza>
 #     POSTGRES_PASSWORD=<senha forte>
 # Subir:   cd /opt/evolution && docker compose -f evolution-docker-compose.yml up -d
 # Logs:    docker compose -f evolution-docker-compose.yml logs -f evolution
@@ -48,7 +48,7 @@ services:
       CACHE_REDIS_ENABLED: "false"
       CACHE_LOCAL_ENABLED: "true"
       WEBHOOK_GLOBAL_ENABLED: "false"
-      CONFIG_SESSION_PHONE_CLIENT: My Plan
+      CONFIG_SESSION_PHONE_CLIENT: Ziza
       CONFIG_SESSION_PHONE_NAME: Chrome
       QRCODE_LIMIT: "30"
       LOG_LEVEL: ERROR,WARN

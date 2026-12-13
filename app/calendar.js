@@ -1,4 +1,4 @@
-/* ===== Integração Inteligente Google Agenda (Calendário Dedicado por Evento + Smart Diff Sync + .ics UID) — My Plan ===== */
+/* ===== Integração Inteligente Google Agenda (Calendário Dedicado por Evento + Smart Diff Sync + .ics UID) — Ziza ===== */
 (function () {
   const SCOPE = "https://www.googleapis.com/auth/calendar";
   const CAL_EVENTS_URL = calId => `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId || "primary")}/events`;
@@ -49,7 +49,7 @@
 
   function formatActivityDescription(a, tripName, tag) {
     const isPro = Boolean(a.columnId || a.finDirection || a.client || a.assignee || a.priority);
-    const lines = [`${isPro ? "Projeto" : "Planejamento"}: ${tripName || "My Plan"}`, `Tipo: ${a.type}`];
+    const lines = [`${isPro ? "Projeto" : "Planejamento"}: ${tripName || "Ziza"}`, `Tipo: ${a.type}`];
     if (a.columnTitle) lines.push(`Lista: ${a.columnTitle}`);
     if (a.startTime) lines.push(`Horário: ${String(a.startTime).slice(0, 5)}${a.endTime ? " – " + String(a.endTime).slice(0, 5) : ""}`);
     if (a.priority) lines.push(`Prioridade: ${a.priority}`);
@@ -74,7 +74,7 @@
     }
     if (Array.isArray(a.tags) && a.tags.length) lines.push(`Tags: ${a.tags.join(", ")}`);
     if (a.notes) lines.push(`Notas: ${a.notes}`);
-    if (tag) lines.push(`\n[My Plan • ${tag}]`);
+    if (tag) lines.push(`\n[Ziza • ${tag}]`);
     return lines.join("\n");
   }
 
@@ -89,7 +89,7 @@
 
   function getCalendarSummaryName(tripName, mode = "personal") {
     const cleanMode = mode === "professional" ? "Pro" : "Pessoal";
-    return `My Plan (${cleanMode}) — ${String(tripName || "Planejamento").trim()}`;
+    return `Ziza (${cleanMode}) — ${String(tripName || "Planejamento").trim()}`;
   }
 
   function buildGoogleCalendarTemplateUrl(a, tripName, mode = "personal") {
@@ -134,7 +134,7 @@
     const lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//My Plan//Agenda//PT-BR",
+      "PRODID:-//Ziza//Agenda//PT-BR",
       "CALSCALE:GREGORIAN",
       "METHOD:PUBLISH",
       `X-WR-CALNAME:${escapeIcs(calName)}`
@@ -164,7 +164,7 @@
         `DESCRIPTION:${escapeIcs(desc)}`,
         "BEGIN:VALARM",
         "ACTION:DISPLAY",
-        `DESCRIPTION:${escapeIcs("Lembrete My Plan: " + summary)}`,
+        `DESCRIPTION:${escapeIcs("Lembrete Ziza: " + summary)}`,
         `TRIGGER:-PT${minsBefore}M`,
         "END:VALARM",
         "END:VEVENT"
@@ -324,7 +324,7 @@
         method: "POST",
         body: JSON.stringify({
           summary: targetSummary,
-          description: `Calendário dedicado criado pelo My Plan (${cleanMode === "professional" ? "Modo Profissional" : "Modo Pessoal"}).\n${marker}`,
+          description: `Calendário dedicado criado pelo Ziza (${cleanMode === "professional" ? "Modo Profissional" : "Modo Pessoal"}).\n${marker}`,
           timeZone: tz
         })
       });

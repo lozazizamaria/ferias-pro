@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Automações no-code (Modo Profissional).
+   Ziza — Automações no-code (Modo Profissional).
    Gatilhos: cartão criado · movido de lista · concluído · prazo próximo ·
    responsável alterado · checklist concluído. Ações encadeáveis com
    proteção anti-loop (cada regra dispara no máximo 1× por cartão por execução,

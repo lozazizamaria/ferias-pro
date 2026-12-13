@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Camada Global de Portais (v105)
+   Ziza — Camada Global de Portais (v105)
    Regra arquitetural: TODO menu suspenso, popover ou dropdown é movido
    (portado) para #myplan-portal-root — filho direto de <body> — enquanto
    estiver aberto, com position: fixed e auto-ajuste de borda (flip/shift).

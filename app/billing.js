@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Planos, Créditos de IA & Paywall (v119)
+   Ziza — Planos, Créditos de IA & Paywall (v119)
    - Intercepta respostas HTTP 402 (`paywall`) de qualquer chamada /api/ e abre
      o pop-up de upgrade. Se o usuário assinar/comprar, a MESMA requisição é
      reenviada automaticamente (o conteúdo preparado não se perde).
@@ -142,7 +142,7 @@
 
   /* ---------- Paywall contextual ---------- */
   const REASONS = {
-    AI_CREDITS: { ico: ICO.spark, title: ["billing.pw.aiTitle", "Desbloqueie a IA do My Plan"], body: ["billing.pw.aiBody", "Transforme áudio, fotos, PDFs e textos em cartões, atas e fluxos em segundos. Seu conteúdo continua aqui: é só ativar e gerar."] },
+    AI_CREDITS: { ico: ICO.spark, title: ["billing.pw.aiTitle", "Desbloqueie a IA do Ziza"], body: ["billing.pw.aiBody", "Transforme áudio, fotos, PDFs e textos em cartões, atas e fluxos em segundos. Seu conteúdo continua aqui: é só ativar e gerar."] },
     STORAGE_LIMIT: { ico: ICO.disk, title: ["billing.pw.storageTitle", "Seu espaço de armazenamento acabou"], body: ["billing.pw.storageBody", "Você usou {used} de {limit}. Faça upgrade para continuar anexando arquivos. Nada do que você já guardou será apagado."] },
     PROJECT_LIMIT: { ico: ICO.folder, title: ["billing.pw.projectTitle", "Você chegou ao limite de projetos"], body: ["billing.pw.projectBody", "Seu plano permite {limit} projeto(s) deste tipo. Faça upgrade para criar quantos quiser."] },
     COLLAB_LIMIT: { ico: ICO.users, title: ["billing.pw.collabTitle", "Convide mais pessoas"], body: ["billing.pw.collabBody", "Este projeto já tem {used} de {limit} colaboradores do seu plano. Faça upgrade para trabalhar com a equipe toda."] },

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan — Editor Rico de Documentos Nativos (Texto + Imagens + PDF A4) (v91)
+   Ziza — Editor Rico de Documentos Nativos (Texto + Imagens + PDF A4) (v91)
    Compatível com Modo Profissional e Modo Pessoal, Desktop e Mobile
    ========================================================================== */
 (function () {
@@ -405,7 +405,7 @@
 <head>
   <meta charset="utf-8">
   <base href="${esc(baseHref)}/">
-  <title>${esc(title)} — My Plan</title>
+  <title>${esc(title)} — Ziza</title>
   <style>
     @page { size: A4 portrait; margin: 18mm 16mm; }
     * { box-sizing: border-box; }

@@ -1,12 +1,12 @@
 "use strict";
 /* ==========================================================================
-   My Plan — Sincronização automática com o Google Agenda (v136)
+   Ziza — Sincronização automática com o Google Agenda (v136)
    --------------------------------------------------------------------------
    - O usuário autoriza uma vez (Google Identity Services, fluxo "code" em popup,
      redirect_uri=postmessage); o servidor troca o código pelo refresh token e o
      guarda cifrado (AES-256-GCM, mesmo cofre das demais credenciais).
    - Escopo mínimo: calendar.app.created (o app só enxerga as agendas que ele
-     mesmo cria). Cada projeto ativado ganha uma agenda própria "My Plan · …".
+     mesmo cria). Cada projeto ativado ganha uma agenda própria "Ziza · …".
    - A cada minuto o agendador do servidor compara a revisão do projeto com a
      última sincronizada e aplica as diferenças (criar, alterar, excluir), venha
      a mudança do app, do WhatsApp, do e-mail ou de outro colaborador.
@@ -98,7 +98,7 @@ function install(ctx) {
 
   /* ---------- Eventos desejados a partir dos cartões ---------- */
   const tripMode = t => (ctx.getTripMode ? ctx.getTripMode(t) : ((t?.mode || t?.data?.mode) === "professional" ? "professional" : "personal"));
-  const tripTitle = t => String(t?.data?.title || t?.name || "My Plan");
+  const tripTitle = t => String(t?.data?.title || t?.name || "Ziza");
   const liveActs = t => (Array.isArray(t?.data?.activities) ? t.data.activities : []).filter(a => a && !a.archived && !a.deletedAt && a.start);
   const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const hm = v => (/^\d{2}:\d{2}/.test(String(v || "")) ? String(v).slice(0, 5) : "");
@@ -159,7 +159,7 @@ function install(ctx) {
   }
 
   async function ensureCalendar(token, trip, proj, tz) {
-    const summary = `My Plan · ${tripTitle(trip)}${tripMode(trip) === "professional" ? " (Pro)" : ""}`.slice(0, 200);
+    const summary = `Ziza · ${tripTitle(trip)}${tripMode(trip) === "professional" ? " (Pro)" : ""}`.slice(0, 200);
     if (proj.calendarId) {
       const r = await gapi(token, "GET", `/calendars/${encodeURIComponent(proj.calendarId)}`);
       if (r.status === 200) {
@@ -169,7 +169,7 @@ function install(ctx) {
       proj.calendarId = "";
       proj.events = {};
     }
-    const c = await gapi(token, "POST", "/calendars", { summary, description: `Agenda criada e mantida pelo My Plan.\n[MyPlanTrip:${trip.id}]`, timeZone: tz });
+    const c = await gapi(token, "POST", "/calendars", { summary, description: `Agenda criada e mantida pelo Ziza.\n[MyPlanTrip:${trip.id}]`, timeZone: tz });
     if (!c.data?.id) throw new Error("CALENDAR_CREATE_FAILED");
     proj.calendarId = c.data.id;
     proj.events = {};

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   My Plan PRO — Visualização Executiva: Calendário Anual por Semanas (v59)
+   Ziza PRO — Visualização Executiva: Calendário Anual por Semanas (v59)
    Swimlanes por Tipo de Cartão, Packing Inteligente sem sobreposição,
    Reordenação/Ocultação e Exportação Ultra-Clean PNG (3x) & PDF Paisagem
    ========================================================================== */
@@ -655,7 +655,7 @@
         return;
       }
       const esc = window.MyPlanUtils?.esc || (s => String(s || ""));
-      const docTitle = `${model.projectTitle || "My Plan"} — ${tAnn("gantt.annual", null, "Calendário Anual")} ${model.period.title}`;
+      const docTitle = `${model.projectTitle || "Ziza"} — ${tAnn("gantt.annual", null, "Calendário Anual")} ${model.period.title}`;
       win.document.write(`<!DOCTYPE html>
 <html lang="${esc(window.MyPlanI18n?.getLang?.() || "pt-BR")}">
 <head>
@@ -804,7 +804,7 @@
     });
 
     lastModelByScope[sc] = {
-      projectTitle: projectTitle || state?.title || "My Plan",
+      projectTitle: projectTitle || state?.title || "Ziza",
       period,
       lanes,
       showDays
