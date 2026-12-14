@@ -762,7 +762,16 @@
     N.statusTimer = setTimeout(() => { el.hidden = true; N.undo = null; }, undo ? 12000 : 5000);
   }
 
-  root.addEventListener("resize", () => { if (isOpen() && !doc.activeElement?.closest?.(".nb-txt")) render(true); });
+  // Só redesenha quando a LARGURA muda (girar o aparelho, janela). Abrir/fechar o teclado do
+  // celular muda só a altura — redesenhar aí apagava o menu dos 3 pontinhos logo ao abrir.
+  // Com menu ou janela aberta nunca redesenha: o ajuste acontece quando ela fechar.
+  let lastW = root.innerWidth;
+  root.addEventListener("resize", () => {
+    const w = root.innerWidth;
+    if (w === lastW) return;
+    lastW = w;
+    if (isOpen() && !N.modal && !doc.activeElement?.closest?.(".nb-txt")) render(true);
+  });
 
   root.MyPlanNotebook = { open, minimize, close, isOpen, refresh: () => { if (isOpen()) render(true); } };
 })(typeof window !== "undefined" ? window : this);
