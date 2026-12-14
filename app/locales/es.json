@@ -4258,5 +4258,29 @@
     "errReadOnly": "Solo puedes importar en proyectos que puedes editar.",
     "errRate": "Demasiadas importaciones seguidas. Espera un poco.",
     "errGeneric": "No se pudo importar el calendario ahora."
+  },
+  "rg": {
+    "hint": "Grabando. El audio se guarda en el dispositivo mientras grabas: si el móvil cierra Ziza, la grabación se recupera al abrir la app de nuevo.",
+    "cut": "El móvil interrumpió la grabación a los {t}. Lo grabado está guardado: termina para generar el acta y, si la reunión continúa, inicia una nueva grabación.",
+    "title": "Grabación sin terminar",
+    "sub": "Ziza se cerró durante la grabación, pero el audio quedó guardado en este dispositivo.",
+    "info": "{d} · {dur} grabados · {mb} MB",
+    "minute": "Generar el acta",
+    "download": "Descargar el audio",
+    "discard": "Descartar",
+    "later": "Decidir después",
+    "confirmDiscard": "¿Descartar esta grabación? El audio se borrará de este dispositivo.",
+    "working": "Generando el acta con IA… puede tardar unos minutos.",
+    "noAgenda": "Abre un proyecto e inténtalo de nuevo.",
+    "busy": "Termina la grabación actual antes de recuperar otra.",
+    "src": {
+      "agenda": "Grabación de reunión (Agenda)",
+      "minutes": "Grabación del acta",
+      "card": "Audio de la tarjeta",
+      "plan": "Audio de la planificación con IA",
+      "dictation": "Dictado",
+      "report": "Directrices del informe",
+      "audio": "Grabación de audio"
+    }
   }
 }

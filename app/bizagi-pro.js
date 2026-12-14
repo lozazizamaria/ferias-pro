@@ -3094,7 +3094,7 @@
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const mime = pickAudioMime();
-        const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+        const mr = root.MyPlanRecGuard?.makeRecorder ? root.MyPlanRecGuard.makeRecorder(stream, mime) : new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
         const chunks = [];
         const AC = root.AudioContext || root.webkitAudioContext;
         const ac = AC ? new AC() : null;
@@ -3142,6 +3142,7 @@
           added();
         };
         mr.start(1000);
+        root.MyPlanRecGuard?.attach(mr, stream, { source: "bizagi", autoDone: true });
       } catch {
         rec = null;
         toast(T("bizagi.ai.micDenied", "Não foi possível acessar o microfone."));

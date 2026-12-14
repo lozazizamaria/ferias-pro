@@ -501,7 +501,7 @@
       if (!navigator.mediaDevices?.getUserMedia || !root.MediaRecorder) return toast(T("mm.ai.noMic", "Este navegador não permite gravar áudio."));
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const mr = new MediaRecorder(stream);
+        const mr = root.MyPlanRecGuard?.makeRecorder ? root.MyPlanRecGuard.makeRecorder(stream, "") : new MediaRecorder(stream);
         const chunks = [];
         const t0 = Date.now();
         rec = { mr, stream, timer: setInterval(() => { timeEl.textContent = fmtDur((Date.now() - t0) / 1000); if (Date.now() - t0 > 300000) mr.stop(); }, 250) };
@@ -524,6 +524,7 @@
           paintSrc();
         };
         mr.start(1000);
+        root.MyPlanRecGuard?.attach(mr, stream, { source: "mindmap", autoDone: true });
       } catch {
         rec = null;
         toast(T("mm.ai.micDenied", "Não foi possível acessar o microfone."));

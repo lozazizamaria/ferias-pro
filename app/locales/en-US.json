@@ -4258,5 +4258,29 @@
     "errReadOnly": "You can only import into projects you can edit.",
     "errRate": "Too many imports in a row. Please wait a bit.",
     "errGeneric": "Couldn't import the calendar right now."
+  },
+  "rg": {
+    "hint": "Recording. The audio is saved on this device as you record: if your phone closes Ziza, the recording is recovered when you open the app again.",
+    "cut": "Your phone interrupted the recording at {t}. What was recorded is saved: finish to create the minutes and, if the meeting goes on, start a new recording.",
+    "title": "Unfinished recording",
+    "sub": "Ziza closed during the recording, but the audio was saved on this device.",
+    "info": "{d} · {dur} recorded · {mb} MB",
+    "minute": "Create the minutes",
+    "download": "Download audio",
+    "discard": "Discard",
+    "later": "Decide later",
+    "confirmDiscard": "Discard this recording? The audio will be deleted from this device.",
+    "working": "Writing the minutes with AI… this may take a few minutes.",
+    "noAgenda": "Open a project and try again.",
+    "busy": "Finish the current recording before recovering another one.",
+    "src": {
+      "agenda": "Meeting recording (Planner)",
+      "minutes": "Minutes recording",
+      "card": "Card audio",
+      "plan": "AI planning audio",
+      "dictation": "Dictation",
+      "report": "Report guidelines",
+      "audio": "Audio recording"
+    }
   }
 }

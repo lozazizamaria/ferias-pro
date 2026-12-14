@@ -919,9 +919,9 @@
     const sp = d.querySelector("[data-r-proj]");
     if (sp) sp.onchange = () => { R.newProj = sp.value; };
     const ti = d.querySelector("[data-r-title]");
-    if (ti) ti.oninput = () => { R.title = ti.value; };
+    if (ti) ti.oninput = () => { R.title = ti.value; R.guard?.setMeta({ title: R.title }); };
     const nt = d.querySelector("[data-r-notes]");
-    if (nt) nt.oninput = () => { R.notes = nt.value; };
+    if (nt) nt.oninput = () => { R.notes = nt.value; R.guard?.setMeta({ notes: R.notes }); };
   }
   function refreshBar() {
     const b = S.root?.querySelector(".ag-rec-btn");
@@ -952,6 +952,11 @@
     R.chunks = [];
     R.rec.ondataavailable = ev => { if (ev.data && ev.data.size) R.chunks.push(ev.data); };
     R.rec.start(5000);
+    // v162: cada pedaço do áudio fica salvo no aparelho; se o celular fechar o app, a gravação é recuperada
+    R.guard = root.MyPlanRecGuard?.attach(R.rec, R.stream, {
+      source: "agenda", hint: true,
+      meta: { target: R.target, title: R.title, notes: R.notes, newProj: R.newProj }
+    }) || null;
     R.startedAt = Date.now();
     R.acc = 0;
     R.segStart = Date.now();
@@ -1039,6 +1044,8 @@
     if (!root.confirm(T("ag.r.confirmDiscard", "Descartar a gravação? O áudio e as anotações serão perdidos."))) return;
     await stopRecorder();
     stopHardware();
+    R.guard?.done();
+    R.guard = null;
     R.chunks = [];
     R.state = "idle";
     renderDock();
@@ -1064,10 +1071,10 @@
     if (!ctx) {
       const editable = projects().filter(p => p.canEdit);
       const target = editable.find(p => p.id === (R.newProj || prefs().newProject)) || editable.find(p => p.id === H().activeId?.()) || editable[0];
-      if (!target) { R.state = "done"; R.err = T("ag.readOnly", "Nenhum projeto editável selecionado."); R.result = { msg: T("ag.r.failed", "Não foi possível salvar a gravação.") }; return renderDock(); }
+      if (!target) { R.guard?.keep(); R.guard = null; R.state = "done"; R.err = T("ag.readOnly", "Nenhum projeto editável selecionado."); R.result = { msg: T("ag.r.failed", "Não foi possível salvar a gravação.") }; return renderDock(); }
       const name = R.title.trim() || T("ag.r.defaultTitle", "Reunião {d}", { d: dayShort(day) });
       const a = H().createCard?.(target.trip, { name, start: day, end: day, startTime: hhmm, type: "Reunião" });
-      if (!a) { R.state = "done"; R.result = { msg: T("ag.r.failed", "Não foi possível salvar a gravação.") }; return renderDock(); }
+      if (!a) { R.guard?.keep(); R.guard = null; R.state = "done"; R.result = { msg: T("ag.r.failed", "Não foi possível salvar a gravação.") }; return renderDock(); }
       ctx = { trip: target.trip, a };
     }
     const a = ctx.a;
@@ -1107,12 +1114,34 @@
     } else if (blob.size > 10 * 1024 * 1024) audioMsg = T("ag.r.audioBig", "O áudio passou de 10 MB e não foi anexado.");
     a.updatedAt = new Date().toISOString();
     H().save?.(ctx.trip, "");
+    // v162: o áudio só sai do aparelho depois de virar ata ou ficar anexado ao cartão
+    const kept = Boolean(html) || (audioMsg === "" && blob.size > 0 && blob.size <= 10 * 1024 * 1024);
+    if (R.guard) {
+      if (kept) R.guard.done();
+      else { R.guard.keep(); setTimeout(() => root.MyPlanRecGuard?.offer(), 4000); }
+    }
+    R.guard = null;
     R.chunks = [];
     R.state = "done";
     R.err = [aiErr, audioMsg].filter(Boolean).join(" ");
     R.result = { cardId: a.id, tripId: ctx.trip.id, minId: min.id, msg: T("ag.r.saved", "Ata salva no cartão “{c}”.", { c: a.name || "" }) };
     renderDock();
     render();
+    return kept;
+  }
+  /* v162: gera a ata a partir de uma gravação recuperada (o app tinha fechado no meio). */
+  async function recoverRec(rc) {
+    if (R.state === "rec" || R.state === "paused" || R.state === "busy") { toast(T("rg.busy", "Termine a gravação atual antes de recuperar outra.")); return false; }
+    const meta = rc.meta || {};
+    if (meta.target?.tripId) { try { await H().loadProject?.(meta.target.tripId); } catch {} }
+    if (meta.newProj) { try { await H().loadProject?.(meta.newProj); } catch {} }
+    Object.assign(R, {
+      rec: null, stream: null, chunks: [rc.blob], mime: String(rc.mime || "audio/webm"), guard: null,
+      startedAt: Number(rc.startedAt) || Date.now(), acc: Number(rc.durMs) || 0, segStart: Date.now(),
+      target: meta.target || null, title: String(meta.title || ""), notes: String(meta.notes || ""),
+      newProj: String(meta.newProj || ""), state: "paused", result: null, err: ""
+    });
+    try { return Boolean(await finishRec()); } catch { R.state = "done"; renderDock(); return false; }
   }
   function openMinute() {
     const r = R.result;
@@ -1133,6 +1162,7 @@
       if (S.lastRefresh && Date.now() - S.lastRefresh > 60000) ensureLoaded(true);
     },
     goto: iso => goto(iso, "day"),
-    isRecording: () => R.state === "rec" || R.state === "paused"
+    isRecording: () => R.state === "rec" || R.state === "paused",
+    recover: recoverRec
   };
 })(typeof window !== "undefined" ? window : this);

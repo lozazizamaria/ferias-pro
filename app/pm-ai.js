@@ -263,7 +263,7 @@
     catch { statusEl.textContent = t("pm.ai.micDenied", null, "Permita o acesso ao microfone para ditar."); return; }
     const mime = pickMime();
     const chunks = [];
-    recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    recorder = window.MyPlanRecGuard?.makeRecorder ? window.MyPlanRecGuard.makeRecorder(stream, mime) : (mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream));
     recorder.ondataavailable = ev => { if (ev.data.size > 0) chunks.push(ev.data); };
     recorder.onstop = async () => {
       stream.getTracks().forEach(tr => tr.stop());
@@ -282,7 +282,8 @@
         onText(r.transcript);
       } catch (err) { statusEl.textContent = errorText(err); }
     };
-    recorder.start();
+    recorder.start(1000);
+    window.MyPlanRecGuard?.attach(recorder, stream, { source: "pm-ai", autoDone: true });
     btn.setAttribute("aria-pressed", "true");
     btn.classList.add("is-recording");
     btn.querySelector("span").textContent = t("pm.ai.stop", null, "Parar e gerar");

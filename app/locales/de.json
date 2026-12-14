@@ -4258,5 +4258,29 @@
     "errReadOnly": "Sie können nur in bearbeitbare Projekte importieren.",
     "errRate": "Zu viele Importe hintereinander. Bitte kurz warten.",
     "errGeneric": "Der Kalender konnte gerade nicht importiert werden."
+  },
+  "rg": {
+    "hint": "Aufnahme läuft. Der Ton wird während der Aufnahme auf dem Gerät gespeichert: Schließt das Handy Ziza, wird die Aufnahme beim nächsten Öffnen wiederhergestellt.",
+    "cut": "Das Handy hat die Aufnahme bei {t} unterbrochen. Das Aufgenommene ist gespeichert: Beenden Sie, um das Protokoll zu erstellen, und starten Sie eine neue Aufnahme, falls das Meeting weitergeht.",
+    "title": "Nicht abgeschlossene Aufnahme",
+    "sub": "Ziza wurde während der Aufnahme geschlossen, aber der Ton wurde auf diesem Gerät gespeichert.",
+    "info": "{d} · {dur} aufgenommen · {mb} MB",
+    "minute": "Protokoll erstellen",
+    "download": "Audio herunterladen",
+    "discard": "Verwerfen",
+    "later": "Später entscheiden",
+    "confirmDiscard": "Diese Aufnahme verwerfen? Der Ton wird von diesem Gerät gelöscht.",
+    "working": "Die KI schreibt das Protokoll… das kann einige Minuten dauern.",
+    "noAgenda": "Öffnen Sie ein Projekt und versuchen Sie es erneut.",
+    "busy": "Beenden Sie die laufende Aufnahme, bevor Sie eine andere wiederherstellen.",
+    "src": {
+      "agenda": "Meeting-Aufnahme (Kalender)",
+      "minutes": "Protokoll-Aufnahme",
+      "card": "Karten-Audio",
+      "plan": "Audio der KI-Planung",
+      "dictation": "Diktat",
+      "report": "Berichtsvorgaben",
+      "audio": "Audioaufnahme"
+    }
   }
 }

@@ -4258,5 +4258,29 @@
     "errReadOnly": "Puoi importare solo nei progetti che puoi modificare.",
     "errRate": "Troppe importazioni di seguito. Attendi un po'.",
     "errGeneric": "Impossibile importare il calendario ora."
+  },
+  "rg": {
+    "hint": "Registrazione in corso. L’audio viene salvato sul dispositivo mentre registri: se il telefono chiude Ziza, la registrazione viene recuperata alla riapertura dell’app.",
+    "cut": "Il telefono ha interrotto la registrazione a {t}. Quanto registrato è salvato: concludi per generare il verbale e, se la riunione continua, avvia una nuova registrazione.",
+    "title": "Registrazione non completata",
+    "sub": "Ziza si è chiuso durante la registrazione, ma l’audio è stato salvato su questo dispositivo.",
+    "info": "{d} · {dur} registrati · {mb} MB",
+    "minute": "Genera il verbale",
+    "download": "Scarica l’audio",
+    "discard": "Elimina",
+    "later": "Decidi dopo",
+    "confirmDiscard": "Eliminare questa registrazione? L’audio verrà cancellato da questo dispositivo.",
+    "working": "L’IA sta scrivendo il verbale… può richiedere alcuni minuti.",
+    "noAgenda": "Apri un progetto e riprova.",
+    "busy": "Concludi la registrazione in corso prima di recuperarne un’altra.",
+    "src": {
+      "agenda": "Registrazione riunione (Agenda)",
+      "minutes": "Registrazione del verbale",
+      "card": "Audio della scheda",
+      "plan": "Audio della pianificazione IA",
+      "dictation": "Dettatura",
+      "report": "Linee guida del report",
+      "audio": "Registrazione audio"
+    }
   }
 }

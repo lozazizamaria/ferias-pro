@@ -4258,5 +4258,29 @@
     "errReadOnly": "Vous ne pouvez importer que dans les projets modifiables.",
     "errRate": "Trop d’importations d’affilée. Patientez un peu.",
     "errGeneric": "Impossible d’importer l’agenda pour le moment."
+  },
+  "rg": {
+    "hint": "Enregistrement en cours. L’audio est sauvegardé sur l’appareil pendant l’enregistrement : si le téléphone ferme Ziza, l’enregistrement est récupéré à la réouverture de l’app.",
+    "cut": "Le téléphone a interrompu l’enregistrement à {t}. Ce qui a été enregistré est sauvegardé : terminez pour générer le compte rendu et, si la réunion continue, lancez un nouvel enregistrement.",
+    "title": "Enregistrement non terminé",
+    "sub": "Ziza s’est fermé pendant l’enregistrement, mais l’audio a été sauvegardé sur cet appareil.",
+    "info": "{d} · {dur} enregistrés · {mb} Mo",
+    "minute": "Générer le compte rendu",
+    "download": "Télécharger l’audio",
+    "discard": "Supprimer",
+    "later": "Décider plus tard",
+    "confirmDiscard": "Supprimer cet enregistrement ? L’audio sera effacé de cet appareil.",
+    "working": "Rédaction du compte rendu par l’IA… cela peut prendre quelques minutes.",
+    "noAgenda": "Ouvrez un projet et réessayez.",
+    "busy": "Terminez l’enregistrement en cours avant d’en récupérer un autre.",
+    "src": {
+      "agenda": "Enregistrement de réunion (Agenda)",
+      "minutes": "Enregistrement du compte rendu",
+      "card": "Audio de la carte",
+      "plan": "Audio de la planification IA",
+      "dictation": "Dictée",
+      "report": "Consignes du rapport",
+      "audio": "Enregistrement audio"
+    }
   }
 }

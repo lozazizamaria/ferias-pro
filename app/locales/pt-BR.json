@@ -4258,5 +4258,29 @@
     "errReadOnly": "Você só pode importar em projetos que pode editar.",
     "errRate": "Muitas importações seguidas. Aguarde um pouco.",
     "errGeneric": "Não foi possível importar a agenda agora."
+  },
+  "rg": {
+    "hint": "Gravando. O áudio é salvo no aparelho enquanto você grava: se o celular fechar o Ziza, a gravação é recuperada ao abrir o app de novo.",
+    "cut": "O celular interrompeu a gravação aos {t}. O que foi gravado está salvo: conclua para gerar a ata e, se a reunião continuar, comece uma nova gravação.",
+    "title": "Gravação não finalizada",
+    "sub": "O Ziza fechou durante a gravação, mas o áudio ficou salvo neste aparelho.",
+    "info": "{d} · {dur} gravados · {mb} MB",
+    "minute": "Gerar a ata",
+    "download": "Baixar o áudio",
+    "discard": "Descartar",
+    "later": "Decidir depois",
+    "confirmDiscard": "Descartar esta gravação? O áudio será apagado deste aparelho.",
+    "working": "Gerando a ata com a IA… pode levar alguns minutos.",
+    "noAgenda": "Abra um projeto e tente de novo.",
+    "busy": "Termine a gravação atual antes de recuperar outra.",
+    "src": {
+      "agenda": "Gravação de reunião (Agenda)",
+      "minutes": "Gravação da ata",
+      "card": "Áudio do cartão",
+      "plan": "Áudio do planejamento com IA",
+      "dictation": "Ditado",
+      "report": "Diretrizes do relatório",
+      "audio": "Gravação de áudio"
+    }
   }
 }

@@ -14536,7 +14536,7 @@ $("#btnActAiAudio").onclick = async () => {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     actAiChunks = [];
     const prefMime = pickSupportedAudioMime();
-    actAiRecorder = prefMime ? new MediaRecorder(stream, { mimeType: prefMime }) : new MediaRecorder(stream);
+    actAiRecorder = window.MyPlanRecGuard?.makeRecorder ? window.MyPlanRecGuard.makeRecorder(stream, prefMime) : (prefMime ? new MediaRecorder(stream, { mimeType: prefMime }) : new MediaRecorder(stream));
     actAiRecorder.ondataavailable = ev => { if (ev.data.size > 0) actAiChunks.push(ev.data); };
     actAiRecorder.onstop = async () => {
       try { stream.getTracks().forEach(t => t.stop()); } catch {}
@@ -14556,7 +14556,8 @@ $("#btnActAiAudio").onclick = async () => {
         loadingMsg: "Transcrevendo áudio e preenchendo cartão..."
       });
     };
-    actAiRecorder.start(250);
+    actAiRecorder.start(1000);
+    window.MyPlanRecGuard?.attach(actAiRecorder, stream, { source: "card-ai", autoDone: true });
     actAiRecSec = 0;
     btn.textContent = "Parar 0:00";
     setActAiBusy(false, "Gravando áudio... fale sua atividade/viagem e toque em Parar para preencher automaticamente.", "loading");
@@ -14769,7 +14770,7 @@ $("#btnAiRecordAudio").onclick = async () => {
     } catch {}
 
     const prefMime = pickSupportedAudioMime();
-    aiMediaRecorder = prefMime ? new MediaRecorder(stream, { mimeType: prefMime }) : new MediaRecorder(stream);
+    aiMediaRecorder = window.MyPlanRecGuard?.makeRecorder ? window.MyPlanRecGuard.makeRecorder(stream, prefMime) : (prefMime ? new MediaRecorder(stream, { mimeType: prefMime }) : new MediaRecorder(stream));
     aiMediaRecorder.ondataavailable = ev => { if (ev.data.size > 0) aiAudioChunks.push(ev.data); };
     aiPendingAudioPromise = new Promise(resolve => { aiAudioStopResolve = resolve; });
 
@@ -14845,7 +14846,8 @@ $("#btnAiRecordAudio").onclick = async () => {
       }
     };
 
-    aiMediaRecorder.start(250);
+    aiMediaRecorder.start(1000);
+    window.MyPlanRecGuard?.attach(aiMediaRecorder, stream, { source: "plan-ai", autoDone: true });
     aiRecordSec = 0;
     timerEl.textContent = "● Gravando 0:00";
     timerEl.hidden = false;
@@ -16847,7 +16849,7 @@ function loadAgendaModule() {
     const link = document.createElement("link");
     link.id = "agendaCss";
     link.rel = "stylesheet";
-    link.href = "agenda.css?v=161";
+    link.href = "agenda.css?v=162";
     document.head.appendChild(link);
   }
   if (!U?.loadLazyModule) return Promise.resolve(null);

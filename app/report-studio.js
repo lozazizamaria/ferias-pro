@@ -1130,7 +1130,7 @@
     voiceChunks = [];
     const mime = pickVoiceMime();
     try {
-      voiceRecorder = mime ? new MediaRecorder(voiceStream, { mimeType: mime }) : new MediaRecorder(voiceStream);
+      voiceRecorder = window.MyPlanRecGuard?.makeRecorder ? window.MyPlanRecGuard.makeRecorder(voiceStream, mime) : (mime ? new MediaRecorder(voiceStream, { mimeType: mime }) : new MediaRecorder(voiceStream));
     } catch {
       releaseVoiceStream();
       rs.voice.status = t("voiceNoMic", "Microfone indisponível neste navegador. Digite as diretrizes no campo acima.");
@@ -1176,7 +1176,8 @@
       }
       renderVoiceRow();
     };
-    voiceRecorder.start(250);
+    voiceRecorder.start(1000);
+    window.MyPlanRecGuard?.attach(voiceRecorder, voiceStream, { source: "report", autoDone: true });
     rs.voice.recording = true;
     rs.voice.seconds = 0;
     rs.voice.status = t("voiceRecording", "Gravando... fale as diretrizes e toque em Parar.");

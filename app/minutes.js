@@ -785,6 +785,7 @@
   /* ---------- GRAVAR ÁUDIO COM IA -> ATA EXECUTIVA COMPLETA ---------- */
   let pmAudioRecorder = null;
   let pmAudioStream = null;
+  let pmAudioGuard = null;
   let pmAudioChunks = [];
   let pmAudioTimer = null;
   let pmAudioElapsedSec = 0;
@@ -821,6 +822,8 @@
 
   function cancelPmAudioRecording(silent = false) {
     pmAudioCanceled = true;
+    pmAudioGuard?.done();
+    pmAudioGuard = null;
     if (pmAudioRecorder && pmAudioRecorder.state !== "inactive") {
       try { pmAudioRecorder.stop(); } catch {}
     }
@@ -840,11 +843,23 @@
       pmAudioPaused = false;
       pmAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mimeType = host?.core?.pickSupportedAudioMime?.() || "";
-      pmAudioRecorder = mimeType ? new MediaRecorder(pmAudioStream, { mimeType }) : new MediaRecorder(pmAudioStream);
+      // v162: qualidade de voz (2 h cabem no limite de envio) e áudio salvo no aparelho durante a gravação
+      pmAudioRecorder = window.MyPlanRecGuard?.makeRecorder
+        ? window.MyPlanRecGuard.makeRecorder(pmAudioStream, mimeType)
+        : (mimeType ? new MediaRecorder(pmAudioStream, { mimeType }) : new MediaRecorder(pmAudioStream));
       pmAudioRecorder.ondataavailable = e => {
         if (e.data && e.data.size > 0) pmAudioChunks.push(e.data);
       };
-      pmAudioRecorder.start(500);
+      pmAudioRecorder.start(1000);
+      const gctx = getActiveContext();
+      pmAudioGuard = window.MyPlanRecGuard?.attach(pmAudioRecorder, pmAudioStream, {
+        source: "minutes", hint: true,
+        label: $("#pm-title")?.value || gctx?.minute?.title || "",
+        meta: {
+          target: gctx?.card && gctx?.trip?.id ? { tripId: gctx.trip.id, cardId: gctx.card.id } : null,
+          title: $("#pm-title")?.value || gctx?.minute?.title || ""
+        }
+      }) || null;
       if ($("#pm-audioBar")) $("#pm-audioBar").hidden = false;
       if ($("#pm-audioStatus")) $("#pm-audioStatus").textContent = "Gravando áudio da reunião...";
       if ($("#pm-audioTimer")) $("#pm-audioTimer").textContent = "00:00";
@@ -881,7 +896,10 @@
   }
 
   async function finishPmAudioAndGenerate() {
-    if (!pmAudioRecorder || pmAudioRecorder.state === "inactive") return;
+    // v162: se o celular interrompeu a gravação, o recorder já parou — o áudio captado ainda é aproveitado
+    if (!pmAudioRecorder) return;
+    const guard = pmAudioGuard;
+    pmAudioGuard = null;
     const finishBtn = $("#btnPmAudioFinish");
     const statusEl = $("#pm-audioStatus");
     if (finishBtn) { finishBtn.disabled = true; finishBtn.textContent = "Gerando Ata com IA..."; }
@@ -891,6 +909,7 @@
 
     const mime = pmAudioRecorder.mimeType || "audio/webm";
     const blob = await new Promise(resolve => {
+      if (pmAudioRecorder.state === "inactive") return resolve(new Blob(pmAudioChunks, { type: mime }));
       pmAudioRecorder.onstop = () => resolve(new Blob(pmAudioChunks, { type: mime }));
       try { pmAudioRecorder.stop(); } catch { resolve(new Blob(pmAudioChunks, { type: mime })); }
     });
@@ -899,9 +918,11 @@
       pmAudioStream = null;
     }
     if (pmAudioCanceled || !blob.size) {
+      guard?.done();
       resetPmAudioUI();
       return;
     }
+    let audioUsed = false;
 
     try {
       const dataBase64 = await new Promise((resolve, reject) => {
@@ -940,6 +961,7 @@
           }
         }
         if (ctx?.minute) pushVersionSnapshot(ctx.minute, t("minutes.verAudio", "Ata gerada por Áudio (IA)"));
+        audioUsed = true;
         updateWordCount();
         scheduleAutoSave(true);
         toast(`${res.summary || t("minutes.audioOk", "Ata Executiva gerada com sucesso a partir do áudio!")}`);
@@ -948,6 +970,11 @@
       toast("" + (err.message || t("minutes.audioErr", "Falha ao gerar ata a partir do áudio.")));
     } finally {
       resetPmAudioUI();
+      // a gravação só sai do aparelho depois de virar ata; se falhou, fica para tentar de novo
+      if (guard) {
+        if (audioUsed) guard.done();
+        else { guard.keep(); setTimeout(() => window.MyPlanRecGuard?.offer(), 3000); }
+      }
     }
   }
 

@@ -14309,7 +14309,7 @@
           const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
           proAiChunks = [];
           const recMime = core.pickSupportedAudioMime ? core.pickSupportedAudioMime() : "";
-          proAiRecorder = recMime ? new MediaRecorder(stream, { mimeType: recMime }) : new MediaRecorder(stream);
+          proAiRecorder = window.MyPlanRecGuard?.makeRecorder ? window.MyPlanRecGuard.makeRecorder(stream, recMime) : (recMime ? new MediaRecorder(stream, { mimeType: recMime }) : new MediaRecorder(stream));
           proAiRecorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) proAiChunks.push(ev.data); };
           proAiRecorder.onstop = async () => {
             try { stream.getTracks().forEach(t => t.stop()); } catch {}
@@ -14328,7 +14328,8 @@
               loadingMsg: "Transcrevendo áudio..."
             });
           };
-          proAiRecorder.start(250);
+          proAiRecorder.start(1000);
+          window.MyPlanRecGuard?.attach(proAiRecorder, stream, { source: "pro-ai", autoDone: true });
           proAiRecSec = 0;
           btn.textContent = "Parar 0:00";
           setProAiBusy(false, "Gravando... fale sua demanda, reunião ou recebimento e clique em Parar.", "loading");
