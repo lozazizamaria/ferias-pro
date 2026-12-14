@@ -99,7 +99,8 @@ function install(ctx) {
   /* ---------- Eventos desejados a partir dos cartões ---------- */
   const tripMode = t => (ctx.getTripMode ? ctx.getTripMode(t) : ((t?.mode || t?.data?.mode) === "professional" ? "professional" : "personal"));
   const tripTitle = t => String(t?.data?.title || t?.name || "Ziza");
-  const liveActs = t => (Array.isArray(t?.data?.activities) ? t.data.activities : []).filter(a => a && !a.archived && !a.deletedAt && a.start);
+  // v161: cartões importados de outra agenda (ICS) não voltam para o Google em duplicidade
+  const liveActs = t => (Array.isArray(t?.data?.activities) ? t.data.activities : []).filter(a => a && !a.archived && !a.deletedAt && a.start && a.source !== "ics");
   const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const hm = v => (/^\d{2}:\d{2}/.test(String(v || "")) ? String(v).slice(0, 5) : "");
   const signature = t => `${t.revision || 0}:${t.updatedAt || 0}`;
@@ -285,6 +286,97 @@ function install(ctx) {
     return { ok: true, enabled: p.enabled };
   }
 
+  /* ---------- v161: sala do Google Meet criada pela API do Google Agenda ---------- */
+  async function ensureMeetCalendar(token, conn, tz) {
+    if (conn.meetCalendarId) {
+      const r = await gapi(token, "GET", `/calendars/${encodeURIComponent(conn.meetCalendarId)}`);
+      if (r.status === 200) return conn.meetCalendarId;
+    }
+    const c = await gapi(token, "POST", "/calendars", { summary: "Ziza · Reuniões", description: "Reuniões com Google Meet criadas pelo Ziza.", timeZone: tz });
+    if (!c.data?.id) throw new Error("CALENDAR_CREATE_FAILED");
+    conn.meetCalendarId = c.data.id;
+    return conn.meetCalendarId;
+  }
+  const meetOf = ev => (ev?.hangoutLink || (ev?.conferenceData?.entryPoints || []).find(e => e.entryPointType === "video")?.uri || "");
+
+  /** Cria (ou reaproveita) o evento com sala do Meet para um cartão. */
+  async function createMeet(user, body) {
+    const conn = connOf(user.id);
+    if (!conn || !conn.refreshEnc || conn.revoked) throw Object.assign(new Error("GOOGLE_NOT_CONNECTED"), { code: "GOOGLE_NOT_CONNECTED" });
+    const tz = conn.tz || "America/Sao_Paulo";
+    const token = await accessToken(user.id);
+    const db = ctx.getDb();
+    const trip = body.tripId ? db.trips?.[body.tripId] : null;
+    if (trip && !ctx.getTripAccess(trip, user)) throw Object.assign(new Error("NOT_FOUND"), { code: "NOT_FOUND" });
+    const cardId = String(body.cardId || "").slice(0, 80);
+    const card = trip && cardId ? (trip.data?.activities || []).find(a => a && a.id === cardId) : null;
+    const title = String(body.title || card?.name || "Reunião").trim().slice(0, 250) || "Reunião";
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || "")) ? body.date : (card?.start || new Date(now()).toISOString().slice(0, 10));
+    const time = hm(body.time) || hm(card?.startTime) || "";
+    const mins = Math.min(600, Math.max(15, parseInt(body.durationMin, 10) || 60));
+    let start, end;
+    if (time) {
+      const [h, m] = time.split(":").map(Number);
+      const e = h * 60 + m + mins;
+      const endDate = e >= 24 * 60 ? addDays(date, 1) : date;
+      const em = e % (24 * 60);
+      start = { dateTime: `${date}T${time}:00`, timeZone: tz };
+      end = { dateTime: `${endDate}T${pad2(Math.floor(em / 60))}:${pad2(em % 60)}:00`, timeZone: tz };
+    } else {
+      start = { date };
+      end = { date: addDays(date, 1) };
+    }
+    const base = ctx.appUrl ? ctx.appUrl() : "";
+    const description = [String(body.notes || "").slice(0, 2000), trip && cardId && base ? `${base}/?${new URLSearchParams({ project: trip.id, mode: tripMode(trip), card: cardId })}` : ""].filter(Boolean).join("\n\n");
+    const conf = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } };
+    // Projeto já sincronizado: a sala entra no próprio evento do cartão (sem evento duplicado)
+    const proj = trip ? conn.projects?.[trip.id] : null;
+    let calId, eventId = "";
+    if (proj && proj.enabled && card) {
+      calId = await ensureCalendar(token, trip, proj, tz);
+      const tag = `mp_${card.id}`;
+      eventId = proj.events?.[tag]?.id || "";
+      if (eventId) {
+        const r = await gapi(token, "PATCH", `/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(eventId)}?conferenceDataVersion=1`, { conferenceData: conf });
+        if (r.status === 200 && meetOf(r.data)) { save(); return { meetUrl: meetOf(r.data), eventId, htmlLink: r.data.htmlLink || "" }; }
+        if (r.status !== 200) eventId = "";
+      }
+      const r = await gapi(token, "POST", `/calendars/${encodeURIComponent(calId)}/events?conferenceDataVersion=1`, { summary: title, description, location: String(card.location || ""), start, end, conferenceData: conf, extendedProperties: { private: { myplanTag: tag, myplanTrip: String(trip.id) } } });
+      if (!r.data?.id) throw new Error("MEET_CREATE_FAILED");
+      if (!proj.events) proj.events = {};
+      proj.events[tag] = { id: r.data.id, hash: "" }; // a próxima sincronização completa os detalhes sem tirar a sala
+      save();
+      return { meetUrl: await waitMeet(token, calId, r.data), eventId: r.data.id, htmlLink: r.data.htmlLink || "" };
+    }
+    calId = await ensureMeetCalendar(token, conn, tz);
+    if (!conn.meetEvents) conn.meetEvents = {};
+    const key = trip && cardId ? `${trip.id}:${cardId}` : "";
+    if (key && conn.meetEvents[key]) {
+      const r = await gapi(token, "PATCH", `/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(conn.meetEvents[key])}?conferenceDataVersion=1`, { summary: title, description, start, end });
+      if (r.status === 200 && meetOf(r.data)) return { meetUrl: meetOf(r.data), eventId: r.data.id, htmlLink: r.data.htmlLink || "" };
+    }
+    const r = await gapi(token, "POST", `/calendars/${encodeURIComponent(calId)}/events?conferenceDataVersion=1`, { summary: title, description, start, end, conferenceData: conf });
+    if (!r.data?.id) throw new Error("MEET_CREATE_FAILED");
+    if (key) {
+      conn.meetEvents[key] = r.data.id;
+      const keys = Object.keys(conn.meetEvents);
+      if (keys.length > 500) keys.slice(0, keys.length - 500).forEach(k => delete conn.meetEvents[k]);
+    }
+    save();
+    return { meetUrl: await waitMeet(token, calId, r.data), eventId: r.data.id, htmlLink: r.data.htmlLink || "" };
+  }
+  const pad2 = n => String(n).padStart(2, "0");
+  async function waitMeet(token, calId, ev) {
+    let link = meetOf(ev);
+    for (let i = 0; !link && i < 4; i++) {
+      await new Promise(r => setTimeout(r, 900));
+      const g = await gapi(token, "GET", `/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(ev.id)}`);
+      link = meetOf(g.data);
+    }
+    if (!link) throw Object.assign(new Error("MEET_PENDING"), { code: "MEET_PENDING" });
+    return link;
+  }
+
   /* ---------- Rotas ---------- */
   async function handle(req, res, pathname, url) {
     if (!pathname.startsWith("/api/gcal")) return false;
@@ -334,6 +426,22 @@ function install(ctx) {
       return send(200, statusFor(user, trip.id));
     }
 
+    if (pathname === "/api/gcal/meet" && req.method === "POST") {
+      if (!available()) return send(409, { ok: false, error: "GOOGLE_NOT_CONFIGURED" }); // 409 (não 503): sem novas tentativas automáticas
+      const body = await ctx.readBody(req);
+      try {
+        const r = await createMeet(user, body);
+        if (ctx.auditLog) ctx.auditLog("gcal.meet_created", { userId: user.id, email: user.email, detail: `Sala do Meet para o cartão ${String(body.cardId || "").slice(0, 40)}` });
+        return send(200, { ok: true, ...r });
+      } catch (err) {
+        const code = String(err.code || "");
+        if (code === "GOOGLE_NOT_CONNECTED" || code === "invalid_grant") return send(409, { ...statusFor(user, ""), ok: false, error: "GOOGLE_NOT_CONNECTED" });
+        if (code === "NOT_FOUND") return send(404, { ok: false, error: "NOT_FOUND" });
+        log("meet:", err.message);
+        return send(422, { ok: false, error: code === "MEET_PENDING" ? "MEET_PENDING" : "MEET_CREATE_FAILED", detail: String(err.message).slice(0, 160) });
+      }
+    }
+
     if (pathname === "/api/gcal/connect" && req.method === "DELETE") {
       const conn = connOf(user.id);
       const refresh = conn ? ctx.decryptSecret(conn.refreshEnc) : "";
@@ -347,7 +455,7 @@ function install(ctx) {
     return send(404, { ok: false, error: "NOT_FOUND" });
   }
 
-  return { handle, tick, syncProject, setProject, statusFor, desiredEvents, available, SCOPE };
+  return { handle, tick, syncProject, setProject, statusFor, desiredEvents, available, createMeet, SCOPE };
 }
 
 module.exports = { install, SCOPE };

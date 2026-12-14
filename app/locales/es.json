@@ -3240,6 +3240,12 @@
       "disconnectConfirm": "¿Desconectar Google Calendar? Los calendarios ya creados siguen en tu cuenta, pero dejan de actualizarse.",
       "onToast": "Sincronización automática activada.",
       "offToast": "Sincronización automática desactivada."
+    },
+    "meet": {
+      "created": "Sala de Google Meet creada y añadida a tu calendario.",
+      "needGoogle": "Para crear la sala automáticamente, autoriza Google Calendar.",
+      "pending": "Google aún está preparando la sala. Inténtalo en unos segundos.",
+      "failed": "No se pudo crear la sala de Meet ahora."
     }
   },
   "saveFb": {
@@ -4213,5 +4219,44 @@
     "copied": "Enlace copiado.",
     "copyFail": "No se pudo copiar.",
     "openStatus": "Abierto"
+  },
+  "calx": {
+    "addTo": "Añadir al calendario",
+    "needDate": "Define primero la fecha de la tarjeta.",
+    "noUpcoming": "No hay compromisos próximos.",
+    "imported": "Importado",
+    "join": "Entrar",
+    "googleTitle": "Google Calendar",
+    "needServer": "Disponible en proyectos guardados en la nube.",
+    "importTitle": "Importar otro calendario",
+    "importLead": "Trae los compromisos de Google Calendar, Outlook o iCloud a este proyecto. Cada evento se convierte en una tarjeta.",
+    "urlLabel": "Enlace del calendario (iCal / .ics)",
+    "labelLabel": "Etiqueta de las tarjetas",
+    "labelPh": "ej.: Agenda personal",
+    "subscribe": "Mantener actualizado (reimporta cada 30 minutos)",
+    "importBtn": "Importar",
+    "howTitle": "¿Dónde encuentro el enlace en Google Calendar?",
+    "how1": "Abre calendar.google.com en el ordenador.",
+    "how2": "En \"Mis calendarios\", pasa el ratón por el calendario, pulsa los tres puntos y \"Configuración y uso compartido\".",
+    "how3": "Baja hasta \"Integrar el calendario\" y copia la \"Dirección secreta en formato iCal\".",
+    "how4": "Pégalo aquí. El enlace se guarda cifrado y es solo de lectura.",
+    "upcomingTitle": "Próximos compromisos",
+    "feedsTitle": "Calendarios suscritos",
+    "events": "{n} eventos",
+    "updated": "actualizado {when}",
+    "syncNow": "Actualizar ahora",
+    "remove": "Cancelar suscripción",
+    "removeConfirm": "¿Cancelar la suscripción? Las tarjetas ya importadas siguen en el proyecto.",
+    "doneToast": "{c} nuevos, {u} actualizados, {r} eliminados.",
+    "importedToast": "{n} eventos leídos: {c} tarjetas creadas, {u} actualizadas.",
+    "errUrl": "Pega un enlace que empiece por https:// o webcal://.",
+    "errBlocked": "El servidor no puede acceder a esta dirección.",
+    "errNotFound": "No se encontró el calendario en ese enlace. Comprueba que copiaste la dirección completa.",
+    "errInvalid": "El enlace no devolvió un calendario iCal (.ics).",
+    "errLarge": "El calendario es demasiado grande (más de 5 MB).",
+    "errMany": "Este proyecto ya tiene 10 calendarios suscritos.",
+    "errReadOnly": "Solo puedes importar en proyectos que puedes editar.",
+    "errRate": "Demasiadas importaciones seguidas. Espera un poco.",
+    "errGeneric": "No se pudo importar el calendario ahora."
   }
 }

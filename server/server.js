@@ -19,6 +19,7 @@ const Billing = require("./billing");
 const BillingStripe = require("./billing-stripe");
 const WhatsApp = require("./whatsapp");
 const GcalSync = require("./gcal-sync");
+const CalendarImport = require("./calendar-import");
 const Identity = require("./identity");
 const AssocUndo = require("./association-undo");
 const BrandIcon = require("./brand-icon");
@@ -5852,6 +5853,19 @@ function getGcal() {
   return gcalRoutes;
 }
 
+// v161: importar agenda por link ICS (uma vez ou assinatura que se atualiza sozinha)
+let calImportRoutes = null;
+function getCalendarImport() {
+  if (!calImportRoutes) {
+    calImportRoutes = CalendarImport.install({
+      getDb: () => db, saveDb, getAuthUser, getTripAccess, getTripMode, sendJson, readBody, encryptSecret, decryptSecret,
+      assertSafePublicUrl, checkRateLimit, uid: prefix => `${prefix}${crypto.randomBytes(8).toString("hex")}`,
+      auditLog: (action, info) => auditLog(action, info)
+    });
+  }
+  return calImportRoutes;
+}
+
 let bizagiRoutes = null;
 function getBizagiRoutes() {
   if (!bizagiRoutes) {
@@ -5908,6 +5922,7 @@ const server = http.createServer(async (req, res) => {
       /* ---------- COPILOTO WHATSAPP (v126): Evolution API v2 ---------- */
       if ((pathname.startsWith("/api/whatsapp/") || pathname.startsWith("/api/admin/whatsapp") || pathname.startsWith("/api/webhooks/evolution")) && await getWhatsApp().handle(req, res, pathname)) return;
       if (pathname.startsWith("/api/gcal/") && await getGcal().handle(req, res, pathname, url)) return;
+      if (pathname.startsWith("/api/calendar/") && await getCalendarImport().handle(req, res, pathname, url)) return;
     }
 
     /* ---------- HEALTH & CONFIG ---------- */
@@ -10394,6 +10409,7 @@ function runSchedulerTick() {
     if (process.env.DISABLE_BACKGROUND_JOBS !== "1") {
       try { getWhatsApp().notifyTick().catch(() => {}); } catch {}
       try { getGcal().tick().catch(() => {}); } catch {}
+      try { getCalendarImport().tick().catch(() => {}); } catch {}
     }
 
     if (BACKUP_INTERVAL_HOURS > 0 && Object.keys(db.users || {}).length > 0) {

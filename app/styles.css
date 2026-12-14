@@ -20108,3 +20108,26 @@ body.pro-card-dragging, body.pro-card-dragging * { cursor: grabbing !important; 
 .card-share-menu span { display: grid; gap: 1px; min-width: 0; }
 .card-share-menu b { font-weight: 600; font-size: .88rem; }
 .card-share-menu small { color: var(--muted); font-size: .74rem; }
+
+/* v161: Agenda — botões do cartão, importação ICS e próximos compromissos */
+.pm-cal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.pm-cal-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--muted); margin-right: 4px; }
+.pm-cal-hub { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; min-width: 0; }
+.pm-cal-hub > * { min-width: 0; }
+.pm-cal-card { border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: var(--panel, transparent); display: grid; gap: 10px; align-content: start; }
+.pm-cal-card h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1rem; }
+.pm-cal-card h4 { margin: 6px 0 0; font-size: .86rem; }
+.pm-cal-form { display: grid; gap: 8px; }
+.pm-cal-form label { display: grid; gap: 4px; font-size: .78rem; color: var(--muted); }
+.pm-cal-form input[type=url], .pm-cal-form input[type=text] { width: 100%; min-width: 0; }
+.pm-cal-check { display: flex !important; align-items: center; gap: 8px; color: var(--text) !important; }
+.pm-cal-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.pm-cal-help { font-size: .8rem; color: var(--muted); }
+.pm-cal-help summary { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.pm-cal-help ol { margin: 6px 0 0 18px; padding: 0; display: grid; gap: 3px; }
+.pm-cal-feeds, .pm-cal-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pm-cal-feeds li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; min-width: 0; }
+.pm-cal-feeds li > span:first-child { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.pm-cal-err { color: var(--danger, #dc2626); }
+.pm-cal-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px dashed var(--border); min-width: 0; }
+.pm-cal-list li .link-btn { flex: 1 1 160px; text-align: left; min-width: 0; overflow-wrap: anywhere; }

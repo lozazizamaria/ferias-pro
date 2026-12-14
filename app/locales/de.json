@@ -3240,6 +3240,12 @@
       "disconnectConfirm": "Google Kalender trennen? Bereits erstellte Kalender bleiben in Ihrem Konto, werden aber nicht mehr aktualisiert.",
       "onToast": "Automatische Synchronisierung aktiviert.",
       "offToast": "Automatische Synchronisierung deaktiviert."
+    },
+    "meet": {
+      "created": "Google-Meet-Raum erstellt und in Ihren Kalender eingetragen.",
+      "needGoogle": "Um den Raum automatisch zu erstellen, autorisieren Sie Google Kalender.",
+      "pending": "Google bereitet den Raum noch vor. Versuchen Sie es gleich erneut.",
+      "failed": "Der Meet-Raum konnte gerade nicht erstellt werden."
     }
   },
   "saveFb": {
@@ -4213,5 +4219,44 @@
     "copied": "Link kopiert.",
     "copyFail": "Kopieren nicht möglich.",
     "openStatus": "Offen"
+  },
+  "calx": {
+    "addTo": "Zum Kalender hinzufügen",
+    "needDate": "Legen Sie zuerst das Kartendatum fest.",
+    "noUpcoming": "Keine anstehenden Termine.",
+    "imported": "Importiert",
+    "join": "Beitreten",
+    "googleTitle": "Google Kalender",
+    "needServer": "Verfügbar für in der Cloud gespeicherte Projekte.",
+    "importTitle": "Anderen Kalender importieren",
+    "importLead": "Holen Sie Termine aus Google Kalender, Outlook oder iCloud in dieses Projekt. Jeder Termin wird zu einer Karte.",
+    "urlLabel": "Kalenderlink (iCal / .ics)",
+    "labelLabel": "Karten-Etikett",
+    "labelPh": "z. B. Privatkalender",
+    "subscribe": "Aktuell halten (alle 30 Minuten neu importieren)",
+    "importBtn": "Importieren",
+    "howTitle": "Wo finde ich den Link im Google Kalender?",
+    "how1": "Öffnen Sie calendar.google.com am Computer.",
+    "how2": "Unter „Meine Kalender“ auf den Kalender zeigen, die drei Punkte und „Einstellungen und Freigabe“ wählen.",
+    "how3": "Zu „Kalender integrieren“ scrollen und die „Privatadresse im iCal-Format“ kopieren.",
+    "how4": "Hier einfügen. Der Link wird verschlüsselt gespeichert und ist nur lesbar.",
+    "upcomingTitle": "Anstehende Termine",
+    "feedsTitle": "Abonnierte Kalender",
+    "events": "{n} Termine",
+    "updated": "aktualisiert {when}",
+    "syncNow": "Jetzt aktualisieren",
+    "remove": "Abo beenden",
+    "removeConfirm": "Abo beenden? Bereits importierte Karten bleiben im Projekt.",
+    "doneToast": "{c} neu, {u} aktualisiert, {r} entfernt.",
+    "importedToast": "{n} Termine gelesen: {c} Karten erstellt, {u} aktualisiert.",
+    "errUrl": "Fügen Sie einen Link mit https:// oder webcal:// ein.",
+    "errBlocked": "Diese Adresse ist für den Server nicht erreichbar.",
+    "errNotFound": "Unter diesem Link wurde kein Kalender gefunden. Prüfen Sie die vollständige Adresse.",
+    "errInvalid": "Der Link lieferte keinen iCal-Kalender (.ics).",
+    "errLarge": "Der Kalender ist zu groß (über 5 MB).",
+    "errMany": "Dieses Projekt hat bereits 10 abonnierte Kalender.",
+    "errReadOnly": "Sie können nur in bearbeitbare Projekte importieren.",
+    "errRate": "Zu viele Importe hintereinander. Bitte kurz warten.",
+    "errGeneric": "Der Kalender konnte gerade nicht importiert werden."
   }
 }

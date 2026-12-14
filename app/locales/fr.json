@@ -3240,6 +3240,12 @@
       "disconnectConfirm": "Déconnecter Google Agenda ? Les agendas déjà créés restent dans votre compte mais ne sont plus mis à jour.",
       "onToast": "Synchronisation automatique activée.",
       "offToast": "Synchronisation automatique désactivée."
+    },
+    "meet": {
+      "created": "Salle Google Meet créée et ajoutée à votre agenda.",
+      "needGoogle": "Pour créer la salle automatiquement, autorisez Google Agenda.",
+      "pending": "Google prépare encore la salle. Réessayez dans quelques secondes.",
+      "failed": "Impossible de créer la salle Meet pour le moment."
     }
   },
   "saveFb": {
@@ -4213,5 +4219,44 @@
     "copied": "Lien copié.",
     "copyFail": "Impossible de copier.",
     "openStatus": "Ouvert"
+  },
+  "calx": {
+    "addTo": "Ajouter à l’agenda",
+    "needDate": "Définissez d’abord la date de la carte.",
+    "noUpcoming": "Aucun rendez-vous à venir.",
+    "imported": "Importé",
+    "join": "Rejoindre",
+    "googleTitle": "Google Agenda",
+    "needServer": "Disponible pour les projets enregistrés dans le cloud.",
+    "importTitle": "Importer un autre agenda",
+    "importLead": "Importez les événements de Google Agenda, Outlook ou iCloud dans ce projet. Chaque événement devient une carte.",
+    "urlLabel": "Lien de l’agenda (iCal / .ics)",
+    "labelLabel": "Étiquette des cartes",
+    "labelPh": "ex. : Agenda perso",
+    "subscribe": "Garder à jour (réimporte toutes les 30 minutes)",
+    "importBtn": "Importer",
+    "howTitle": "Où trouver le lien dans Google Agenda ?",
+    "how1": "Ouvrez calendar.google.com sur un ordinateur.",
+    "how2": "Dans « Mes agendas », survolez l’agenda, cliquez sur les trois points puis « Paramètres et partage ».",
+    "how3": "Descendez jusqu’à « Intégrer l’agenda » et copiez l’« Adresse secrète au format iCal ».",
+    "how4": "Collez-le ici. Le lien est chiffré et en lecture seule.",
+    "upcomingTitle": "Prochains rendez-vous",
+    "feedsTitle": "Agendas abonnés",
+    "events": "{n} événements",
+    "updated": "mis à jour {when}",
+    "syncNow": "Mettre à jour",
+    "remove": "Se désabonner",
+    "removeConfirm": "Se désabonner de cet agenda ? Les cartes déjà importées restent dans le projet.",
+    "doneToast": "{c} nouveaux, {u} mis à jour, {r} supprimés.",
+    "importedToast": "{n} événements lus : {c} cartes créées, {u} mises à jour.",
+    "errUrl": "Collez un lien commençant par https:// ou webcal://.",
+    "errBlocked": "Le serveur ne peut pas accéder à cette adresse.",
+    "errNotFound": "Aucun agenda trouvé à ce lien. Vérifiez l’adresse complète.",
+    "errInvalid": "Le lien n’a pas renvoyé d’agenda iCal (.ics).",
+    "errLarge": "L’agenda est trop volumineux (plus de 5 Mo).",
+    "errMany": "Ce projet a déjà 10 agendas abonnés.",
+    "errReadOnly": "Vous ne pouvez importer que dans les projets modifiables.",
+    "errRate": "Trop d’importations d’affilée. Patientez un peu.",
+    "errGeneric": "Impossible d’importer l’agenda pour le moment."
   }
 }

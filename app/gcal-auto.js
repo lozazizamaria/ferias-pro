@@ -162,5 +162,43 @@
   }
   doc.addEventListener("click", onClick);
   doc.addEventListener("change", onChange);
-  root.MyPlanGcalAuto = { render };
+  /* v161: conecta o Google (se preciso) e cria a sala do Meet pela API do Google Agenda */
+  function requestGoogleCode(st, tripId) {
+    return new Promise((resolve, reject) => {
+      loadGsi().then(() => {
+        const client = root.google.accounts.oauth2.initCodeClient({
+          client_id: st.clientId,
+          scope: st.scope,
+          ux_mode: "popup",
+          callback: async resp => {
+            if (!resp || !resp.code) return reject(Object.assign(new Error("SCOPE_NOT_GRANTED"), { code: "SCOPE_NOT_GRANTED" }));
+            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo";
+            const r = await call(`/api/gcal/connect?trip=${encodeURIComponent(tripId || "")}`, { method: "POST", body: { code: resp.code, tz } });
+            if (!r.ok) return reject(Object.assign(new Error(r.data.error || "GOOGLE"), { code: r.data.error || "" }));
+            resolve(r.data);
+          },
+          error_callback: () => reject(Object.assign(new Error("CANCELLED"), { code: "CANCELLED" }))
+        });
+        client.requestCode();
+      }, () => reject(Object.assign(new Error("GSI"), { code: "GSI" })));
+    });
+  }
+  async function createMeet(payload) {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo";
+    let r = await call("/api/gcal/meet", { method: "POST", body: { ...payload, tz } });
+    if (!r.ok && r.data.error === "GOOGLE_NOT_CONNECTED") {
+      if (!r.data.clientId) throw Object.assign(new Error(errText("GOOGLE_NOT_CONFIGURED")), { code: "GOOGLE_NOT_CONFIGURED" });
+      await requestGoogleCode(r.data, payload.tripId);
+      r = await call("/api/gcal/meet", { method: "POST", body: { ...payload, tz } });
+    }
+    if (!r.ok) {
+      const code = r.data.error || "";
+      const msg = code === "GOOGLE_NOT_CONFIGURED" ? errText(code)
+        : code === "MEET_PENDING" ? T("gcal.meet.pending", "O Google ainda está preparando a sala. Tente de novo em alguns segundos.")
+        : T("gcal.meet.failed", "Não foi possível criar a sala do Meet agora.");
+      throw Object.assign(new Error(msg), { code });
+    }
+    return r.data;
+  }
+  root.MyPlanGcalAuto = { render, createMeet, errText };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -3240,6 +3240,12 @@
       "disconnectConfirm": "断开 Google 日历？已创建的日历会保留在您的账户中，但不再更新。",
       "onToast": "已开启自动同步。",
       "offToast": "已关闭自动同步。"
+    },
+    "meet": {
+      "created": "已创建 Google Meet 会议室并加入你的日历。",
+      "needGoogle": "要自动创建会议室，请授权 Google 日历。",
+      "pending": "Google 仍在准备会议室，请几秒后重试。",
+      "failed": "暂时无法创建 Meet 会议室。"
     }
   },
   "saveFb": {
@@ -4213,5 +4219,44 @@
     "copied": "链接已复制。",
     "copyFail": "无法复制。",
     "openStatus": "未完成"
+  },
+  "calx": {
+    "addTo": "添加到日历",
+    "needDate": "请先设置卡片日期。",
+    "noUpcoming": "近期没有日程。",
+    "imported": "已导入",
+    "join": "加入",
+    "googleTitle": "Google 日历",
+    "needServer": "适用于已保存到云端的项目。",
+    "importTitle": "导入其他日历",
+    "importLead": "将 Google 日历、Outlook 或 iCloud 的日程导入此项目，每个事件都会成为一张卡片。",
+    "urlLabel": "日历链接（iCal / .ics）",
+    "labelLabel": "卡片标签",
+    "labelPh": "例如：个人日历",
+    "subscribe": "保持更新（每 30 分钟重新导入）",
+    "importBtn": "导入",
+    "howTitle": "在 Google 日历中哪里找到链接？",
+    "how1": "在电脑上打开 calendar.google.com。",
+    "how2": "在“我的日历”中将鼠标移到日历上，点击三个点，再点“设置和共享”。",
+    "how3": "滚动到“集成日历”，复制“iCal 格式的私密地址”。",
+    "how4": "粘贴到这里。链接会加密保存，仅用于读取。",
+    "upcomingTitle": "即将到来的日程",
+    "feedsTitle": "已订阅的日历",
+    "events": "{n} 个事件",
+    "updated": "更新于 {when}",
+    "syncNow": "立即更新",
+    "remove": "取消订阅",
+    "removeConfirm": "取消订阅此日历？已导入的卡片会保留在项目中。",
+    "doneToast": "新增 {c}，更新 {u}，移除 {r}。",
+    "importedToast": "读取 {n} 个事件：创建 {c} 张卡片，更新 {u} 张。",
+    "errUrl": "请粘贴以 https:// 或 webcal:// 开头的链接。",
+    "errBlocked": "服务器无法访问此地址。",
+    "errNotFound": "此链接找不到日历，请确认已复制完整地址。",
+    "errInvalid": "该链接未返回 iCal（.ics）日历。",
+    "errLarge": "日历过大，无法导入（超过 5 MB）。",
+    "errMany": "此项目已订阅 10 个日历。",
+    "errReadOnly": "只能导入到你可编辑的项目。",
+    "errRate": "导入过于频繁，请稍候。",
+    "errGeneric": "暂时无法导入日历。"
   }
 }

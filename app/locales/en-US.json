@@ -3240,6 +3240,12 @@
       "disconnectConfirm": "Disconnect Google Calendar? Calendars already created stay in your account but stop being updated.",
       "onToast": "Automatic sync turned on.",
       "offToast": "Automatic sync turned off."
+    },
+    "meet": {
+      "created": "Google Meet room created and added to your calendar.",
+      "needGoogle": "To create the room automatically, authorize Google Calendar.",
+      "pending": "Google is still preparing the room. Try again in a few seconds.",
+      "failed": "Couldn't create the Meet room right now."
     }
   },
   "saveFb": {
@@ -4213,5 +4219,44 @@
     "copied": "Link copied.",
     "copyFail": "Could not copy.",
     "openStatus": "Open"
+  },
+  "calx": {
+    "addTo": "Add to calendar",
+    "needDate": "Set the card date first.",
+    "noUpcoming": "No upcoming events.",
+    "imported": "Imported",
+    "join": "Join",
+    "googleTitle": "Google Calendar",
+    "needServer": "Available for projects saved in the cloud.",
+    "importTitle": "Import another calendar",
+    "importLead": "Bring events from Google Calendar, Outlook or iCloud into this project. Each event becomes a card.",
+    "urlLabel": "Calendar link (iCal / .ics)",
+    "labelLabel": "Card tag",
+    "labelPh": "e.g. Personal calendar",
+    "subscribe": "Keep it updated (re-imports every 30 minutes)",
+    "importBtn": "Import",
+    "howTitle": "Where do I find the link in Google Calendar?",
+    "how1": "Open calendar.google.com on a computer.",
+    "how2": "Under \"My calendars\", hover the calendar, click the three dots and \"Settings and sharing\".",
+    "how3": "Scroll to \"Integrate calendar\" and copy the \"Secret address in iCal format\".",
+    "how4": "Paste it here. The link is stored encrypted and is read-only.",
+    "upcomingTitle": "Upcoming",
+    "feedsTitle": "Subscribed calendars",
+    "events": "{n} events",
+    "updated": "updated {when}",
+    "syncNow": "Update now",
+    "remove": "Unsubscribe",
+    "removeConfirm": "Unsubscribe from this calendar? Cards already imported stay in the project.",
+    "doneToast": "{c} new, {u} updated, {r} removed.",
+    "importedToast": "{n} events read: {c} cards created, {u} updated.",
+    "errUrl": "Paste a link starting with https:// or webcal://.",
+    "errBlocked": "This address can't be reached by the server.",
+    "errNotFound": "No calendar was found at this link. Check that you copied the full address.",
+    "errInvalid": "The link didn't return an iCal (.ics) calendar.",
+    "errLarge": "The calendar is too large to import (over 5 MB).",
+    "errMany": "This project already has 10 subscribed calendars.",
+    "errReadOnly": "You can only import into projects you can edit.",
+    "errRate": "Too many imports in a row. Please wait a bit.",
+    "errGeneric": "Couldn't import the calendar right now."
   }
 }

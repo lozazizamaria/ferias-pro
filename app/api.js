@@ -1356,6 +1356,13 @@
     startPolling,
     onStatus,
     flushPendingSaves,
+    /** v161: busca a versão atual do projeto no servidor e aplica na tela. */
+    refreshTrip: async tripId => {
+      await flushPendingSaves();
+      const full = await getTrip(tripId);
+      if (full?.trip && remoteUpdateHandler) remoteUpdateHandler(full, { refreshed: true });
+      return full;
+    },
     pendingSaveCount: pendingCount,
     getActiveTripId,
     setActiveTripId,

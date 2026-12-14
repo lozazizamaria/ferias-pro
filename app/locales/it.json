@@ -3240,6 +3240,12 @@
       "disconnectConfirm": "Scollegare Google Calendar? I calendari già creati restano nel tuo account ma non vengono più aggiornati.",
       "onToast": "Sincronizzazione automatica attivata.",
       "offToast": "Sincronizzazione automatica disattivata."
+    },
+    "meet": {
+      "created": "Stanza Google Meet creata e aggiunta al tuo calendario.",
+      "needGoogle": "Per creare la stanza automaticamente, autorizza Google Calendar.",
+      "pending": "Google sta ancora preparando la stanza. Riprova tra qualche secondo.",
+      "failed": "Impossibile creare la stanza Meet ora."
     }
   },
   "saveFb": {
@@ -4213,5 +4219,44 @@
     "copied": "Link copiato.",
     "copyFail": "Impossibile copiare.",
     "openStatus": "Aperto"
+  },
+  "calx": {
+    "addTo": "Aggiungi al calendario",
+    "needDate": "Imposta prima la data della scheda.",
+    "noUpcoming": "Nessun impegno in arrivo.",
+    "imported": "Importato",
+    "join": "Partecipa",
+    "googleTitle": "Google Calendar",
+    "needServer": "Disponibile per i progetti salvati nel cloud.",
+    "importTitle": "Importa un altro calendario",
+    "importLead": "Porta gli eventi di Google Calendar, Outlook o iCloud in questo progetto. Ogni evento diventa una scheda.",
+    "urlLabel": "Link del calendario (iCal / .ics)",
+    "labelLabel": "Etichetta delle schede",
+    "labelPh": "es.: Agenda personale",
+    "subscribe": "Mantieni aggiornato (reimporta ogni 30 minuti)",
+    "importBtn": "Importa",
+    "howTitle": "Dove trovo il link in Google Calendar?",
+    "how1": "Apri calendar.google.com dal computer.",
+    "how2": "In \"I miei calendari\", passa sul calendario, clicca i tre puntini e \"Impostazioni e condivisione\".",
+    "how3": "Scorri fino a \"Integra calendario\" e copia l'\"Indirizzo segreto in formato iCal\".",
+    "how4": "Incollalo qui. Il link è salvato cifrato ed è di sola lettura.",
+    "upcomingTitle": "Prossimi impegni",
+    "feedsTitle": "Calendari sottoscritti",
+    "events": "{n} eventi",
+    "updated": "aggiornato {when}",
+    "syncNow": "Aggiorna ora",
+    "remove": "Annulla iscrizione",
+    "removeConfirm": "Annullare l'iscrizione? Le schede già importate restano nel progetto.",
+    "doneToast": "{c} nuovi, {u} aggiornati, {r} rimossi.",
+    "importedToast": "{n} eventi letti: {c} schede create, {u} aggiornate.",
+    "errUrl": "Incolla un link che inizi con https:// o webcal://.",
+    "errBlocked": "Il server non può accedere a questo indirizzo.",
+    "errNotFound": "Nessun calendario a questo link. Controlla di aver copiato l'indirizzo completo.",
+    "errInvalid": "Il link non ha restituito un calendario iCal (.ics).",
+    "errLarge": "Il calendario è troppo grande (oltre 5 MB).",
+    "errMany": "Questo progetto ha già 10 calendari sottoscritti.",
+    "errReadOnly": "Puoi importare solo nei progetti che puoi modificare.",
+    "errRate": "Troppe importazioni di seguito. Attendi un po'.",
+    "errGeneric": "Impossibile importare il calendario ora."
   }
 }

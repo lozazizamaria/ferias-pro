@@ -13836,10 +13836,42 @@
     if ($("#btnPmeetClose")) $("#btnPmeetClose").onclick = () => $("#proMeetModal")?.close();
     if ($("#btnPmeetCancel")) $("#btnPmeetCancel").onclick = () => $("#proMeetModal")?.close();
     if ($("#btnPmeetCreateNew")) {
-      $("#btnPmeetCreateNew").onclick = () => {
-        window.open("https://meet.google.com/new", "_blank", "noopener");
-        if ($("#pmeetHelperHint")) $("#pmeetHelperHint").hidden = false;
-        setTimeout(() => $("#pmeet-url")?.focus(), 80);
+      // v161: cria a sala de verdade pela API do Google Agenda (com evento na agenda);
+      // se o Google não estiver disponível neste servidor, abre o meet.google.com/new como antes.
+      $("#btnPmeetCreateNew").onclick = async e => {
+        const btn = e.currentTarget;
+        const fallback = () => {
+          window.open("https://meet.google.com/new", "_blank", "noopener");
+          if ($("#pmeetHelperHint")) $("#pmeetHelperHint").hidden = false;
+          setTimeout(() => $("#pmeet-url")?.focus(), 80);
+        };
+        const G = window.MyPlanGcalAuto;
+        if (!G?.createMeet || !window.FeriasApi?.isServer?.()) return fallback();
+        const trip = editingProTripRef || core.getActiveTrip();
+        const old = btn.innerHTML;
+        btn.disabled = true;
+        btn.setAttribute("aria-busy", "true");
+        try {
+          const r = await G.createMeet({
+            tripId: trip?.id || "",
+            cardId: editingProCardId || "",
+            title: ($("#pmeet-title")?.value || "").trim() || ($("#pc-name")?.value || "").trim(),
+            date: ($("#pmeet-date")?.value || "").trim(),
+            time: ($("#pmeet-time")?.value || "").trim(),
+            notes: ($("#pmeet-notes")?.value || "").trim()
+          });
+          if ($("#pmeet-url")) $("#pmeet-url").value = r.meetUrl;
+          syncMeetQuickActions();
+          core.toast(window.MyPlanI18n?.t ? window.MyPlanI18n.t("gcal.meet.created", null, "Sala do Google Meet criada e marcada na sua agenda.") : "Sala do Google Meet criada e marcada na sua agenda.");
+        } catch (err) {
+          if (err.code === "CANCELLED" || err.code === "SCOPE_NOT_GRANTED") core.toast(window.MyPlanI18n?.t ? window.MyPlanI18n.t("gcal.meet.needGoogle", null, "Para criar a sala automaticamente, autorize o Google Agenda.") : "Para criar a sala automaticamente, autorize o Google Agenda.");
+          else if (err.code === "GOOGLE_NOT_CONFIGURED" || err.code === "GSI") fallback();
+          else core.toast(err.message);
+        } finally {
+          btn.disabled = false;
+          btn.removeAttribute("aria-busy");
+          btn.innerHTML = old;
+        }
       };
     }
     if ($("#btnPmeetCopy")) {
