@@ -694,7 +694,7 @@
   }
 
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "162";
+  const APP_ASSET_VER = "163";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);
@@ -733,7 +733,9 @@
     mindmapCore: ["mindmap-core.js", "MyPlanMindmapCore"],
     mindmap: ["mindmap.js", "MyPlanMindmap"],
     agendaCore: ["agenda-core.js", "MyPlanAgendaCore"],
-    agenda: ["agenda.js", "MyPlanAgenda"]
+    agenda: ["agenda.js", "MyPlanAgenda"],
+    notebookCore: ["notebook-core.js", "MyPlanNotebookCore"],
+    notebook: ["meeting-notebook.js", "MyPlanNotebook"]
   };
   async function loadLazyModule(name) {
     const def = LAZY_MODULES[name];

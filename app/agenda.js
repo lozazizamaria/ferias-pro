@@ -287,7 +287,7 @@
           <input type="search" data-q value="${esc(S.q)}" placeholder="${esc(T("ag.searchPh", "Buscar compromisso…"))}">
         </div>
         <button type="button" class="btn ghost small ${nFilters ? "has-badge" : ""}" data-act="filters">${ico("filter", 15)}<span>${esc(T("ag.filters", "Filtros"))}</span>${nFilters ? `<b class="ag-badge">${nFilters}</b>` : ""}</button>
-        ${isPro() ? `<button type="button" class="btn ghost small ag-rec-btn ${R.state === "rec" || R.state === "paused" ? "is-rec" : ""}" data-act="record">${ico("mic", 15)}<span>${esc(R.state === "rec" || R.state === "paused" ? T("ag.r.recording", "Gravando") : T("ag.r.btn", "Gravar reunião"))}</span></button>` : ""}
+        <button type="button" class="btn ghost small ag-rec-btn ${R.state === "rec" || R.state === "paused" ? "is-rec" : ""}" data-act="record">${ico("mic", 15)}<span>${esc(R.state === "rec" || R.state === "paused" ? T("ag.r.recording", "Gravando") : T("ag.r.btn", "Gravar reunião"))}</span></button>
         <button type="button" class="icon-btn" data-act="look" aria-label="${esc(T("ag.look", "Aparência da agenda"))}" title="${esc(T("ag.look", "Aparência da agenda"))}">${ico("palette", 17)}</button>
         <button type="button" class="icon-btn" data-act="print" aria-label="${esc(T("ag.print", "Imprimir"))}" title="${esc(T("ag.print", "Imprimir"))}">${ico("print", 17)}</button>
         <button type="button" class="icon-btn" data-act="fullscreen" aria-label="${esc(S.max ? T("ag.exitFull", "Sair da tela cheia") : T("ag.full", "Tela cheia"))}" title="${esc(S.max ? T("ag.exitFull", "Sair da tela cheia") : T("ag.full", "Tela cheia"))}">${ico(S.max ? "shrink" : "expand", 17)}</button>
@@ -835,8 +835,76 @@
      ========================================================================== */
   const R = {
     state: "idle", rec: null, stream: null, chunks: [], mime: "", startedAt: 0, acc: 0, segStart: 0, timer: 0,
-    actx: null, analyser: null, raf: 0, cardKey: "", newProj: "", title: "", notes: "", wake: null, dock: null, min: false, result: null, err: ""
+    actx: null, analyser: null, raf: 0, cardKey: "", newProj: "", title: "", notes: "", wake: null, dock: null, min: false, result: null, err: "",
+    lines: [], level: 0, markT: -1, presetTarget: null
   };
+  /* ---------- v163: Caderno de Reunião (linhas + tela cheia) ---------- */
+  const NC = () => root.MyPlanNotebookCore;
+  async function nbLoad(withUi) {
+    const U = root.MyPlanUtils;
+    if (!NC()) await U?.loadLazyModule?.("notebookCore");
+    if (withUi && !root.MyPlanNotebook) await U?.loadLazyModule?.("notebook");
+    return withUi ? root.MyPlanNotebook : NC();
+  }
+  function notesFromLines() {
+    if (NC()) return NC().notesText(R.lines, {
+      tags: { decision: T("nb.tag.decision", "Decisão"), pending: T("nb.tag.pending", "Pendência"), question: T("nb.tag.question", "Pergunta") },
+      kinds: { card: T("nb.k.cardLong", "cartão novo"), check: T("nb.k.checkLong", "checklist"), action: T("nb.k.actionLong", "ação realizada"), note: T("nb.k.noteLong", "observação") }
+    });
+    return R.lines.filter(l => l && l.text).map(l => l.text).join("\n");
+  }
+  function syncNotes() {
+    R.notes = notesFromLines();
+    R.guard?.setMeta({ notes: R.notes, lines: R.lines, title: R.title });
+    if (R.dock && !R.min && (R.state === "rec" || R.state === "paused")) paintDockLines();
+  }
+  function addDockLine(text) {
+    const t = String(text || "").trim();
+    if (!t) return;
+    const at = R.markT >= 0 ? R.markT : elapsed();
+    R.markT = -1;
+    const mk = NC() ? NC().makeLine({ text: t, t: at }) : { id: String(Date.now()), html: esc(t), text: t, t: at, tag: "", todo: false, page: false, links: [] };
+    const L = R.lines;
+    if (L.length && !L[L.length - 1].text && !L[L.length - 1].links?.length) L.splice(L.length - 1, 0, mk); else L.push(mk);
+    syncNotes();
+  }
+  function paintDockLines() {
+    const box = R.dock?.querySelector("[data-r-lines]");
+    if (!box) return;
+    const filled = R.lines.filter(l => l.text);
+    box.innerHTML = filled.length
+      ? filled.slice(-5).map(l => `<p><small>${mmss(l.t)}</small> ${esc(l.text)}</p>`).join("") + (filled.length > 5 ? `<p class="ag-dock-more">${esc(T("nb.moreLines", "+{n} linha(s) no caderno", { n: filled.length - 5 }))}</p>` : "")
+      : `<p class="ag-dock-empty">${esc(T("nb.dockEmpty", "Nada anotado ainda."))}</p>`;
+    box.scrollTop = box.scrollHeight;
+  }
+  async function openNotebook() {
+    if (R.state !== "rec" && R.state !== "paused") return;
+    const nb = await nbLoad(true);
+    if (!nb) return toast(T("nb.loadFail", "Não foi possível abrir o caderno. Verifique a conexão."));
+    R.min = true;
+    renderDock();
+    nb.open({
+      lines: () => R.lines,
+      changed: syncNotes,
+      state: () => R.state,
+      elapsed,
+      level: () => R.level,
+      title: () => R.title,
+      setTitle: v => { R.title = String(v || ""); R.guard?.setMeta({ title: R.title }); },
+      pause: pauseRec,
+      resume: resumeRec,
+      finish: () => { R.min = false; finishRec(); },
+      discard: () => { discardRec(); return R.state === "idle"; },
+      projects: () => projects().filter(p => p.canEdit),
+      activeId: () => H().activeId?.() || "",
+      target: () => (R.target ? ctxOf(R.target) : null),
+      createCard: (trip, f) => H().createCard?.(trip, f),
+      save: trip => H().save?.(trip, ""),
+      appendNote: (a, text) => K().appendNote(a, text, { day: today(), by: userName() }),
+      openCard: (cardId, tripId) => { if (S.max) exitMax(); H().openCard?.(cardId, tripId); },
+      onMinimize: () => { R.min = true; renderDock(); }
+    });
+  }
   const MAX_REC_MS = 2 * 3600 * 1000;
   const elapsed = () => R.acc + (R.state === "rec" ? Date.now() - R.segStart : 0);
   const mmss = ms => { const s = Math.floor(ms / 1000); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const x = s % 60; return (h ? `${h}:` : "") + `${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}`; };
@@ -848,7 +916,8 @@
     return K().sortDay(list);
   }
   function openRecorder() {
-    if (!isPro()) return;
+    nbLoad(false);
+    if (R.state === "rec" || R.state === "paused") { if (prefs().nbFull !== false) return openNotebook(); }
     if (R.state === "idle" || R.state === "done") { R.state = "setup"; R.result = null; R.err = ""; R.notes = ""; R.title = ""; R.min = false; }
     else R.min = false;
     renderDock();
@@ -866,8 +935,11 @@
     d.classList.toggle("is-rec", R.state === "rec");
     if (R.state === "idle") { d.remove(); R.dock = null; return; }
     if (R.min) {
-      d.innerHTML = `<button type="button" class="ag-dock-pill" data-r="restore"><i class="ag-rec-dot ${R.state === "rec" ? "on" : ""}"></i><span data-r-time>${mmss(elapsed())}</span><b>${esc(R.state === "paused" ? T("ag.r.paused", "Pausado") : T("ag.r.recording", "Gravando"))}</b></button>`;
+      const live = R.state === "rec" || R.state === "paused";
+      d.innerHTML = `<div class="ag-dock-pillrow"><button type="button" class="ag-dock-pill" data-r="restore"><i class="ag-rec-dot ${R.state === "rec" ? "on" : ""}"></i><span data-r-time>${mmss(elapsed())}</span><b>${esc(R.state === "paused" ? T("ag.r.paused", "Pausado") : T("ag.r.recording", "Gravando"))}</b></button>${live ? `<button type="button" class="ag-dock-pill ag-dock-pill-nb" data-r="notebook" title="${esc(T("nb.backTip", "Voltar ao caderno"))}">${ico("note", 15)}<b>${esc(T("nb.back", "Caderno"))}</b></button>` : ""}</div>`;
       d.querySelector("[data-r=restore]").onclick = () => { R.min = false; renderDock(); };
+      const nbb = d.querySelector("[data-r=notebook]");
+      if (nbb) nbb.onclick = () => openNotebook();
       return;
     }
     const head = `<div class="ag-dock-h"><b>${ico("mic", 16)} ${esc(T("ag.r.btn", "Gravar reunião"))}</b>
@@ -883,11 +955,14 @@
         </select></label>
         ${editable.length > 1 ? `<label class="ag-pop-f" data-r-projwrap><span>${esc(T("ag.r.project", "Projeto do novo cartão"))}</span><select data-r-proj>${editable.map(p => `<option value="${esc(p.id)}" ${p.id === (R.newProj || prefs().newProject || H().activeId?.()) ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : ""}
         <label class="ag-pop-f"><span>${esc(T("ag.r.title", "Assunto"))}</span><input type="text" data-r-title maxlength="140" value="${esc(R.title)}" placeholder="${esc(T("ag.r.titlePh", "Ex.: Alinhamento semanal"))}"></label>
+        <label class="ag-pop-chk ag-dock-chk"><input type="checkbox" data-r-nbfull ${prefs().nbFull !== false ? "checked" : ""}> ${esc(T("nb.openFull", "Abrir o caderno em tela cheia ao começar"))}</label>
         <p class="ag-dock-hint">${esc(T("ag.r.hint", "Grave enquanto anota. Você pode folhear a agenda, minimizar este painel e continuar escrevendo. Ao concluir, a IA escreve a ata no cartão e o áudio fica anexado. Usa créditos de IA."))}</p>
         <div class="ag-dock-foot"><button type="button" class="btn primary" data-r="start">${ico("mic", 15)} ${esc(T("ag.r.start", "Começar a gravar"))}</button></div>`;
     } else if (R.state === "rec" || R.state === "paused") {
       body = `<div class="ag-rec-top"><i class="ag-rec-dot ${R.state === "rec" ? "on" : ""}"></i><span class="ag-rec-time" data-r-time>${mmss(elapsed())}</span><span class="ag-meter"><i data-r-meter></i></span></div>
-        <textarea class="ag-rec-notes" data-r-notes rows="7" placeholder="${esc(T("ag.r.notesPh", "Suas anotações durante a reunião… elas guiam a ata."))}">${esc(R.notes)}</textarea>
+        <div class="ag-dock-lines" data-r-lines></div>
+        <input type="text" class="ag-rec-line" data-r-line maxlength="2000" placeholder="${esc(T("nb.dockPh", "Escreva uma linha e tecle Enter…"))}">
+        <button type="button" class="btn ghost small ag-dock-nb" data-r="notebook">${ico("expand", 14)} ${esc(T("nb.openBtn", "Caderno em tela cheia"))}</button>
         <div class="ag-dock-row">
           <button type="button" class="btn ghost small" data-r="mark">${ico("flag", 14)} ${esc(T("ag.r.mark", "Marcar momento"))}</button>
           <button type="button" class="btn ghost small" data-r="${R.state === "rec" ? "pause" : "resume"}">${ico(R.state === "rec" ? "pause" : "play", 14)} ${esc(R.state === "rec" ? T("ag.r.pause", "Pausar") : T("ag.r.resume", "Continuar"))}</button>
@@ -913,15 +988,20 @@
       else if (a === "discard") discardRec();
       else if (a === "finish") finishRec();
       else if (a === "openMin") openMinute();
+      else if (a === "notebook") openNotebook();
     };
+    const nf = d.querySelector("[data-r-nbfull]");
+    if (nf) nf.onchange = () => { prefs().nbFull = nf.checked; savePref(); };
+    const ql = d.querySelector("[data-r-line]");
+    if (ql) ql.onkeydown = ev => { if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); addDockLine(ql.value); ql.value = ""; } };
+    if (d.querySelector("[data-r-lines]")) paintDockLines();
     const sc = d.querySelector("[data-r-card]");
     if (sc) sc.onchange = () => { R.cardKey = sc.value; const w = d.querySelector("[data-r-projwrap]"); if (w) w.hidden = Boolean(sc.value); };
     const sp = d.querySelector("[data-r-proj]");
     if (sp) sp.onchange = () => { R.newProj = sp.value; };
     const ti = d.querySelector("[data-r-title]");
     if (ti) ti.oninput = () => { R.title = ti.value; R.guard?.setMeta({ title: R.title }); };
-    const nt = d.querySelector("[data-r-notes]");
-    if (nt) nt.oninput = () => { R.notes = nt.value; R.guard?.setMeta({ notes: R.notes }); };
+
   }
   function refreshBar() {
     const b = S.root?.querySelector(".ag-rec-btn");
@@ -948,14 +1028,17 @@
     R.mime = (R.rec.mimeType || R.mime || "audio/webm").split(";")[0];
     // o cartão escolhido é guardado agora: folhear a agenda durante a gravação não muda o destino
     const picked = R.cardKey ? findEntry(R.cardKey) : null;
-    R.target = picked ? { tripId: picked.tripId, cardId: picked.cardId } : null;
+    R.target = picked ? { tripId: picked.tripId, cardId: picked.cardId } : (R.presetTarget || null);
+    R.presetTarget = null;
+    R.lines = [];
+    R.markT = -1;
     R.chunks = [];
     R.rec.ondataavailable = ev => { if (ev.data && ev.data.size) R.chunks.push(ev.data); };
     R.rec.start(5000);
     // v162: cada pedaço do áudio fica salvo no aparelho; se o celular fechar o app, a gravação é recuperada
     R.guard = root.MyPlanRecGuard?.attach(R.rec, R.stream, {
       source: "agenda", hint: true,
-      meta: { target: R.target, title: R.title, notes: R.notes, newProj: R.newProj }
+      meta: { target: R.target, title: R.title, notes: "", lines: [], newProj: R.newProj }
     }) || null;
     R.startedAt = Date.now();
     R.acc = 0;
@@ -967,6 +1050,19 @@
     R.timer = setInterval(tick, 500);
     renderDock();
     refreshBar();
+    if (prefs().nbFull !== false) openNotebook();
+  }
+  /* v163: começa uma reunião já ligada a um cartão (botão da Ata) */
+  async function startMeeting(o = {}) {
+    if (R.state === "rec" || R.state === "paused") return openNotebook();
+    await nbLoad(false);
+    R.state = "setup"; R.result = null; R.err = ""; R.notes = ""; R.min = false;
+    R.cardKey = "";
+    R.title = String(o.title || "");
+    R.presetTarget = o.target && o.target.tripId && o.target.cardId ? { tripId: o.target.tripId, cardId: o.target.cardId } : null;
+    if (o.notebook !== false) { prefs().nbFull = true; savePref(); }
+    await startRec();
+    if (R.state !== "rec") { R.state = "idle"; renderDock(); }
   }
   function tick() {
     const ms = elapsed();
@@ -988,10 +1084,9 @@
     renderDock();
   }
   function markMoment() {
-    const nt = R.dock?.querySelector("[data-r-notes]");
-    const stamp = `[${mmss(elapsed())}] `;
-    R.notes = `${R.notes}${R.notes && !R.notes.endsWith("\n") ? "\n" : ""}${stamp}`;
-    if (nt) { nt.value = R.notes; nt.focus(); nt.setSelectionRange(nt.value.length, nt.value.length); }
+    R.markT = elapsed();
+    const ql = R.dock?.querySelector("[data-r-line]");
+    if (ql) { ql.placeholder = T("nb.markedPh", "Momento {t}: o que aconteceu?", { t: mmss(R.markT) }); ql.focus(); }
   }
   function meterStart() {
     try {
@@ -1008,8 +1103,9 @@
         R.analyser.getByteTimeDomainData(buf);
         let peak = 0;
         for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i] - 128));
+        R.level = Math.min(100, Math.round((peak / 64) * 100));
         const m = R.dock?.querySelector("[data-r-meter]");
-        if (m) m.style.width = `${Math.min(100, Math.round((peak / 64) * 100))}%`;
+        if (m) m.style.width = `${R.level}%`;
         R.raf = requestAnimationFrame(loop);
       };
       loop();
@@ -1047,6 +1143,9 @@
     R.guard?.done();
     R.guard = null;
     R.chunks = [];
+    R.lines = [];
+    R.notes = "";
+    root.MyPlanNotebook?.close?.();
     R.state = "idle";
     renderDock();
     refreshBar();
@@ -1057,6 +1156,9 @@
     if (R.state !== "rec" && R.state !== "paused") return;
     if (R.state === "rec") R.acc += Date.now() - R.segStart;
     const durMs = R.acc;
+    root.MyPlanNotebook?.close?.();
+    await nbLoad(false).catch(() => null);
+    if (R.lines.length) R.notes = notesFromLines();
     const blob = await stopRecorder();
     stopHardware();
     R.state = "busy";
@@ -1094,8 +1196,18 @@
       aiErr = /402|créditos|credits/i.test(String(err?.message)) ? T("ag.r.noCredits", "Créditos de IA insuficientes — a ata ficou só com as suas anotações.")
         : `${T("ag.r.aiFail", "A IA não gerou a ata")}: ${String(err?.message || "").slice(0, 140)}`;
     }
-    const notesHtml = R.notes.trim()
-      ? `<h2>${esc(T("ag.r.notesTitle", "Anotações feitas durante a reunião"))}</h2>${R.notes.trim().split(/\n+/).map(l => `<p>${esc(l)}</p>`).join("")}` : "";
+    const filled = R.lines.filter(l => l && l.text);
+    const TAGN = { decision: T("nb.tag.decision", "Decisão"), pending: T("nb.tag.pending", "Pendência"), question: T("nb.tag.question", "Pergunta") };
+    const KN = { card: T("nb.k.cardLong", "cartão novo"), check: T("nb.k.checkLong", "checklist"), action: T("nb.k.actionLong", "ação realizada"), note: T("nb.k.noteLong", "observação") };
+    let notesHtml = "";
+    if (filled.length) {
+      notesHtml = `<h2>${esc(T("ag.r.notesTitle", "Anotações feitas durante a reunião"))}</h2>` + filled.map(l =>
+        `<p><small>[${mmss(l.t)}]</small> ${l.tag ? `<strong>${esc(TAGN[l.tag] || "")}:</strong> ` : ""}${NC() ? NC().sanitizeLineHtml(l.html) : esc(l.text)}</p>`).join("");
+      const acts = NC() ? NC().createdActions(R.lines) : [];
+      if (acts.length) notesHtml += `<h2>${esc(T("nb.createdTitle", "Ações criadas durante a reunião"))}</h2><ul>${acts.map(x => `<li>${esc(x.text)} → ${esc(KN[x.kind] || x.kind)}: <strong>${esc(x.name)}</strong></li>`).join("")}</ul>`;
+    } else if (R.notes.trim()) {
+      notesHtml = `<h2>${esc(T("ag.r.notesTitle", "Anotações feitas durante a reunião"))}</h2>${R.notes.trim().split(/\n+/).map(l => `<p>${esc(l)}</p>`).join("")}`;
+    }
     const finalHtml = (html || `<p>${esc(T("ag.r.noAiBody", "Ata registrada a partir da gravação."))}</p>`) + notesHtml
       + `<p><em>${esc(T("ag.r.footer", "Gravação de {dur} feita pela Agenda em {d} às {h}.", { dur: mmss(durMs), d: dayShort(day), h: hhmm }))}</em></p>`;
     const rawMin = { id: H().uid?.() || Math.random().toString(36).slice(2, 10), title: title || T("ag.r.defaultTitle", "Reunião {d}", { d: dayShort(day) }), meetingDate: `${day}T${hhmm}`, location: a.meetingLink || a.location || "", participants: K().assigneeNames(a), html: finalHtml };
@@ -1122,6 +1234,7 @@
     }
     R.guard = null;
     R.chunks = [];
+    R.lines = [];
     R.state = "done";
     R.err = [aiErr, audioMsg].filter(Boolean).join(" ");
     R.result = { cardId: a.id, tripId: ctx.trip.id, minId: min.id, msg: T("ag.r.saved", "Ata salva no cartão “{c}”.", { c: a.name || "" }) };
@@ -1141,6 +1254,8 @@
       target: meta.target || null, title: String(meta.title || ""), notes: String(meta.notes || ""),
       newProj: String(meta.newProj || ""), state: "paused", result: null, err: ""
     });
+    await nbLoad(false).catch(() => null);
+    R.lines = Array.isArray(meta.lines) && meta.lines.length && NC() ? NC().normalizeLines(meta.lines) : (NC() ? NC().fromText(R.notes) : []);
     try { return Boolean(await finishRec()); } catch { R.state = "done"; renderDock(); return false; }
   }
   function openMinute() {
@@ -1163,6 +1278,8 @@
     },
     goto: iso => goto(iso, "day"),
     isRecording: () => R.state === "rec" || R.state === "paused",
-    recover: recoverRec
+    recover: recoverRec,
+    startMeeting,
+    openNotebook
   };
 })(typeof window !== "undefined" ? window : this);

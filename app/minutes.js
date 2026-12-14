@@ -831,6 +831,22 @@
     if (!silent) toast("Gravação de áudio cancelada.");
   }
 
+  /* v163: grava pela Agenda com o Caderno de Reunião em tela cheia, já ligado a este cartão */
+  function startNotebookMeeting() {
+    const ctx = getActiveContext();
+    if (!ctx?.card || !ctx?.trip?.id) return toast(t("nb.needCard", "Abra a ata dentro de um cartão para gravar com o caderno."));
+    if (pmAudioRecorder && pmAudioRecorder.state !== "inactive") return toast(t("rg.busy", "Termine a gravação atual antes de recuperar outra."));
+    const title = $("#pm-title")?.value || ctx.minute?.title || "";
+    try { scheduleAutoSave(true); } catch {}
+    $("#proMinuteEditorModal")?.close();
+    const loader = window.MyPlanAgendaLoader?.load;
+    if (!loader) return toast(t("nb.loadFail", "Não foi possível abrir o caderno. Verifique a conexão."));
+    loader().then(m => {
+      if (!m?.startMeeting) return toast(t("nb.loadFail", "Não foi possível abrir o caderno. Verifique a conexão."));
+      m.startMeeting({ target: { tripId: ctx.trip.id, cardId: ctx.card.id }, title, notebook: true });
+    });
+  }
+
   async function startPmAudioRecording() {
     if (pmAudioRecorder && pmAudioRecorder.state !== "inactive") return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
@@ -1861,6 +1877,12 @@
 
     // Dropdown IA + Gravar Áudio + Histórico + Slides + Exportar
     if ($("#btnPmRecordAudio")) $("#btnPmRecordAudio").onclick = () => startPmAudioRecording();
+    if ($("#btnPmNotebook")) {
+      const sp = $("#btnPmNotebook span");
+      if (sp) sp.textContent = t("nb.ataBtn", "Gravar com caderno em tela cheia");
+      $("#btnPmNotebook").title = t("nb.ataTip", "Grava a reunião e abre o caderno em tela cheia: cada linha pode virar cartão, checklist ou ação. Ao concluir, uma nova ata é criada neste cartão.");
+      $("#btnPmNotebook").onclick = () => startNotebookMeeting();
+    }
     if ($("#btnPmAudioPause")) $("#btnPmAudioPause").onclick = () => togglePausePmAudio();
     if ($("#btnPmAudioCancel")) $("#btnPmAudioCancel").onclick = () => cancelPmAudioRecording(false);
     if ($("#btnPmAudioFinish")) $("#btnPmAudioFinish").onclick = () => finishPmAudioAndGenerate();

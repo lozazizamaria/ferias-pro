@@ -415,6 +415,16 @@ body.mb-shell .ag-dock { bottom: calc(84px + env(safe-area-inset-bottom)); right
 .ag-rec-time { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.25rem; }
 .ag-meter { flex: 1; height: 6px; border-radius: 9px; background: rgba(127, 127, 127, .2); overflow: hidden; }
 .ag-meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #22c55e, #eab308 70%, #ef4444); transition: width .08s linear; }
+.ag-dock-lines { max-height: 150px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; margin-bottom: 8px; font-family: "Caveat", "Segoe Print", "Bradley Hand", casual, cursive; font-size: 1.2rem; line-height: 1.3; color: #1f3f99; background: #fbf6e7; }
+.ag-dock-lines p { margin: 0 0 2px; overflow-wrap: anywhere; }
+.ag-dock-lines small { font: 500 .66rem/1 system-ui, sans-serif; color: rgba(70, 60, 45, .62); margin-right: 4px; }
+.ag-dock-lines .ag-dock-more, .ag-dock-lines .ag-dock-empty { font: .76rem/1.4 system-ui, sans-serif; color: rgba(70, 60, 45, .62); }
+.ag-rec-line { width: 100%; box-sizing: border-box; border-radius: 10px; border: 1px solid var(--border); padding: 8px 10px; background: var(--bg, transparent); color: var(--text); font: inherit; }
+.ag-dock-nb { margin-top: 8px; width: 100%; justify-content: center; }
+.ag-dock-pillrow { display: flex; gap: 6px; }
+.ag-dock.is-min:has(.ag-dock-pillrow) { background: transparent; border: 0; box-shadow: none; }
+.ag-dock-pillrow .ag-dock-pill { background: var(--bg2, #fff); border: 1px solid var(--border); border-radius: 999px; box-shadow: 0 12px 30px rgba(0, 0, 0, .3); }
+.ag-dock-chk { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: .84rem; }
 .ag-rec-notes {
   width: 100%; resize: vertical; min-height: 140px; border-radius: 10px; border: 1px solid var(--border); padding: 8px 10px;
   font-family: "Caveat", "Segoe Print", "Bradley Hand", casual, cursive; font-size: 1.3rem; line-height: 1.35; color: #1f3f99;

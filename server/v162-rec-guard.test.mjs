@@ -89,7 +89,7 @@ test("Agenda e Ata: áudio só sai do aparelho depois de virar ata; recuperaçã
   const ag = read("app/agenda.js");
   assert.match(ag, /if \(kept\) R\.guard\.done\(\);/);
   assert.match(ag, /recover: recoverRec/);
-  assert.match(ag, /R\.guard\?\.setMeta\(\{ notes: R\.notes \}\)/);
+  assert.match(ag, /R\.guard\?\.setMeta\(\{ notes: R\.notes, lines: R\.lines/);
   const mi = read("app/minutes.js");
   assert.match(mi, /if \(audioUsed\) guard\.done\(\);/);
   assert.match(mi, /if \(pmAudioRecorder\.state === "inactive"\) return resolve/);
