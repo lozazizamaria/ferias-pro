@@ -11703,6 +11703,18 @@ async function loadAndRenderAdminVault() {
               <label>GEMINI_API_KEY ${s.hasGemini ? `(${esc(s.geminiHint || "Ativo")})` : ""}
                 <input type="password" id="vlt-geminiKey" value="${s.vaultHasGemini ? "••••••••" : ""}" placeholder="${s.hasGemini ? "Ativo — digite apenas para trocar" : "AIza..."}">
               </label>
+              <label>Chave Gemini reserva (outro projeto Google) ${s.hasGeminiBackup ? `(${esc(s.geminiBackupHint || "Ativa")})` : ""}
+                <input type="password" id="vlt-geminiKeyBackup" value="${s.vaultHasGeminiBackup ? "••••••••" : ""}" placeholder="${s.hasGeminiBackup ? "Ativa — digite apenas para trocar" : "Opcional — usada se o Google recusar a principal"}">
+              </label>
+              <div class="admin-key-health">
+                ${["primary", "backup"].map(w => {
+                  const h = s.geminiHealth?.[w];
+                  const has = w === "primary" ? s.hasGemini : s.hasGeminiBackup;
+                  const lbl = w === "primary" ? "Principal" : "Reserva";
+                  const st = !has ? `<span class="pill neutral">Não cadastrada</span>` : !h ? `<span class="pill neutral">Sem teste ainda</span>` : h.ok ? `<span class="pill ok">Respondendo</span>` : `<span class="pill warn" title="${esc(h.error || "")}">Recusada pelo Google</span>`;
+                  return `<div class="admin-key-row"><b>${lbl}</b> ${st} ${h && !h.ok && h.error ? `<span class="muted small">${esc(String(h.error).slice(0, 140))}</span>` : ""}<button type="button" class="btn ghost small" data-test-gemini="${w}" ${has ? "" : "disabled"}>Testar chave</button></div>`;
+                }).join("")}
+              </div>
               <label>GOOGLE_MAPS_API_KEY ${s.hasMaps ? `(${esc(s.gmapsHint || "Ativo")})` : ""}
                 <input type="password" id="vlt-gmapsKey" value="${s.vaultHasMaps ? "••••••••" : ""}" placeholder="${s.hasMaps ? "Ativo — digite apenas para trocar" : "AIza..."}">
               </label>
@@ -11823,6 +11835,7 @@ async function loadAndRenderAdminVault() {
           googleLoginClientId: $("#vlt-googleLoginClientId").value.trim(),
           googleClientSecret: $("#vlt-googleClientSecret").value.trim(),
           geminiKey: $("#vlt-geminiKey").value.trim(),
+          geminiKeyBackup: $("#vlt-geminiKeyBackup")?.value.trim() ?? undefined,
           gmapsKey: $("#vlt-gmapsKey").value.trim(),
           appBaseUrl: $("#vlt-appBaseUrl").value.trim(),
           ...($("#vlt-aiDailyCallLimit")?.disabled ? {} : { aiDailyCallLimit: $("#vlt-aiDailyCallLimit")?.value.trim() ?? undefined }),
@@ -11862,6 +11875,23 @@ async function loadAndRenderAdminVault() {
         $("#vlt-smtpPass").focus();
       };
     }
+
+    document.querySelectorAll("[data-test-gemini]").forEach(btn => {
+      btn.onclick = async () => {
+        const which = btn.dataset.testGemini;
+        btn.disabled = true;
+        const old = btn.textContent;
+        btn.textContent = "Testando…";
+        try {
+          const r = await window.FeriasApi.adminTestGemini(which);
+          const lbl = which === "backup" ? "reserva" : "principal";
+          toast(r.ok ? `Chave ${lbl} funcionando (${r.model || "Gemini"}, ${r.ms} ms).` : `Chave ${lbl} com problema: ${r.error}`);
+        } catch (err) { toast("" + (err.message || err)); }
+        btn.textContent = old;
+        btn.disabled = false;
+        await loadAndRenderAdminVault();
+      };
+    });
 
     if ($("#btnAdminTestSmtp")) {
       $("#btnAdminTestSmtp").onclick = async () => {
@@ -16815,7 +16845,7 @@ function loadAgendaModule() {
     const link = document.createElement("link");
     link.id = "agendaCss";
     link.rel = "stylesheet";
-    link.href = "agenda.css?v=157";
+    link.href = "agenda.css?v=158";
     document.head.appendChild(link);
   }
   if (!U?.loadLazyModule) return Promise.resolve(null);

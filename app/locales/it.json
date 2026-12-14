@@ -3249,7 +3249,8 @@
     "tooLarge": "Il contenuto è troppo grande per essere inviato.",
     "rate": "Troppi tentativi di seguito. Attendi un momento e riprova.",
     "server": "Il server si sta riavviando o non è disponibile. Attendi qualche secondo e riprova.",
-    "generic": "Impossibile salvare. Riprova."
+    "generic": "Impossibile salvare. Riprova.",
+    "offlineQuiet": "Nessuna connessione al momento. Riprova a salvare quando torna la connessione."
   },
   "nova": {
     "close": "Chiudi",

@@ -3249,7 +3249,8 @@
     "tooLarge": "The content is too large to send.",
     "rate": "Too many attempts in a row. Wait a moment and try again.",
     "server": "The server is restarting or unavailable. Wait a few seconds and try again.",
-    "generic": "Could not save. Please try again."
+    "generic": "Could not save. Please try again.",
+    "offlineQuiet": "No internet right now. Try saving again when the connection is back."
   },
   "nova": {
     "close": "Close",

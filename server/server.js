@@ -1081,6 +1081,8 @@ function getGlobalConfig() {
   const googleLoginClientId = GOOGLE_LOGIN_CLIENT_ID || String(sys.googleLoginClientId || "").trim();
   const googleClientSecret = GOOGLE_CLIENT_SECRET || decryptSecret(sys.googleClientSecretEnc);
   const geminiKey = ENV_GEMINI_KEY || decryptSecret(sys.geminiKeyEnc);
+  // v158: chave reserva (outro projeto/conta Google) usada só se a principal for recusada
+  const geminiKeyBackup = (process.env.GEMINI_API_KEY_BACKUP || "").trim() || decryptSecret(sys.geminiKeyBackupEnc);
   const gmapsKey = ENV_GMAPS_KEY || decryptSecret(sys.gmapsKeyEnc);
   const walletIssuerId = ENV_WALLET_ISSUER_ID || String(sys.walletIssuerId || "").trim();
   let envSaRaw = ENV_WALLET_SA_JSON;
@@ -1102,9 +1104,16 @@ function getGlobalConfig() {
   const rawVaultFrom = String(sys.smtpFrom || "").trim();
   const cleanVaultFrom = /@myplan\.app>?\s*$/i.test(rawVaultFrom) ? "" : rawVaultFrom;
   const defaultDomainFrom = `Ziza <no-reply@${INBOUND_EMAIL_DOMAIN}>`;
-  const smtpFrom = cleanVaultFrom || cleanEnvFrom || (smtpUser ? `Ziza <${smtpUser}>` : defaultDomainFrom);
   const resendApiKey = RESEND_API_KEY || decryptSecret(sys.resendApiKeyEnc);
   const appBaseUrl = (APP_BASE_URL || String(sys.appBaseUrl || "").trim()).replace(/\/+$/, "");
+  // v158: com o Resend ativo, o remetente padrão é o domínio principal (o mesmo verificado no Resend)
+  let resendDefaultFrom = "";
+  if (resendApiKey && !smtpUser) {
+    let host = "";
+    try { host = new URL(appBaseUrl || "https://zizaplan.com").hostname.replace(/^www\./, ""); } catch {}
+    if (host && !/localhost|127\.0\.0\.1/.test(host)) resendDefaultFrom = `Ziza <no-reply@${host}>`;
+  }
+  const smtpFrom = cleanVaultFrom || cleanEnvFrom || (smtpUser ? `Ziza <${smtpUser}>` : (resendDefaultFrom || defaultDomainFrom));
   const stripeSecretKey = ENV_STRIPE_SECRET_KEY || decryptSecret(sys.stripeSecretKeyEnc);
   const stripeWebhookSecret = ENV_STRIPE_WEBHOOK_SECRET || decryptSecret(sys.stripeWebhookSecretEnc);
 
@@ -1115,6 +1124,7 @@ function getGlobalConfig() {
     googleLoginClientId,
     googleClientSecret,
     geminiKey,
+    geminiKeyBackup,
     gmapsKey,
     walletIssuerId,
     walletSaJson,
@@ -4044,6 +4054,9 @@ function processInboundEmailPayload(rawPayload, { forcedTripId = "", envelopeFro
         createdAt: now
       };
 
+  // v158: cartão novo entra no topo da lista
+  const topOrders = trip.data.activities.filter(a => a && (a.columnId === targetColId || a.personalColId === targetColId)).map(a => Number(a.order)).filter(Number.isFinite);
+  newCard.order = topOrders.length ? Math.min(...topOrders) - 1 : 0;
   trip.data.activities.unshift(newCard);
   trip.updatedAt = now;
   trip.revision = (trip.revision || 1) + 1;
@@ -4764,7 +4777,58 @@ function aiUsageBucket(map, key) {
 function isSystemGeminiKey(apiKey) {
   const key = String(apiKey || "").trim();
   if (!key) return false;
-  try { return key === String(getGlobalConfig().geminiKey || "").trim(); } catch { return false; }
+  try {
+    const g = getGlobalConfig();
+    return key === String(g.geminiKey || "").trim() || key === String(g.geminiKeyBackup || "").trim();
+  } catch { return false; }
+}
+
+/* v158: saúde das chaves do sistema, troca automática para a reserva e aviso ao Super Admin */
+const GEMINI_KEY_ERROR_RE = /spending cap|exceeded (its|your) (monthly|current)|quota|RESOURCE_EXHAUSTED|API key not valid|API_KEY_INVALID|API key expired|PERMISSION_DENIED|has been suspended|billing|consumer.*(suspended|disabled)|SERVICE_DISABLED|has not been used in project|is disabled/i;
+function isGeminiKeyLevelError(err) {
+  if (!err) return false;
+  const st = Number(err.geminiStatus || 0);
+  return GEMINI_KEY_ERROR_RE.test(String(err.message || "")) || st === 401 || st === 403 || st === 429;
+}
+function aiKeyHealthStore() {
+  if (!db.aiKeyHealth || typeof db.aiKeyHealth !== "object") db.aiKeyHealth = {};
+  return db.aiKeyHealth;
+}
+function noteSystemKeyHealth(which, ok, errMsg = "") {
+  const h = aiKeyHealthStore();
+  const prev = h[which] || {};
+  const at = new Date().toISOString();
+  if (ok) {
+    if (prev.ok === false) auditLog("ai.key_recovered", { detail: `Chave Gemini ${which === "backup" ? "reserva" : "principal"} voltou a responder` });
+    h[which] = { ok: true, checkedAt: at, lastOkAt: at };
+    if (prev.ok !== true) saveDb();
+    return;
+  }
+  const msg = String(errMsg || "").slice(0, 300);
+  h[which] = { ok: false, checkedAt: at, lastOkAt: prev.lastOkAt || "", error: msg, failingSince: prev.ok === false ? (prev.failingSince || at) : at };
+  const lastAlert = Date.parse(prev.alertedAt || "") || 0;
+  if (Date.now() - lastAlert > 6 * 3600 * 1000) {
+    h[which].alertedAt = at;
+    auditLog("ai.key_failed", { detail: `Chave Gemini ${which === "backup" ? "reserva" : "principal"} recusada pelo Google: ${msg}` });
+    console.warn(`[ai] chave ${which} recusada:`, msg);
+    alertSuperAdminAboutKey(which, msg).catch(() => {});
+  } else h[which].alertedAt = prev.alertedAt;
+  saveDb();
+}
+async function alertSuperAdminAboutKey(which, msg) {
+  const to = [...SUPER_ADMIN_EMAILS][0];
+  if (!to || process.env.NODE_TEST_CONTEXT || process.env.MYPLAN_NO_ALERT_MAIL === "1") return;
+  const label = which === "backup" ? "reserva" : "principal";
+  const hasBackup = Boolean(getGlobalConfig().geminiKeyBackup);
+  const text = [
+    `A chave Gemini ${label} do Ziza foi recusada pelo Google.`,
+    "",
+    `Mensagem do Google: ${msg}`,
+    "",
+    which === "primary" && hasBackup ? "A IA continua funcionando com a chave reserva." : "A IA do Ziza pode estar indisponível para os usuários.",
+    "Confira o limite de gastos e o faturamento do projeto no Google AI Studio e use o botão \"Testar chave\" no Cofre de Credenciais."
+  ].join("\n");
+  await sendTransactionalEmail({ to, subject: `Ziza: chave Gemini ${label} recusada`, text, html: `<p>${text.split("\n").map(l => l.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]))).join("<br>")}</p>` });
 }
 
 /** Resumo para o painel do Super Admin. */
@@ -4874,7 +4938,39 @@ async function callGeminiJSON(apiKey, parts, systemInstruction) {
   return out;
 }
 
+/** v158: tenta a chave pedida; se for a principal do sistema e o Google recusar a chave
+    (limite de gastos, cota, faturamento, chave inválida), repete com a chave reserva. */
 async function callGeminiJSONRaw(apiKey, parts, systemInstruction) {
+  const g = getGlobalConfig();
+  const primary = String(g.geminiKey || "").trim();
+  const backup = String(g.geminiKeyBackup || "").trim();
+  const key = String(apiKey || "").trim();
+  const which = key && key === primary ? "primary" : key && key === backup ? "backup" : "";
+  try {
+    const out = await callGeminiJSONOnce(apiKey, parts, systemInstruction);
+    if (which) noteSystemKeyHealth(which, true);
+    return out;
+  } catch (err) {
+    if (!which || !isGeminiKeyLevelError(err)) throw err;
+    noteSystemKeyHealth(which, false, err.message);
+    if (which === "primary" && backup && backup !== primary) {
+      try {
+        const out = await callGeminiJSONOnce(backup, parts, systemInstruction);
+        noteSystemKeyHealth("backup", true);
+        return out;
+      } catch (err2) {
+        if (isGeminiKeyLevelError(err2)) noteSystemKeyHealth("backup", false, err2.message);
+        else throw err2;
+      }
+    }
+    const friendly = new Error("A IA do Ziza está temporariamente indisponível. A equipe já foi avisada; tente novamente em alguns minutos.");
+    friendly.code = "AI_KEY_UNAVAILABLE";
+    friendly.status = 503;
+    throw friendly;
+  }
+}
+
+async function callGeminiJSONOnce(apiKey, parts, systemInstruction) {
   if (!apiKey) throw new Error("GEMINI_NOT_CONFIGURED");
   assertAiGlobalBudget(apiKey);
   const cacheEntry = geminiDiscoveredModelCache.get(apiKey);
@@ -4937,6 +5033,7 @@ async function callGeminiJSONRaw(apiKey, parts, systemInstruction) {
     if (!resp.ok) {
       const errMsg = json?.error?.message || `Gemini API HTTP ${resp.status}`;
       lastErr = new Error(errMsg);
+      lastErr.geminiStatus = resp.status;
       // Modelo que não aceita o ajuste de raciocínio: repete o mesmo modelo sem ele
       if (resp.status === 400 && thinking && /thinking/i.test(errMsg)) {
         thinkingOff = true;
@@ -5677,7 +5774,23 @@ function getWhatsApp() {
       getBilling,
       geminiModels: () => [ENV_GEMINI_MODEL, DEFAULT_GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS],
       // v144: teto global de IA também vale para o Copiloto
-      aiGuard: { assert: assertAiGlobalBudget, record: recordAiCall },
+      aiGuard: {
+        assert: assertAiGlobalBudget,
+        record: recordAiCall,
+        // v158: chave reserva para quando o Google recusa a principal
+        backupFor: key => {
+          const g = getGlobalConfig();
+          const k = String(key || "").trim();
+          return k && k === String(g.geminiKey || "").trim() && g.geminiKeyBackup && g.geminiKeyBackup !== k ? g.geminiKeyBackup : "";
+        },
+        isKeyError: err => isGeminiKeyLevelError(err),
+        health: (key, ok, msg) => {
+          const g = getGlobalConfig();
+          const k = String(key || "").trim();
+          const which = k === String(g.geminiKey || "").trim() ? "primary" : k === String(g.geminiKeyBackup || "").trim() ? "backup" : "";
+          if (which) noteSystemKeyHealth(which, ok, msg);
+        }
+      },
       // v136: exportações (.ics) e sincronização automática com o Google Agenda
       buildTripIcs,
       getGcal: () => getGcal()
@@ -6825,6 +6938,10 @@ const server = http.createServer(async (req, res) => {
           hasGoogleClientSecret: Boolean(sys.googleClientSecret),
           geminiHint: sys.geminiKey ? maskKeyHint(sys.geminiKey) : "",
           hasGemini: Boolean(sys.geminiKey),
+          geminiBackupHint: sys.geminiKeyBackup ? maskKeyHint(sys.geminiKeyBackup) : "",
+          hasGeminiBackup: Boolean(sys.geminiKeyBackup),
+          vaultHasGeminiBackup: Boolean(raw.geminiKeyBackupEnc),
+          geminiHealth: { primary: aiKeyHealthStore().primary || null, backup: aiKeyHealthStore().backup || null },
           gmapsHint: sys.gmapsKey ? maskKeyHint(sys.gmapsKey) : "",
           hasMaps: Boolean(sys.gmapsKey),
           walletIssuerId: sys.walletIssuerId || "",
@@ -6922,6 +7039,10 @@ const server = http.createServer(async (req, res) => {
 
       setSecret("googleClientSecret", "clearGoogleClientSecret", "googleClientSecretEnc");
       setSecret("geminiKey", "clearGeminiKey", "geminiKeyEnc");
+      setSecret("geminiKeyBackup", "clearGeminiKeyBackup", "geminiKeyBackupEnc");
+      const keyChanged = v => typeof v === "string" && v.trim() && !isMaskedSecret(v);
+      if (keyChanged(body.geminiKey) || body.clearGeminiKey) delete aiKeyHealthStore().primary;
+      if (keyChanged(body.geminiKeyBackup) || body.clearGeminiKeyBackup) delete aiKeyHealthStore().backup;
       setSecret("gmapsKey", "clearGmapsKey", "gmapsKeyEnc");
       setSecret("walletSaJson", "clearWalletSaJson", "walletSaJsonEnc");
       setSecret("smtpPass", "clearSmtpPass", "smtpPassEnc");
@@ -6932,6 +7053,30 @@ const server = http.createServer(async (req, res) => {
       auditLog("admin.credentials_update", { userId: auth.user.id, email: auth.user.email, ip: getClientIp(req), detail: "Cofre de credenciais atualizado (AES-256-GCM)" });
       saveDb();
       return sendJson(res, 200, { ok: true, message: "Credenciais globais criptografadas e salvas com segurança." });
+    }
+
+    /* v158: testa uma chave Gemini do sistema com uma chamada mínima (sem cobrar créditos de ninguém) */
+    if (pathname === "/api/admin/test-gemini" && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      if (!isSuperAdminEmail(auth.user.email)) {
+        return sendJson(res, 403, { ok: false, error: "Apenas o Super Admin testa as chaves do sistema." });
+      }
+      const body = await readBody(req);
+      const which = body.which === "backup" ? "backup" : "primary";
+      const g = getGlobalConfig();
+      const key = which === "backup" ? g.geminiKeyBackup : g.geminiKey;
+      if (!key) return sendJson(res, 400, { ok: false, which, error: which === "backup" ? "Nenhuma chave reserva cadastrada." : "Nenhuma chave principal cadastrada." });
+      const t0 = Date.now();
+      try {
+        const out = await callGeminiJSONOnce(key, [{ text: "Responda apenas o JSON {\"ok\":true}." }], "Você é um teste de conexão. Responda somente JSON.");
+        noteSystemKeyHealth(which, true);
+        const model = geminiDiscoveredModelCache.get(key)?.model || "";
+        return sendJson(res, 200, { ok: true, which, model, ms: Date.now() - t0, reply: out && typeof out === "object" ? out : null });
+      } catch (err) {
+        if (isGeminiKeyLevelError(err)) noteSystemKeyHealth(which, false, err.message);
+        return sendJson(res, 200, { ok: false, which, ms: Date.now() - t0, error: String(err.message || "Falha ao testar a chave.").slice(0, 400), keyProblem: isGeminiKeyLevelError(err) });
+      }
     }
 
     if (pathname === "/api/admin/test-smtp" && req.method === "POST") {
@@ -10172,8 +10317,8 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
     res.writeHead(404, applySecurityHeaders(res));
     res.end("Not Found");
   } catch (err) {
-    if (err?.code === "AI_GLOBAL_LIMIT") {
-      return sendJson(res, 503, { ok: false, code: "AI_GLOBAL_LIMIT", error: err.message });
+    if (err?.code === "AI_GLOBAL_LIMIT" || err?.code === "AI_KEY_UNAVAILABLE") {
+      return sendJson(res, 503, { ok: false, code: err.code, error: err.message });
     }
     console.error("Erro API:", err);
     auditLog("system.error", { ip: getClientIp(req), detail: String(err?.message || err).slice(0, 180) });

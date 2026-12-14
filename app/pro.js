@@ -2040,7 +2040,9 @@
         if (active?.role === "viewer") return core.toast("Projeto compartilhado somente para visualização.");
         const st = core.getState();
         const todayIso = core.fmtISO(new Date());
-        const nextOrder = (st.activities || []).filter(a => a.columnId === colId).length;
+        // v158: cartão novo entra no topo da lista
+        const colOrders = (st.activities || []).filter(a => a.columnId === colId).map(a => Number(a.order)).filter(Number.isFinite);
+        const nextOrder = colOrders.length ? Math.min(...colOrders) - 1 : 0;
         st.activities.push({
           id: core.uid(),
           type: "Tarefa",
@@ -14080,7 +14082,8 @@
             savedCardObj = tgtData.activities[idx];
           }
         } else {
-          data.order = tgtData.activities.filter(x => x.columnId === data.columnId).length;
+          const newOrders = tgtData.activities.filter(x => x.columnId === data.columnId).map(x => Number(x.order)).filter(Number.isFinite);
+          data.order = newOrders.length ? Math.min(...newOrders) - 1 : 0; // v158: novo cartão no topo
           savedCardObj = { id: proModalDraftId || core.uid(), createdAt: new Date().toISOString(), ...data };
           tgtData.activities.push(savedCardObj);
         }

@@ -24,7 +24,7 @@ const LOG_MAX = 5000;
 const HISTORY_MAX = 8; // v150: histórico menor = menos tokens reenviados a cada mensagem
 const SESSION_TTL_MS = 6 * 3600 * 1000;
 const NOTICE_TTL_MS = 12 * 3600 * 1000;
-const MEDIA_MAX_BYTES = 15 * 1024 * 1024;
+const MEDIA_MAX_BYTES = 20 * 1024 * 1024; // v158: qualquer arquivo até 20 MB vira anexo
 const LANGS = ["pt-BR", "en-US", "es", "fr", "it", "de", "zh-CN"];
 const WEBHOOK_EVENTS = ["QRCODE_UPDATED", "CONNECTION_UPDATE", "MESSAGES_UPSERT"];
 
@@ -822,6 +822,10 @@ function install(ctx) {
     const card = tripMode(trip) === "professional"
       ? { ...base, priority: "Média", progress: 0, completed: false, labels: [] }
       : { ...base, extraCost: 0, tickets: [] };
+    // v158: cartão novo entra no topo da lista
+    const orders = trip.data.activities.filter(a => a && (a.columnId === col.id || a.personalColId === col.id)).map(a => Number(a.order)).filter(Number.isFinite);
+    card.order = orders.length ? Math.min(...orders) - 1 : 0;
+    if (tripMode(trip) !== "professional") card.personalColId = card.personalColId || col.id;
     trip.data.activities.unshift(card);
     trip.updatedAt = t;
     trip.revision = (trip.revision || 1) + 1;
@@ -850,12 +854,27 @@ function install(ctx) {
     if (m.imageMessage) { kind = "image"; sub = m.imageMessage; }
     else if (m.audioMessage) { kind = "audio"; sub = m.audioMessage; }
     else if (m.documentMessage) { kind = "document"; sub = m.documentMessage; }
+    else if (m.videoMessage) { kind = "document"; sub = m.videoMessage; }
     else if (!text) kind = "unsupported";
     let mimeType = String(sub?.mimetype || "").split(";")[0].trim().toLowerCase();
     if (kind === "audio" && (!mimeType || mimeType === "audio/ogg")) mimeType = "audio/ogg";
     if (kind === "image" && !mimeType) mimeType = "image/jpeg";
-    if (kind === "document" && !/^(application\/pdf|image\/|text\/plain)/.test(mimeType)) kind = "unsupported";
-    return { text, kind, mimeType, fileName: sub?.fileName || "", seconds: Math.max(0, Number(sub?.seconds) || 0), inlineBase64: String(raw.base64 || data.base64 || "").replace(/^data:[^,]*,/, "") };
+    if (kind === "document" && !mimeType) mimeType = "application/octet-stream";
+    // v158: a IA lê PDF, imagem, texto e áudio; os demais arquivos (Excel, PowerPoint, Word, vídeo…) só viram anexo
+    const readable = kind !== "document" || /^(application\/pdf|image\/|text\/(plain|csv|markdown|html)|audio\/)/.test(mimeType);
+    // v158: resposta a uma mensagem citada (o texto citado entra como contexto)
+    const ci = m.extendedTextMessage?.contextInfo || sub?.contextInfo || m.imageMessage?.contextInfo || m.documentMessage?.contextInfo || null;
+    const qm = ci?.quotedMessage || null;
+    let quoted = "";
+    if (qm) {
+      const qq = qm.documentWithCaptionMessage?.message || qm;
+      quoted = String(qq.conversation || qq.extendedTextMessage?.text || qq.imageMessage?.caption || qq.documentMessage?.caption || qq.videoMessage?.caption || "").trim();
+      if (!quoted && qq.documentMessage) quoted = `[arquivo: ${qq.documentMessage.fileName || "documento"}]`;
+      else if (!quoted && qq.imageMessage) quoted = "[imagem]";
+      else if (!quoted && qq.audioMessage) quoted = "[áudio]";
+      quoted = quoted.slice(0, 1500);
+    }
+    return { text, kind, mimeType, readable, quoted, fileName: sub?.fileName || "", seconds: Math.max(0, Number(sub?.seconds) || 0), inlineBase64: String(raw.base64 || data.base64 || "").replace(/^data:[^,]*,/, "") };
   }
   async function loadMedia(instance, data, parsed) {
     if (!["image", "audio", "document"].includes(parsed.kind)) return null;
@@ -867,7 +886,7 @@ function install(ctx) {
       if (r?.mimetype) mime = String(r.mimetype).split(";")[0].trim().toLowerCase();
     }
     if (!b64 || b64.length * 0.75 > MEDIA_MAX_BYTES) return null;
-    return { base64: b64, mimeType: mime || "application/octet-stream", kind: parsed.kind, fileName: parsed.fileName };
+    return { base64: b64, mimeType: mime || "application/octet-stream", kind: parsed.kind, fileName: parsed.fileName, readable: parsed.readable !== false };
   }
 
   /* ---------- Agente Gemini com Function Calling ---------- */
@@ -993,7 +1012,7 @@ function install(ctx) {
           list_name: { type: "string", description: "Optional exact list name" },
           priority: { type: "string", description: "Optional: Crítica, Alta, Média or Baixa" }, assignee: { type: "string", description: "Responsible person; several names separated by commas. Prefer names from project_summary.people" },
           type: { type: "string", description: "Card type/category (e.g. Evento, Fase, Marco, Tarefa). Prefer a value from project_summary.card_types" },
-          location: { type: "string" }, amount: { type: "number" }, tags: { type: "array", items: { type: "string" } },
+          location: { type: "string" }, amount: { type: "number" }, tags: { type: "array", items: { type: "string" }, description: "ALWAYS 1-4 short lowercase tags about the subject (e.g. bus ticket -> [\"viagem\", \"ônibus\"]; invoice -> [\"financeiro\", \"boleto\"]). Prefer existing project tags. The tag WhatsApp is added automatically." },
           subtasks: { type: "array", items: { type: "string" }, description: "Optional checklist items" }
         },
         required: ["project_id", "title"]
@@ -1008,7 +1027,24 @@ function install(ctx) {
     if (/^gemini-[3-9]/.test(m)) return { thinkingLevel: "low" };
     return null;
   }
+  /** v158: se o Google recusar a chave principal do sistema, repete com a reserva. */
   async function geminiGenerate(apiKey, payload, meter) {
+    const g = ctx.aiGuard || {};
+    try {
+      const out = await geminiGenerateOnce(apiKey, payload, meter);
+      try { g.health && g.health(apiKey, true); } catch {}
+      return out;
+    } catch (err) {
+      if (!g.isKeyError || !g.isKeyError(err)) throw err;
+      try { g.health && g.health(apiKey, false, err.message); } catch {}
+      const backup = g.backupFor ? g.backupFor(apiKey) : "";
+      if (!backup) throw err;
+      const out = await geminiGenerateOnce(backup, payload, meter);
+      try { g.health && g.health(backup, true); } catch {}
+      return out;
+    }
+  }
+  async function geminiGenerateOnce(apiKey, payload, meter) {
     const models = [...new Set((ctx.geminiModels ? ctx.geminiModels() : ["gemini-3.8-flash"]).map(m => String(m || "").replace(/^models\//, "").trim()).filter(Boolean))];
     let lastErr = null;
     if (ctx.aiGuard) ctx.aiGuard.assert(apiKey); // v144: teto global de IA
@@ -1030,6 +1066,7 @@ function install(ctx) {
       }
       const errMsg = json?.error?.message || `Gemini HTTP ${resp.status}`;
       lastErr = new Error(errMsg);
+      lastErr.geminiStatus = resp.status;
       if (resp.status === 400 && thinking && /thinking/i.test(errMsg) && meter && !meter.noThinking) { meter.noThinking = true; i--; continue; }
       if ([400, 404, 410].includes(resp.status) && /no longer available|not found|not supported|deprecated|invalid.*model|models\//i.test(errMsg)) continue;
       throw lastErr;
@@ -1058,6 +1095,8 @@ function install(ctx) {
       "LINKS: every project, card/event and file result has a direct 'link' (or 'card_link') URL that opens it in the Ziza app. Whenever the user asks for a link, URL or 'where to open' something, find it with the tools and paste the exact URL on its own line. Never say links cannot be generated and never invent or alter URLs.",
       "Use the tools to read real data; never invent projects or cards. Keep replies short for WhatsApp (max ~12 lines), plain text with *bold* allowed, no emojis.",
       "When the user asks to create a task/card, call create_card. If the project is ambiguous, ask which one.",
+      "CARD QUALITY: every card you create must be complete: a clear title, the best matching type from project_summary.card_types (e.g. a bus/flight/train ticket -> Viagem/Deslocamento/Transporte, a bill -> Financeiro/Pagamento, a meeting -> Reunião), 1-4 subject tags, dates and times, location, amount and the useful details (locator, seat, company, addresses, values) in notes. Read attached tickets/receipts carefully to fill these fields.",
+      "QUOTED MESSAGES: text starting with [Replying to: \"...\"] means the user replied to that earlier message; use it to understand which card, file or item they mean.",
       "When the message is a list or table of several items (one per line, or blocks with labels such as Evento/Event, Fase/Phase, Categoria/Category, Responsável/Responsible, Marco/Milestone, Data/Date, Local/Location), call project_summary first, then create one card per item with create_card, filling the structured fields: Responsável -> assignee, Evento/Fase/Categoria/Marco -> type (pick from card_types), Data -> start_date/end_date, Local -> location, Prioridade -> priority, Valor -> amount. Put in notes only free text that fits no field; never copy the field labels nor the sender's phone number into notes.",
       scope.allowCreate ? "You CAN do everything the app does with cards: edit any field (update_card), move between lists, complete or reopen, change dates, priority, progress, assignee, tags, notes, amount, manage subtasks (edit_subtasks), delete to the Trash (delete_card, restorable 30 days), restore (restore_card) and create/rename lists (manage_lists). Never say editing is not possible. First find the card with search_cards (use get_card for details); if several cards match, ask which one. You may call several tools to do bulk changes. After changing, confirm briefly what changed." : "",
       "Audio: transcribe and act on the request. Images/PDFs: read the content (tickets, receipts, documents) and use it.",
@@ -1073,7 +1112,8 @@ function install(ctx) {
 
     const userParts = [];
     if (scope.text) userParts.push({ text: scope.text });
-    if (scope.media) userParts.push({ inlineData: { mimeType: scope.media.mimeType, data: scope.media.base64 } });
+    if (scope.media && scope.media.readable !== false) userParts.push({ inlineData: { mimeType: scope.media.mimeType, data: scope.media.base64 } });
+    else if (scope.media) userParts.push({ text: `[The user attached the file "${scope.media.fileName || "file"}" (${scope.media.mimeType}). Its content cannot be read here, but it can be saved: attach it to the card the user mentions (attach_to_card) or create a card for it (create_card attaches it). Use the file name to choose a good title, type and tags.]` });
     if (!userParts.length) userParts.push({ text: "(empty message)" });
     const contents = [
       ...history.map(h => ({ role: h.role === "model" ? "model" : "user", parts: [{ text: String(h.text || "").slice(0, 900) }] })),
@@ -1624,7 +1664,7 @@ function install(ctx) {
       await reply(instanceName, digits, msg(lang, "audioTooLong", { max: Math.round(c.audioMaxSec / 60) }));
       mediaItem = null;
     }
-    const text = usable.map(it => it.parsed.text).filter(Boolean).join("\n").slice(0, 8000);
+    const text = usable.map(it => (it.parsed.quoted ? `[Replying to: "${it.parsed.quoted}"]\n` : "") + (it.parsed.text || "")).filter(x => x.trim()).join("\n").slice(0, 8000);
     if (!mediaItem && !text) { entries.forEach(e => { if (e.status === "received") e.status = "audio_too_long"; }); return; }
     const primary = (mediaItem || usable[usable.length - 1]).entry;
     entries.forEach(e => { if (e !== primary && e.status === "received") e.status = "merged"; });

@@ -3249,7 +3249,8 @@
     "tooLarge": "El contenido es demasiado grande para enviarlo.",
     "rate": "Demasiados intentos seguidos. Espera un poco e inténtalo de nuevo.",
     "server": "El servidor se está reiniciando o no está disponible. Espera unos segundos e inténtalo de nuevo.",
-    "generic": "No se pudo guardar. Inténtalo de nuevo."
+    "generic": "No se pudo guardar. Inténtalo de nuevo.",
+    "offlineQuiet": "Sin internet por ahora. Intenta guardar de nuevo cuando vuelva la conexión."
   },
   "nova": {
     "close": "Cerrar",

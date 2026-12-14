@@ -249,6 +249,13 @@
     return r.data;
   }
 
+  async function adminTestGemini(which) {
+    if (!serverAvailable) throw new Error("Servidor offline.");
+    const r = await req("/api/admin/test-gemini", { method: "POST", body: JSON.stringify({ which }), timeoutMs: 60000 });
+    if (r.status === 401 || r.status === 403) throw new Error(r.data?.error || "Sem permissão.");
+    return r.data || { ok: false, error: "Sem resposta do servidor." };
+  }
+
   async function adminTestSmtp(to) {
     if (!serverAvailable) throw new Error("Servidor offline.");
     const r = await req("/api/admin/test-smtp", { method: "POST", body: JSON.stringify({ to }) });
@@ -1149,6 +1156,7 @@
     adminBilling, adminSaveBilling, adminBillingGrant,
     adminSaveSystemSettings,
     adminTestSmtp,
+    adminTestGemini,
     adminListBackups,
     adminCreateBackup,
     adminBackupDownloadHref,

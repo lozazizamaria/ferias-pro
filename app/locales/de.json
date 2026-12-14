@@ -3249,7 +3249,8 @@
     "tooLarge": "Der Inhalt ist zu groß zum Senden.",
     "rate": "Zu viele Versuche hintereinander. Warte kurz und versuche es erneut.",
     "server": "Der Server startet neu oder ist nicht erreichbar. Warte einige Sekunden und versuche es erneut.",
-    "generic": "Speichern nicht möglich. Bitte erneut versuchen."
+    "generic": "Speichern nicht möglich. Bitte erneut versuchen.",
+    "offlineQuiet": "Gerade keine Internetverbindung. Speichern Sie erneut, sobald die Verbindung zurück ist."
   },
   "nova": {
     "close": "Schließen",

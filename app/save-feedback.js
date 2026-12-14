@@ -87,6 +87,8 @@
     new MutationObserver(sync).observe(t, { attributes: true, attributeFilter: ["class"], childList: true, characterData: true, subtree: true });
   }
   let lastToastAt = 0;
+  let lastQuietAt = 0;
+  const OFFLINE_MARK = "\u0000offline";
   function showToast(text, kind = "") {
     wireToast();
     const t = doc.getElementById("toast");
@@ -96,6 +98,7 @@
     if (t) {
       t.classList.toggle("toast-error", kind === "error");
       t.classList.toggle("toast-ok", kind === "ok");
+      t.classList.toggle("toast-quiet", kind === "quiet");
       if (kind === "error") { clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 6500); }
       raise(t);
     }
@@ -142,7 +145,12 @@
     const cls = a.failed.length ? "mp-save-err" : "mp-save-ok";
     btn.classList.add(cls);
     setTimeout(() => btn.classList.remove(cls), a.failed.length ? 2600 : 1500);
-    if (a.failed.length) showToast(a.failed[a.failed.length - 1], "error");
+    if (a.failed.length) {
+      const last = a.failed[a.failed.length - 1];
+      // v158: sem internet não é erro do usuário: aviso discreto, no máximo um por minuto
+      if (last === OFFLINE_MARK) { if (Date.now() - lastQuietAt > 60000) { lastQuietAt = Date.now(); showToast(T("saveFb.offlineQuiet", "Sem internet no momento. Tente salvar de novo quando a conexão voltar."), "quiet"); } }
+      else showToast(last, "error");
+    }
     else setTimeout(() => { if (Date.now() - lastToastAt > 1500 && !doc.getElementById("toast")?.classList.contains("show")) showToast(T("saveFb.ok", "Salvo com sucesso."), "ok"); }, 400);
     if (armed === a) armed = null;
   }
@@ -186,7 +194,7 @@
         return res;
       }, err => {
         barEnd();
-        settle(a, id, false, err && err.name === "AbortError" ? friendlyError(504) : friendlyError(0));
+        settle(a, id, false, err && err.name === "AbortError" ? friendlyError(504) : (root.navigator && root.navigator.onLine === false ? OFFLINE_MARK : friendlyError(0)));
         throw err;
       });
     };
@@ -199,7 +207,7 @@
     if (typeof plain === "function" && !plain.__mpWrapped) {
       const wrapped = function (msg) {
         const t = doc.getElementById("toast");
-        if (t) t.classList.remove("toast-error", "toast-ok");
+        if (t) t.classList.remove("toast-error", "toast-ok", "toast-quiet");
         return plain.apply(this, arguments);
       };
       wrapped.__mpWrapped = true;

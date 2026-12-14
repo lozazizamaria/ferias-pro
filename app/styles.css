@@ -20055,3 +20055,13 @@ dialog.mp-ape-dialog { width: min(860px, 96vw); }
   opacity: 0.96; will-change: transform; transform-origin: 30% 20%;
 }
 body.pro-card-dragging, body.pro-card-dragging * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
+
+/* v158: saúde das chaves Gemini no Cofre */
+.pill.neutral { background: rgba(148, 163, 184, 0.16); color: var(--muted); }
+.admin-key-health { display: grid; gap: 6px; padding: 8px 10px; border: 1px dashed var(--border); border-radius: 10px; }
+.admin-key-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.admin-key-row .btn { margin-left: auto; }
+.admin-key-row .muted { flex-basis: 100%; overflow-wrap: anywhere; }
+/* v158: aviso discreto quando falta internet (não é erro) */
+#toast.toast-quiet, .toast.toast-quiet { border-left: 3px solid var(--muted) !important; color: var(--text) !important; font-weight: 500; opacity: .96; }
+.sync-pill[data-status="offline"] .sync-dot { background: var(--muted); box-shadow: none; outline: 1.5px dashed var(--muted); outline-offset: 1px; }
