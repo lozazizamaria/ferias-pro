@@ -4292,7 +4292,7 @@
       "delete": "Zeilen löschen",
       "newCard": "Neue Karte",
       "note": "Notiz auf der Karte",
-      "selectMore": "Weitere Zeilen auswählen"
+      "selectMore": "Mehrere Zeilen auswählen"
     },
     "ataBtn": "Mit Vollbild-Notizbuch aufnehmen",
     "ataTip": "Nimmt das Meeting auf und öffnet das Notizbuch im Vollbild: Jede Zeile kann zu Karte, Checklistenpunkt oder Aktion werden. Am Ende wird auf dieser Karte ein neues Protokoll erstellt.",
@@ -4399,6 +4399,20 @@
       "green": "Grün",
       "pink": "Rosa",
       "blue": "Blau"
+    },
+    "selExit": "Auswahl beenden",
+    "selN": "{n} ausgewählt",
+    "selNone": "Keine Zeile ausgewählt",
+    "selHint": "Tippe auf Zeilen, um sie an- oder abzuwählen",
+    "selAllBtn": "Alle auswählen",
+    "selClearAll": "Alle abwählen",
+    "s": {
+      "newCard": "Neue Karte",
+      "check": "Checkliste",
+      "action": "Aktion",
+      "note": "Notiz",
+      "delete": "Löschen",
+      "more": "Mehr"
     }
   }
 }

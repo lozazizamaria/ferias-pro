@@ -4292,7 +4292,7 @@
       "delete": "删除行",
       "newCard": "新卡片",
       "note": "卡片备注",
-      "selectMore": "选择更多行"
+      "selectMore": "选择多行"
     },
     "ataBtn": "使用全屏笔记本录音",
     "ataTip": "录制会议并打开全屏笔记本：每一行都可以变成卡片、清单项或操作。完成后会在此卡片中创建新的会议纪要。",
@@ -4399,6 +4399,20 @@
       "green": "绿色",
       "pink": "粉色",
       "blue": "蓝色"
+    },
+    "selExit": "退出选择",
+    "selN": "已选 {n} 行",
+    "selNone": "未选择任何行",
+    "selHint": "点按行即可选中或取消选中",
+    "selAllBtn": "全选",
+    "selClearAll": "全部取消",
+    "s": {
+      "newCard": "新卡片",
+      "check": "清单",
+      "action": "操作",
+      "note": "备注",
+      "delete": "删除",
+      "more": "更多"
     }
   }
 }

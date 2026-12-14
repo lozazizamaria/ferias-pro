@@ -4292,7 +4292,7 @@
       "delete": "Borrar líneas",
       "newCard": "Tarjeta nueva",
       "note": "Observación en la tarjeta",
-      "selectMore": "Seleccionar más líneas"
+      "selectMore": "Seleccionar varias líneas"
     },
     "ataBtn": "Grabar con cuaderno a pantalla completa",
     "ataTip": "Graba la reunión y abre el cuaderno a pantalla completa: cada línea puede convertirse en tarjeta, checklist o acción. Al terminar, se crea un acta nueva en esta tarjeta.",
@@ -4399,6 +4399,20 @@
       "green": "Verde",
       "pink": "Rosa",
       "blue": "Azul"
+    },
+    "selExit": "Salir de la selección",
+    "selN": "{n} seleccionada(s)",
+    "selNone": "Ninguna línea seleccionada",
+    "selHint": "Toca las líneas para marcarlas o desmarcarlas",
+    "selAllBtn": "Marcar todas",
+    "selClearAll": "Desmarcar todas",
+    "s": {
+      "newCard": "Tarjeta nueva",
+      "check": "Checklist",
+      "action": "Acción",
+      "note": "Observación",
+      "delete": "Borrar",
+      "more": "Más"
     }
   }
 }

@@ -4292,7 +4292,7 @@
       "delete": "Delete lines",
       "newCard": "New card",
       "note": "Note on card",
-      "selectMore": "Select more lines"
+      "selectMore": "Select several lines"
     },
     "ataBtn": "Record with full-screen notebook",
     "ataTip": "Records the meeting and opens the full-screen notebook: each line can become a card, checklist item or action. When you finish, new minutes are created on this card.",
@@ -4399,6 +4399,20 @@
       "green": "Green",
       "pink": "Pink",
       "blue": "Blue"
+    },
+    "selExit": "Exit selection",
+    "selN": "{n} selected",
+    "selNone": "No lines selected",
+    "selHint": "Tap lines to select or unselect them",
+    "selAllBtn": "Select all",
+    "selClearAll": "Unselect all",
+    "s": {
+      "newCard": "New card",
+      "check": "Checklist",
+      "action": "Action",
+      "note": "Note",
+      "delete": "Delete",
+      "more": "More"
     }
   }
 }

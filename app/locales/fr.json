@@ -4292,7 +4292,7 @@
       "delete": "Supprimer les lignes",
       "newCard": "Nouvelle carte",
       "note": "Observation sur la carte",
-      "selectMore": "Sélectionner d’autres lignes"
+      "selectMore": "Sélectionner plusieurs lignes"
     },
     "ataBtn": "Enregistrer avec le cahier plein écran",
     "ataTip": "Enregistre la réunion et ouvre le cahier en plein écran : chaque ligne peut devenir une carte, un élément de checklist ou une action. À la fin, un nouveau compte rendu est créé sur cette carte.",
@@ -4399,6 +4399,20 @@
       "green": "Vert",
       "pink": "Rose",
       "blue": "Bleu"
+    },
+    "selExit": "Quitter la sélection",
+    "selN": "{n} sélectionnée(s)",
+    "selNone": "Aucune ligne sélectionnée",
+    "selHint": "Touchez les lignes pour les cocher ou décocher",
+    "selAllBtn": "Tout cocher",
+    "selClearAll": "Tout décocher",
+    "s": {
+      "newCard": "Nouvelle carte",
+      "check": "Checklist",
+      "action": "Action",
+      "note": "Note",
+      "delete": "Supprimer",
+      "more": "Plus"
     }
   }
 }

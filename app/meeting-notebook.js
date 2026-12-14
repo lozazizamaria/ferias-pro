@@ -86,7 +86,7 @@
   }
 
   /* ---------- estado ---------- */
-  const N = { ctl: null, dlg: null, cfg: null, sel: new Set(), anchor: "", first: 0, focusId: "", undo: null, statusTimer: 0, tick: 0, modal: null };
+  const N = { ctl: null, dlg: null, cfg: null, sel: new Set(), anchor: "", first: 0, focusId: "", undo: null, statusTimer: 0, tick: 0, modal: null, selMode: false };
   const lines = () => N.ctl.lines();
   const lineById = id => lines().find(l => l.id === id);
   const idxOf = id => lines().findIndex(l => l.id === id);
@@ -108,7 +108,7 @@
       N.dlg = doc.createElement("dialog");
       N.dlg.className = "nb-dlg";
       N.dlg.setAttribute("aria-label", T("nb.title", "Caderno da reunião"));
-      N.dlg.addEventListener("cancel", ev => { ev.preventDefault(); if (N.modal) closeModal(); else minimize(); });
+      N.dlg.addEventListener("cancel", ev => { ev.preventDefault(); if (N.modal) closeModal(); else if (N.selMode) exitSel(); else minimize(); });
       doc.body.appendChild(N.dlg);
     }
     ensureTrailing();
@@ -174,7 +174,7 @@
     const st = N.ctl.state();
     const sel = N.sel.size;
     const opt = (k, cur) => OPT[k].map(([v, key, fb]) => `<option value="${v}" ${String(cur) === v ? "selected" : ""}>${esc(fb ? T(key, fb) : (k === "pages" && v === "all" ? T("nb.pagesAll", "Todas (rolando)") : key))}</option>`).join("");
-    const cls = ["nb-root", `nb-paper-${paperOf()}`, `nb-lines-${N.cfg.lines}`, `nb-font-${N.cfg.font}`, `nb-ink-${N.cfg.ink}`, `nb-size-${N.cfg.size}`, `nb-show-${N.cfg.pages}`, isMobile() ? "is-mobile" : "", sel ? "has-sel" : ""].filter(Boolean).join(" ");
+    const cls = ["nb-root", `nb-paper-${paperOf()}`, `nb-lines-${N.cfg.lines}`, `nb-font-${N.cfg.font}`, `nb-ink-${N.cfg.ink}`, `nb-size-${N.cfg.size}`, `nb-show-${N.cfg.pages}`, isMobile() ? "is-mobile" : "", sel ? "has-sel" : "", N.selMode ? "is-selmode" : ""].filter(Boolean).join(" ");
     N.dlg.innerHTML = `<div class="${cls}">
   <header class="nb-top">
     <div class="nb-rec"><i class="nb-dot ${st === "rec" ? "on" : ""}"></i><b data-nb-time>${C().mmss(N.ctl.elapsed())}</b><span class="nb-meter"><i data-nb-meter></i></span></div>
@@ -188,7 +188,8 @@
       <button type="button" class="nb-btn nb-ico-only" data-nb="more" aria-label="${esc(T("nb.more", "Mais opções"))}" title="${esc(T("nb.more", "Mais opções"))}">${ico("more", 16)}</button>
     </div>
   </header>
-  <div class="nb-fmt" role="toolbar" aria-label="${esc(T("nb.format", "Formatação"))}">
+  ${N.selMode ? selHead(sel) : ""}
+  <div class="nb-fmt" ${N.selMode ? "hidden" : ""} role="toolbar" aria-label="${esc(T("nb.format", "Formatação"))}">
     <label class="nb-f"><span>${esc(T("ag.lk.font", "Letra"))}</span><select data-cfg="font">${opt("font", N.cfg.font)}</select></label>
     <label class="nb-f"><span>${esc(T("ag.lk.size", "Tamanho da letra"))}</span><select data-cfg="size">${opt("size", N.cfg.size)}</select></label>
     <span class="nb-sep"></span>
@@ -208,7 +209,6 @@
     <button type="button" class="nb-fb nb-fb-wide" data-nb="newpage">${ico("page", 15)}<span>${esc(T("nb.newPage", "Nova página"))}</span></button>
     <button type="button" class="nb-fb nb-fb-wide" data-nb="selall">${ico("selAll", 15)}<span>${esc(T("nb.select", "Selecionar linhas"))}</span></button>
   </div>
-  ${sel ? selBar(sel) : ""}
   <div class="nb-desk">
     <div class="nb-spread" style="--nb-cols:${N.cfg.pages === "all" ? 1 : shown}">
       ${vis.map((p, k) => pageHtml(p, from + k + 1, pages.length)).join("")}
@@ -219,34 +219,56 @@
       <span>${esc(T("nb.pageOf", "Páginas {a}–{b} de {n}", { a: from + 1, b: Math.min(pages.length, from + shown), n: pages.length }))}</span>
       <button type="button" class="nb-btn" data-nb="next" ${from + shown >= pages.length ? "disabled" : ""} aria-label="${esc(T("ag.next", "Próxima página"))}">${ico("right", 16)}</button>
     </nav>` : ""}
+  ${N.selMode ? selActs(sel) : ""}
   <div class="nb-status" data-nb-status hidden></div>
   <div class="nb-modal-wrap" data-nb-modal hidden></div>
 </div>`;
     bind();
     const desk = N.dlg.querySelector(".nb-desk");
     if (desk) desk.scrollTop = prevScroll;
-    if (keepFocus && N.focusId) {
+    if (keepFocus && N.focusId && !N.selMode) {
       const el = N.dlg.querySelector(`.nb-line[data-id="${N.focusId}"] .nb-txt`);
       if (el && doc.activeElement !== el) { el.focus({ preventScroll: true }); placeCaret(el, "end", true); }
     }
   }
 
-  function selBar(n) {
-    return `<div class="nb-selbar" role="toolbar" aria-label="${esc(T("nb.selActions", "Ações nas linhas selecionadas"))}">
-    <b>${esc(T("nb.selCount", "{n} linha(s)", { n }))}</b>
-    <button type="button" class="nb-fb nb-fb-wide" data-sa="newcard">${ico("cardPlus", 15)}<span>${esc(T("nb.a.newCard", "Cartão novo"))}</span></button>
-    <button type="button" class="nb-fb nb-fb-wide" data-sa="check">${ico("check", 15)}<span>${esc(T("nb.a.check", "Checklist de um cartão"))}</span></button>
-    <button type="button" class="nb-fb nb-fb-wide" data-sa="action">${ico("action", 15)}<span>${esc(T("nb.a.action", "Ação realizada"))}</span></button>
-    <button type="button" class="nb-fb nb-fb-wide" data-sa="note">${ico("note", 15)}<span>${esc(T("nb.a.note", "Observação no cartão"))}</span></button>
-    <span class="nb-sep"></span>
-    <button type="button" class="nb-fb nb-fb-wide" data-sa="tag:decision">${ico("decision", 15)}<span>${esc(T("nb.tag.decision", "Decisão"))}</span></button>
-    <button type="button" class="nb-fb nb-fb-wide" data-sa="tag:pending">${ico("pending", 15)}<span>${esc(T("nb.tag.pending", "Pendência"))}</span></button>
-    <button type="button" class="nb-fb nb-fb-wide" data-sa="tag:question">${ico("question", 15)}<span>${esc(T("nb.tag.question", "Pergunta"))}</span></button>
-    <span class="nb-sep"></span>
-    <button type="button" class="nb-fb" data-sa="copy" title="${esc(T("nb.a.copy", "Copiar"))}" aria-label="${esc(T("nb.a.copy", "Copiar"))}">${ico("copy", 15)}</button>
-    <button type="button" class="nb-fb" data-sa="delete" title="${esc(T("nb.a.delete", "Apagar linhas"))}" aria-label="${esc(T("nb.a.delete", "Apagar linhas"))}">${ico("trash", 15)}</button>
-    <button type="button" class="nb-fb" data-sa="clear" title="${esc(T("nb.a.clearSel", "Limpar seleção"))}" aria-label="${esc(T("nb.a.clearSel", "Limpar seleção"))}">${ico("x", 15)}</button>
+  /* modo seleção: cabeçalho com contador em cima + ações embaixo (ao alcance do polegar) */
+  function selHead(n) {
+    const total = lines().filter(l => l.text || l.links.length).length;
+    const all = total > 0 && n >= total;
+    return `<div class="nb-selhead" role="toolbar" aria-label="${esc(T("nb.selActions", "Ações nas linhas selecionadas"))}">
+    <button type="button" class="nb-btn nb-selx" data-sa="clear" aria-label="${esc(T("nb.selExit", "Sair da seleção"))}" title="${esc(T("nb.selExit", "Sair da seleção"))}">${ico("x", 18)}</button>
+    <div class="nb-selinfo" aria-live="polite"><b>${esc(n ? T("nb.selN", "{n} selecionada(s)", { n }) : T("nb.selNone", "Nenhuma linha selecionada"))}</b><small>${esc(T("nb.selHint", "Toque nas linhas para marcar ou desmarcar"))}</small></div>
+    <button type="button" class="nb-btn nb-selall" data-sa="all" ${total ? "" : "disabled"}>${ico("selAll", 16)}<span>${esc(all ? T("nb.selClearAll", "Desmarcar todas") : T("nb.selAllBtn", "Marcar todas"))}</span></button>
   </div>`;
+  }
+  function selActs(n) {
+    const dis = n ? "" : "disabled";
+    const b = (a, ic, label, cls = "") => `<button type="button" class="nb-sa ${cls}" data-sa="${a}" ${dis}>${ico(ic, 20)}<span>${esc(label)}</span></button>`;
+    return `<div class="nb-selacts" role="toolbar" aria-label="${esc(T("nb.selActions", "Ações nas linhas selecionadas"))}">
+    ${b("newcard", "cardPlus", T("nb.s.newCard", "Cartão novo"))}
+    ${b("check", "check", T("nb.s.check", "Checklist"))}
+    ${b("action", "action", T("nb.s.action", "Ação"))}
+    ${b("note", "note", T("nb.s.note", "Observação"))}
+    ${b("tag:decision", "decision", T("nb.tag.decision", "Decisão"), "nb-sa-x")}
+    ${b("tag:pending", "pending", T("nb.tag.pending", "Pendência"), "nb-sa-x")}
+    ${b("tag:question", "question", T("nb.tag.question", "Pergunta"), "nb-sa-x")}
+    ${b("copy", "copy", T("nb.a.copy", "Copiar"), "nb-sa-x")}
+    ${b("delete", "trash", T("nb.s.delete", "Apagar"), "nb-sa-x nb-sa-danger")}
+    ${b("more", "more", T("nb.s.more", "Mais"), "nb-sa-more")}
+  </div>`;
+  }
+  function enterSel(id) {
+    N.selMode = true;
+    const l = id && lineById(id);
+    if (l && (l.text || l.links.length)) { N.sel.add(id); N.anchor = id; }
+    doc.activeElement?.blur?.(); // fecha o teclado do celular
+    render();
+  }
+  function exitSel() {
+    N.selMode = false;
+    N.sel.clear();
+    render(true);
   }
 
   const KIND_ICO = { card: "cardPlus", check: "check", action: "action", note: "note" };
@@ -261,10 +283,10 @@
       ${idxs.map(i => {
         const l = L[i];
         const todo = /^\[\s?\]/.test(l.text);
-        return `<div class="nb-line ${N.sel.has(l.id) ? "is-sel" : ""} ${l.tag ? `nb-tag-${l.tag}` : ""} ${todo ? "is-todo" : ""}" data-id="${esc(l.id)}">
+        return `<div class="nb-line ${N.sel.has(l.id) ? "is-sel" : ""} ${l.tag ? `nb-tag-${l.tag}` : ""} ${todo ? "is-todo" : ""} ${l.text || l.links.length ? "" : "is-empty"}" data-id="${esc(l.id)}">
           <button type="button" class="nb-hd" data-hd aria-pressed="${N.sel.has(l.id)}" aria-label="${esc(T("nb.selLine", "Selecionar linha"))}"><span class="nb-box"></span><span class="nb-ts">${l.text || l.links.length ? C().mmss(l.t) : ""}</span></button>
           ${l.tag ? `<span class="nb-tagb" title="${esc(T(`nb.tag.${l.tag}`, l.tag))}">${ico(l.tag, 13)}</span>` : ""}
-          <div class="nb-txt" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="false" data-ph="${esc(i === L.length - 1 ? T("nb.writePh", "Escreva aqui… Enter para nova linha") : "")}">${l.html}</div>
+          <div class="nb-txt" contenteditable="${N.selMode ? "false" : "true"}" spellcheck="true" role="textbox" aria-multiline="false" data-ph="${esc(i === L.length - 1 ? T("nb.writePh", "Escreva aqui… Enter para nova linha") : "")}">${l.html}</div>
           ${l.links.length ? `<span class="nb-chips">${l.links.map((k, j) => chip(l, k, j)).join("")}</span>` : ""}
           <button type="button" class="nb-more" data-menu aria-label="${esc(T("nb.lineMenu", "Ações desta linha"))}">${ico("more", 15)}</button>
         </div>`;
@@ -425,9 +447,14 @@
     const ink = t.closest("[data-ink]");
     if (ink) { N.cfg.ink = ink.dataset.ink; saveCfg(); render(true); return; }
     const sa = t.closest("[data-sa]");
-    if (sa) return selAction(sa.dataset.sa);
+    if (sa) return selAction(sa.dataset.sa, sa);
+    if (N.selMode) { // no modo seleção, tocar em qualquer parte da linha marca/desmarca
+      const row = t.closest(".nb-line");
+      if (row) { ev.preventDefault(); toggleSel(row.dataset.id, ev.shiftKey); }
+      return;
+    }
     const hd = t.closest("[data-hd]");
-    if (hd) return toggleSel(hd.closest(".nb-line").dataset.id, ev.shiftKey, ev.ctrlKey || ev.metaKey);
+    if (hd) return enterSel(hd.closest(".nb-line").dataset.id);
     const menu = t.closest("[data-menu]");
     if (menu) return lineMenu(menu.closest(".nb-line").dataset.id, menu);
     const op = t.closest("[data-open]");
@@ -475,10 +502,9 @@
       focusLine(nl.id, "start");
     }
     else if (a === "selall") {
-      const withText = lines().filter(l => l.text);
-      if (N.sel.size && N.sel.size >= withText.length) N.sel.clear(); else withText.forEach(l => N.sel.add(l.id));
-      render(true);
-      if (!withText.length) status(T("nb.nothing", "Escreva algo antes de selecionar."));
+      if (N.selMode) return exitSel();
+      if (!lines().some(l => l.text || l.links.length)) return status(T("nb.nothing", "Escreva algo antes de selecionar."));
+      enterSel();
     }
     else if (a === "prev") { N.first = Math.max(0, N.first - (Number(N.cfg.pages) || 1)); N.focusId = ""; render(); }
     else if (a === "next") { N.first += Number(N.cfg.pages) || 1; N.focusId = ""; render(); }
@@ -491,15 +517,15 @@
   }
 
   /* ---------- seleção ---------- */
-  function toggleSel(id, shift, multi) {
+  function toggleSel(id, shift) {
     const l = lineById(id);
-    if (!l) return;
+    if (!l || !(l.text || l.links.length)) return;
     if (shift && N.anchor) C().rangeIds(lines(), N.anchor, id).forEach(x => N.sel.add(x));
     else if (N.sel.has(id)) N.sel.delete(id);
     else N.sel.add(id);
     N.anchor = id;
-    void multi;
-    render(true);
+    root.navigator?.vibrate?.(8);
+    render();
   }
   const selected = () => lines().filter(l => N.sel.has(l.id) && (l.text || l.links.length));
 
@@ -514,7 +540,7 @@
       ["tag:decision", "decision", T("nb.tag.decision", "Decisão"), () => selAction("tag:decision"), one?.tag === "decision"],
       ["tag:pending", "pending", T("nb.tag.pending", "Pendência"), () => selAction("tag:pending"), one?.tag === "pending"],
       ["tag:question", "question", T("nb.tag.question", "Pergunta"), () => selAction("tag:question"), one?.tag === "question"],
-      ["sel", "selAll", T("nb.a.selectMore", "Selecionar mais linhas"), () => render(true)],
+      ["sel", "selAll", T("nb.a.selectMore", "Selecionar várias linhas"), () => enterSel(id)],
       ["delete", "trash", T("nb.a.delete", "Apagar linhas"), () => selAction("delete")]
     ]);
   }
@@ -524,7 +550,9 @@
     wrap.hidden = false;
     wrap.className = "nb-modal-wrap is-menu";
     const r = anchor.getBoundingClientRect();
-    wrap.innerHTML = `<div class="nb-menu" role="menu" style="top:${Math.min(r.bottom + 4, root.innerHeight - 380)}px;left:${Math.max(8, Math.min(r.left - 200, root.innerWidth - 268))}px">${items.map(([k, ic, label, , on]) => `<button type="button" role="menuitem" data-mi="${esc(k)}" class="${on ? "on" : ""}">${ico(ic, 15)}<span>${esc(label)}</span></button>`).join("")}</div>`;
+    const h = items.length * 40 + 14;
+    const top = r.bottom + 4 + h > root.innerHeight ? Math.max(8, r.top - 4 - h) : r.bottom + 4; // perto da base, abre para cima
+    wrap.innerHTML = `<div class="nb-menu" role="menu" style="top:${top}px;left:${Math.max(8, Math.min(r.left - 200, root.innerWidth - 268))}px">${items.map(([k, ic, label, , on]) => `<button type="button" role="menuitem" data-mi="${esc(k)}" class="${on ? "on" : ""}">${ico(ic, 15)}<span>${esc(label)}</span></button>`).join("")}</div>`;
     N.modal = "menu";
     wrap.onclick = ev => {
       const b = ev.target.closest("[data-mi]");
@@ -541,9 +569,23 @@
   }
 
   /* ---------- ações nas linhas ---------- */
-  function selAction(a) {
+  function selAction(a, btn) {
     const list = selected();
-    if (a === "clear") { N.sel.clear(); return render(true); }
+    if (a === "clear") return exitSel();
+    if (a === "all") {
+      const withText = lines().filter(l => l.text || l.links.length);
+      if (withText.every(l => N.sel.has(l.id))) N.sel.clear(); else withText.forEach(l => N.sel.add(l.id));
+      return render();
+    }
+    if (a === "more") {
+      return popMenu(btn, [
+        ["tag:decision", "decision", T("nb.tag.decision", "Decisão"), () => selAction("tag:decision")],
+        ["tag:pending", "pending", T("nb.tag.pending", "Pendência"), () => selAction("tag:pending")],
+        ["tag:question", "question", T("nb.tag.question", "Pergunta"), () => selAction("tag:question")],
+        ["copy", "copy", T("nb.a.copy", "Copiar"), () => selAction("copy")],
+        ["delete", "trash", T("nb.a.delete", "Apagar linhas"), () => selAction("delete")]
+      ]);
+    }
     if (!list.length) { status(T("nb.selectFirst", "Selecione uma ou mais linhas com texto (toque na margem da linha).")); return render(true); }
     if (a.startsWith("tag:")) {
       const tag = a.slice(4);
@@ -552,6 +594,7 @@
       list.forEach(l => { l.tag = all ? "" : tag; });
       changed();
       N.sel.clear();
+      N.selMode = false;
       render(true);
       return status(all ? T("nb.tagOff", "Etiqueta removida.") : T("nb.tagOn", "{n} linha(s) marcada(s) como {t}.", { n: list.length, t: T(`nb.tag.${tag}`, tag) }), () => { before.forEach(([l, tg]) => { l.tag = tg; }); changed(); render(true); });
     }
@@ -567,6 +610,7 @@
       list.forEach(l => { const i = L.indexOf(l); if (i >= 0) L.splice(i, 1); });
       ensureTrailing();
       N.sel.clear();
+      N.selMode = false;
       changed();
       render();
       return status(T("nb.deleted", "{n} linha(s) apagada(s).", { n: list.length }), () => { L.splice(0, L.length, ...snap); changed(); render(); });
@@ -679,6 +723,7 @@
     N.ctl.save(trip);
     changed();
     N.sel.clear();
+    N.selMode = false;
     render(true);
     status(msg, () => { undoFns.reverse().forEach(f => f()); N.ctl.save(trip); changed(); render(true); status(T("nb.undone", "Desfeito.")); });
   }

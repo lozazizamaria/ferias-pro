@@ -4292,7 +4292,7 @@
       "delete": "Elimina righe",
       "newCard": "Nuova scheda",
       "note": "Osservazione nella scheda",
-      "selectMore": "Seleziona altre righe"
+      "selectMore": "Seleziona più righe"
     },
     "ataBtn": "Registra con quaderno a schermo intero",
     "ataTip": "Registra la riunione e apre il quaderno a schermo intero: ogni riga può diventare scheda, voce di checklist o azione. Alla fine, viene creato un nuovo verbale in questa scheda.",
@@ -4399,6 +4399,20 @@
       "green": "Verde",
       "pink": "Rosa",
       "blue": "Blu"
+    },
+    "selExit": "Esci dalla selezione",
+    "selN": "{n} selezionata/e",
+    "selNone": "Nessuna riga selezionata",
+    "selHint": "Tocca le righe per selezionarle o deselezionarle",
+    "selAllBtn": "Seleziona tutte",
+    "selClearAll": "Deseleziona tutte",
+    "s": {
+      "newCard": "Nuova scheda",
+      "check": "Checklist",
+      "action": "Azione",
+      "note": "Nota",
+      "delete": "Elimina",
+      "more": "Altro"
     }
   }
 }
