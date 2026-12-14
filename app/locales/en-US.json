@@ -4427,5 +4427,38 @@
       "delete": "Delete",
       "more": "More"
     }
+  },
+  "aiChat": {
+    "name": "Ziza",
+    "subtitle": "AI assistant",
+    "open": "Chat with Ziza (AI)",
+    "close": "Close",
+    "newChat": "New chat",
+    "newConfirm": "Start a new chat? The current one will be cleared.",
+    "placeholder": "Ask or request anything…",
+    "send": "Send",
+    "hello": "Hi! I'm Ziza, the app's AI. I can find, create and edit cards, summarize projects and generate calendars and reports. What do you need?",
+    "s1": "What is due today?",
+    "s2": "Summarize this project",
+    "s3": "Which cards are overdue?",
+    "s4": "Create a task for tomorrow: ",
+    "balance": "{n} credits",
+    "balanceTip": "AI credit balance",
+    "byok": "Your Gemini key: no cost",
+    "exempt": "Unlimited credits",
+    "cost": "Each message uses from {n} credits",
+    "typing": "Ziza is thinking…",
+    "confirmYes": "Yes, go ahead",
+    "confirmNo": "Cancel",
+    "confirmYesMsg": "Yes, go ahead.",
+    "confirmNoMsg": "No, cancel.",
+    "buy": "Buy credits",
+    "openCard": "Open card",
+    "openProject": "Open project",
+    "tooLarge": "too large to download here",
+    "charged": "{n} credits used",
+    "errRate": "Too many messages in a row. Please wait a few minutes.",
+    "errNet": "Could not reach Ziza. Check your connection and try again.",
+    "errAi": "The AI could not answer right now. Please try again."
   }
 }

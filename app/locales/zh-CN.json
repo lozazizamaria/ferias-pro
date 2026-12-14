@@ -4427,5 +4427,38 @@
       "delete": "删除",
       "more": "更多"
     }
+  },
+  "aiChat": {
+    "name": "Ziza",
+    "subtitle": "AI 助手",
+    "open": "与 Ziza（AI）对话",
+    "close": "关闭",
+    "newChat": "新对话",
+    "newConfirm": "开始新对话？当前对话将被清除。",
+    "placeholder": "提问或提出请求…",
+    "send": "发送",
+    "hello": "你好！我是 Ziza，应用里的 AI。我可以查找、创建和编辑卡片，总结项目，生成日历和报告。你需要什么？",
+    "s1": "今天有什么到期？",
+    "s2": "总结这个项目",
+    "s3": "哪些卡片已逾期？",
+    "s4": "为明天创建一个任务：",
+    "balance": "{n} 积分",
+    "balanceTip": "AI 积分余额",
+    "byok": "你的 Gemini 密钥：免费",
+    "exempt": "无限积分",
+    "cost": "每条消息至少使用 {n} 积分",
+    "typing": "Ziza 正在思考…",
+    "confirmYes": "好的，执行吧",
+    "confirmNo": "取消",
+    "confirmYesMsg": "好的，执行吧。",
+    "confirmNoMsg": "不，取消。",
+    "buy": "购买积分",
+    "openCard": "打开卡片",
+    "openProject": "打开项目",
+    "tooLarge": "文件太大，无法在此下载",
+    "charged": "已使用 {n} 积分",
+    "errRate": "连续消息太多，请稍等几分钟。",
+    "errNet": "无法连接 Ziza，请检查网络后重试。",
+    "errAi": "AI 暂时无法回答，请重试。"
   }
 }

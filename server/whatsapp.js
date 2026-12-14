@@ -1090,7 +1090,10 @@ function install(ctx) {
     const label = LANG_LABEL[normLang(scope.lang) || "en-US"];
     const projectLines = scope.trips.slice(0, 40).map(t => `- ${t.id}: ${tripTitle(t)} (${tripMode(t)})`).join("\n");
     const system = [
-      "You are the Ziza Copilot, an assistant inside WhatsApp for the Ziza planner (Personal and Professional projects, Kanban boards with lists and cards).",
+      scope.appChat
+        ? "You are Ziza, the AI assistant built into the Ziza planner app (Personal and Professional projects, Kanban boards with lists and cards). You chat with the user in a panel inside the app, not on WhatsApp."
+        : "You are the Ziza Copilot, an assistant inside WhatsApp for the Ziza planner (Personal and Professional projects, Kanban boards with lists and cards).",
+      scope.appChat ? "APP CHAT: links you paste become buttons that open the card or project right in the app. Files from send_file/export_file appear as download buttons under your reply. A line like [App context: ...] tells you what the user is looking at; when they say \"this card\" or \"this project\" use it. Before deleting cards (delete_card) or changing more than 3 cards at once, first describe what you will do and ask for confirmation, ending your message with the exact marker [[CONFIRM]]; act only after the user confirms." : "",
       `Today is ${todayIso()}. Always reply in ${label}, unless the user clearly writes in another language.`,
       "LINKS: every project, card/event and file result has a direct 'link' (or 'card_link') URL that opens it in the Ziza app. Whenever the user asks for a link, URL or 'where to open' something, find it with the tools and paste the exact URL on its own line. Never say links cannot be generated and never invent or alter URLs.",
       "Use the tools to read real data; never invent projects or cards. Keep replies short for WhatsApp (max ~12 lines), plain text with *bold* allowed, no emojis.",
@@ -1891,6 +1894,80 @@ function install(ctx) {
   const projectInstanceName = tripId => `myplan_p_${String(tripId).replace(/[^a-zA-Z0-9]/g, "").slice(0, 40)}`;
 
   /* ---------- Rotas ---------- */
+  /* ---------- v167: "Ziza" — a mesma IA do Copiloto, conversando dentro do app ---------- */
+  const APP_CHAT_FILE_MAX = 4 * 1024 * 1024;
+  function appChatBalance(user) {
+    const b = billing();
+    const bal = (b && b.balanceFor(user)) || { exempt: false, balance: 0, byok: false };
+    const ownKey = String(ctx.getUserOwnGeminiKey ? ctx.getUserOwnGeminiKey(user) : "").trim();
+    const creds = ctx.getEffectiveCredentials(user);
+    const byok = Boolean(ownKey) && ownKey === String(creds.geminiKey || "").trim() && Boolean(bal.byok);
+    return {
+      balance: Number(bal.balance) || 0, exempt: Boolean(bal.exempt), byok,
+      ai: Boolean(String(creds.geminiKey || "").trim()),
+      costs: { text: b ? b.costOf("whatsapp-text") : 20, media: b ? b.costOf("whatsapp-media") : 40 }
+    };
+  }
+  function appChatFiles(files) {
+    return (files || []).slice(0, 5).map(f => {
+      const m = f.meta || {};
+      const base = { name: String(m.fileName || "arquivo"), mimeType: String(m.mimeType || "application/octet-stream"), size: Number(m.size) || 0, caption: String(f.caption || "") };
+      if (m.buffer) return m.buffer.length <= APP_CHAT_FILE_MAX ? { ...base, dataUrl: `data:${base.mimeType};base64,${m.buffer.toString("base64")}` } : { ...base, tooLarge: true };
+      return { ...base, url: `/api/attachments/${encodeURIComponent(String(m.id || ""))}` };
+    });
+  }
+  async function appChat(req, user, send, fail) {
+    const w = store();
+    const key = `app:${user.id}`;
+    if (req.method === "GET") {
+      const sess = w.sessions[key];
+      const history = sess && now() - (sess.updatedAt || 0) < SESSION_TTL_MS ? sess.history || [] : [];
+      return send(200, { ok: true, history: history.map(h => ({ role: h.role === "model" ? "model" : "user", text: String(h.text || "") })), ...appChatBalance(user) });
+    }
+    if (req.method === "DELETE") { delete w.sessions[key]; save(); return send(200, { ok: true }); }
+    if (req.method !== "POST") return fail(405, "METHOD_NOT_ALLOWED");
+    let body;
+    try { body = await ctx.readBody(req); } catch { return fail(400, "INVALID_BODY"); }
+    const text = String(body.text || "").replace(/\r/g, "").trim().slice(0, 4000);
+    if (!text) return fail(400, "EMPTY_MESSAGE");
+    const r5 = ctx.checkRateLimit ? ctx.checkRateLimit(`app_chat5:${user.id}`, 15, 5 * 60 * 1000) : { allowed: true };
+    const rH = r5.allowed && ctx.checkRateLimit ? ctx.checkRateLimit(`app_chatH:${user.id}`, 60, 60 * 60 * 1000) : r5;
+    if (!r5.allowed || !rH.allowed) return fail(429, "RATE_LIMIT");
+    const lang = normLang(body.lang) || normLang(ctx.resolveRequestLang ? ctx.resolveRequestLang(req) : "") || "pt-BR";
+    const trips = userTrips(user);
+    // o que a pessoa está vendo no app (projeto/cartão abertos)
+    const cx = body.context && typeof body.context === "object" ? body.context : {};
+    const ctxTrip = trips.find(t => t.id === String(cx.tripId || ""));
+    let ctxLine = "";
+    if (ctxTrip) {
+      const card = cx.cardId ? (ctxTrip.data?.activities || []).find(a => a && String(a.id) === String(cx.cardId) && !a.deletedAt) : null;
+      ctxLine = `[App context: the user is viewing project ${ctxTrip.id} (${tripTitle(ctxTrip)})${card ? `, card ${card.id} "${String(card.name || "").slice(0, 120)}"` : ""}.]\n`;
+    }
+    let r;
+    try {
+      r = await chargedAgent(user, null, { user, trips, allowCreate: true, autoCards: false, lang, media: null, sessionKey: key, text: ctxLine + text, appChat: true });
+    } catch (err) {
+      log("app-chat:", err.message);
+      return fail(502, "AI_ERROR");
+    }
+    // o histórico guarda o que a pessoa escreveu, sem a linha de contexto
+    const sess = w.sessions[key];
+    if (sess && Array.isArray(sess.history) && ctxLine) {
+      const last = [...sess.history].reverse().find(h => h.role === "user");
+      if (last && String(last.text || "").startsWith(ctxLine)) last.text = String(last.text).slice(ctxLine.length);
+    }
+    save();
+    let reply = String(r.reply || "");
+    const confirm = /\[\[CONFIRM\]\]/.test(reply);
+    reply = reply.replace(/\s*\[\[CONFIRM\]\]\s*/g, "\n").trim();
+    if (sess && Array.isArray(sess.history)) { const lastM = sess.history[sess.history.length - 1]; if (lastM && lastM.role === "model") lastM.text = reply; }
+    return send(200, {
+      ok: true, status: r.status, reply, confirm, charged: r.charged || 0, free: Boolean(r.free),
+      changed: r.changed || [], files: appChatFiles(r.files),
+      billingUrl: r.status === "paywall" ? "/?billing=1" : "", ...appChatBalance(user)
+    });
+  }
+
   async function handle(req, res, pathname) {
     const send = (status, data) => (ctx.sendJson(res, status, data), true);
     const fail = (status, code, extra = {}) => send(status, { ok: false, code, error: code, ...extra });
@@ -1939,6 +2016,8 @@ function install(ctx) {
       }
       return fail(405, "METHOD_NOT_ALLOWED");
     }
+
+    if (pathname === "/api/whatsapp/app-chat") return appChat(req, user, send, fail);
 
     if (pathname === "/api/whatsapp/status" && req.method === "GET") return send(200, statusView(user));
 

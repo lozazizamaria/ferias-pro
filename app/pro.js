@@ -11885,6 +11885,7 @@
     const a = ctx?.activity || null;
     editingProTripRef = ctx?.trip || core.getActiveTrip();
     editingProCardId = a ? a.id : null;
+    window.MyPlanOpenCardId = editingProCardId || ""; // v167: a IA "Ziza" sabe qual cartão está aberto
     proModalDraftId = a ? a.id : core.uid();
     proModalTempUploadIds = [];
     proModalSaved = false;

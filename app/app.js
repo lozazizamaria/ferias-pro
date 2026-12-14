@@ -16840,7 +16840,20 @@ window.MyPlanAgendaHost = {
     return [u.name, u.nickname, email, email.split("@")[0]].map(x => String(x || "").trim()).filter(Boolean);
   },
   toast: m => { if (m) toast(m); },
-  uid: () => uid()
+  uid: () => uid(),
+  /* v167: links da IA "Ziza" abrem o projeto/cartão dentro do app, sem recarregar a página */
+  async openLink(tripId, mode, cardId) {
+    if ((mode === "professional" || mode === "personal") && mode !== appMode) await setAppMode(mode);
+    if (tripId && activeTrip?.id !== tripId) await openTripById(tripId);
+    if (cardId) setTimeout(() => window.MyPlanAgendaHost.openCard(cardId), 350);
+    return Boolean(!tripId || activeTrip?.id === tripId);
+  },
+  context: () => {
+    const pro = document.getElementById("proCardModal");
+    const per = document.getElementById("modal");
+    const cardId = pro?.open ? String(window.MyPlanOpenCardId || "") : per?.open ? String(editing || "") : "";
+    return { tripId: activeTrip?.id || "", cardId };
+  }
 };
 
 function loadAgendaModule() {
@@ -16849,7 +16862,7 @@ function loadAgendaModule() {
     const link = document.createElement("link");
     link.id = "agendaCss";
     link.rel = "stylesheet";
-    link.href = "agenda.css?v=166";
+    link.href = "agenda.css?v=167";
     document.head.appendChild(link);
   }
   if (!U?.loadLazyModule) return Promise.resolve(null);

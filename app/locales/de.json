@@ -4427,5 +4427,38 @@
       "delete": "Löschen",
       "more": "Mehr"
     }
+  },
+  "aiChat": {
+    "name": "Ziza",
+    "subtitle": "KI-Assistent",
+    "open": "Mit Ziza chatten (KI)",
+    "close": "Schließen",
+    "newChat": "Neuer Chat",
+    "newConfirm": "Neuen Chat beginnen? Der aktuelle wird gelöscht.",
+    "placeholder": "Frag oder bitte um etwas…",
+    "send": "Senden",
+    "hello": "Hallo! Ich bin Ziza, die KI der App. Ich kann Karten suchen, erstellen und bearbeiten, Projekte zusammenfassen und Kalender und Berichte erstellen. Was brauchst du?",
+    "s1": "Was ist heute fällig?",
+    "s2": "Fasse dieses Projekt zusammen",
+    "s3": "Welche Karten sind überfällig?",
+    "s4": "Erstelle eine Aufgabe für morgen: ",
+    "balance": "{n} Credits",
+    "balanceTip": "KI-Guthaben",
+    "byok": "Dein Gemini-Schlüssel: kostenlos",
+    "exempt": "Unbegrenzte Credits",
+    "cost": "Jede Nachricht kostet ab {n} Credits",
+    "typing": "Ziza denkt nach…",
+    "confirmYes": "Ja, mach das",
+    "confirmNo": "Abbrechen",
+    "confirmYesMsg": "Ja, mach das.",
+    "confirmNoMsg": "Nein, abbrechen.",
+    "buy": "Credits kaufen",
+    "openCard": "Karte öffnen",
+    "openProject": "Projekt öffnen",
+    "tooLarge": "zu groß zum Herunterladen hier",
+    "charged": "{n} Credits verbraucht",
+    "errRate": "Zu viele Nachrichten hintereinander. Bitte warte ein paar Minuten.",
+    "errNet": "Ziza ist nicht erreichbar. Prüfe die Verbindung und versuche es erneut.",
+    "errAi": "Die KI konnte gerade nicht antworten. Bitte versuche es erneut."
   }
 }

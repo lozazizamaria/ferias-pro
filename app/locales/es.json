@@ -4427,5 +4427,38 @@
       "delete": "Borrar",
       "more": "Más"
     }
+  },
+  "aiChat": {
+    "name": "Ziza",
+    "subtitle": "Asistente de IA",
+    "open": "Hablar con Ziza (IA)",
+    "close": "Cerrar",
+    "newChat": "Nueva conversación",
+    "newConfirm": "¿Empezar una nueva conversación? La actual se borrará.",
+    "placeholder": "Pregunta o pide algo…",
+    "send": "Enviar",
+    "hello": "¡Hola! Soy Ziza, la IA de la app. Puedo buscar, crear y editar tarjetas, resumir proyectos y generar calendarios e informes. ¿Qué necesitas?",
+    "s1": "¿Qué vence hoy?",
+    "s2": "Haz un resumen de este proyecto",
+    "s3": "¿Qué tarjetas están atrasadas?",
+    "s4": "Crea una tarea para mañana: ",
+    "balance": "{n} créditos",
+    "balanceTip": "Saldo de créditos de IA",
+    "byok": "Tu clave Gemini: sin costo",
+    "exempt": "Créditos ilimitados",
+    "cost": "Cada mensaje usa desde {n} créditos",
+    "typing": "Ziza está pensando…",
+    "confirmYes": "Sí, adelante",
+    "confirmNo": "Cancelar",
+    "confirmYesMsg": "Sí, adelante.",
+    "confirmNoMsg": "No, cancela.",
+    "buy": "Comprar créditos",
+    "openCard": "Abrir tarjeta",
+    "openProject": "Abrir proyecto",
+    "tooLarge": "demasiado grande para descargar aquí",
+    "charged": "{n} créditos usados",
+    "errRate": "Demasiados mensajes seguidos. Espera unos minutos.",
+    "errNet": "No fue posible hablar con Ziza. Revisa la conexión e inténtalo de nuevo.",
+    "errAi": "La IA no pudo responder ahora. Inténtalo de nuevo."
   }
 }

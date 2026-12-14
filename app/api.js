@@ -12,6 +12,7 @@
   let currentRevision = 0;
   let currentUpdatedAt = 0;
   let pollTimer = null;
+  let pollCheck = null; // v167: a conversa com a IA pede uma conferência imediata depois de mexer nos cartões
   let pushTimer = null;
   let listeners = [];
 
@@ -1208,6 +1209,7 @@
       } catch {}
     };
     pollTimer = setInterval(check, 12000);
+    pollCheck = check;
     document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
     window.addEventListener("focus", check);
     return check;
@@ -1354,6 +1356,7 @@
     getStaticRouteMap,
     schedulePush,
     startPolling,
+    syncNow: () => (pollCheck ? pollCheck() : Promise.resolve()),
     onStatus,
     flushPendingSaves,
     /** v161: busca a versão atual do projeto no servidor e aplica na tela. */
