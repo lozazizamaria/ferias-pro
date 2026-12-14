@@ -2157,6 +2157,7 @@
     proOrgTab = tab || (c.outside ? "outside" : c.triage ? "triage" : "all");
     proOrgSel = new Set();
     proOrgQuery = "";
+    proOrgEdits = [{ field: "", value: "" }];
     const dlg = proOrgEnsureDialog();
     renderProOrganizer();
     if (!dlg.open) dlg.showModal();
@@ -2217,63 +2218,174 @@
       <h4>${core.esc(orgT("conflicts", "Conflitos de agenda"))} (${d.conflicts.length})</h4>${conf}`;
   }
 
+  /* v160: filtros completos e edição em massa de qualquer campo */
+  const ORG_EMPTY_FILTERS = () => ({ list: "", type: "", assignee: "", priority: "", tag: "", status: "", project: "", from: "", to: "" });
+  let proOrgFilters = ORG_EMPTY_FILTERS();
+  let proOrgFiltersOpen = false;
+  let proOrgEdits = [{ field: "", value: "" }];
+  const ORG_PRIORITIES = ["Crítica", "Alta", "Média", "Baixa"];
+  const orgPrioLabel = p => (window.MyPlanI18n?.t ? window.MyPlanI18n.t(`org.p_${p}`, null, p) : p);
+  const orgTodayIso = () => core.fmtISO(new Date());
+  function proOrgStatusOf(x, cols) {
+    const a = x.a;
+    const params = x.trip?.data?.params || null;
+    if (isCardDone(a, x.trip?.data?.columns || cols, params)) return "done";
+    const end = a.end || a.start || "";
+    if (end && end < orgTodayIso()) return "overdue";
+    return "open";
+  }
+  function proOrgMatches(x, f, cols, q) {
+    const a = x.a;
+    if (q && ![a.name, a.type, a.assignee, a.location, a.notes, ...(a.tags || [])].join(" ").toLowerCase().includes(q)) return false;
+    if (f.list === "__out__" ? !x.outside : f.list && (x.outside || a.columnId !== f.list && ((cols.find(c => c.id === f.list) || {}).title || "") !== ((x.trip.data.columns || []).find(c => c.id === a.columnId) || {}).title)) return false;
+    if (f.type && String(a.type || "") !== f.type) return false;
+    if (f.assignee === "__none__" ? getCardAssigneesList(a).length : f.assignee && !getCardAssigneesList(a).some(p => p.name.toLowerCase() === f.assignee.toLowerCase())) return false;
+    if (f.priority === "__none__" ? a.priority : f.priority && a.priority !== f.priority) return false;
+    if (f.tag && !(a.tags || []).some(t => String(t).toLowerCase() === f.tag.toLowerCase())) return false;
+    if (f.project && x.trip.id !== f.project) return false;
+    if (f.status === "nodate") { if (a.start) return false; }
+    else if (f.status && proOrgStatusOf(x, cols) !== f.status && !(f.status === "open" && proOrgStatusOf(x, cols) === "overdue")) return false;
+    const s = a.start || "", e = a.end || a.start || "";
+    if (f.from && (!e || e < f.from)) return false;
+    if (f.to && (!s || s > f.to)) return false;
+    return true;
+  }
+  function proOrgActiveFilterCount() { return Object.values(proOrgFilters).filter(Boolean).length; }
+  function proOrgAllTags(list) {
+    const m = new Map();
+    for (const x of list) for (const t of (x.a.tags || [])) { const k = String(t).trim(); if (k && !m.has(k.toLowerCase())) m.set(k.toLowerCase(), k); }
+    return [...m.values()].sort((p, q) => p.localeCompare(q));
+  }
+  const ORG_FIELDS = [
+    ["col", "fCol", "Lista"], ["status", "fStatus", "Situação"], ["assignee", "fAssignee", "Responsável (trocar)"], ["addAssignee", "fAddAssignee", "Responsável (incluir)"],
+    ["priority", "fPriority", "Prioridade"], ["type", "fType", "Tipo"], ["addTag", "fAddTag", "Adicionar etiqueta"], ["removeTag", "fRemoveTag", "Remover etiqueta"],
+    ["start", "fStart", "Data de início"], ["end", "fEnd", "Data de fim"], ["shift", "fShift", "Adiantar ou adiar (dias)"], ["progress", "fProgress", "Progresso (%)"],
+    ["location", "fLocation", "Local"], ["appendNote", "fAppendNote", "Acrescentar observação"], ["archive", "fArchive", "Arquivar"]
+  ];
+  function proOrgValueControl(field, value, ctx) {
+    const esc = core.esc;
+    const opt = (v, l) => `<option value="${esc(v)}" ${String(value) === String(v) ? "selected" : ""}>${esc(l)}</option>`;
+    const sel = inner => `<select data-org-ev>${inner}</select>`;
+    switch (field) {
+      case "col": return sel(`<option value="">—</option>${ctx.cols.map(c => opt(c.id, c.title)).join("")}${opt("__out__", orgT("outsideOpt", "Tirar do Quadro (só Cronograma)"))}`);
+      case "status": return sel(`<option value="">—</option>${opt("done", orgT("stDone", "Concluído"))}${opt("open", orgT("stReopen", "Reabrir"))}`);
+      case "assignee": return sel(`<option value="">—</option>${ctx.people.map(p => opt(p, p)).join("")}${opt("__none__", orgT("noAssignee", "Sem responsável"))}`);
+      case "addAssignee": return sel(`<option value="">—</option>${ctx.people.map(p => opt(p, p)).join("")}`);
+      case "priority": return sel(`<option value="">—</option>${ORG_PRIORITIES.map(p => opt(p, orgPrioLabel(p))).join("")}`);
+      case "type": return sel(`<option value="">—</option>${ctx.types.map(t => opt(t, t)).join("")}`);
+      case "removeTag": return sel(`<option value="">—</option>${ctx.tags.map(t => opt(t, t)).join("")}`);
+      case "addTag": return `<input type="text" data-org-ev maxlength="32" list="proOrgTagList" value="${esc(value)}" placeholder="${esc(orgT("addTag", "+ etiqueta"))}">`;
+      case "start": case "end": return `<input type="date" data-org-ev value="${esc(value)}">`;
+      case "shift": return `<input type="number" data-org-ev step="1" min="-3650" max="3650" value="${esc(value)}" placeholder="${esc(orgT("shiftPh", "ex.: 7 ou -3"))}">`;
+      case "progress": return `<input type="number" data-org-ev step="5" min="0" max="100" value="${esc(value)}" placeholder="0–100">`;
+      case "location": return `<input type="text" data-org-ev maxlength="160" value="${esc(value)}">`;
+      case "appendNote": return `<input type="text" data-org-ev maxlength="400" value="${esc(value)}">`;
+      case "archive": return `<span class="muted small">${esc(orgT("archiveHint", "Os cartões saem do Quadro e do Cronograma (podem ser restaurados)."))}</span>`;
+      default: return `<span class="muted small">${esc(orgT("pickField", "Escolha o campo"))}</span>`;
+    }
+  }
+
   function renderProOrganizer() {
     const dlg = proOrgEnsureDialog();
     if (proOrgTab === "load") return renderProOrganizerLoad(dlg);
+    const esc = core.esc;
     const all = proOrgCards();
     const c = { outside: all.filter(x => x.outside).length, triage: all.filter(x => x.triage).length, all: all.length };
     const q = proOrgQuery.trim().toLowerCase();
-    const rows = all.filter(x => (proOrgTab === "outside" ? x.outside : proOrgTab === "triage" ? x.triage : true))
-      .filter(x => !q || [x.a.name, x.a.type, x.a.assignee, ...(x.a.tags || [])].join(" ").toLowerCase().includes(q))
-      .sort((x, y) => String(x.a.start || "9999").localeCompare(String(y.a.start || "9999")));
     const cols = getMergedColumns();
-    const colName = id => (cols.find(cc => cc.id === id) || {}).title || "";
+    const rows = all.filter(x => (proOrgTab === "outside" ? x.outside : proOrgTab === "triage" ? x.triage : true))
+      .filter(x => proOrgMatches(x, proOrgFilters, cols, q))
+      .sort((x, y) => String(x.a.start || "9999").localeCompare(String(y.a.start || "9999")));
+    const colName = x => ((x.trip.data.columns || []).find(cc => cc.id === x.a.columnId) || cols.find(cc => cc.id === x.a.columnId) || {}).title || "";
     const types = Object.keys(getAllProTypes() || {});
     const people = getAllProAssignees();
-    const opt = (v, l) => `<option value="${core.esc(v)}">${core.esc(l)}</option>`;
+    const tags = proOrgAllTags(all);
+    const trips = core.getSelectedTrips().filter(t => t && t.role !== "viewer");
+    const ctx = { cols, people, types, tags: proOrgAllTags(all.filter(x => proOrgSel.has(x.a.id))).length ? proOrgAllTags(all.filter(x => proOrgSel.has(x.a.id))) : tags };
+    const opt = (v, l, cur) => `<option value="${esc(v)}" ${String(cur) === String(v) ? "selected" : ""}>${esc(l)}</option>`;
     const allSel = rows.length && rows.every(x => proOrgSel.has(x.a.id));
     const fmt = iso => (iso ? iso.split("-").reverse().join("/") : "—");
+    const f = proOrgFilters;
+    const nF = proOrgActiveFilterCount();
+    const stLabel = { open: orgT("stOpen", "Em aberto"), overdue: orgT("stOverdue", "Atrasado"), done: orgT("stDone", "Concluído") };
+    const closeX = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+    const filterIco = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>';
+    const usedFields = new Set(proOrgEdits.map(e => e.field).filter(Boolean));
     dlg.innerHTML = `
-      <div class="modal-head"><h2>${core.esc(orgT("title", "Organizar cartões"))}</h2>
-        <button type="button" class="btn ghost small" data-org="close" aria-label="${core.esc(orgT("close", "Fechar"))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-      <p class="muted small">${core.esc(orgT("lead", "Coloque no Quadro os cartões que só aparecem no Cronograma, faça a triagem dos cartões novos e altere vários cartões de uma vez."))}</p>
+      <div class="modal-head"><h2>${esc(orgT("title", "Organizar cartões"))}</h2>
+        <button type="button" class="btn ghost small" data-org="close" aria-label="${esc(orgT("close", "Fechar"))}">${closeX}</button></div>
+      <p class="muted small">${esc(orgT("lead", "Coloque no Quadro os cartões que só aparecem no Cronograma, faça a triagem dos cartões novos e altere vários cartões de uma vez."))}</p>
       <div class="seg pro-org-tabs" role="tablist">
-        <button type="button" data-org-tab="outside" class="${proOrgTab === "outside" ? "active" : ""}">${core.esc(orgT("tabOutside", "Fora do Quadro"))} (${c.outside})</button>
-        <button type="button" data-org-tab="triage" class="${proOrgTab === "triage" ? "active" : ""}">${core.esc(orgT("tabTriage", "Triagem"))} (${c.triage})</button>
-        <button type="button" data-org-tab="all" class="${proOrgTab === "all" ? "active" : ""}">${core.esc(orgT("tabAll", "Todos"))} (${c.all})</button>
-        <button type="button" data-org-tab="load">${core.esc(orgT("tabLoad", "Carga da equipe"))}</button>
+        <button type="button" data-org-tab="outside" class="${proOrgTab === "outside" ? "active" : ""}">${esc(orgT("tabOutside", "Fora do Quadro"))} (${c.outside})</button>
+        <button type="button" data-org-tab="triage" class="${proOrgTab === "triage" ? "active" : ""}">${esc(orgT("tabTriage", "Triagem"))} (${c.triage})</button>
+        <button type="button" data-org-tab="all" class="${proOrgTab === "all" ? "active" : ""}">${esc(orgT("tabAll", "Todos"))} (${c.all})</button>
+        <button type="button" data-org-tab="load">${esc(orgT("tabLoad", "Carga da equipe"))}</button>
       </div>
-      <input type="search" class="pro-org-search" data-org="q" value="${core.esc(proOrgQuery)}" placeholder="${core.esc(orgT("search", "Buscar por título, tipo, responsável ou etiqueta..."))}">
+      <div class="pro-org-searchrow">
+        <input type="search" class="pro-org-search" data-org="q" value="${esc(proOrgQuery)}" placeholder="${esc(orgT("search", "Buscar por título, tipo, responsável ou etiqueta..."))}">
+        <button type="button" class="btn ghost small pro-org-ftoggle ${nF ? "has" : ""}" data-org="ftoggle" aria-expanded="${proOrgFiltersOpen}">${filterIco} ${esc(orgT("filters", "Filtros"))}${nF ? ` <b>${nF}</b>` : ""}</button>
+      </div>
+      <div class="pro-org-filters" ${proOrgFiltersOpen ? "" : "hidden"}>
+        <label>${esc(orgT("colList", "Lista"))}<select data-org-flt="list"><option value="">${esc(orgT("any", "Todas"))}</option>${cols.map(cc => opt(cc.id, cc.title, f.list)).join("")}${opt("__out__", orgT("outsideShort", "Fora do Quadro"), f.list)}</select></label>
+        <label>${esc(orgT("fStatus", "Situação"))}<select data-org-flt="status"><option value="">${esc(orgT("any", "Todas"))}</option>${opt("open", stLabel.open, f.status)}${opt("overdue", stLabel.overdue, f.status)}${opt("done", stLabel.done, f.status)}${opt("nodate", orgT("stNoDate", "Sem data"), f.status)}</select></label>
+        <label>${esc(orgT("colAssignee", "Responsável"))}<select data-org-flt="assignee"><option value="">${esc(orgT("any", "Todas"))}</option>${people.map(p => opt(p, p, f.assignee)).join("")}${opt("__none__", orgT("noAssignee", "Sem responsável"), f.assignee)}</select></label>
+        <label>${esc(orgT("fPriority", "Prioridade"))}<select data-org-flt="priority"><option value="">${esc(orgT("any", "Todas"))}</option>${ORG_PRIORITIES.map(p => opt(p, orgPrioLabel(p), f.priority)).join("")}${opt("__none__", orgT("noPriority", "Sem prioridade"), f.priority)}</select></label>
+        <label>${esc(orgT("colType", "Tipo"))}<select data-org-flt="type"><option value="">${esc(orgT("any", "Todas"))}</option>${types.map(t => opt(t, t, f.type)).join("")}</select></label>
+        <label>${esc(orgT("fTag", "Etiqueta"))}<select data-org-flt="tag"><option value="">${esc(orgT("any", "Todas"))}</option>${tags.map(t => opt(t, t, f.tag)).join("")}</select></label>
+        ${trips.length > 1 ? `<label>${esc(orgT("fProject", "Projeto"))}<select data-org-flt="project"><option value="">${esc(orgT("any", "Todas"))}</option>${trips.map(t => opt(t.id, t.name || t.data?.title || t.id, f.project)).join("")}</select></label>` : ""}
+        <label>${esc(orgT("fFrom", "De"))}<input type="date" data-org-flt="from" value="${esc(f.from)}"></label>
+        <label>${esc(orgT("fTo", "Até"))}<input type="date" data-org-flt="to" value="${esc(f.to)}"></label>
+        <button type="button" class="btn ghost small" data-org="fclear" ${nF ? "" : "disabled"}>${esc(orgT("clearFilters", "Limpar filtros"))}</button>
+      </div>
       <div class="pro-org-bulk">
-        <label class="pro-org-chk"><input type="checkbox" data-org="all" ${allSel ? "checked" : ""}> <span>${core.esc(orgT("selected", "{n} selecionado(s)", { n: proOrgSel.size }))}</span></label>
-        <select data-org-f="col"><option value="">${core.esc(orgT("moveTo", "Mover para lista..."))}</option>${cols.map(cc => opt(cc.id, cc.title)).join("")}<option value="__out__">${core.esc(orgT("outsideOpt", "Tirar do Quadro (só Cronograma)"))}</option></select>
-        <select data-org-f="assignee"><option value="">${core.esc(orgT("assignee", "Responsável..."))}</option>${people.map(p => opt(p, p)).join("")}<option value="__none__">${core.esc(orgT("noAssignee", "Sem responsável"))}</option></select>
-        <select data-org-f="priority"><option value="">${core.esc(orgT("priority", "Prioridade..."))}</option>${["Crítica", "Alta", "Média", "Baixa"].map(p => opt(p, (window.MyPlanI18n?.t ? window.MyPlanI18n.t(`org.p_${p}`, null, p) : p))).join("")}</select>
-        <select data-org-f="type"><option value="">${core.esc(orgT("type", "Tipo..."))}</option>${types.map(tt => opt(tt, tt)).join("")}</select>
-        <input type="text" data-org-f="tag" maxlength="32" placeholder="${core.esc(orgT("addTag", "+ etiqueta"))}">
-        <button type="button" class="btn primary small" data-org="apply" ${proOrgSel.size ? "" : "disabled"}>${core.esc(orgT("apply", "Aplicar aos selecionados"))}</button>
-        ${proOrgTab === "triage" ? `<button type="button" class="btn ghost small" data-org="triageDone" ${proOrgSel.size ? "" : "disabled"}>${core.esc(orgT("triageDone", "Concluir triagem"))}</button>` : ""}
+        <label class="pro-org-chk"><input type="checkbox" data-org="all" ${allSel ? "checked" : ""}> <span>${esc(orgT("selected", "{n} selecionado(s)", { n: proOrgSel.size }))} · ${esc(orgT("shown", "{n} na lista", { n: rows.length }))}</span></label>
+        <div class="pro-org-edits">
+          ${proOrgEdits.map((e, i) => `<div class="pro-org-edit" data-org-edit="${i}">
+            <select data-org-ef>${`<option value="">${esc(orgT("changeField", "Alterar o campo..."))}</option>`}${ORG_FIELDS.filter(([k]) => k === e.field || !usedFields.has(k)).map(([k, key, fb]) => opt(k, orgT(key, fb), e.field)).join("")}</select>
+            ${proOrgValueControl(e.field, e.value, ctx)}
+            ${proOrgEdits.length > 1 ? `<button type="button" class="btn ghost small" data-org-edel="${i}" aria-label="${esc(orgT("removeChange", "Remover alteração"))}">${closeX}</button>` : ""}
+          </div>`).join("")}
+          <datalist id="proOrgTagList">${tags.map(t => `<option value="${esc(t)}"></option>`).join("")}</datalist>
+        </div>
+        <div class="pro-org-actions">
+          <button type="button" class="btn ghost small" data-org="addEdit" ${proOrgEdits.length >= ORG_FIELDS.length ? "disabled" : ""}>${esc(orgT("addChange", "+ outro campo"))}</button>
+          <button type="button" class="btn primary small" data-org="apply" ${proOrgSel.size ? "" : "disabled"}>${esc(orgT("apply", "Aplicar aos selecionados"))}</button>
+          ${proOrgTab === "triage" ? `<button type="button" class="btn ghost small" data-org="triageDone" ${proOrgSel.size ? "" : "disabled"}>${esc(orgT("triageDone", "Concluir triagem"))}</button>` : ""}
+        </div>
       </div>
       <div class="table-wrap pro-org-table-wrap"><table class="pro-org-table">
-        <thead><tr><th></th><th>${core.esc(orgT("colTitle", "Cartão"))}</th><th>${core.esc(orgT("colType", "Tipo"))}</th><th>${core.esc(orgT("colList", "Lista"))}</th><th>${core.esc(orgT("colAssignee", "Responsável"))}</th><th>${core.esc(orgT("colDate", "Data"))}</th></tr></thead>
-        <tbody>${rows.length ? rows.map(x => `<tr>
-          <td><input type="checkbox" data-org-id="${core.esc(x.a.id)}" ${proOrgSel.has(x.a.id) ? "checked" : ""} aria-label="${core.esc(x.a.name || "")}"></td>
-          <td><button type="button" class="link-btn" data-org-open="${core.esc(x.a.id)}">${core.esc(x.a.name || "—")}</button>${x.triage ? ` <span class="pill">${core.esc(orgT("tabTriage", "Triagem"))}</span>` : ""}</td>
-          <td>${core.esc(x.a.type || "")}</td>
-          <td>${x.outside ? `<span class="muted">${core.esc(orgT("outsideShort", "Fora do Quadro"))}</span>` : core.esc(colName(x.a.columnId))}</td>
-          <td>${core.esc(x.a.assignee || "—")}</td>
-          <td>${core.esc(fmt(x.a.start))}</td></tr>`).join("") : `<tr><td colspan="6" class="muted">${core.esc(orgT("empty", "Nenhum cartão aqui."))}</td></tr>`}</tbody>
+        <thead><tr><th></th><th>${esc(orgT("colTitle", "Cartão"))}</th><th>${esc(orgT("colType", "Tipo"))}</th><th>${esc(orgT("colList", "Lista"))}</th><th>${esc(orgT("colAssignee", "Responsável"))}</th><th>${esc(orgT("fPriority", "Prioridade"))}</th><th>${esc(orgT("colDate", "Data"))}</th></tr></thead>
+        <tbody>${rows.length ? rows.map(x => { const st = proOrgStatusOf(x, cols); return `<tr class="${proOrgSel.has(x.a.id) ? "is-sel" : ""}">
+          <td><input type="checkbox" data-org-id="${esc(x.a.id)}" ${proOrgSel.has(x.a.id) ? "checked" : ""} aria-label="${esc(x.a.name || "")}"></td>
+          <td data-l="${esc(orgT("colTitle", "Cartão"))}"><button type="button" class="link-btn" data-org-open="${esc(x.a.id)}">${esc(x.a.name || "—")}</button>${x.triage ? ` <span class="pill">${esc(orgT("tabTriage", "Triagem"))}</span>` : ""}${st !== "open" ? ` <span class="pill ${st === "overdue" ? "warn" : ""}">${esc(stLabel[st])}</span>` : ""}${(x.a.tags || []).length ? `<div class="pro-org-tags">${(x.a.tags || []).slice(0, 4).map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""}${trips.length > 1 ? `<div class="muted small">${esc(x.trip.name || "")}</div>` : ""}</td>
+          <td data-l="${esc(orgT("colType", "Tipo"))}">${esc(x.a.type || "")}</td>
+          <td data-l="${esc(orgT("colList", "Lista"))}">${x.outside ? `<span class="muted">${esc(orgT("outsideShort", "Fora do Quadro"))}</span>` : esc(colName(x))}</td>
+          <td data-l="${esc(orgT("colAssignee", "Responsável"))}">${esc(x.a.assignee || "—")}</td>
+          <td data-l="${esc(orgT("fPriority", "Prioridade"))}">${esc(x.a.priority ? orgPrioLabel(x.a.priority) : "—")}</td>
+          <td data-l="${esc(orgT("colDate", "Data"))}">${esc(fmt(x.a.start))}${x.a.end && x.a.end !== x.a.start ? " – " + esc(fmt(x.a.end)) : ""}</td></tr>`; }).join("") : `<tr><td colspan="7" class="muted">${esc(orgT("empty", "Nenhum cartão aqui."))}</td></tr>`}</tbody>
       </table></div>`;
     dlg.querySelector('[data-org="close"]').onclick = () => dlg.close();
     dlg.querySelectorAll("[data-org-tab]").forEach(b => { b.onclick = () => { proOrgTab = b.dataset.orgTab; proOrgSel = new Set(); renderProOrganizer(); }; });
     const qi = dlg.querySelector('[data-org="q"]');
     qi.oninput = () => { proOrgQuery = qi.value; renderProOrganizer(); const n = proOrgEnsureDialog().querySelector('[data-org="q"]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+    dlg.querySelector('[data-org="ftoggle"]').onclick = () => { proOrgFiltersOpen = !proOrgFiltersOpen; renderProOrganizer(); };
+    dlg.querySelectorAll("[data-org-flt]").forEach(el => { el.onchange = () => { proOrgFilters[el.dataset.orgFlt] = el.value; renderProOrganizer(); }; });
+    dlg.querySelector('[data-org="fclear"]').onclick = () => { proOrgFilters = ORG_EMPTY_FILTERS(); renderProOrganizer(); };
     dlg.querySelector('[data-org="all"]').onchange = e => { rows.forEach(x => (e.target.checked ? proOrgSel.add(x.a.id) : proOrgSel.delete(x.a.id))); renderProOrganizer(); };
     dlg.querySelectorAll("[data-org-id]").forEach(cb => { cb.onchange = () => { cb.checked ? proOrgSel.add(cb.dataset.orgId) : proOrgSel.delete(cb.dataset.orgId); renderProOrganizer(); }; });
     dlg.querySelectorAll("[data-org-open]").forEach(b => { b.onclick = () => { dlg.close(); openProCardModal(b.dataset.orgOpen); }; });
+    dlg.querySelectorAll("[data-org-edit]").forEach(row => {
+      const i = Number(row.dataset.orgEdit);
+      row.querySelector("[data-org-ef]").onchange = e => { proOrgEdits[i] = { field: e.target.value, value: "" }; renderProOrganizer(); };
+      const ev = row.querySelector("[data-org-ev]");
+      if (ev) ev.oninput = ev.onchange = () => { proOrgEdits[i].value = ev.value; };
+    });
+    dlg.querySelectorAll("[data-org-edel]").forEach(b => { b.onclick = () => { proOrgEdits.splice(Number(b.dataset.orgEdel), 1); renderProOrganizer(); }; });
+    dlg.querySelector('[data-org="addEdit"]').onclick = () => { proOrgEdits.push({ field: "", value: "" }); renderProOrganizer(); };
     dlg.querySelector('[data-org="apply"]').onclick = () => {
-      const v = k => dlg.querySelector(`[data-org-f="${k}"]`)?.value || "";
-      proOrgApply({ col: v("col"), assignee: v("assignee"), priority: v("priority"), type: v("type"), tag: v("tag").trim() });
+      const ch = {};
+      for (const e of proOrgEdits) if (e.field && (e.field === "archive" || String(e.value).trim() !== "")) ch[e.field] = e.field === "archive" ? true : String(e.value).trim();
+      proOrgApply(ch);
     };
     const td = dlg.querySelector('[data-org="triageDone"]');
     if (td) td.onclick = () => proOrgApply({ triageDone: true });
@@ -2297,24 +2409,49 @@
   }
   function proOrgApply(ch) {
     if (!proOrgSel.size) return;
-    if (!ch.triageDone && !ch.col && !ch.assignee && !ch.priority && !ch.type && !ch.tag) { core.toast(orgT("nothing", "Escolha o que alterar.")); return; }
+    if (!Object.keys(ch).length) { core.toast(orgT("nothing", "Escolha o que alterar.")); return; }
+    if (ch.archive && !window.confirm(orgT("archiveConfirm", "Arquivar {n} cartão(ões)?", { n: proOrgSel.size }))) return;
     const touched = new Map();
     const cols = getMergedColumns();
+    const shiftIso = (iso, d) => { if (!iso) return iso; const [y, m, dd] = iso.split("-").map(Number); return core.fmtISO(new Date(y, m - 1, dd + d)); };
     let n = 0;
     for (const x of proOrgCards()) {
       if (!proOrgSel.has(x.a.id)) continue;
       const a = x.a;
+      const tcols = x.trip.data.columns || [];
+      const params = x.trip.data.params || {};
+      const doneCol = params.doneColumnId ? tcols.find(cc => cc.id === params.doneColumnId) : null;
+      const topOrder = colId => { const o = (x.trip.data.activities || []).filter(z => z.columnId === colId && z.id !== a.id).map(z => Number(z.order)).filter(Number.isFinite); return o.length ? Math.min(...o) - 1 : 0; };
       if (ch.col === "__out__") a.columnId = "";
       else if (ch.col) {
-        const tcols = (x.trip.data.columns || []);
         const target = tcols.find(cc => cc.id === ch.col) || tcols.find(cc => cc.title === (cols.find(c2 => c2.id === ch.col) || {}).title);
-        if (target) { a.prevColumnId = a.columnId || ""; a.columnId = target.id; a.order = (x.trip.data.activities || []).filter(o => o.columnId === target.id).length; }
+        if (target) { a.prevColumnId = a.columnId || ""; a.columnId = target.id; a.order = topOrder(target.id); }
+      }
+      if (ch.status === "done" && !isCardDone(a, tcols, params)) {
+        if (!doneCol || a.columnId !== doneCol.id) a.prevColumnId = a.columnId;
+        a.prevProgress = Number(a.progress) < 100 ? (Number(a.progress) || 0) : 0;
+        a.completed = true; a.progress = 100;
+        if (doneCol) { a.columnId = doneCol.id; a.order = topOrder(doneCol.id); }
+      } else if (ch.status === "open" && isCardDone(a, tcols, params)) {
+        a.completed = false;
+        a.progress = (a.prevProgress != null && a.prevProgress < 100) ? a.prevProgress : 0;
+        if (doneCol && a.columnId === doneCol.id && a.prevColumnId && tcols.some(cc => cc.id === a.prevColumnId)) a.columnId = a.prevColumnId;
       }
       if (ch.assignee === "__none__") a.assignee = "";
       else if (ch.assignee) a.assignee = ch.assignee;
+      if (ch.addAssignee && !getCardAssigneesList(a).some(p => p.name.toLowerCase() === ch.addAssignee.toLowerCase())) a.assignee = [a.assignee, ch.addAssignee].filter(Boolean).join(", ");
       if (ch.priority) a.priority = ch.priority;
       if (ch.type) a.type = ch.type;
-      if (ch.tag) { a.tags = Array.isArray(a.tags) ? a.tags : []; if (!a.tags.some(t => String(t).toLowerCase() === ch.tag.toLowerCase())) a.tags.push(ch.tag); }
+      if (ch.addTag || ch.tag) { const tg = ch.addTag || ch.tag; a.tags = Array.isArray(a.tags) ? a.tags : []; if (!a.tags.some(t => String(t).toLowerCase() === tg.toLowerCase())) a.tags.push(tg); }
+      if (ch.removeTag) a.tags = (a.tags || []).filter(t => String(t).toLowerCase() !== ch.removeTag.toLowerCase());
+      if (ch.start) { a.start = ch.start; if (!a.end || a.end < a.start) a.end = a.start; }
+      if (ch.end) { a.end = ch.end; if (!a.start || a.start > a.end) a.start = a.end; }
+      const sd = parseInt(ch.shift, 10);
+      if (sd) { a.start = shiftIso(a.start, sd); a.end = shiftIso(a.end, sd); }
+      if (ch.progress !== undefined && ch.progress !== "") { const p = Math.max(0, Math.min(100, Number(ch.progress) || 0)); a.progress = p; if (p >= 100) a.completed = true; else if (a.completed) a.completed = false; }
+      if (ch.location) a.location = ch.location;
+      if (ch.appendNote) { const stamp = new Date().toLocaleDateString(); a.notes = [String(a.notes || "").trim(), `${stamp}: ${ch.appendNote}`].filter(Boolean).join("\n"); }
+      if (ch.archive) { a.archived = true; a.archivedAt = new Date().toISOString(); }
       if (ch.triageDone) {
         a.tags = (a.tags || []).filter(t => !ORG_TRIAGE_RE.test(String(t)));
         (a.subtasks || []).forEach(st => { if (/triagem|triage/i.test(String(st.text || st.title || ""))) st.done = true; });
@@ -2326,6 +2463,7 @@
     const list = [...touched.values()];
     list.forEach((tr, i) => core.saveTripRecord(tr, orgT("done", "{n} cartão(ões) atualizado(s).", { n }), i < list.length - 1));
     proOrgSel = new Set();
+    proOrgEdits = [{ field: "", value: "" }];
     renderProOrganizer();
     renderProBoard();
   }
@@ -13456,19 +13594,21 @@
     }
 
     // PARTE 3: Botão de Encaminhar para WhatsApp no topo de cada Cartão
+    // v160: menu do WhatsApp no cartão — enviar resumo completo, compartilhar ou copiar o link
     if ($("#btnProCardHeadWhatsApp")) {
-      $("#btnProCardHeadWhatsApp").onclick = () => {
-        const title = ($("#pc-name")?.value || "").trim() || "Cartão Ziza";
-        const desc = ($("#pc-notes")?.value || "").trim();
-        const endIso = ($("#pc-end")?.value || "").trim();
-        const parts = [`*${title}*`];
-        if (desc) parts.push(desc);
-        const prazoFmt = fmtDateShortPt(endIso);
-        if (prazoFmt) {
-          parts.push(`*Prazo:* ${prazoFmt}`);
-        }
-        const msg = parts.join("\n\n");
-        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+      $("#btnProCardHeadWhatsApp").onclick = e => {
+        const btn = e.currentTarget;
+        const info = () => {
+          const ctx = editingProCardId ? findProCardContext(editingProCardId) : null;
+          const saved = ctx?.activity || {};
+          const val = id => ($(id)?.value ?? "").toString().trim();
+          const card = { ...saved, name: val("#pc-name") || saved.name || "", notes: $("#pc-notes") ? val("#pc-notes") : saved.notes, start: val("#pc-start") || saved.start || "", end: val("#pc-end") || saved.end || "" };
+          const trip = ctx?.trip || core.getActiveTrip();
+          const cols = trip?.data?.columns || getMergedColumns();
+          const col = cols.find(c => c.id === saved.columnId);
+          return { trip, card, mode: "professional", listName: col?.title || "", done: ctx ? isCardDone(saved, cols, trip?.data?.params || null) : false };
+        };
+        if (window.MyPlanCardShare) window.MyPlanCardShare.open(btn, info);
       };
     }
 

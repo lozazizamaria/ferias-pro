@@ -694,7 +694,7 @@
   }
 
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "159";
+  const APP_ASSET_VER = "160";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);
@@ -727,7 +727,6 @@
     raid: ["pm-raid.js", "MyPlanRaid"],
     trash: ["pm-trash.js", "MyPlanTrash"],
     portal: ["pm-portal.js", "MyPlanPortal"],
-    offline: ["pm-offline.js", "MyPlanOffline"],
     calendarLinks: ["pm-calendar.js", "MyPlanCalendarLinks"],
     bizagiCore: ["bizagi-core.js", "MyPlanBizagiCore"],
     bizagi: ["bizagi-pro.js", "MyPlanBizagi"],

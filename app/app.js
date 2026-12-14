@@ -16436,19 +16436,20 @@ function bindPersonalCardProFeatures() {
       }
     };
   }
+  // v160: menu do WhatsApp no cartão — enviar resumo completo, compartilhar ou copiar o link
   if ($("#btnHeadWhatsApp")) {
-    $("#btnHeadWhatsApp").onclick = () => {
-      const title = ($("#f-name")?.value || "").trim() || "Cartão Ziza";
-      const desc = ($("#f-notes")?.value || "").trim();
-      const endIso = ($("#f-end")?.value || $("#f-start")?.value || "").trim();
-      const parts = [`*${title}*`];
-      if (desc) parts.push(desc);
-      if (endIso && /^\d{4}-\d{2}-\d{2}$/.test(endIso)) {
-        const [y, m, d] = endIso.split("-");
-        const mShort = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"][parseInt(m, 10) - 1] || m;
-        parts.push(`*Prazo:* ${d}/${mShort}/${y.slice(-2)}`);
-      }
-      window.open(`https://wa.me/?text=${encodeURIComponent(parts.join("\n\n"))}`, "_blank", "noopener");
+    $("#btnHeadWhatsApp").onclick = e => {
+      const btn = e.currentTarget;
+      const info = () => {
+        const trip = editingTripRef || activeTrip;
+        const saved = (editing && (trip?.data?.activities || state.activities || []).find(x => x && x.id === editing)) || {};
+        const val = id => ($(id)?.value ?? "").toString().trim();
+        const card = { ...saved, name: val("#f-name") || saved.name || "", notes: $("#f-notes") ? val("#f-notes") : saved.notes, start: val("#f-start") || saved.start || "", end: val("#f-end") || val("#f-start") || saved.end || "" };
+        const cols = ensurePersonalBoardColumns();
+        const col = cols.find(c => c.id === (saved.personalColId || ""));
+        return { trip, card, mode: "personal", listName: col?.title || "", done: Boolean(saved.completed) };
+      };
+      if (window.MyPlanCardShare) window.MyPlanCardShare.open(btn, info);
     };
   }
   if ($("#btnHeadNewMinute")) $("#btnHeadNewMinute").onclick = () => openPersonalMinuteModal(-1);
@@ -16846,7 +16847,7 @@ function loadAgendaModule() {
     const link = document.createElement("link");
     link.id = "agendaCss";
     link.rel = "stylesheet";
-    link.href = "agenda.css?v=159";
+    link.href = "agenda.css?v=160";
     document.head.appendChild(link);
   }
   if (!U?.loadLazyModule) return Promise.resolve(null);
