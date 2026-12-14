@@ -1411,6 +1411,8 @@ function getActiveTabTitle(viewId) {
     "pro-checklist": "Checklist",
     "pro-bizagi": "Bizagi Pro",
     "pro-mindmap": "Mapa Mental",
+    "pro-agenda": "Minha Agenda",
+    "agenda": "Minha Agenda",
     "pro-qt-f39": "Planejamento QT F-39",
     "pro-params": "Configurações",
     "admin": "Admin"
@@ -2522,6 +2524,8 @@ const PRO_TAB_ICON_MAP = {
   "pro-checklist": "checkSquare",
   "pro-bizagi": "workflow",
   "pro-mindmap": "mindmap",
+  "pro-agenda": "agendaBook",
+  "agenda": "agendaBook",
   "pro-qt-f39": "gauge",
   "pro-params": "settings",
   "gantt": "calendar",
@@ -3053,6 +3057,7 @@ function buildCommandPaletteItems(query) {
   // 2. Navegação (Abas + Calendário Anual)
   const navTargets = isPro
     ? [
+        { ico: "", title: "Minha Agenda", id: "pro-agenda" },
         { ico: "", title: "Quadro (Kanban)", id: "pro-board" },
         { ico: "", title: "Timeline (Gantt)", id: "pro-gantt" },
         { ico: "", title: "Calendário Anual", id: "pro-gantt", annual: true },
@@ -3069,6 +3074,7 @@ function buildCommandPaletteItems(query) {
         ...(isSuperAdminProMode() ? [{ ico: "", title: "Planejamento QT F-39", id: "pro-qt-f39" }] : [])
       ]
     : [
+        { ico: "", title: "Minha Agenda", id: "agenda" },
         { ico: "", title: "Cronograma (Gantt)", id: "gantt" },
         { ico: "", title: "Calendário Anual", id: "gantt", annual: true },
         { ico: "", title: "Mapa", id: "personal-map" },
@@ -4246,6 +4252,7 @@ function render(allSortedOpt) {
   renderChecklist();
   if ($("#view-personal-map")?.classList.contains("active")) renderPersonalMap();
   if ($("#view-personal-board")?.classList.contains("active")) renderPersonalBoard();
+  if ($("#view-agenda")?.classList.contains("active")) openAgendaView("agenda", true);
 }
 
 /* ---------- LINHA FINA DE CIDADES NO GANTT & CRUZAMENTOS ---------- */
@@ -5990,6 +5997,7 @@ function computeFinancialTimeline(s, t) {
 
 const PERSONAL_MENU_DEFS = [
   { id: "gantt", tabId: "tab-gantt", label: "Cronograma" },
+  { id: "agenda", tabId: "tab-agenda", label: "Minha Agenda" },
   { id: "personal-map", tabId: "tab-map", label: "Mapa" },
   { id: "dashboard", tabId: "tab-dashboard", label: "Dashboard" },
   { id: "finance", tabId: "tab-finance", label: "Financeiro" },
@@ -6008,8 +6016,11 @@ function getOrderedPersonalMenus() {
   rawOrder.forEach(id => {
     if (byId.has(id) && !ordered.some(x => x.id === id)) ordered.push(byId.get(id));
   });
-  PERSONAL_MENU_DEFS.forEach(m => {
-    if (!ordered.some(x => x.id === m.id)) ordered.push(m);
+  PERSONAL_MENU_DEFS.forEach((m, i) => {
+    if (ordered.some(x => x.id === m.id)) return;
+    // v156: menu novo entra ao lado do item que o antecede, não no fim
+    const prev = i > 0 ? ordered.findIndex(x => x.id === PERSONAL_MENU_DEFS[i - 1].id) : -1;
+    if (prev >= 0) ordered.splice(prev + 1, 0, m); else ordered.push(m);
   });
   return ordered;
 }
@@ -11159,6 +11170,7 @@ function switchAppView(viewId) {
   if ($("#personalMapNavFilterHost")) $("#personalMapNavFilterHost").hidden = (viewId === "admin" || viewId === "params");
   if (viewId === "personal-map") renderPersonalMap();
   if (viewId === "personal-board") renderPersonalBoard();
+  if (viewId === "agenda") openAgendaView("agenda");
   window.MyPlanPersonalFilters?.close?.(false);
   window.MyPlanPersonalFilters?.adaptForView?.(viewId);
   closeAllGanttPopovers();
@@ -11201,6 +11213,7 @@ function switchProView(viewId) {
     window.MyPlanPro.renderProMap();
   }
   else if (viewId === "pro-qt-f39" && isSuperAdminProMode()) window.MyPlanQtF39?.mountAndRender?.();
+  else if (viewId === "pro-agenda") openAgendaView("pro-agenda");
   else if (viewId === "pro-reports") window.MyPlanReportStudio?.mountAndRender?.({ host: "view-pro-reports" });
   closeAllGanttPopovers();
   closeAllUnifiedCalMenus();
@@ -16712,6 +16725,112 @@ function togglePersonalCardDone(cardId) {
   }
   saveTripRecord(ctx.trip, `"${a.name || "Cartão"}" reaberto.`);
 }
+
+/* ---------- v156: MINHA AGENDA — ponte entre a agenda (agenda.js) e os cartões dos dois modos ---------- */
+function agendaModeTrips() {
+  const mode = appMode === "professional" ? "professional" : "personal";
+  const seen = new Set();
+  const out = [];
+  const add = (t, force) => {
+    if (!t || !t.id || seen.has(t.id) || (!force && isExampleTrip(t)) || getTripMode(t) !== mode) return;
+    seen.add(t.id);
+    out.push({ id: t.id, name: t.name || t.data?.title || "" });
+  };
+  if (activeTrip) add(activeTrip, true);
+  getSelectedTrips().forEach(t => add(t, true));
+  (tripsCache.ownTrips || []).forEach(t => add(t));
+  (tripsCache.sharedTrips || []).forEach(t => add(t));
+  loadedTripsMap.forEach(t => add(t));
+  return out;
+}
+window.MyPlanAgendaHost = {
+  mode: () => (appMode === "professional" ? "professional" : "personal"),
+  listProjects: agendaModeTrips,
+  activeId: () => activeTrip?.id || "",
+  selectedIds: () => {
+    const ids = getSelectedTrips().map(t => t.id).filter(Boolean);
+    return ids.length ? ids : (activeTrip ? [activeTrip.id] : []);
+  },
+  getProject(id) {
+    if (activeTrip && id === activeTrip.id) { activeTrip.data = state; return activeTrip; }
+    return loadedTripsMap.get(id) || null;
+  },
+  async loadProject(id, force) {
+    if (!id || (activeTrip && id === activeTrip.id)) return activeTrip;
+    // projetos abertos no app não são recarregados (podem ter envio pendente)
+    if (force && loadedTripsMap.has(id) && !selectedTripIds.includes(id)) loadedTripsMap.delete(id);
+    try { return await resolveTripRefById(id); } catch { return null; }
+  },
+  isDone(a, tr) {
+    if (appMode === "professional") return Boolean(window.MyPlanHubCore?.isCardDone?.(a, tr?.data));
+    return isPersonalCardDone(a, null, tr?.data?.params || state?.params);
+  },
+  toggleDone(cardId) {
+    if (appMode === "professional") return window.MyPlanPro?.toggleProCardDone?.(cardId);
+    return togglePersonalCardDone(cardId);
+  },
+  save: (tr, msg) => saveTripRecord(tr, msg || ""),
+  openCard(cardId) {
+    if (appMode === "professional") return window.MyPlanHubCore?.openCard?.(cardId);
+    return window.openModal?.(cardId);
+  },
+  createCard(tr, f = {}) {
+    if (!tr || tr.role === "viewer") { toast("Planejamento compartilhado somente para visualização."); return null; }
+    const d = tr === activeTrip ? state : tr.data;
+    if (!d) return null;
+    if (!Array.isArray(d.activities)) d.activities = [];
+    const day = f.start || fmtISO(new Date());
+    const base = { id: uid(), name: String(f.name || "").slice(0, 200), start: day, end: f.end || day, startTime: f.startTime || "", endTime: f.endTime || "", subtasks: [], attachments: [], notes: "", tags: [], createdAt: new Date().toISOString() };
+    let card;
+    if (getTripMode(tr) === "professional") {
+      const cols = Array.isArray(d.columns) && d.columns.length ? d.columns : (window.PRO_DEFAULT_COLUMNS || []);
+      const doneId = String(d.params?.doneColumnId || "");
+      const col = cols.find(c => c.id !== doneId && c.id !== "done") || cols[0];
+      const colId = col?.id || "";
+      const orders = d.activities.filter(x => x && x.columnId === colId).map(x => Number(x.order) || 0);
+      card = { ...base, type: f.type || "Tarefa", columnId: colId, order: orders.length ? Math.min(...orders) - 1 : 0, priority: "Média", progress: 0, client: "", assignee: "", location: "", coverColor: "", labels: [], finDirection: "none", amount: 0, actualAmount: 0, finStatus: "Previsto" };
+      const me = window.FeriasApi?.getUser?.();
+      if (me?.name) card.assignee = me.name;
+    } else {
+      const cols = Array.isArray(d.personalColumns) && d.personalColumns.length ? d.personalColumns : [{ id: "" }];
+      const doneId = String(d.params?.personalDoneColumnId || "");
+      const col = cols.find(c => c.id !== doneId) || cols[0];
+      card = { ...base, type: f.type === "Reunião" ? "Evento" : (f.type || "Evento"), personalColId: col?.id || "", completed: false, charges: 0, extraCost: 0, includeRouteCost: true, tickets: [] };
+    }
+    d.activities.unshift(card);
+    return card;
+  },
+  me() {
+    const u = window.FeriasApi?.getUser?.() || {};
+    const email = String(u.email || "");
+    return [u.name, u.nickname, email, email.split("@")[0]].map(x => String(x || "").trim()).filter(Boolean);
+  },
+  toast: m => { if (m) toast(m); },
+  uid: () => uid()
+};
+
+function loadAgendaModule() {
+  const U = window.MyPlanUtils;
+  if (!document.getElementById("agendaCss")) {
+    const link = document.createElement("link");
+    link.id = "agendaCss";
+    link.rel = "stylesheet";
+    link.href = "agenda.css?v=156";
+    document.head.appendChild(link);
+  }
+  if (!U?.loadLazyModule) return Promise.resolve(null);
+  return U.loadLazyModule("agendaCore").then(c => (c ? U.loadLazyModule("agenda") : null));
+}
+function openAgendaView(viewId, fromRender = false) {
+  const host = document.getElementById("view-" + viewId);
+  if (!host) return;
+  loadAgendaModule().then(m => {
+    if (!m) { if (!fromRender) toast("Não foi possível carregar a agenda. Verifique a conexão."); return; }
+    if (!host.classList.contains("active")) return;
+    if (fromRender) m.render(host); else m.open(host);
+  });
+}
+window.MyPlanAgendaLoader = { load: loadAgendaModule, open: openAgendaView };
 
 function renderPersonalBoardPrefs() {
   const cols = ensurePersonalBoardColumns();

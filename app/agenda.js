@@ -1,0 +1,1138 @@
+/* ==========================================================================
+   Ziza — Minha Agenda (v156). Carregada sob demanda nos dois modos.
+   Uma agenda de papel que se mantém sozinha: cada linha é um cartão (ou um
+   item de checklist com data) de um ou de todos os projetos. Marcar conclui
+   o cartão; escrever na margem vai para as observações; escrever numa linha
+   vazia cria um cartão; arrastar remarca. Folhear dia a dia, semana ou mês,
+   filtros, aparência configurável (papel, linhas, capa, fonte, tinta), tela
+   cheia, impressão e gravação de reunião que vira ata (modo Profissional).
+   ========================================================================== */
+(function (root) {
+  "use strict";
+  if (!root.document || root.MyPlanAgenda) return;
+  const doc = root.document;
+
+  const K = () => root.MyPlanAgendaCore;
+  const H = () => root.MyPlanAgendaHost || {};
+  const T = (key, fb, vars) => (root.MyPlanI18n ? root.MyPlanI18n.t(key, vars || null, fb) : String(fb).replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : `{${k}}`)));
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const toast = m => H().toast?.(m);
+  const lang = () => root.MyPlanI18n?.getLang?.() || "pt-BR";
+
+  /* ---------- ícones outline (stroke 1.75) ---------- */
+  const IP = {
+    left: '<path d="m15 18-6-6 6-6"/>',
+    right: '<path d="m9 18 6-6-6-6"/>',
+    cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+    book: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    filter: '<polygon points="22 3 2 3 10 12.5 10 19 14 21 14 12.5 22 3"/>',
+    mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>',
+    palette: '<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.7 1.7-1.7h2c3 0 5.5-2.5 5.5-5.5C22 6 17.5 2 12 2z"/>',
+    expand: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>',
+    shrink: '<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/>',
+    note: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    move: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m10 16 2 2 4-4"/>',
+    open: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    print: '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+    pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+    play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+    flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>',
+    video: '<path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+    pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+    minus: '<path d="M5 12h14"/>',
+    sparkles: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
+    file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
+    reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>'
+  };
+  const ico = (n, s = 16) => `<svg class="mp-ico" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IP[n] || ""}</svg>`;
+  /* Quadradinho desenhado à mão (cada um levemente diferente) */
+  const BOXES = [
+    "M3.6 4.2 C8 3.5 14.5 3.9 20.3 3.6 C20.7 9 20.2 14.6 20.6 20.4 C14.8 20.9 9.2 20.3 3.4 20.7 C3.9 15 3.2 9.6 3.6 4.2 Z",
+    "M4 3.7 C9.6 4.1 15 3.4 20.1 4.1 C20.4 9.4 20.9 15.1 20.2 20.2 C15 20.6 9.1 20.1 3.8 20.4 C3.5 14.7 4.2 9.3 4 3.7 Z",
+    "M3.4 3.9 C9.1 3.6 14.2 4.3 20.5 3.8 C20.1 9.2 20.6 14.4 20.3 20.5 C14.4 20.2 9.4 20.8 3.7 20.3 C3.2 15.2 3.8 9.1 3.4 3.9 Z"
+  ];
+  const CHECK = "M6.5 12.5 C8 14 9.3 15.4 10.4 17.2 C12.6 12.6 15.6 8.4 19.6 5.2";
+  const chkSvg = (i, done) => `<svg class="ag-box" viewBox="0 0 24 24" aria-hidden="true"><path class="ag-box-b" d="${BOXES[i % BOXES.length]}"/>${done ? `<path class="ag-box-c" d="${CHECK}"/>` : ""}</svg>`;
+
+  /* ---------- preferências (aparência e navegação) ---------- */
+  const LS_LOOK = "ziza-agenda-look-v1";
+  const LS_PREF = "ziza-agenda-pref-v1";
+  const LOOK_DEF = { paper: "auto", lines: "ruled", cover: "leather", binding: "spiral", font: "hand", ink: "blue", size: "m", anim: true };
+  const PREF_DEF = { view: "day", scope: "all", status: "all", onlyMine: false, showItems: true, showSpans: true, types: [], tags: [], newProject: "" };
+  const readJson = (k, def) => { try { return { ...def, ...(JSON.parse(localStorage.getItem(k) || "{}") || {}) }; } catch { return { ...def }; } };
+  const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+  const OPTS = {
+    paper: [["auto", "ag.p.auto", "Automático (dia/noite)"], ["cream", "ag.p.cream", "Creme clássico"], ["white", "ag.p.white", "Branco"], ["aged", "ag.p.aged", "Envelhecido"], ["kraft", "ag.p.kraft", "Kraft"], ["modern", "ag.p.modern", "Moderno"], ["night", "ag.p.night", "Noturno"]],
+    lines: [["ruled", "ag.l.ruled", "Pautado"], ["dotted", "ag.l.dotted", "Pontilhado"], ["grid", "ag.l.grid", "Quadriculado"], ["plain", "ag.l.plain", "Sem linhas"]],
+    cover: [["leather", "ag.c.leather", "Couro marrom"], ["black", "ag.c.black", "Couro preto"], ["wine", "ag.c.wine", "Couro vinho"], ["navy", "ag.c.navy", "Tecido azul"], ["green", "ag.c.green", "Tecido verde"], ["kraft", "ag.c.kraft", "Papelão kraft"], ["minimal", "ag.c.minimal", "Contorno fino"], ["none", "ag.c.none", "Sem capa"]],
+    binding: [["spiral", "ag.b.spiral", "Espiral"], ["sewn", "ag.b.sewn", "Costurada"], ["none", "ag.b.none", "Sem encadernação"]],
+    font: [["hand", "ag.f.hand", "Manuscrita"], ["quick", "ag.f.quick", "Caneta rápida"], ["script", "ag.f.script", "Cursiva elegante"], ["print", "ag.f.print", "Letra de forma"], ["serif", "ag.f.serif", "Clássica serifada"], ["type", "ag.f.type", "Máquina de escrever"]],
+    ink: [["blue", "ag.i.blue", "Azul caneta"], ["black", "ag.i.black", "Preto"], ["graphite", "ag.i.graphite", "Grafite"], ["green", "ag.i.green", "Verde"], ["purple", "ag.i.purple", "Roxo"], ["brown", "ag.i.brown", "Sépia"], ["project", "ag.i.project", "Cor do projeto"]],
+    size: [["s", "ag.s.s", "Pequeno"], ["m", "ag.s.m", "Médio"], ["l", "ag.s.l", "Grande"]]
+  };
+
+  /* ---------- estado ---------- */
+  const S = {
+    host: null, root: null, date: "", look: null, pref: null, q: "", loading: false, loadTried: new Set(),
+    lastRefresh: 0, turn: "", justDone: "", pendingRender: false, pop: null, noteKey: "", searchOpen: false,
+    max: false, dragKey: "", fitBound: false, keysBound: false, map: new Map()
+  };
+  const today = () => K().todayIso();
+  const isMobile = () => (root.innerWidth || 1200) < 760;
+  const isPro = () => H().mode?.() === "professional";
+  const prefs = () => S.pref || (S.pref = readJson(LS_PREF, PREF_DEF));
+  const look = () => S.look || (S.look = readJson(LS_LOOK, LOOK_DEF));
+  const savePref = () => writeJson(LS_PREF, prefs());
+  const saveLook = () => writeJson(LS_LOOK, look());
+
+  /* ---------- fontes manuscritas (Google Fonts, com alternativas do sistema) ---------- */
+  function ensureFonts() {
+    if (doc.getElementById("agFonts")) return;
+    const l = doc.createElement("link");
+    l.id = "agFonts";
+    l.rel = "stylesheet";
+    l.href = "https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Kalam:wght@400;700&family=Dancing+Script:wght@500;700&family=Courier+Prime:wght@400;700&display=swap";
+    doc.head.appendChild(l);
+  }
+
+  /* ---------- datas no idioma do usuário ---------- */
+  const dfmt = (iso, o) => { try { return new Intl.DateTimeFormat(lang(), o).format(K().parseIso(iso)); } catch { return iso; } };
+  const cap = t => (t ? t.charAt(0).toLocaleUpperCase() + t.slice(1) : t);
+  const wdLong = iso => cap(dfmt(iso, { weekday: "long" }));
+  const monthYear = iso => cap(dfmt(iso, { month: "long", year: "numeric" }));
+  const dayShort = iso => dfmt(iso, { day: "2-digit", month: "short" });
+  const monthShort = iso => dfmt(iso, { month: "short" });
+
+  /* ---------- projetos e entradas ---------- */
+  function projectList() {
+    const h = H();
+    const list = (h.listProjects?.() || []).filter(p => p && p.id);
+    const p = prefs();
+    let ids;
+    if (p.scope === "selected") ids = h.selectedIds?.() || [];
+    else if (Array.isArray(p.scope)) ids = p.scope.filter(id => list.some(x => x.id === id));
+    else ids = list.map(x => x.id);
+    if (!ids.length) ids = h.selectedIds?.() || [];
+    return { all: list, ids };
+  }
+  function projects() {
+    const h = H();
+    const { ids } = projectList();
+    const out = [];
+    for (const id of ids) {
+      const tr = h.getProject?.(id);
+      if (!tr || !tr.data) continue;
+      out.push({
+        id, trip: tr, name: tr.name || tr.data.title || "", data: tr.data,
+        color: tr.data?.params?.agendaColor || K().colorFor(id),
+        isDone: a => Boolean(h.isDone ? h.isDone(a, tr) : a.completed),
+        canEdit: tr.role !== "viewer"
+      });
+    }
+    return out;
+  }
+  async function ensureLoaded(force) {
+    const h = H();
+    if (!h.loadProject || S.loading) return;
+    const { ids } = projectList();
+    const activeId = h.activeId?.();
+    const todo = ids.filter(id => (force ? id !== activeId : !h.getProject?.(id)) && (force || !S.loadTried.has(id)));
+    if (!todo.length) return;
+    S.loading = true;
+    todo.forEach(id => S.loadTried.add(id));
+    if (S.root) S.root.classList.add("is-loading");
+    await Promise.all(todo.map(id => h.loadProject(id, Boolean(force)).catch(() => null)));
+    S.loading = false;
+    S.lastRefresh = Date.now();
+    render();
+  }
+  function findEntry(key) { return S.map.get(key) || null; }
+  function ctxOf(e) {
+    const tr = H().getProject?.(e.tripId);
+    const a = (tr?.data?.activities || []).find(x => x && String(x.id) === String(e.cardId));
+    return tr && a ? { trip: tr, a } : null;
+  }
+  function userName() {
+    const u = root.FeriasApi?.getUser?.();
+    return String(u?.nickname || u?.name || "").trim();
+  }
+  function persist(trip, msg) {
+    H().save?.(trip, msg || "");
+    render();
+  }
+
+  /* ---------- intervalo visível ---------- */
+  function range() {
+    const d = S.date;
+    const v = prefs().view;
+    if (v === "week") { const s = K().weekStart(d); return { from: s, to: K().addDays(s, 6) }; }
+    if (v === "month") { const g = K().monthGrid(d); return { from: g[0], to: g[41] }; }
+    return { from: d, to: isMobile() ? d : K().addDays(d, 1) };
+  }
+  function step(dir) {
+    const v = prefs().view;
+    if (v === "week") S.date = K().addDays(S.date, 7 * dir);
+    else if (v === "month") S.date = K().addMonths(S.date, dir);
+    else S.date = K().addDays(S.date, (isMobile() ? 1 : 2) * dir);
+    S.turn = dir > 0 ? "next" : "prev";
+    render();
+  }
+  function goto(iso, view) {
+    if (!K().validIso(iso)) return;
+    S.turn = iso > S.date ? "next" : iso < S.date ? "prev" : "";
+    S.date = iso;
+    if (view) { prefs().view = view; savePref(); }
+    render();
+  }
+
+  /* ---------- render principal ---------- */
+  function render(hostEl) {
+    if (hostEl) S.host = hostEl;
+    if (!S.host || !K() || !H().mode) return;
+    const ae = doc.activeElement;
+    if (S.root && S.root.isConnected && ae && S.root.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.value) {
+      S.pendingRender = true; // não apaga o que a pessoa está escrevendo
+      return;
+    }
+    S.pendingRender = false;
+    if (!S.date) S.date = today();
+    ensureFonts();
+    const L = look(), P = prefs();
+    const projs = projects();
+    const { from, to } = range();
+    const raw = K().buildEntries(projs, { from, to, showItems: P.showItems, showSpans: P.showSpans });
+    const me = H().me?.() || [];
+    const list = K().applyFilters(raw, { q: S.q, status: P.status, types: P.types, tags: P.tags, onlyMine: P.onlyMine, me }, today());
+    S.map = new Map(list.map(e => [e.key, e]));
+    const days = K().groupByDay(list);
+    const showCarry = P.view === "day" && from <= today() && to >= today();
+    const carry = showCarry ? K().carryOver(projs, today()).filter(e => K().applyFilters([e], { types: P.types, tags: P.tags, onlyMine: P.onlyMine, me, q: S.q }).length) : [];
+    carry.forEach(e => S.map.set(e.key, e));
+
+    const paper = L.paper === "auto" ? (doc.documentElement.getAttribute("data-theme") === "light" ? "cream" : "night") : L.paper;
+    const cls = [
+      "ag-root", `ag-paper-${paper}`, `ag-lines-${L.lines}`, `ag-cover-${L.cover}`, `ag-bind-${L.binding}`,
+      `ag-font-${L.font}`, `ag-ink-${L.ink}`, `ag-size-${L.size}`, `ag-view-${P.view}`,
+      L.anim ? "ag-anim" : "", isMobile() ? "is-mobile" : "", S.max ? "ag-max" : "", S.loading ? "is-loading" : ""
+    ].filter(Boolean).join(" ");
+
+    let book = "";
+    if (P.view === "week") book = weekSpread(days);
+    else if (P.view === "month") book = monthSpread(days);
+    else {
+      const d1 = S.date, d2 = K().addDays(S.date, 1);
+      book = pageWrap("left", dayPage(d1, days[d1], d1 === today() ? carry : []))
+        + (isMobile() ? "" : `<div class="ag-spine" aria-hidden="true"></div>${pageWrap("right", dayPage(d2, days[d2], d2 === today() ? carry : []))}`);
+    }
+
+    S.host.innerHTML = `<div class="${cls}" tabindex="-1">
+      ${toolbar(projs)}
+      <div class="ag-desk">
+        <div class="ag-book ${S.turn ? `ag-turn-${S.turn}` : ""}" data-swipe>
+          ${book}
+          ${ribbons()}
+        </div>
+      </div>
+      ${S.loading ? `<div class="ag-loading">${esc(T("ag.loading", "Abrindo os projetos…"))}</div>` : ""}
+    </div>`;
+    S.root = S.host.querySelector(".ag-root");
+    if (S.turn) {
+      const b = S.root.querySelector(".ag-book");
+      setTimeout(() => b && b.classList.remove("ag-turn-next", "ag-turn-prev"), 480);
+      S.turn = "";
+    }
+    bind();
+    fit();
+    if (S.justDone) setTimeout(() => { S.justDone = ""; }, 900);
+    if (S.noteKey) {
+      const inp = S.root.querySelector(`[data-note-form="${cssEsc(S.noteKey)}"] input`);
+      if (inp) inp.focus();
+    }
+    // projetos ainda não carregados (escopo "todos") chegam em segundo plano
+    if (!S.loading) {
+      const stale = Date.now() - S.lastRefresh > 120000;
+      ensureLoaded(stale && S.lastRefresh > 0);
+      if (!S.lastRefresh) S.lastRefresh = Date.now();
+    }
+  }
+  const cssEsc = s => (root.CSS && CSS.escape ? CSS.escape(s) : String(s).replace(/"/g, '\\"'));
+
+  function toolbar(projs) {
+    const P = prefs();
+    const v = P.view;
+    let title;
+    if (v === "week") { const s = K().weekStart(S.date), e = K().addDays(s, 6); title = `${dayShort(s)} – ${dayShort(e)} ${e.slice(0, 4)}`; }
+    else if (v === "month") title = monthYear(S.date);
+    else title = isMobile() ? dfmt(S.date, { day: "numeric", month: "long", year: "numeric" }) : `${dayShort(S.date)} – ${dfmt(K().addDays(S.date, 1), { day: "2-digit", month: "short", year: "numeric" })}`;
+    const nFilters = (P.status !== "all" ? 1 : 0) + (P.onlyMine ? 1 : 0) + P.types.length + P.tags.length + (P.scope !== "all" ? 1 : 0) + (!P.showItems ? 1 : 0);
+    const seg = (id, label) => `<button type="button" class="${v === id ? "active" : ""}" data-view="${id}" aria-pressed="${v === id}">${esc(label)}</button>`;
+    return `<div class="ag-bar" role="toolbar" aria-label="${esc(T("ag.title", "Minha Agenda"))}">
+      <div class="ag-bar-l">
+        <button type="button" class="btn ghost small ag-today" data-nav="today">${esc(T("ag.today", "Hoje"))}</button>
+        <button type="button" class="icon-btn" data-nav="prev" aria-label="${esc(T("ag.prev", "Página anterior"))}">${ico("left", 18)}</button>
+        <button type="button" class="icon-btn" data-nav="next" aria-label="${esc(T("ag.next", "Próxima página"))}">${ico("right", 18)}</button>
+        <button type="button" class="ag-title-btn" data-act="pickdate" title="${esc(T("ag.goDate", "Ir para uma data"))}">${ico("cal", 16)}<span>${esc(title)}</span></button>
+        <input type="date" class="ag-date-input" data-date-input value="${esc(S.date)}" tabindex="-1" aria-hidden="true">
+      </div>
+      <div class="seg ag-seg">${seg("day", T("ag.v.day", "Dia"))}${seg("week", T("ag.v.week", "Semana"))}${seg("month", T("ag.v.month", "Mês"))}</div>
+      <div class="ag-bar-r">
+        <div class="ag-search ${S.searchOpen || S.q ? "open" : ""}">
+          <button type="button" class="icon-btn" data-act="search" aria-label="${esc(T("ag.search", "Buscar na agenda"))}">${ico("search", 17)}</button>
+          <input type="search" data-q value="${esc(S.q)}" placeholder="${esc(T("ag.searchPh", "Buscar compromisso…"))}">
+        </div>
+        <button type="button" class="btn ghost small ${nFilters ? "has-badge" : ""}" data-act="filters">${ico("filter", 15)}<span>${esc(T("ag.filters", "Filtros"))}</span>${nFilters ? `<b class="ag-badge">${nFilters}</b>` : ""}</button>
+        ${isPro() ? `<button type="button" class="btn ghost small ag-rec-btn ${R.state === "rec" || R.state === "paused" ? "is-rec" : ""}" data-act="record">${ico("mic", 15)}<span>${esc(R.state === "rec" || R.state === "paused" ? T("ag.r.recording", "Gravando") : T("ag.r.btn", "Gravar reunião"))}</span></button>` : ""}
+        <button type="button" class="icon-btn" data-act="look" aria-label="${esc(T("ag.look", "Aparência da agenda"))}" title="${esc(T("ag.look", "Aparência da agenda"))}">${ico("palette", 17)}</button>
+        <button type="button" class="icon-btn" data-act="print" aria-label="${esc(T("ag.print", "Imprimir"))}" title="${esc(T("ag.print", "Imprimir"))}">${ico("print", 17)}</button>
+        <button type="button" class="icon-btn" data-act="fullscreen" aria-label="${esc(S.max ? T("ag.exitFull", "Sair da tela cheia") : T("ag.full", "Tela cheia"))}" title="${esc(S.max ? T("ag.exitFull", "Sair da tela cheia") : T("ag.full", "Tela cheia"))}">${ico(S.max ? "shrink" : "expand", 17)}</button>
+      </div>
+    </div>
+    ${S.q ? searchResults(projs) : ""}`;
+  }
+
+  function searchResults(projs) {
+    const from = K().addDays(today(), -180), to = K().addDays(today(), 365);
+    const all = K().applyFilters(K().buildEntries(projs, { from, to, showSpans: false, showItems: prefs().showItems }), { q: S.q });
+    const list = all.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)).slice(0, 40);
+    return `<div class="ag-results" role="listbox">
+      ${list.length ? list.map(e => `<button type="button" class="ag-res" data-go="${e.day}"><span class="ag-res-d">${esc(dayShort(e.day))}${e.time ? ` · ${esc(e.time)}` : ""}</span><span class="ag-res-t">${esc(e.title)}</span><span class="ag-res-p" style="color:${esc(e.color)}">${esc(e.projectName)}</span></button>`).join("")
+        : `<p class="ag-res-empty">${esc(T("ag.noResults", "Nada encontrado entre 6 meses atrás e 1 ano à frente."))}</p>`}
+    </div>`;
+  }
+
+  function ribbons() {
+    if (isMobile()) return "";
+    const y = S.date.slice(0, 4);
+    const cur = S.date.slice(0, 7);
+    let html = `<nav class="ag-ribbons" aria-label="${esc(T("ag.months", "Meses"))}">`;
+    html += `<button type="button" class="ag-rib ag-rib-today" data-nav="today" title="${esc(T("ag.today", "Hoje"))}">${esc(T("ag.todayShort", "Hoje"))}</button>`;
+    for (let m = 1; m <= 12; m++) {
+      const iso = `${y}-${String(m).padStart(2, "0")}-01`;
+      html += `<button type="button" class="ag-rib ${iso.slice(0, 7) === cur ? "active" : ""}" data-month="${iso}">${esc(monthShort(iso).replace(".", ""))}</button>`;
+    }
+    return html + "</nav>";
+  }
+
+  const pageWrap = (side, inner) => `<section class="ag-page ag-${side}">${inner}</section>`;
+
+  /* ---------- página do dia ---------- */
+  function dayPage(iso, g, carry) {
+    const lines = g?.lines || [];
+    const spans = g?.spans || [];
+    const ins = K().dayInsights(lines);
+    const isToday = iso === today();
+    const P = prefs();
+    const sum = [];
+    if (ins.total) sum.push(T("ag.sum.items", "{n} na página", { n: ins.total }));
+    if (ins.done) sum.push(T("ag.sum.done", "{n} feito(s)", { n: ins.done }));
+    if (ins.conflicts.size) sum.push(T("ag.sum.conflicts", "{n} horário(s) em conflito", { n: ins.conflicts.size }));
+    if (ins.free.length && ins.total) sum.push(T("ag.sum.free", "livre {from}–{to}", ins.free[0]));
+    const head = `<header class="ag-dayhead">
+      <div class="ag-daynum">${Number(iso.slice(8, 10))}</div>
+      <div class="ag-daytxt"><div class="ag-wd">${esc(wdLong(iso))}</div><div class="ag-my">${esc(monthYear(iso))}</div></div>
+      ${isToday ? `<span class="ag-stamp">${esc(T("ag.today", "Hoje"))}</span>` : ""}
+      <div class="ag-load ag-load-${ins.level}" title="${esc(T("ag.load", "Carga do dia"))}"><i style="width:${ins.pct}%"></i></div>
+    </header>
+    ${sum.length ? `<p class="ag-summary">${esc(sum.join(" · "))}</p>` : ""}`;
+    const spanHtml = spans.length ? `<div class="ag-spans" aria-label="${esc(T("ag.ongoing", "Em andamento"))}">
+      <span class="ag-spans-lbl">${esc(T("ag.ongoing", "Em andamento"))}</span>
+      ${spans.map(e => `<button type="button" class="ag-span ${e.done ? "is-done" : ""}" data-open="${esc(e.key)}" style="--pc:${esc(e.color)}">${esc(e.title)}<small>${esc(T("ag.until", "até {d}", { d: dayShort(e.end) }))}</small></button>`).join("")}
+    </div>` : "";
+    const carryHtml = carry.length ? `<aside class="ag-postit" aria-label="${esc(T("ag.carry", "Ficou para trás"))}">
+      <h4>${esc(T("ag.carry", "Ficou para trás"))} <small>(${carry.length})</small></h4>
+      <ul>${carry.slice(0, 8).map(e => `<li>
+        <button type="button" class="ag-chk sm" data-chk="${esc(e.key)}" role="checkbox" aria-checked="false" aria-label="${esc(T("ag.markDone", "Marcar como feito"))}">${chkSvg(0, false)}</button>
+        <span class="ag-pi-t"><button type="button" class="ag-link" data-open="${esc(e.key)}">${esc(e.title)}</button><small>${esc(dayShort(e.day))} · ${esc(e.projectName)}</small></span>
+        <span class="ag-pi-a"><button type="button" class="ag-mini" data-carry-today="${esc(e.key)}">${esc(T("ag.toToday", "Hoje"))}</button><button type="button" class="ag-mini" data-resched="${esc(e.key)}">${esc(T("ag.reschedule", "Remarcar"))}</button></span>
+      </li>`).join("")}</ul>
+      ${carry.length > 8 ? `<p class="ag-more">${esc(T("ag.carryMore", "+{n} pendência(s) mais antigas", { n: carry.length - 8 }))}</p>` : ""}
+    </aside>` : "";
+    const rows = lines.map((e, i) => lineHtml(e, i, ins.conflicts.has(e.key), iso)).join("");
+    const canAdd = projects().some(p => p.canEdit);
+    const empty = !lines.length && !spans.length && !carry.length
+      ? `<p class="ag-empty">${esc(isToday ? T("ag.emptyToday", "Página em branco. Escreva abaixo o que precisa fazer hoje.") : T("ag.empty", "Nada marcado para este dia."))}</p>` : "";
+    return `<div class="ag-page-in" data-day="${iso}">
+      ${head}${spanHtml}${carryHtml}
+      <ol class="ag-lines">${rows}</ol>
+      ${empty}
+      ${canAdd ? `<form class="ag-new" data-quick="${iso}" autocomplete="off">
+        <span class="ag-new-plus" aria-hidden="true">+</span>
+        <input type="text" maxlength="200" placeholder="${esc(T("ag.newPh", "Escreva aqui… ex.: 14h reunião com João"))}" aria-label="${esc(T("ag.newAria", "Novo compromisso neste dia"))}">
+        ${projectPicker()}
+      </form>` : ""}
+      ${P.view === "day" && !isMobile() ? `<div class="ag-foot">${esc(dfmt(iso, { day: "numeric", month: "long" }))}</div>` : ""}
+    </div>`;
+  }
+
+  function projectPicker() {
+    const editable = projects().filter(p => p.canEdit);
+    if (editable.length <= 1) return "";
+    const cur = prefs().newProject && editable.some(p => p.id === prefs().newProject) ? prefs().newProject : (H().activeId?.() && editable.some(p => p.id === H().activeId()) ? H().activeId() : editable[0].id);
+    return `<select class="ag-new-proj" data-new-proj aria-label="${esc(T("ag.newProj", "Projeto do novo cartão"))}">${editable.map(p => `<option value="${esc(p.id)}" ${p.id === cur ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>`;
+  }
+
+  function lineHtml(e, i, conflict, iso) {
+    const late = !e.done && e.day < today() && e.role !== "start";
+    const prio = K().fold(e.priority);
+    const hl = prio === "critica" ? "ag-hl-crit" : prio === "alta" ? "ag-hl-high" : "";
+    const ctx = ctxOf(e);
+    const notes = ctx ? K().notesForDay(ctx.a, iso) : [];
+    const roleTxt = e.role === "start" ? T("ag.role.start", "começa") : e.role === "end" ? T("ag.role.end", "prazo") : "";
+    const meta = [
+      `<span class="ag-dot" style="background:${esc(e.color)}"></span>${esc(e.projectName)}`,
+      e.kind === "item" ? esc(T("ag.itemOf", "checklist de “{c}”", { c: e.parentTitle })) : esc(e.type || ""),
+      roleTxt ? `<em>${esc(roleTxt)}</em>` : "",
+      e.location ? `${ico("pin", 12)}${esc(e.location)}` : "",
+      e.assignees?.length ? esc(e.assignees.slice(0, 3).join(", ")) : ""
+    ].filter(Boolean).join('<span class="ag-sep">·</span>');
+    const k = esc(e.key);
+    return `<li class="ag-line ${e.done ? "is-done" : ""} ${S.justDone === e.key ? "just-done" : ""} ${late ? "is-late" : ""} ${conflict ? "is-conflict" : ""} ${e.kind === "item" ? "is-item" : ""}" data-key="${k}" ${e.canEdit ? 'draggable="true"' : ""} style="--pc:${esc(e.color)}">
+      <span class="ag-time">${e.time ? `<b>${esc(e.time)}</b>${e.endTime ? `<small>${esc(e.endTime)}</small>` : ""}` : ""}</span>
+      <button type="button" class="ag-chk" data-chk="${k}" role="checkbox" aria-checked="${e.done}" ${e.canEdit ? "" : "disabled"} aria-label="${esc(e.done ? T("ag.markUndone", "Desmarcar") : T("ag.markDone", "Marcar como feito"))}">${chkSvg(i, e.done)}</button>
+      <div class="ag-txt">
+        <button type="button" class="ag-title ${hl}" data-open="${k}">${esc(e.title)}</button>
+        ${late ? `<span class="ag-late-tag">${esc(T("ag.late", "atrasado"))}</span>` : ""}
+        <div class="ag-meta">${meta}</div>
+        ${notes.length ? `<ul class="ag-notes">${notes.slice(-4).map(n => `<li>${esc(n.text)}</li>`).join("")}</ul>` : ""}
+        ${S.noteKey === e.key ? `<form class="ag-note-form" data-note-form="${k}"><input type="text" maxlength="400" placeholder="${esc(T("ag.notePh", "Sua anotação vai para as observações do cartão…"))}"><button type="submit" class="ag-mini">${esc(T("ag.save", "Salvar"))}</button></form>` : ""}
+      </div>
+      <div class="ag-acts">
+        ${e.meetingLink ? `<a class="ag-act" href="${esc(e.meetingLink)}" target="_blank" rel="noopener" title="${esc(T("ag.join", "Entrar na reunião"))}">${ico("video", 15)}</a>` : ""}
+        ${e.canEdit ? `<button type="button" class="ag-act" data-note="${k}" title="${esc(T("ag.note", "Anotar"))}">${ico("note", 15)}</button>
+        <button type="button" class="ag-act" data-resched="${k}" title="${esc(T("ag.reschedule", "Remarcar"))}">${ico("move", 15)}</button>
+        ${e.kind === "card" ? `<button type="button" class="ag-act" data-time="${k}" title="${esc(T("ag.setTime", "Horário"))}">${ico("clock", 15)}</button>` : ""}` : ""}
+        <button type="button" class="ag-act" data-open="${k}" title="${esc(T("ag.openCard", "Abrir cartão"))}">${ico("open", 15)}</button>
+      </div>
+    </li>`;
+  }
+
+  /* ---------- semana (página dupla de planner) ---------- */
+  function weekSpread(days) {
+    const s = K().weekStart(S.date);
+    const cell = iso => {
+      const g = days[iso] || { lines: [], spans: [] };
+      const ins = K().dayInsights(g.lines);
+      return `<div class="ag-wcell ${iso === today() ? "is-today" : ""}" data-day="${iso}">
+        <button type="button" class="ag-wh" data-go-day="${iso}"><b>${Number(iso.slice(8))}</b><span>${esc(wdLong(iso))}</span>${ins.total ? `<small>${ins.done}/${ins.total}</small>` : ""}</button>
+        ${g.spans.length ? `<div class="ag-wspans">${g.spans.slice(0, 3).map(e => `<span style="--pc:${esc(e.color)}">${esc(e.title)}</span>`).join("")}</div>` : ""}
+        <ol class="ag-wlines">${g.lines.map((e, i) => `<li class="ag-wl ${e.done ? "is-done" : ""} ${ins.conflicts.has(e.key) ? "is-conflict" : ""}" data-key="${esc(e.key)}" ${e.canEdit ? 'draggable="true"' : ""} style="--pc:${esc(e.color)}">
+          <button type="button" class="ag-chk sm" data-chk="${esc(e.key)}" role="checkbox" aria-checked="${e.done}" ${e.canEdit ? "" : "disabled"} aria-label="${esc(T("ag.markDone", "Marcar como feito"))}">${chkSvg(i, e.done)}</button>
+          ${e.time ? `<span class="ag-wt">${esc(e.time)}</span>` : ""}<button type="button" class="ag-title" data-open="${esc(e.key)}">${esc(e.title)}</button>
+        </li>`).join("")}</ol>
+      </div>`;
+    };
+    const d = i => K().addDays(s, i);
+    const weekLines = Array.from({ length: 7 }, (_, i) => days[d(i)]?.lines || []).flat();
+    const done = weekLines.filter(e => e.done).length;
+    const summary = `<div class="ag-wcell ag-wsum">
+      <h4>${esc(T("ag.weekSum", "Resumo da semana"))}</h4>
+      <p class="ag-big">${done}<small>/${weekLines.length}</small></p>
+      <p>${esc(T("ag.weekDone", "compromissos concluídos"))}</p>
+      ${weekLines.length ? `<div class="ag-load ag-load-${done === weekLines.length ? "light" : "medium"}"><i style="width:${Math.round((done / weekLines.length) * 100)}%"></i></div>` : ""}
+    </div>`;
+    if (isMobile()) return pageWrap("left", `<div class="ag-week-grid">${[0, 1, 2, 3, 4, 5, 6].map(i => cell(d(i))).join("")}</div>`);
+    return pageWrap("left", `<div class="ag-week-grid">${cell(d(0))}${cell(d(1))}${cell(d(2))}${summary}</div>`)
+      + `<div class="ag-spine" aria-hidden="true"></div>`
+      + pageWrap("right", `<div class="ag-week-grid">${cell(d(3))}${cell(d(4))}${cell(d(5))}${cell(d(6))}</div>`);
+  }
+
+  /* ---------- mês ---------- */
+  function monthSpread(days) {
+    const grid = K().monthGrid(S.date);
+    const m = S.date.slice(0, 7);
+    const wdNames = grid.slice(0, 7).map(iso => dfmt(iso, { weekday: "short" }).replace(".", ""));
+    const cells = grid.map(iso => {
+      const g = days[iso] || { lines: [], spans: [] };
+      const items = g.lines;
+      return `<button type="button" class="ag-mcell ${iso.slice(0, 7) !== m ? "is-out" : ""} ${iso === today() ? "is-today" : ""}" data-go-day="${iso}" data-day="${iso}">
+        <b>${Number(iso.slice(8))}</b>
+        ${items.slice(0, 3).map(e => `<span class="ag-mi ${e.done ? "is-done" : ""}" style="--pc:${esc(e.color)}">${e.time ? `${esc(e.time)} ` : ""}${esc(e.title)}</span>`).join("")}
+        ${items.length > 3 ? `<span class="ag-mmore">+${items.length - 3}</span>` : ""}
+      </button>`;
+    }).join("");
+    const left = pageWrap("left", `<div class="ag-month"><h3 class="ag-mtitle">${esc(monthYear(S.date))}</h3>
+      <div class="ag-mgrid">${wdNames.map(w => `<span class="ag-mwd">${esc(w)}</span>`).join("")}${cells}</div></div>`);
+    if (isMobile()) return left;
+    const upcoming = Object.entries(days).filter(([iso]) => iso.slice(0, 7) === m && iso >= today())
+      .sort(([a], [b]) => (a < b ? -1 : 1)).flatMap(([, g]) => g.lines.filter(e => !e.done)).slice(0, 14);
+    const late = Object.entries(days).filter(([iso]) => iso.slice(0, 7) === m && iso < today()).flatMap(([, g]) => g.lines.filter(e => !e.done && e.role !== "start"));
+    const right = pageWrap("right", `<div class="ag-month-side">
+      <h4>${esc(T("ag.nextUp", "Próximos neste mês"))}</h4>
+      ${upcoming.length ? `<ul class="ag-up">${upcoming.map(e => `<li style="--pc:${esc(e.color)}"><button type="button" class="ag-link" data-go="${e.day}"><b>${esc(dayShort(e.day))}</b> ${e.time ? esc(e.time) + " · " : ""}${esc(e.title)}</button></li>`).join("")}</ul>` : `<p class="ag-empty">${esc(T("ag.nothingNext", "Nada pendente pela frente neste mês."))}</p>`}
+      ${late.length ? `<h4 class="ag-late-h">${esc(T("ag.lateMonth", "Atrasados neste mês: {n}", { n: late.length }))}</h4>` : ""}
+    </div>`);
+    return left + `<div class="ag-spine" aria-hidden="true"></div>` + right;
+  }
+
+  /* ---------- ações (tudo volta para o cartão) ---------- */
+  function toggleDone(key) {
+    const e = findEntry(key);
+    if (!e || !e.canEdit) return;
+    const ctx = ctxOf(e);
+    if (!ctx) return toast(T("ag.cardMissing", "Cartão não encontrado. Atualize a página."));
+    if (e.kind === "item") {
+      const sts = Array.isArray(ctx.a.subtasks) ? ctx.a.subtasks : [];
+      const st = (e.subtaskId && sts.find(x => x && x.id === e.subtaskId)) || sts[e.subtaskIdx];
+      if (!st) return;
+      st.done = !st.done;
+      if (st.done) st.doneAt = new Date().toISOString();
+      S.justDone = st.done ? key : "";
+      persist(ctx.trip, st.done ? T("ag.itemDone", "Item concluído no checklist de “{c}”", { c: ctx.a.name || "" }) : "");
+      return;
+    }
+    S.justDone = e.done ? "" : key;
+    if (H().toggleDone) { H().toggleDone(e.cardId, ctx.trip); render(); }
+    else { ctx.a.completed = !e.done; persist(ctx.trip, ""); }
+  }
+  function openCard(key) {
+    const e = findEntry(key);
+    if (!e) return;
+    if (S.max) exitMax();
+    H().openCard?.(e.cardId, e.tripId);
+  }
+  function addNote(key, text) {
+    const e = findEntry(key);
+    const ctx = e && ctxOf(e);
+    if (!ctx || !String(text || "").trim()) return;
+    K().appendNote(ctx.a, text, { day: e.day, by: userName() });
+    S.noteKey = "";
+    persist(ctx.trip, T("ag.noteSaved", "Anotação salva no cartão “{c}”", { c: ctx.a.name || "" }));
+  }
+  function moveEntry(key, toDay, mode) {
+    const e = findEntry(key);
+    const ctx = e && ctxOf(e);
+    if (!ctx || !K().validIso(toDay)) return;
+    if (e.kind === "item") {
+      const sts = Array.isArray(ctx.a.subtasks) ? ctx.a.subtasks : [];
+      const st = (e.subtaskId && sts.find(x => x && x.id === e.subtaskId)) || sts[e.subtaskIdx];
+      if (!st) return;
+      st.dueDate = toDay;
+    } else if (mode === "deadline") K().rescheduleTo(ctx.a, toDay);
+    else if (!K().shiftCard(ctx.a, e.day, toDay)) return;
+    ctx.a.updatedAt = new Date().toISOString();
+    persist(ctx.trip, T("ag.moved", "“{c}” remarcado para {d}", { c: e.title, d: dayShort(toDay) }));
+  }
+  function setTime(key, start, end) {
+    const e = findEntry(key);
+    const ctx = e && ctxOf(e);
+    if (!ctx) return;
+    ctx.a.startTime = start || "";
+    ctx.a.endTime = end && start && end > start ? end : "";
+    ctx.a.updatedAt = new Date().toISOString();
+    persist(ctx.trip, T("ag.timeSaved", "Horário atualizado"));
+  }
+  function quickAdd(iso, text, projId) {
+    const parsed = K().parseQuickLine(text);
+    if (!parsed.title) return;
+    const editable = projects().filter(p => p.canEdit);
+    const target = editable.find(p => p.id === projId) || editable.find(p => p.id === H().activeId?.()) || editable[0];
+    if (!target) return toast(T("ag.readOnly", "Nenhum projeto editável selecionado."));
+    const day = parsed.dayOffset ? K().addDays(iso, parsed.dayOffset) : iso;
+    const card = H().createCard?.(target.trip, { name: parsed.title, start: day, end: day, startTime: parsed.time, endTime: parsed.endTime });
+    if (!card) return;
+    prefs().newProject = target.id;
+    savePref();
+    persist(target.trip, T("ag.created", "“{c}” anotado em {d}", { c: parsed.title, d: dayShort(day) }));
+    if (day !== iso && prefs().view === "day" && (day < S.date || day > K().addDays(S.date, isMobile() ? 0 : 1))) goto(day);
+  }
+
+  /* ---------- popovers (remarcar, horário, filtros, aparência) ---------- */
+  function closePop() {
+    if (S.pop) { S.pop.remove(); S.pop = null; }
+  }
+  function popAt(anchor, html, cls = "") {
+    closePop();
+    const p = doc.createElement("div");
+    p.className = `ag-pop ${cls}`;
+    p.innerHTML = html;
+    (S.root || doc.body).appendChild(p);
+    const r = anchor.getBoundingClientRect();
+    const host = (S.root || doc.body).getBoundingClientRect();
+    const w = Math.min(p.offsetWidth || 300, (root.innerWidth || 400) - 16);
+    let left = r.left - host.left;
+    if (r.left + w > (root.innerWidth || 1200) - 8) left = Math.max(8, (root.innerWidth || 1200) - 8 - w - host.left);
+    p.style.left = Math.max(8 - host.left, left) + "px";
+    p.style.top = (r.bottom - host.top + 6) + "px";
+    S.pop = p;
+    setTimeout(() => {
+      const off = ev => {
+        if (!S.pop) return doc.removeEventListener("pointerdown", off, true);
+        if (S.pop.contains(ev.target) || anchor.contains(ev.target)) return;
+        closePop();
+        doc.removeEventListener("pointerdown", off, true);
+      };
+      doc.addEventListener("pointerdown", off, true);
+    }, 0);
+    return p;
+  }
+  function openReschedule(anchor, key, deadlineMode) {
+    const e = findEntry(key);
+    if (!e) return;
+    const base = deadlineMode ? today() : e.day;
+    const nextMon = K().addDays(K().weekStart(today()), 7);
+    const p = popAt(anchor, `<p class="ag-pop-h">${esc(T("ag.moveTo", "Remarcar “{c}” para", { c: e.title }))}</p>
+      <div class="ag-pop-quick">
+        <button type="button" class="ag-mini" data-d="${today()}">${esc(T("ag.toToday", "Hoje"))}</button>
+        <button type="button" class="ag-mini" data-d="${K().addDays(today(), 1)}">${esc(T("ag.tomorrow", "Amanhã"))}</button>
+        <button type="button" class="ag-mini" data-d="${nextMon}">${esc(T("ag.nextMonday", "Próxima segunda"))}</button>
+        <button type="button" class="ag-mini" data-d="${K().addDays(base, 7)}">${esc(T("ag.plusWeek", "+1 semana"))}</button>
+      </div>
+      <label class="ag-pop-f"><span>${esc(T("ag.otherDate", "Outra data"))}</span><input type="date" value="${esc(base)}"></label>`);
+    p.querySelectorAll("[data-d]").forEach(b => { b.onclick = () => { closePop(); moveEntry(key, b.dataset.d, deadlineMode ? "deadline" : ""); }; });
+    const inp = p.querySelector("input");
+    inp.onchange = () => { if (inp.value) { closePop(); moveEntry(key, inp.value, deadlineMode ? "deadline" : ""); } };
+  }
+  function openTime(anchor, key) {
+    const e = findEntry(key);
+    const ctx = e && ctxOf(e);
+    if (!ctx) return;
+    const p = popAt(anchor, `<p class="ag-pop-h">${esc(T("ag.setTime", "Horário"))}</p>
+      <div class="ag-pop-row"><label class="ag-pop-f"><span>${esc(T("ag.from", "Das"))}</span><input type="time" data-s value="${esc(ctx.a.startTime || "")}"></label>
+      <label class="ag-pop-f"><span>${esc(T("ag.to", "Até"))}</span><input type="time" data-e value="${esc(ctx.a.endTime || "")}"></label></div>
+      <div class="ag-pop-foot"><button type="button" class="ag-mini" data-clear>${esc(T("ag.noTime", "Sem horário"))}</button><button type="button" class="btn primary small" data-ok>${esc(T("ag.save", "Salvar"))}</button></div>`);
+    p.querySelector("[data-ok]").onclick = () => { const s = p.querySelector("[data-s]").value, en = p.querySelector("[data-e]").value; closePop(); setTime(key, s, en); };
+    p.querySelector("[data-clear]").onclick = () => { closePop(); setTime(key, "", ""); };
+  }
+  function collectFacets() {
+    const types = new Map(), tags = new Map();
+    for (const p of projects()) {
+      for (const a of p.data.activities || []) {
+        if (!a || a.archived) continue;
+        if (a.type) types.set(K().fold(a.type), a.type);
+        (a.tags || []).forEach(t => { if (t) tags.set(K().fold(t), t); });
+      }
+    }
+    const sort = m => [...m.values()].sort((a, b) => a.localeCompare(b)).slice(0, 40);
+    return { types: sort(types), tags: sort(tags) };
+  }
+  function openFilters(anchor) {
+    const P = prefs();
+    const { all } = projectList();
+    const f = collectFacets();
+    const scopeIds = Array.isArray(P.scope) ? P.scope : null;
+    const chip = (group, val, on) => `<button type="button" class="ag-chip ${on ? "on" : ""}" data-fchip="${group}" data-v="${esc(val)}" aria-pressed="${on}">${esc(val)}</button>`;
+    const st = (id, label) => `<button type="button" class="ag-chip ${P.status === id ? "on" : ""}" data-fstatus="${id}">${esc(label)}</button>`;
+    const p = popAt(anchor, `<div class="ag-pop-scroll">
+      <p class="ag-pop-h">${esc(T("ag.f.projects", "Projetos"))}</p>
+      <div class="ag-pop-seg">
+        <button type="button" class="ag-chip ${P.scope === "all" ? "on" : ""}" data-fscope="all">${esc(T("ag.f.all", "Todos os meus projetos"))}</button>
+        <button type="button" class="ag-chip ${P.scope === "selected" ? "on" : ""}" data-fscope="selected">${esc(T("ag.f.selected", "Os abertos no app"))}</button>
+      </div>
+      <div class="ag-pop-list">${all.map(x => `<label class="ag-pop-chk"><input type="checkbox" data-fproj="${esc(x.id)}" ${(scopeIds ? scopeIds.includes(x.id) : P.scope === "all" || (H().selectedIds?.() || []).includes(x.id)) ? "checked" : ""}><span class="ag-dot" style="background:${esc(K().colorFor(x.id))}"></span>${esc(x.name)}</label>`).join("")}</div>
+      <p class="ag-pop-h">${esc(T("ag.f.status", "Situação"))}</p>
+      <div class="ag-pop-seg">${st("all", T("ag.f.sAll", "Tudo"))}${st("open", T("ag.f.sOpen", "Pendentes"))}${st("done", T("ag.f.sDone", "Feitos"))}${st("late", T("ag.f.sLate", "Atrasados"))}</div>
+      <label class="ag-pop-chk"><input type="checkbox" data-fmine ${P.onlyMine ? "checked" : ""}> ${esc(T("ag.f.mine", "Só onde eu sou responsável"))}</label>
+      <label class="ag-pop-chk"><input type="checkbox" data-fitems ${P.showItems ? "checked" : ""}> ${esc(T("ag.f.items", "Mostrar itens de checklist com data"))}</label>
+      <label class="ag-pop-chk"><input type="checkbox" data-fspans ${P.showSpans ? "checked" : ""}> ${esc(T("ag.f.spans", "Mostrar cartões de vários dias em andamento"))}</label>
+      ${f.types.length ? `<p class="ag-pop-h">${esc(T("ag.f.types", "Tipos"))}</p><div class="ag-pop-chips">${f.types.map(t => chip("types", t, P.types.some(x => K().fold(x) === K().fold(t)))).join("")}</div>` : ""}
+      ${f.tags.length ? `<p class="ag-pop-h">${esc(T("ag.f.tags", "Etiquetas"))}</p><div class="ag-pop-chips">${f.tags.map(t => chip("tags", t, P.tags.some(x => K().fold(x) === K().fold(t)))).join("")}</div>` : ""}
+    </div>
+    <div class="ag-pop-foot"><button type="button" class="ag-mini" data-freset>${ico("reset", 13)} ${esc(T("ag.f.clear", "Limpar filtros"))}</button></div>`, "ag-pop-wide");
+    const apply = () => { savePref(); S.loadTried.clear(); closePop(); render(); openFilters(S.root.querySelector('[data-act="filters"]')); };
+    p.querySelectorAll("[data-fscope]").forEach(b => { b.onclick = () => { P.scope = b.dataset.fscope; apply(); }; });
+    p.querySelectorAll("[data-fproj]").forEach(cb => {
+      cb.onchange = () => {
+        const ids = [...p.querySelectorAll("[data-fproj]")].filter(x => x.checked).map(x => x.dataset.fproj);
+        P.scope = ids.length === all.length ? "all" : (ids.length ? ids : "selected");
+        apply();
+      };
+    });
+    p.querySelectorAll("[data-fstatus]").forEach(b => { b.onclick = () => { P.status = b.dataset.fstatus; apply(); }; });
+    p.querySelector("[data-fmine]").onchange = ev => { P.onlyMine = ev.target.checked; apply(); };
+    p.querySelector("[data-fitems]").onchange = ev => { P.showItems = ev.target.checked; apply(); };
+    p.querySelector("[data-fspans]").onchange = ev => { P.showSpans = ev.target.checked; apply(); };
+    p.querySelectorAll("[data-fchip]").forEach(b => {
+      b.onclick = () => {
+        const g = b.dataset.fchip, v = b.dataset.v;
+        const arr = P[g];
+        const i = arr.findIndex(x => K().fold(x) === K().fold(v));
+        if (i >= 0) arr.splice(i, 1); else arr.push(v);
+        apply();
+      };
+    });
+    p.querySelector("[data-freset]").onclick = () => { Object.assign(P, { scope: "all", status: "all", onlyMine: false, showItems: true, showSpans: true, types: [], tags: [] }); apply(); };
+  }
+  function openLook(anchor) {
+    const L = look();
+    const group = (key, title) => `<p class="ag-pop-h">${esc(title)}</p><div class="ag-swatches ag-sw-${key}">${OPTS[key].map(([id, k, fb]) =>
+      `<button type="button" class="ag-sw ${L[key] === id ? "on" : ""}" data-look="${key}" data-v="${id}" aria-pressed="${L[key] === id}"><i class="ag-swi ag-swi-${key}-${id}" aria-hidden="true">${key === "font" ? "Aa" : ""}</i><span>${esc(T(k, fb))}</span></button>`).join("")}</div>`;
+    const p = popAt(anchor, `<div class="ag-pop-scroll">
+      ${group("font", T("ag.lk.font", "Letra"))}
+      ${group("paper", T("ag.lk.paper", "Papel"))}
+      ${group("lines", T("ag.lk.lines", "Folha"))}
+      ${group("cover", T("ag.lk.cover", "Capa e contorno"))}
+      ${group("binding", T("ag.lk.binding", "Encadernação"))}
+      ${group("ink", T("ag.lk.ink", "Cor da tinta"))}
+      ${group("size", T("ag.lk.size", "Tamanho da letra"))}
+      <label class="ag-pop-chk"><input type="checkbox" data-lanim ${L.anim ? "checked" : ""}> ${esc(T("ag.lk.anim", "Animação de virar a página"))}</label>
+    </div>
+    <div class="ag-pop-foot"><button type="button" class="ag-mini" data-lreset>${ico("reset", 13)} ${esc(T("ag.lk.reset", "Voltar ao padrão"))}</button></div>`, "ag-pop-wide ag-pop-look");
+    const apply = () => { saveLook(); closePop(); render(); openLook(S.root.querySelector('[data-act="look"]')); };
+    p.querySelectorAll("[data-look]").forEach(b => { b.onclick = () => { L[b.dataset.look] = b.dataset.v; apply(); }; });
+    p.querySelector("[data-lanim]").onchange = ev => { L.anim = ev.target.checked; apply(); };
+    p.querySelector("[data-lreset]").onclick = () => { Object.assign(L, LOOK_DEF); apply(); };
+  }
+
+  /* ---------- tela cheia ---------- */
+  function toggleFull() {
+    const el = S.host;
+    if (S.max) return exitMax();
+    S.max = true;
+    if (el.requestFullscreen && !isIOS()) el.requestFullscreen().catch(() => {});
+    doc.body.classList.add("ag-body-max");
+    render();
+  }
+  function exitMax() {
+    S.max = false;
+    doc.body.classList.remove("ag-body-max");
+    if (doc.fullscreenElement) doc.exitFullscreen?.().catch(() => {});
+    render();
+  }
+  const isIOS = () => /iP(hone|od)/.test(root.navigator?.userAgent || "");
+
+  /* ---------- altura: ocupa todo o espaço disponível ---------- */
+  function fit() {
+    if (!S.root) return;
+    if (S.max) { S.root.style.height = ""; return; }
+    const r = S.root.getBoundingClientRect();
+    const tab = doc.querySelector(".mb-tabbar");
+    const tabH = tab && tab.offsetParent !== null ? tab.getBoundingClientRect().height : 0;
+    const h = Math.max(440, (root.innerHeight || 800) - Math.max(0, r.top) - tabH - 10);
+    S.root.style.height = h + "px";
+  }
+
+  /* ---------- impressão ---------- */
+  function printPages() {
+    const book = S.root?.querySelector(".ag-book");
+    if (!book) return;
+    const sheet = doc.createElement("div");
+    sheet.id = "agPrintSheet";
+    sheet.className = S.root.className.replace(/\bag-max\b|\bis-mobile\b/g, "");
+    sheet.innerHTML = book.outerHTML;
+    doc.body.appendChild(sheet);
+    doc.body.classList.add("ag-printing");
+    const done = () => { doc.body.classList.remove("ag-printing"); sheet.remove(); root.removeEventListener("afterprint", done); };
+    root.addEventListener("afterprint", done);
+    setTimeout(() => root.print(), 50);
+  }
+
+  /* ---------- eventos ---------- */
+  function bind() {
+    const r = S.root;
+    r.onclick = ev => {
+      const t = ev.target.closest("button, a");
+      if (!t || !r.contains(t)) return;
+      const d = t.dataset;
+      if (d.nav === "prev") return step(-1);
+      if (d.nav === "next") return step(1);
+      if (d.nav === "today") return goto(today());
+      if (d.view) { prefs().view = d.view; savePref(); return render(); }
+      if (d.month) return goto(d.month);
+      if (d.go) { S.q = ""; S.searchOpen = false; return goto(d.go, "day"); }
+      if (d.goDay) return goto(d.goDay, "day");
+      if (d.chk) return toggleDone(d.chk);
+      if (d.open) return openCard(d.open);
+      if (d.note) { S.noteKey = S.noteKey === d.note ? "" : d.note; return render(); }
+      if (d.resched) return openReschedule(t, d.resched, Boolean(t.closest(".ag-postit")));
+      if (d.carryToday) return moveEntry(d.carryToday, today(), "deadline");
+      if (d.time) return openTime(t, d.time);
+      if (d.act === "pickdate") {
+        const inp = r.querySelector("[data-date-input]");
+        if (inp?.showPicker) { try { inp.showPicker(); return; } catch {} }
+        inp?.focus(); inp?.click();
+        return;
+      }
+      if (d.act === "search") { S.searchOpen = true; render(); r.ownerDocument && S.root.querySelector("[data-q]")?.focus(); return; }
+      if (d.act === "filters") return S.pop?.classList.contains("ag-pop-wide") && !S.pop.classList.contains("ag-pop-look") ? closePop() : openFilters(t);
+      if (d.act === "look") return S.pop?.classList.contains("ag-pop-look") ? closePop() : openLook(t);
+      if (d.act === "fullscreen") return toggleFull();
+      if (d.act === "print") return printPages();
+      if (d.act === "record") return openRecorder();
+    };
+    r.addEventListener("focusout", () => { if (S.pendingRender) setTimeout(() => { if (S.pendingRender) render(); }, 80); });
+    const dateInp = r.querySelector("[data-date-input]");
+    if (dateInp) dateInp.onchange = () => goto(dateInp.value);
+    const q = r.querySelector("[data-q]");
+    if (q) {
+      q.oninput = () => {
+        S.q = q.value;
+        clearTimeout(S.qTimer);
+        S.qTimer = setTimeout(() => { const pos = q.selectionStart; render(); const n = S.root.querySelector("[data-q]"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch {} } }, 220);
+      };
+      q.onkeydown = ev => { if (ev.key === "Escape") { S.q = ""; S.searchOpen = false; render(); } };
+      q.onblur = () => { if (!q.value) setTimeout(() => { if (!S.q && S.searchOpen) { S.searchOpen = false; } }, 150); };
+    }
+    r.querySelectorAll("form[data-quick]").forEach(f => {
+      const inp = f.querySelector("input");
+      const sel = f.querySelector("[data-new-proj]");
+      if (sel) sel.onchange = () => { prefs().newProject = sel.value; savePref(); };
+      f.onsubmit = ev => {
+        ev.preventDefault();
+        const v = inp.value.trim();
+        if (!v) return;
+        inp.value = "";
+        quickAdd(f.dataset.quick, v, sel?.value || "");
+        setTimeout(() => S.root?.querySelector(`form[data-quick="${f.dataset.quick}"] input`)?.focus(), 30);
+      };
+      inp.onblur = () => { if (S.pendingRender && !inp.value) setTimeout(render, 60); };
+    });
+    r.querySelectorAll("form[data-note-form]").forEach(f => {
+      const inp = f.querySelector("input");
+      f.onsubmit = ev => { ev.preventDefault(); const v = inp.value; inp.value = ""; inp.blur(); addNote(f.dataset.noteForm, v); };
+      inp.onkeydown = ev => { if (ev.key === "Escape") { S.noteKey = ""; render(); } };
+    });
+    // arrastar para remarcar
+    r.querySelectorAll("[draggable=true][data-key]").forEach(li => {
+      li.ondragstart = ev => { S.dragKey = li.dataset.key; ev.dataTransfer.effectAllowed = "move"; try { ev.dataTransfer.setData("text/plain", li.dataset.key); } catch {} li.classList.add("is-drag"); };
+      li.ondragend = () => { li.classList.remove("is-drag"); S.dragKey = ""; r.querySelectorAll(".is-drop").forEach(x => x.classList.remove("is-drop")); };
+    });
+    r.querySelectorAll("[data-day]").forEach(z => {
+      z.ondragover = ev => { if (!S.dragKey) return; ev.preventDefault(); z.classList.add("is-drop"); };
+      z.ondragleave = () => z.classList.remove("is-drop");
+      z.ondrop = ev => { ev.preventDefault(); z.classList.remove("is-drop"); const k = S.dragKey; S.dragKey = ""; if (k) { const e = findEntry(k); if (e && e.day !== z.dataset.day) moveEntry(k, z.dataset.day); } };
+    });
+    // folhear com o dedo
+    const book = r.querySelector("[data-swipe]");
+    if (book) {
+      let sx = 0, sy = 0, on = false;
+      book.addEventListener("touchstart", ev => { const t0 = ev.touches[0]; sx = t0.clientX; sy = t0.clientY; on = !ev.target.closest("input, textarea, select"); }, { passive: true });
+      book.addEventListener("touchend", ev => {
+        if (!on) return;
+        const t1 = ev.changedTouches[0];
+        const dx = t1.clientX - sx, dy = t1.clientY - sy;
+        if (Math.abs(dx) > 70 && Math.abs(dy) < 50) step(dx < 0 ? 1 : -1);
+      }, { passive: true });
+    }
+    if (!S.fitBound) {
+      S.fitBound = true;
+      let tm = 0;
+      root.addEventListener("resize", () => { clearTimeout(tm); tm = setTimeout(() => { if (visible()) render(); }, 160); });
+      doc.addEventListener("fullscreenchange", () => { if (!doc.fullscreenElement && S.max && !isIOS()) { S.max = false; doc.body.classList.remove("ag-body-max"); render(); } });
+    }
+    if (!S.keysBound) {
+      S.keysBound = true;
+      doc.addEventListener("keydown", ev => {
+        if (!visible() || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable=true], dialog[open]")) return;
+        if (ev.key === "Escape" && S.max) { ev.preventDefault(); return exitMax(); }
+        if (ev.key === "ArrowLeft") { ev.preventDefault(); step(-1); }
+        else if (ev.key === "ArrowRight") { ev.preventDefault(); step(1); }
+        else if (ev.key === "t" || ev.key === "T") goto(today());
+      });
+    }
+  }
+  const visible = () => Boolean(S.root && S.root.isConnected && S.root.offsetParent !== null) || S.max;
+
+  /* ==========================================================================
+     Gravar reunião → ata (Profissional). A gravação continua enquanto a
+     pessoa folheia a agenda e anota; ao concluir, a IA gera a ata no cartão.
+     ========================================================================== */
+  const R = {
+    state: "idle", rec: null, stream: null, chunks: [], mime: "", startedAt: 0, acc: 0, segStart: 0, timer: 0,
+    actx: null, analyser: null, raf: 0, cardKey: "", newProj: "", title: "", notes: "", wake: null, dock: null, min: false, result: null, err: ""
+  };
+  const MAX_REC_MS = 2 * 3600 * 1000;
+  const elapsed = () => R.acc + (R.state === "rec" ? Date.now() - R.segStart : 0);
+  const mmss = ms => { const s = Math.floor(ms / 1000); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const x = s % 60; return (h ? `${h}:` : "") + `${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}`; };
+
+  function dayCardsForRec() {
+    const iso = S.date;
+    const projs = projects().filter(p => p.canEdit);
+    const list = K().buildEntries(projs, { from: iso, to: iso, showItems: false, showSpans: false }).filter(e => e.kind === "card");
+    return K().sortDay(list);
+  }
+  function openRecorder() {
+    if (!isPro()) return;
+    if (R.state === "idle" || R.state === "done") { R.state = "setup"; R.result = null; R.err = ""; R.notes = ""; R.title = ""; R.min = false; }
+    else R.min = false;
+    renderDock();
+  }
+  function renderDock() {
+    if (!R.dock) {
+      R.dock = doc.createElement("div");
+      R.dock.className = "ag-dock";
+      R.dock.setAttribute("role", "dialog");
+      R.dock.setAttribute("aria-label", T("ag.r.btn", "Gravar reunião"));
+      doc.body.appendChild(R.dock);
+    }
+    const d = R.dock;
+    d.classList.toggle("is-min", R.min);
+    d.classList.toggle("is-rec", R.state === "rec");
+    if (R.state === "idle") { d.remove(); R.dock = null; return; }
+    if (R.min) {
+      d.innerHTML = `<button type="button" class="ag-dock-pill" data-r="restore"><i class="ag-rec-dot ${R.state === "rec" ? "on" : ""}"></i><span data-r-time>${mmss(elapsed())}</span><b>${esc(R.state === "paused" ? T("ag.r.paused", "Pausado") : T("ag.r.recording", "Gravando"))}</b></button>`;
+      d.querySelector("[data-r=restore]").onclick = () => { R.min = false; renderDock(); };
+      return;
+    }
+    const head = `<div class="ag-dock-h"><b>${ico("mic", 16)} ${esc(T("ag.r.btn", "Gravar reunião"))}</b>
+      <span>${R.state === "rec" || R.state === "paused" ? `<button type="button" class="icon-btn" data-r="min" aria-label="${esc(T("ag.r.minimize", "Minimizar"))}">${ico("minus", 16)}</button>` : ""}
+      ${R.state === "setup" || R.state === "done" ? `<button type="button" class="icon-btn" data-r="close" aria-label="${esc(T("ag.close", "Fechar"))}">${ico("x", 16)}</button>` : ""}</span></div>`;
+    let body = "";
+    if (R.state === "setup") {
+      const cards = dayCardsForRec();
+      const editable = projects().filter(p => p.canEdit);
+      body = `<label class="ag-pop-f"><span>${esc(T("ag.r.linkTo", "A ata vai para"))}</span><select data-r-card>
+          <option value="">${esc(T("ag.r.newCard", "Novo cartão de reunião ({d})", { d: dayShort(S.date) }))}</option>
+          ${cards.map(e => `<option value="${esc(e.key)}" ${R.cardKey === e.key ? "selected" : ""}>${esc((e.time ? e.time + " · " : "") + e.title)}</option>`).join("")}
+        </select></label>
+        ${editable.length > 1 ? `<label class="ag-pop-f" data-r-projwrap><span>${esc(T("ag.r.project", "Projeto do novo cartão"))}</span><select data-r-proj>${editable.map(p => `<option value="${esc(p.id)}" ${p.id === (R.newProj || prefs().newProject || H().activeId?.()) ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : ""}
+        <label class="ag-pop-f"><span>${esc(T("ag.r.title", "Assunto"))}</span><input type="text" data-r-title maxlength="140" value="${esc(R.title)}" placeholder="${esc(T("ag.r.titlePh", "Ex.: Alinhamento semanal"))}"></label>
+        <p class="ag-dock-hint">${esc(T("ag.r.hint", "Grave enquanto anota. Você pode folhear a agenda, minimizar este painel e continuar escrevendo. Ao concluir, a IA escreve a ata no cartão e o áudio fica anexado. Usa créditos de IA."))}</p>
+        <div class="ag-dock-foot"><button type="button" class="btn primary" data-r="start">${ico("mic", 15)} ${esc(T("ag.r.start", "Começar a gravar"))}</button></div>`;
+    } else if (R.state === "rec" || R.state === "paused") {
+      body = `<div class="ag-rec-top"><i class="ag-rec-dot ${R.state === "rec" ? "on" : ""}"></i><span class="ag-rec-time" data-r-time>${mmss(elapsed())}</span><span class="ag-meter"><i data-r-meter></i></span></div>
+        <textarea class="ag-rec-notes" data-r-notes rows="7" placeholder="${esc(T("ag.r.notesPh", "Suas anotações durante a reunião… elas guiam a ata."))}">${esc(R.notes)}</textarea>
+        <div class="ag-dock-row">
+          <button type="button" class="btn ghost small" data-r="mark">${ico("flag", 14)} ${esc(T("ag.r.mark", "Marcar momento"))}</button>
+          <button type="button" class="btn ghost small" data-r="${R.state === "rec" ? "pause" : "resume"}">${ico(R.state === "rec" ? "pause" : "play", 14)} ${esc(R.state === "rec" ? T("ag.r.pause", "Pausar") : T("ag.r.resume", "Continuar"))}</button>
+        </div>
+        <div class="ag-dock-foot"><button type="button" class="btn ghost small danger-text" data-r="discard">${esc(T("ag.r.discard", "Descartar"))}</button><button type="button" class="btn primary" data-r="finish">${ico("stop", 14)} ${esc(T("ag.r.finish", "Concluir e gerar ata"))}</button></div>`;
+    } else if (R.state === "busy") {
+      body = `<div class="ag-dock-busy"><span class="mm-spin ag-spin"></span><p>${esc(T("ag.r.working", "A IA está escrevendo a ata…"))}</p><small>${esc(T("ag.r.workingHint", "Pode continuar usando a agenda."))}</small></div>`;
+    } else if (R.state === "done") {
+      body = `<div class="ag-dock-done">${ico("check", 22)}<p>${esc(R.result?.msg || "")}</p>${R.err ? `<small class="ag-dock-err">${esc(R.err)}</small>` : ""}</div>
+        <div class="ag-dock-foot">${R.result?.minId ? `<button type="button" class="btn primary" data-r="openMin">${ico("file", 14)} ${esc(T("ag.r.openMin", "Abrir a ata"))}</button>` : ""}<button type="button" class="btn ghost" data-r="close">${esc(T("ag.close", "Fechar"))}</button></div>`;
+    }
+    d.innerHTML = head + `<div class="ag-dock-b">${body}</div>`;
+    d.onclick = ev => {
+      const b = ev.target.closest("[data-r]");
+      if (!b) return;
+      const a = b.dataset.r;
+      if (a === "close") { if (R.state === "setup" || R.state === "done") { R.state = "idle"; renderDock(); refreshBar(); } }
+      else if (a === "min") { R.min = true; renderDock(); }
+      else if (a === "start") startRec();
+      else if (a === "pause") pauseRec();
+      else if (a === "resume") resumeRec();
+      else if (a === "mark") markMoment();
+      else if (a === "discard") discardRec();
+      else if (a === "finish") finishRec();
+      else if (a === "openMin") openMinute();
+    };
+    const sc = d.querySelector("[data-r-card]");
+    if (sc) sc.onchange = () => { R.cardKey = sc.value; const w = d.querySelector("[data-r-projwrap]"); if (w) w.hidden = Boolean(sc.value); };
+    const sp = d.querySelector("[data-r-proj]");
+    if (sp) sp.onchange = () => { R.newProj = sp.value; };
+    const ti = d.querySelector("[data-r-title]");
+    if (ti) ti.oninput = () => { R.title = ti.value; };
+    const nt = d.querySelector("[data-r-notes]");
+    if (nt) nt.oninput = () => { R.notes = nt.value; };
+  }
+  function refreshBar() {
+    const b = S.root?.querySelector(".ag-rec-btn");
+    if (!b) return;
+    const on = R.state === "rec" || R.state === "paused";
+    b.classList.toggle("is-rec", on);
+    const sp = b.querySelector("span");
+    if (sp) sp.textContent = on ? T("ag.r.recording", "Gravando") : T("ag.r.btn", "Gravar reunião");
+  }
+  async function startRec() {
+    if (!root.navigator?.mediaDevices?.getUserMedia || typeof root.MediaRecorder === "undefined") return toast(T("ag.r.noMic", "Este navegador não permite gravar áudio."));
+    try {
+      R.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch {
+      return toast(T("ag.r.micDenied", "Não foi possível acessar o microfone."));
+    }
+    const types = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm"];
+    R.mime = types.find(t => { try { return MediaRecorder.isTypeSupported(t); } catch { return false; } }) || "";
+    try {
+      R.rec = new MediaRecorder(R.stream, { ...(R.mime ? { mimeType: R.mime } : {}), audioBitsPerSecond: 24000 });
+    } catch {
+      R.rec = new MediaRecorder(R.stream);
+    }
+    R.mime = (R.rec.mimeType || R.mime || "audio/webm").split(";")[0];
+    // o cartão escolhido é guardado agora: folhear a agenda durante a gravação não muda o destino
+    const picked = R.cardKey ? findEntry(R.cardKey) : null;
+    R.target = picked ? { tripId: picked.tripId, cardId: picked.cardId } : null;
+    R.chunks = [];
+    R.rec.ondataavailable = ev => { if (ev.data && ev.data.size) R.chunks.push(ev.data); };
+    R.rec.start(5000);
+    R.startedAt = Date.now();
+    R.acc = 0;
+    R.segStart = Date.now();
+    R.state = "rec";
+    meterStart();
+    wakeLock(true);
+    root.addEventListener("beforeunload", beforeUnload);
+    R.timer = setInterval(tick, 500);
+    renderDock();
+    refreshBar();
+  }
+  function tick() {
+    const ms = elapsed();
+    R.dock?.querySelectorAll("[data-r-time]").forEach(x => { x.textContent = mmss(ms); });
+    if (ms >= MAX_REC_MS && R.state === "rec") { toast(T("ag.r.limit", "Limite de 2 horas atingido. Gerando a ata.")); finishRec(); }
+  }
+  function pauseRec() {
+    if (R.state !== "rec") return;
+    try { R.rec.pause(); } catch {}
+    R.acc += Date.now() - R.segStart;
+    R.state = "paused";
+    renderDock();
+  }
+  function resumeRec() {
+    if (R.state !== "paused") return;
+    try { R.rec.resume(); } catch {}
+    R.segStart = Date.now();
+    R.state = "rec";
+    renderDock();
+  }
+  function markMoment() {
+    const nt = R.dock?.querySelector("[data-r-notes]");
+    const stamp = `[${mmss(elapsed())}] `;
+    R.notes = `${R.notes}${R.notes && !R.notes.endsWith("\n") ? "\n" : ""}${stamp}`;
+    if (nt) { nt.value = R.notes; nt.focus(); nt.setSelectionRange(nt.value.length, nt.value.length); }
+  }
+  function meterStart() {
+    try {
+      const AC = root.AudioContext || root.webkitAudioContext;
+      if (!AC) return;
+      R.actx = new AC();
+      const src = R.actx.createMediaStreamSource(R.stream);
+      R.analyser = R.actx.createAnalyser();
+      R.analyser.fftSize = 512;
+      src.connect(R.analyser);
+      const buf = new Uint8Array(R.analyser.fftSize);
+      const loop = () => {
+        if (!R.analyser) return;
+        R.analyser.getByteTimeDomainData(buf);
+        let peak = 0;
+        for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i] - 128));
+        const m = R.dock?.querySelector("[data-r-meter]");
+        if (m) m.style.width = `${Math.min(100, Math.round((peak / 64) * 100))}%`;
+        R.raf = requestAnimationFrame(loop);
+      };
+      loop();
+    } catch {}
+  }
+  function stopHardware() {
+    clearInterval(R.timer);
+    cancelAnimationFrame(R.raf);
+    R.analyser = null;
+    try { R.actx?.close(); } catch {}
+    R.actx = null;
+    try { R.stream?.getTracks().forEach(t => t.stop()); } catch {}
+    R.stream = null;
+    wakeLock(false);
+    root.removeEventListener("beforeunload", beforeUnload);
+  }
+  function beforeUnload(ev) { ev.preventDefault(); ev.returnValue = ""; return ""; }
+  async function wakeLock(on) {
+    try {
+      if (on && root.navigator?.wakeLock) R.wake = await navigator.wakeLock.request("screen");
+      else if (!on && R.wake) { await R.wake.release(); R.wake = null; }
+    } catch {}
+  }
+  function stopRecorder() {
+    return new Promise(resolve => {
+      if (!R.rec || R.rec.state === "inactive") return resolve(new Blob(R.chunks, { type: R.mime }));
+      R.rec.onstop = () => resolve(new Blob(R.chunks, { type: R.mime }));
+      try { R.rec.stop(); } catch { resolve(new Blob(R.chunks, { type: R.mime })); }
+    });
+  }
+  async function discardRec() {
+    if (!root.confirm(T("ag.r.confirmDiscard", "Descartar a gravação? O áudio e as anotações serão perdidos."))) return;
+    await stopRecorder();
+    stopHardware();
+    R.chunks = [];
+    R.state = "idle";
+    renderDock();
+    refreshBar();
+  }
+  const blobToDataUrl = blob => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result || "")); fr.onerror = rej; fr.readAsDataURL(blob); });
+
+  async function finishRec() {
+    if (R.state !== "rec" && R.state !== "paused") return;
+    if (R.state === "rec") R.acc += Date.now() - R.segStart;
+    const durMs = R.acc;
+    const blob = await stopRecorder();
+    stopHardware();
+    R.state = "busy";
+    R.min = false;
+    renderDock();
+    refreshBar();
+    const startedAt = new Date(R.startedAt);
+    const hhmm = `${String(startedAt.getHours()).padStart(2, "0")}:${String(startedAt.getMinutes()).padStart(2, "0")}`;
+    const day = S.date === today() ? today() : K().isoOf(startedAt);
+    // 1) cartão de destino
+    let ctx = R.target ? ctxOf(R.target) : null;
+    if (!ctx) {
+      const editable = projects().filter(p => p.canEdit);
+      const target = editable.find(p => p.id === (R.newProj || prefs().newProject)) || editable.find(p => p.id === H().activeId?.()) || editable[0];
+      if (!target) { R.state = "done"; R.err = T("ag.readOnly", "Nenhum projeto editável selecionado."); R.result = { msg: T("ag.r.failed", "Não foi possível salvar a gravação.") }; return renderDock(); }
+      const name = R.title.trim() || T("ag.r.defaultTitle", "Reunião {d}", { d: dayShort(day) });
+      const a = H().createCard?.(target.trip, { name, start: day, end: day, startTime: hhmm, type: "Reunião" });
+      if (!a) { R.state = "done"; R.result = { msg: T("ag.r.failed", "Não foi possível salvar a gravação.") }; return renderDock(); }
+      ctx = { trip: target.trip, a };
+    }
+    const a = ctx.a;
+    // 2) ata pela IA (áudio + anotações); se falhar, a ata guarda as anotações
+    let html = "", title = R.title.trim(), aiErr = "";
+    try {
+      if (!blob.size) throw new Error(T("ag.r.empty", "Nenhum áudio foi captado."));
+      const dataBase64 = await blobToDataUrl(blob);
+      const res = await root.FeriasApi.aiAudioToMinutes({
+        audio: { dataBase64, mimeType: R.mime || "audio/webm" },
+        cardName: a.name || "", title, meetingDate: `${day} ${hhmm}`,
+        participants: K().assigneeNames(a), notes: R.notes
+      });
+      html = String(res?.html || "");
+      if (!title && res?.title) title = String(res.title);
+    } catch (err) {
+      aiErr = /402|créditos|credits/i.test(String(err?.message)) ? T("ag.r.noCredits", "Créditos de IA insuficientes — a ata ficou só com as suas anotações.")
+        : `${T("ag.r.aiFail", "A IA não gerou a ata")}: ${String(err?.message || "").slice(0, 140)}`;
+    }
+    const notesHtml = R.notes.trim()
+      ? `<h2>${esc(T("ag.r.notesTitle", "Anotações feitas durante a reunião"))}</h2>${R.notes.trim().split(/\n+/).map(l => `<p>${esc(l)}</p>`).join("")}` : "";
+    const finalHtml = (html || `<p>${esc(T("ag.r.noAiBody", "Ata registrada a partir da gravação."))}</p>`) + notesHtml
+      + `<p><em>${esc(T("ag.r.footer", "Gravação de {dur} feita pela Agenda em {d} às {h}.", { dur: mmss(durMs), d: dayShort(day), h: hhmm }))}</em></p>`;
+    const rawMin = { id: H().uid?.() || Math.random().toString(36).slice(2, 10), title: title || T("ag.r.defaultTitle", "Reunião {d}", { d: dayShort(day) }), meetingDate: `${day}T${hhmm}`, location: a.meetingLink || a.location || "", participants: K().assigneeNames(a), html: finalHtml };
+    const min = root.MyPlanMinutes?.normalizeMinute ? root.MyPlanMinutes.normalizeMinute(rawMin, a.name) : { ...rawMin, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    if (!Array.isArray(a.minutes)) a.minutes = [];
+    a.minutes.unshift(min);
+    // 3) áudio anexado ao cartão (até 10 MB)
+    let audioMsg = "";
+    if (blob.size && blob.size <= 10 * 1024 * 1024 && root.FeriasApi?.uploadAttachment) {
+      try {
+        const ext = /ogg/.test(R.mime) ? "ogg" : /mp4/.test(R.mime) ? "m4a" : "webm";
+        const file = new File([blob], `${T("ag.r.fileName", "Gravacao")}-${day}-${hhmm.replace(":", "h")}.${ext}`, { type: R.mime || "audio/webm" });
+        const att = await root.FeriasApi.uploadAttachment(ctx.trip.id, a.id, file);
+        if (att) { if (!Array.isArray(a.attachments)) a.attachments = []; a.attachments.push(att); }
+      } catch (err) { audioMsg = String(err?.message || ""); }
+    } else if (blob.size > 10 * 1024 * 1024) audioMsg = T("ag.r.audioBig", "O áudio passou de 10 MB e não foi anexado.");
+    a.updatedAt = new Date().toISOString();
+    H().save?.(ctx.trip, "");
+    R.chunks = [];
+    R.state = "done";
+    R.err = [aiErr, audioMsg].filter(Boolean).join(" ");
+    R.result = { cardId: a.id, tripId: ctx.trip.id, minId: min.id, msg: T("ag.r.saved", "Ata salva no cartão “{c}”.", { c: a.name || "" }) };
+    renderDock();
+    render();
+  }
+  function openMinute() {
+    const r = R.result;
+    if (!r) return;
+    R.state = "idle";
+    renderDock();
+    if (S.max) exitMax();
+    if (root.MyPlanMinutes?.openMinuteEditor) root.MyPlanMinutes.openMinuteEditor(r.cardId, r.minId);
+    else H().openCard?.(r.cardId, r.tripId);
+  }
+
+  /* ---------- API ---------- */
+  root.MyPlanAgenda = {
+    render,
+    open(hostEl) {
+      S.lastRefresh = S.lastRefresh || 0;
+      render(hostEl);
+      if (S.lastRefresh && Date.now() - S.lastRefresh > 60000) ensureLoaded(true);
+    },
+    goto: iso => goto(iso, "day"),
+    isRecording: () => R.state === "rec" || R.state === "paused"
+  };
+})(typeof window !== "undefined" ? window : this);

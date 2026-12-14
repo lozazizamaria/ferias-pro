@@ -3282,6 +3282,7 @@
   /* ---------- 2B. MAPA DE EVENTOS & VIAGENS DOS RESPONSÁVEIS ---------- */
   const PRO_MENU_ITEMS = [
     { id: "pro-board",     tabId: "tab-pro-board",     label: "Quadro" },
+    { id: "pro-agenda",    tabId: "tab-pro-agenda",    label: "Minha Agenda" },
     { id: "pro-gantt",     tabId: "tab-pro-gantt",     label: "Timeline" },
     { id: "pro-map",       tabId: "tab-pro-map",       label: "Mapa" },
     { id: "pro-travels",   tabId: "tab-pro-travels",   label: "Viagens" },
@@ -3341,8 +3342,11 @@
     rawOrder.forEach(id => {
       if (byId.has(id) && !ordered.some(x => x.id === id)) ordered.push(byId.get(id));
     });
-    PRO_MENU_ITEMS.forEach(m => {
-      if (!ordered.some(x => x.id === m.id)) ordered.push(m);
+    PRO_MENU_ITEMS.forEach((m, i) => {
+      if (ordered.some(x => x.id === m.id)) return;
+      // v156: menu novo entra ao lado do item que o antecede, não no fim
+      const prev = i > 0 ? ordered.findIndex(x => x.id === PRO_MENU_ITEMS[i - 1].id) : -1;
+      if (prev >= 0) ordered.splice(prev + 1, 0, m); else ordered.push(m);
     });
     return ordered;
   }
@@ -14180,7 +14184,7 @@
   const ALL_PRO_VIEWS = [
     "pro-board", "pro-gantt", "pro-timeline", "pro-map",
     "pro-travels", "pro-control", "pro-docs", "pro-dashboard",
-    "pro-finance", "pro-table", "pro-params", "pro-checklist", "pro-hub", "pro-bizagi", "pro-mindmap"
+    "pro-finance", "pro-table", "pro-params", "pro-checklist", "pro-hub", "pro-bizagi", "pro-mindmap", "pro-agenda"
   ];
   const proDirtyViews = new Set();
   let proLastRenderCtx = null;
@@ -14265,6 +14269,9 @@
         break;
       case "pro-mindmap":
         loadMindmapModule().then(m => m?.render(document.getElementById("view-pro-mindmap")));
+        break;
+      case "pro-agenda":
+        window.MyPlanAgendaLoader?.open("pro-agenda", true);
         break;
     }
   }

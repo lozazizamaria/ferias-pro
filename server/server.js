@@ -8952,6 +8952,8 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato:
       const curTitle = String(body.title || "").trim();
       const meetingDate = String(body.meetingDate || "").trim();
       const participants = Array.isArray(body.participants) ? body.participants.filter(Boolean).join(", ") : "";
+      // v156: anotações feitas na Agenda durante a gravação (guiam prioridades e nomes)
+      const userNotes = String(body.notes || "").trim().slice(0, 6000);
 
       const sysPrompt = `Você é um secretário executivo sênior. Ouça atentamente toda a gravação de áudio da reunião em português do Brasil, transcreva internamente os pontos essenciais e redija uma Ata Executiva completa, clara, fiel ao que foi dito e muito bem estruturada.
 Estruture obrigatoriamente o HTML nas seções:
@@ -8970,7 +8972,8 @@ Regras:
         cardName ? `Cartão/Projeto: ${cardName}` : "",
         curTitle ? `Título atual: ${curTitle}` : "",
         meetingDate ? `Data/Hora: ${meetingDate}` : "",
-        participants ? `Participantes: ${participants}` : ""
+        participants ? `Participantes: ${participants}` : "",
+        userNotes ? `Anotações feitas pelo usuário durante a reunião (com marcações de tempo [mm:ss]; use-as para priorizar assuntos, decisões e nomes, sem copiá-las literalmente):\n${userNotes}` : ""
       ].filter(Boolean).join("\n");
 
       try {
