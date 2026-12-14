@@ -16849,7 +16849,7 @@ function loadAgendaModule() {
     const link = document.createElement("link");
     link.id = "agendaCss";
     link.rel = "stylesheet";
-    link.href = "agenda.css?v=165";
+    link.href = "agenda.css?v=166";
     document.head.appendChild(link);
   }
   if (!U?.loadLazyModule) return Promise.resolve(null);

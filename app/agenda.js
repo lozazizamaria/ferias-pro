@@ -47,7 +47,9 @@
     sparkles: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
     file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
     reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
-    check: '<path d="M20 6 9 17l-5-5"/>'
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    decision: '<path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
+    pending: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'
   };
   const ico = (n, s = 16) => `<svg class="mp-ico" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IP[n] || ""}</svg>`;
   /* Quadradinho desenhado à mão (cada um levemente diferente) */
@@ -972,6 +974,7 @@
       body = `<div class="ag-dock-busy"><span class="mm-spin ag-spin"></span><p>${esc(T("ag.r.working", "A IA está escrevendo a ata…"))}</p><small>${esc(T("ag.r.workingHint", "Pode continuar usando a agenda."))}</small></div>`;
     } else if (R.state === "done") {
       body = `<div class="ag-dock-done">${ico("check", 22)}<p>${esc(R.result?.msg || "")}</p>${R.err ? `<small class="ag-dock-err">${esc(R.err)}</small>` : ""}</div>
+        ${tagBoxes(R.result)}
         <div class="ag-dock-foot">${R.result?.minId ? `<button type="button" class="btn primary" data-r="openMin">${ico("file", 14)} ${esc(T("ag.r.openMin", "Abrir a ata"))}</button>` : ""}<button type="button" class="btn ghost" data-r="close">${esc(T("ag.close", "Fechar"))}</button></div>`;
     }
     d.innerHTML = head + `<div class="ag-dock-b">${body}</div>`;
@@ -989,6 +992,8 @@
       else if (a === "finish") finishRec();
       else if (a === "openMin") openMinute();
       else if (a === "notebook") openNotebook();
+      else if (a === "openDec") openDecisions();
+      else if (a === "pendCreate") createPending(d);
     };
     const nf = d.querySelector("[data-r-nbfull]");
     if (nf) nf.onchange = () => { prefs().nbFull = nf.checked; savePref(); };
@@ -1224,6 +1229,8 @@
         if (att) { if (!Array.isArray(a.attachments)) a.attachments = []; a.attachments.push(att); }
       } catch (err) { audioMsg = String(err?.message || ""); }
     } else if (blob.size > 10 * 1024 * 1024) audioMsg = T("ag.r.audioBig", "O áudio passou de 10 MB e não foi anexado.");
+    // v166: etiquetas do caderno viram destino real (Decisão → registro do projeto; Pendência → sugestão de tarefa)
+    const tagOut = tagDestinations(ctx.trip, a, day, hhmm, min.title);
     a.updatedAt = new Date().toISOString();
     H().save?.(ctx.trip, "");
     // v162: o áudio só sai do aparelho depois de virar ata ou ficar anexado ao cartão
@@ -1237,10 +1244,105 @@
     R.lines = [];
     R.state = "done";
     R.err = [aiErr, audioMsg].filter(Boolean).join(" ");
-    R.result = { cardId: a.id, tripId: ctx.trip.id, minId: min.id, msg: T("ag.r.saved", "Ata salva no cartão “{c}”.", { c: a.name || "" }) };
+    R.result = { cardId: a.id, tripId: ctx.trip.id, minId: min.id, msg: T("ag.r.saved", "Ata salva no cartão “{c}”.", { c: a.name || "" }), decN: tagOut.decN, pending: tagOut.pending, meeting: min.title, pendDone: "" };
     renderDock();
     render();
     return kept;
+  }
+  /* v166: caixas da tela final — decisões registradas e pendências para virar tarefa */
+  function tagBoxes(r) {
+    if (!r) return "";
+    let out = "";
+    if (r.decN) {
+      out += `<div class="ag-tagbox ag-tagbox-dec"><div class="ag-tagbox-h">${ico("decision", 16)}<b>${esc(T("ag.r.decDone", "{n} decisão(ões) registrada(s) em Riscos & Decisões do projeto.", { n: r.decN }))}</b></div>
+        ${isPro() ? `<button type="button" class="btn ghost small" data-r="openDec">${esc(T("ag.r.decOpen", "Ver decisões"))}</button>` : `<small>${esc(T("ag.r.decWhere", "Aparecem no modo Profissional, em Gestão › Riscos & Decisões."))}</small>`}</div>`;
+    }
+    if (r.pending?.length) {
+      out += `<div class="ag-tagbox ag-tagbox-pend"><div class="ag-tagbox-h">${ico("pending", 16)}<b>${esc(T("ag.r.pendTitle", "Pendências da reunião ({n}) — criar como tarefas?", { n: r.pending.length }))}</b></div>
+        <div class="ag-pend-list">${r.pending.map(p => `<label class="ag-pend"><input type="checkbox" data-r-pend="${esc(p.id)}" checked><span>${esc(p.text)}</span></label>`).join("")}</div>
+        <div class="ag-pend-mode" role="radiogroup">
+          <label><input type="radio" name="ag-pend-mode" value="each" checked><span>${esc(T("ag.r.pendEach", "Uma tarefa para cada"))}</span></label>
+          <label><input type="radio" name="ag-pend-mode" value="check"><span>${esc(T("ag.r.pendCheck", "Checklist no cartão da reunião"))}</span></label>
+        </div>
+        <button type="button" class="btn primary small" data-r="pendCreate">${ico("check", 14)} ${esc(T("ag.r.pendCreate", "Criar tarefas"))}</button></div>`;
+    }
+    if (r.pendDone) out += `<div class="ag-tagbox ag-tagbox-ok">${ico("check", 16)}<span>${esc(r.pendDone)}</span></div>`;
+    return out;
+  }
+  /* v166: Decisões entram no registro "Riscos & Decisões" do projeto; Pendências ficam para o usuário revisar. */
+  function tagDestinations(trip, a, day, hhmm, meeting) {
+    const filled = (R.lines || []).filter(l => l && l.text);
+    const hints = t => (NC() ? NC().parseLineHints(t) : { title: t, assignee: "", priority: "" });
+    let decN = 0;
+    const decL = filled.filter(l => l.tag === "decision");
+    if (decL.length && trip?.data) {
+      if (!Array.isArray(trip.data.decisions)) trip.data.decisions = [];
+      const have = new Set(trip.data.decisions.map(d => `${String(d?.title || "").trim().toLowerCase()}|${d?.cardId || ""}`));
+      const now = new Date().toISOString();
+      decL.forEach(l => {
+        const h = hints(l.text);
+        const title = String(h.title || l.text).trim().slice(0, 200);
+        const key = `${title.toLowerCase()}|${a.id}`;
+        if (!title || have.has(key)) return;
+        have.add(key);
+        trip.data.decisions.push({
+          id: "dc_" + Math.random().toString(36).slice(2, 10),
+          title, date: day, owner: String(h.assignee || "").slice(0, 120), status: "approved",
+          rationale: T("ag.r.decWhy", "Registrada na reunião “{m}” ({d} às {h}), aos {t} da gravação.", { m: meeting || a.name || "", d: dayShort(day), h: hhmm, t: mmss(l.t || 0) }),
+          cardId: String(a.id), createdAt: now
+        });
+        decN++;
+      });
+    }
+    const pending = filled
+      .filter(l => l.tag === "pending" && !(l.links || []).some(k => k.k === "card" || k.k === "check"))
+      .map(l => ({ id: String(l.id), text: String(l.text).slice(0, 300) }));
+    return { decN, pending };
+  }
+  function createPending(d) {
+    const r = R.result;
+    if (!r || !r.pending?.length) return;
+    const ctx = ctxOf({ tripId: r.tripId, cardId: r.cardId });
+    if (!ctx) { r.pendDone = T("ag.r.pendFail", "Não encontrei o cartão da reunião para criar as tarefas."); return renderDock(); }
+    const ids = new Set([...d.querySelectorAll("[data-r-pend]:checked")].map(x => x.dataset.rPend));
+    const list = r.pending.filter(p => ids.has(p.id));
+    if (!list.length) return toast(T("ag.r.pendNone", "Marque ao menos uma pendência."));
+    const mode = d.querySelector('[name="ag-pend-mode"]:checked')?.value || "each";
+    const a = ctx.a;
+    if (mode === "check") {
+      if (!Array.isArray(a.subtasks)) a.subtasks = [];
+      list.forEach(p => a.subtasks.push({ id: NC()?.uid ? NC().uid() : Math.random().toString(36).slice(2, 10), text: ((NC() ? NC().parseLineHints(p.text).title : "") || p.text).slice(0, 200), done: false }));
+      r.pendDone = T("ag.r.pendDoneCheck", "{n} pendência(s) adicionada(s) ao checklist do cartão “{c}”.", { n: list.length, c: a.name || "" });
+    } else {
+      let n = 0;
+      list.forEach(p => {
+        const h = NC() ? NC().parseLineHints(p.text) : { title: p.text };
+        const q = K()?.parseQuickLine ? K().parseQuickLine(h.title || p.text) : { title: h.title || p.text };
+        let dd = today();
+        if (q.dayOffset && K()?.addDays) dd = K().addDays(dd, q.dayOffset);
+        const c = H().createCard?.(ctx.trip, { name: String(q.title || h.title || p.text).slice(0, 200), start: dd, end: dd, startTime: q.time || "", endTime: q.endTime || "", type: "Tarefa" });
+        if (!c) return;
+        if (h.assignee && "assignee" in c) c.assignee = h.assignee;
+        if (h.priority && "priority" in c) c.priority = h.priority;
+        K()?.appendNote?.(c, T("ag.r.pendNote", "Pendência da reunião “{m}”.", { m: r.meeting || a.name || "" }), { day: today(), by: userName() });
+        n++;
+      });
+      r.pendDone = T("ag.r.pendDoneEach", "{n} tarefa(s) criada(s) no projeto.", { n });
+    }
+    a.updatedAt = new Date().toISOString();
+    H().save?.(ctx.trip, "");
+    r.pending = [];
+    renderDock();
+    render();
+  }
+  async function openDecisions() {
+    R.state = "idle";
+    renderDock();
+    if (!isPro()) return toast(T("ag.r.decWhere", "Aparecem no modo Profissional, em Gestão › Riscos & Decisões."));
+    if (S.max) exitMax();
+    try { if (!root.MyPlanHub) await root.MyPlanUtils?.loadLazyModule?.("hub"); } catch {}
+    if (root.MyPlanHub?.open) root.MyPlanHub.open("raid");
+    else toast(T("ag.r.decWhere", "Aparecem no modo Profissional, em Gestão › Riscos & Decisões."));
   }
   /* v162: gera a ata a partir de uma gravação recuperada (o app tinha fechado no meio). */
   async function recoverRec(rc) {

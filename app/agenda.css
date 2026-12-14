@@ -495,3 +495,21 @@ body.mb-shell .ag-dock { bottom: calc(84px + env(safe-area-inset-bottom)); right
 .is-mobile .ag-meta { font-size: .7rem; }
 .is-mobile .ag-acts { margin-top: -2px; }
 .is-mobile .ag-act { width: 30px; height: 26px; }
+
+/* v166 — destino das etiquetas do caderno na tela final da gravação */
+.ag-dock-b { max-height: calc(100dvh - 140px); overflow-y: auto; overscroll-behavior: contain; }
+.ag-tagbox { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--text) 4%, transparent); text-align: left; }
+.ag-tagbox > .btn { justify-self: start; }
+.ag-tagbox small { color: var(--muted); font-size: .76rem; line-height: 1.4; }
+.ag-tagbox-h { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
+.ag-tagbox-h b { font-size: .86rem; line-height: 1.35; font-weight: 600; }
+.ag-tagbox-h .mp-ico { flex: 0 0 auto; margin-top: 1px; }
+.ag-tagbox-dec .ag-tagbox-h .mp-ico { color: #16a34a; }
+.ag-tagbox-pend .ag-tagbox-h .mp-ico { color: #ea580c; }
+.ag-tagbox-ok { display: flex; gap: 8px; align-items: flex-start; font-size: .84rem; border-color: color-mix(in srgb, #16a34a 45%, var(--border)); }
+.ag-tagbox-ok .mp-ico { color: #16a34a; flex: 0 0 auto; margin-top: 1px; }
+.ag-pend-list { display: grid; gap: 4px; max-height: 190px; overflow-y: auto; }
+.ag-pend, .ag-pend-mode label { display: flex; gap: 8px; align-items: flex-start; font-size: .84rem; line-height: 1.35; cursor: pointer; min-width: 0; }
+.ag-pend span { overflow-wrap: anywhere; }
+.ag-pend input, .ag-pend-mode input { margin: 2px 0 0; flex: 0 0 auto; accent-color: var(--accent, #7c5cff); width: 16px; height: 16px; }
+.ag-pend-mode { display: grid; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--border); }
