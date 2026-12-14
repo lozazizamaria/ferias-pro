@@ -10345,7 +10345,8 @@ function updateSyncBadge(info) {
   };
   const labelTxt = map[cur.status] || tr("common.syncLocal", "Local");
   if (txt) txt.textContent = labelTxt;
-  pill.title = `Status: ${labelTxt}`;
+  const waiting = window.FeriasApi?.pendingSaveCount?.() || 0;
+  pill.title = waiting ? tr("common.syncWaiting", "Sem internet — as alterações ficam guardadas neste aparelho e sobem sozinhas quando a conexão voltar.") : `Status: ${labelTxt}`;
   if (menuSync) {
     const dot = cur.status === "synced" ? "" : (cur.status === "syncing" ? "" : "");
     menuSync.textContent = `${dot} ${labelTxt}`;
@@ -16845,7 +16846,7 @@ function loadAgendaModule() {
     const link = document.createElement("link");
     link.id = "agendaCss";
     link.rel = "stylesheet";
-    link.href = "agenda.css?v=158";
+    link.href = "agenda.css?v=159";
     document.head.appendChild(link);
   }
   if (!U?.loadLazyModule) return Promise.resolve(null);

@@ -71,7 +71,8 @@
     "action": "Action",
     "viewOnly": "Project shared as view-only.",
     "xlsxLoadError": "Excel library failed to load (offline?)",
-    "moduleLoadError": "Could not load this feature. Check your connection."
+    "moduleLoadError": "Could not load this feature. Check your connection.",
+    "syncWaiting": "No internet — your changes are kept on this device and upload automatically when the connection is back."
   },
   "auth": {
     "learnMore": "Learn more",

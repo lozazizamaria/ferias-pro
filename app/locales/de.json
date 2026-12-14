@@ -71,7 +71,8 @@
     "action": "Aktion",
     "viewOnly": "Projekt nur zur Ansicht freigegeben.",
     "xlsxLoadError": "Excel-Bibliothek konnte nicht geladen werden (offline?)",
-    "moduleLoadError": "Diese Funktion konnte nicht geladen werden. Prüfen Sie die Verbindung."
+    "moduleLoadError": "Diese Funktion konnte nicht geladen werden. Prüfen Sie die Verbindung.",
+    "syncWaiting": "Kein Internet — Ihre Änderungen bleiben auf diesem Gerät und werden automatisch hochgeladen, sobald die Verbindung zurück ist."
   },
   "auth": {
     "learnMore": "Mehr erfahren",

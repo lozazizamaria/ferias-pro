@@ -71,7 +71,8 @@
     "action": "操作",
     "viewOnly": "项目仅以只读方式共享。",
     "xlsxLoadError": "Excel 库加载失败（无网络？）",
-    "moduleLoadError": "无法加载此功能，请检查网络连接。"
+    "moduleLoadError": "无法加载此功能，请检查网络连接。",
+    "syncWaiting": "没有网络——更改会保存在本设备上，连接恢复后自动上传。"
   },
   "auth": {
     "learnMore": "了解更多",

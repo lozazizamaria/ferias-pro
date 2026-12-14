@@ -71,7 +71,8 @@
     "action": "Azione",
     "viewOnly": "Progetto condiviso in sola lettura.",
     "xlsxLoadError": "Libreria Excel non caricata (offline?)",
-    "moduleLoadError": "Impossibile caricare questa funzione. Verifica la connessione."
+    "moduleLoadError": "Impossibile caricare questa funzione. Verifica la connessione.",
+    "syncWaiting": "Nessuna connessione — le modifiche restano su questo dispositivo e vengono inviate da sole quando torna la rete."
   },
   "auth": {
     "learnMore": "Scopri di più",

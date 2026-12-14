@@ -71,7 +71,8 @@
     "action": "Action",
     "viewOnly": "Projet partagé en lecture seule.",
     "xlsxLoadError": "La bibliothèque Excel n'a pas pu être chargée (hors ligne ?)",
-    "moduleLoadError": "Impossible de charger cette fonctionnalité. Vérifiez la connexion."
+    "moduleLoadError": "Impossible de charger cette fonctionnalité. Vérifiez la connexion.",
+    "syncWaiting": "Pas d’internet — vos modifications restent sur cet appareil et seront envoyées dès le retour de la connexion."
   },
   "auth": {
     "learnMore": "En savoir plus",

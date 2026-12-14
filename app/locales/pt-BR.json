@@ -71,7 +71,8 @@
     "action": "Ação",
     "viewOnly": "Projeto compartilhado somente para visualização.",
     "xlsxLoadError": "Biblioteca Excel não carregou (sem internet?)",
-    "moduleLoadError": "Não foi possível carregar este recurso. Verifique a conexão."
+    "moduleLoadError": "Não foi possível carregar este recurso. Verifique a conexão.",
+    "syncWaiting": "Sem internet — as alterações ficam guardadas neste aparelho e sobem sozinhas quando a conexão voltar."
   },
   "auth": {
     "learnMore": "Saiba mais",

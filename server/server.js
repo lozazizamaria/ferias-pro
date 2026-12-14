@@ -4938,6 +4938,43 @@ async function callGeminiJSON(apiKey, parts, systemInstruction) {
   return out;
 }
 
+/**
+ * v158: junção por cartão. Parte da versão atual do servidor e aplica só o que o
+ * cliente mudou desde a versão em que se baseou: cartões alterados/novos, cartões
+ * apagados e campos do projeto (listas, parâmetros…). O resto fica como está no
+ * servidor, preservando o que outras pessoas salvaram nesse meio tempo.
+ */
+function mergeTripDataByCard(serverData, clientData, changes) {
+  const out = JSON.parse(JSON.stringify(serverData || {}));
+  const ids = v => new Set((Array.isArray(v) ? v : []).map(x => String(x || "")).filter(Boolean).slice(0, 20000));
+  const changed = ids(changes.cards);
+  const deleted = ids(changes.deleted);
+  const keys = ids(changes.keys);
+  for (const k of keys) {
+    if (k === "activities" || k === "userAssociations" || k === "pendingMergeSuggestions") continue;
+    if (!Object.prototype.hasOwnProperty.call(clientData, k)) { delete out[k]; continue; }
+    out[k] = clientData[k];
+  }
+  const clientActs = Array.isArray(clientData.activities) ? clientData.activities : [];
+  const clientById = new Map(clientActs.filter(a => a && a.id).map(a => [String(a.id), a]));
+  let acts = (Array.isArray(out.activities) ? out.activities : []).filter(a => !(a && a.id && deleted.has(String(a.id)) && !changed.has(String(a.id))));
+  const pos = new Map(acts.map((a, i) => [String(a?.id || ""), i]));
+  for (const id of changed) {
+    const card = clientById.get(id);
+    if (!card) continue;
+    if (pos.has(id)) acts[pos.get(id)] = card;
+    else {
+      // cartão novo: entra na mesma posição relativa que tem no cliente
+      const idx = clientActs.indexOf(card);
+      const at = Math.max(0, Math.min(acts.length, idx));
+      acts.splice(at, 0, card);
+      acts.forEach((a, i) => pos.set(String(a?.id || ""), i));
+    }
+  }
+  out.activities = acts;
+  return out;
+}
+
 /** v158: tenta a chave pedida; se for a principal do sistema e o Google recusar a chave
     (limite de gastos, cota, faturamento, chave inválida), repete com a chave reserva. */
 async function callGeminiJSONRaw(apiKey, parts, systemInstruction) {
@@ -7478,6 +7515,15 @@ const server = http.createServer(async (req, res) => {
           ? "professional"
           : (body.mode === "personal" || body.data?.mode === "personal" ? "personal" : getTripMode(trip));
         trip.mode = nextMode;
+        // v158: quem salvou partiu de uma versão antiga (outra pessoa salvou no meio, ou a
+        // alteração ficou na fila sem internet): junta por cartão em vez de sobrescrever tudo.
+        let mergedSave = false;
+        const baseRev = Number(body.baseRevision) || 0;
+        if (body.data && Array.isArray(body.data.activities) && baseRev && baseRev < (trip.revision || 1)
+          && body.changes && typeof body.changes === "object" && prevDataSnapshot && Array.isArray(prevDataSnapshot.activities)) {
+          body.data = mergeTripDataByCard(prevDataSnapshot, body.data, body.changes);
+          mergedSave = true;
+        }
         if (body.data && Array.isArray(body.data.activities)) {
           body.data.mode = nextMode;
           // v140: associações e sugestões são geridas só pelo servidor — um
@@ -7500,7 +7546,7 @@ const server = http.createServer(async (req, res) => {
         // v104: trilha de auditoria por cartão (append-only, sem dados financeiros)
         Enterprise.recordTripAudit(trip, prevDataSnapshot, auth.user);
         saveDb();
-        return sendJson(res, 200, { ok: true, revision: trip.revision, updatedAt: trip.updatedAt });
+        return sendJson(res, 200, { ok: true, revision: trip.revision, updatedAt: trip.updatedAt, merged: mergedSave });
       }
 
       if (req.method === "DELETE") {

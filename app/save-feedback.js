@@ -194,7 +194,9 @@
         return res;
       }, err => {
         barEnd();
-        settle(a, id, false, err && err.name === "AbortError" ? friendlyError(504) : (root.navigator && root.navigator.onLine === false ? OFFLINE_MARK : friendlyError(0)));
+        // v158: o projeto sem internet vai para a fila e sobe sozinho depois — não é erro
+        if (/^PUT$/i.test(method) && /\/api\/trips\/[^/?]+(\?|$)/.test(url)) settle(a, id, true, "");
+        else settle(a, id, false, err && err.name === "AbortError" ? friendlyError(504) : (root.navigator && root.navigator.onLine === false ? OFFLINE_MARK : friendlyError(0)));
         throw err;
       });
     };

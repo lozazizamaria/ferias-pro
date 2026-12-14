@@ -328,9 +328,123 @@
     if (!r.ok) throw new Error(r.data?.error || "Erro ao carregar viagem.");
     currentRevision = r.data.trip.revision || 1;
     currentUpdatedAt = r.data.trip.updatedAt || 0;
-    status = "synced";
+    rememberBase(tripId, r.data.trip.revision || 1, r.data.trip.data);
+    status = pendingCount() ? "offline" : "synced";
     notify();
     return r.data;
+  }
+
+  /* ---------- v158: gravação segura — envia o que mudou por cartão e guarda na fila sem internet ---------- */
+  const PENDING_KEY = "ziza-pending-saves-v1";
+  const syncBase = new Map(); // tripId -> { rev, cards: Map(id -> json), keys: Map(key -> json) }
+  const stableJson = v => { try { return JSON.stringify(v === undefined ? null : v); } catch { return ""; } };
+  function rememberBase(tripId, rev, data) {
+    if (!tripId || !data || typeof data !== "object") return;
+    const cards = new Map();
+    (Array.isArray(data.activities) ? data.activities : []).forEach(a => { if (a && a.id) cards.set(String(a.id), stableJson(a)); });
+    const keys = new Map();
+    Object.keys(data).forEach(k => { if (k !== "activities") keys.set(k, stableJson(data[k])); });
+    syncBase.set(tripId, { rev: Number(rev) || 0, cards, keys });
+  }
+  /** O que mudou desde a última versão vinda do servidor (null = sem base conhecida). */
+  function diffAgainstBase(tripId, data) {
+    const base = syncBase.get(tripId);
+    if (!base || !data || typeof data !== "object") return null;
+    const cards = [], deleted = [], keys = [];
+    const seen = new Set();
+    (Array.isArray(data.activities) ? data.activities : []).forEach(a => {
+      if (!a || !a.id) return;
+      const id = String(a.id);
+      seen.add(id);
+      if (base.cards.get(id) !== stableJson(a)) cards.push(id);
+    });
+    base.cards.forEach((_, id) => { if (!seen.has(id)) deleted.push(id); });
+    const allKeys = new Set([...Object.keys(data).filter(k => k !== "activities"), ...base.keys.keys()]);
+    allKeys.forEach(k => { if (base.keys.get(k) !== stableJson(data[k])) keys.push(k); });
+    return { baseRevision: base.rev, changes: { cards, deleted, keys } };
+  }
+  const mergeIds = (a = [], b = []) => [...new Set([...(a || []), ...(b || [])])];
+  function readPending() { try { return JSON.parse(localStorage.getItem(PENDING_KEY) || "{}") || {}; } catch { return {}; } }
+  function writePending(p) {
+    try {
+      if (Object.keys(p).length) localStorage.setItem(PENDING_KEY, JSON.stringify(p));
+      else localStorage.removeItem(PENDING_KEY);
+    } catch {}
+  }
+  function pendingCount() { return Object.keys(readPending()).length; }
+  function queueSave(tripId, payload, diff) {
+    const p = readPending();
+    const prev = p[tripId];
+    const changes = diff ? diff.changes : null;
+    p[tripId] = {
+      payload,
+      baseRevision: prev?.baseRevision || diff?.baseRevision || 0,
+      changes: prev?.changes && changes
+        ? { cards: mergeIds(prev.changes.cards, changes.cards), deleted: mergeIds(prev.changes.deleted, changes.deleted), keys: mergeIds(prev.changes.keys, changes.keys) }
+        : (changes || prev?.changes || null),
+      queuedAt: Date.now()
+    };
+    writePending(p);
+  }
+  let remoteUpdateHandler = null;
+  const isNetworkFailure = err => !err || err.name === "TypeError" || err.name === "AbortError" || /Failed to fetch|NetworkError|network|Load failed|timeout/i.test(String(err.message || ""));
+
+  async function sendTripPut(tripId, payload, diff) {
+    const body = diff ? { ...payload, baseRevision: diff.baseRevision, changes: diff.changes } : payload;
+    const r = await req(`/api/trips/${encodeURIComponent(tripId)}`, { method: "PUT", body: JSON.stringify(body) });
+    if (!r.ok) {
+      const e = new Error(r.data?.error || "Erro ao salvar.");
+      e.httpStatus = r.status;
+      throw e;
+    }
+    currentRevision = r.data.revision;
+    currentUpdatedAt = r.data.updatedAt;
+    if (r.data.merged) {
+      // Outra pessoa salvou antes: o servidor juntou por cartão. Busca a versão final.
+      try {
+        const full = await getTrip(tripId);
+        if (full?.trip && remoteUpdateHandler) remoteUpdateHandler(full, { merged: true });
+      } catch {}
+    } else {
+      rememberBase(tripId, r.data.revision, payload.data);
+    }
+    return r.data;
+  }
+
+  let flushing = false;
+  async function flushPendingSaves() {
+    if (flushing || !serverAvailable || !currentUser) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    const p = readPending();
+    const ids = Object.keys(p);
+    if (!ids.length) return;
+    flushing = true;
+    try {
+      for (const tripId of ids) {
+        const item = p[tripId];
+        try {
+          const diff = item.changes ? { baseRevision: item.baseRevision, changes: item.changes } : diffAgainstBase(tripId, item.payload?.data);
+          await sendTripPut(tripId, item.payload, diff);
+          const cur = readPending();
+          if (cur[tripId] && cur[tripId].queuedAt === item.queuedAt) { delete cur[tripId]; writePending(cur); }
+        } catch (err) {
+          if (isNetworkFailure(err) || [502, 503, 504].includes(err.httpStatus)) break;
+          // Recusado de vez (sem permissão, projeto apagado): não fica tentando para sempre.
+          const cur = readPending();
+          delete cur[tripId];
+          writePending(cur);
+          console.warn("[sync] alteração descartada:", tripId, err.message);
+        }
+      }
+    } finally {
+      flushing = false;
+      status = pendingCount() ? "offline" : "synced";
+      notify();
+    }
+  }
+  if (typeof window !== "undefined") {
+    window.addEventListener("online", () => setTimeout(flushPendingSaves, 800));
+    setInterval(() => { if (pendingCount()) flushPendingSaves(); }, 20000);
   }
 
   async function updateTrip(tripId, payload) {
@@ -344,19 +458,33 @@
     }
     status = "syncing";
     notify();
-    try {
-      const r = await req(`/api/trips/${encodeURIComponent(tripId)}`, {
-        method: "PUT",
-        body: JSON.stringify(payload)
-      });
-      if (!r.ok) throw new Error(r.data?.error || "Erro ao salvar.");
-      currentRevision = r.data.revision;
-      currentUpdatedAt = r.data.updatedAt;
-      status = "synced";
-      notify();
-      return r.data;
-    } catch (err) {
+    const pend = readPending()[tripId];
+    let diff = diffAgainstBase(tripId, payload?.data);
+    if (pend) {
+      // Ainda há alterações antigas na fila: envia tudo junto, a partir da mesma base.
+      const merged = { cards: mergeIds(pend.changes?.cards, diff?.changes.cards), deleted: mergeIds(pend.changes?.deleted, diff?.changes.deleted), keys: mergeIds(pend.changes?.keys, diff?.changes.keys) };
+      diff = { baseRevision: pend.baseRevision || diff?.baseRevision || 0, changes: merged };
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      queueSave(tripId, payload, diff);
       status = "offline";
+      notify();
+      return { ok: true, queued: true };
+    }
+    try {
+      const out = await sendTripPut(tripId, payload, diff);
+      if (pend) { const cur = readPending(); delete cur[tripId]; writePending(cur); }
+      status = pendingCount() ? "offline" : "synced";
+      notify();
+      return out;
+    } catch (err) {
+      if (isNetworkFailure(err) || [502, 503, 504].includes(err.httpStatus)) {
+        queueSave(tripId, payload, diff);
+        status = "offline";
+        notify();
+        return { ok: true, queued: true };
+      }
+      status = "synced";
       notify();
       throw err;
     }
@@ -1061,6 +1189,8 @@
 
   function startPolling(getActiveTripId, onRemoteTripUpdate, onPendingSharesChange) {
     clearInterval(pollTimer);
+    remoteUpdateHandler = onRemoteTripUpdate;
+    setTimeout(flushPendingSaves, 1500);
     const check = async () => {
       if (!serverAvailable || !currentUser || document.hidden) return;
       try {
@@ -1070,6 +1200,7 @@
         if (!activeId) return;
         const all = [...list.ownTrips, ...list.sharedTrips];
         const summary = all.find(t => t.id === activeId);
+        if (readPending()[activeId]) { flushPendingSaves(); return; } // não sobrescreve o que ainda está na fila
         if (summary && (summary.updatedAt > currentUpdatedAt || summary.revision > currentRevision)) {
           const full = await getTrip(activeId);
           if (full && full.trip) onRemoteTripUpdate(full);
@@ -1224,6 +1355,8 @@
     schedulePush,
     startPolling,
     onStatus,
+    flushPendingSaves,
+    pendingSaveCount: pendingCount,
     getActiveTripId,
     setActiveTripId,
     isServer: () => serverAvailable,
