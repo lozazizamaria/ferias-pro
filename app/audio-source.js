@@ -40,13 +40,13 @@
     try { root.localStorage.setItem(KEY, v); } catch {}
   }
   function label(m) {
-    return m === "sys" ? T("rs.sys", "Só o computador") : m === "both" ? T("rs.both", "Microfone + computador") : T("rs.mic", "Só o microfone");
+    return m === "sys" ? T("recsrc.sys", "Só o computador") : m === "both" ? T("recsrc.both", "Microfone + computador") : T("recsrc.mic", "Só o microfone");
   }
   function hint(m) {
-    if (m === "mic") return T("rs.hMic", "Grava a sua voz e o som da sala. Ideal para reunião presencial.");
-    const how = T("rs.hHow", "Ao começar, escolha a aba da reunião (ou Tela inteira, para Zoom e Teams instalados) e deixe ligado Compartilhar áudio.");
-    const what = m === "sys" ? T("rs.hSys", "Grava só o que sai do computador, como as pessoas falando na chamada.") : T("rs.hBoth", "Grava você pelo microfone e as outras pessoas pelo computador, mesmo de fone de ouvido.");
-    return `${what} ${how} ${T("rs.hConsent", "Avise os participantes que a reunião está sendo gravada.")}`;
+    if (m === "mic") return T("recsrc.hMic", "Grava a sua voz e o som da sala. Ideal para reunião presencial.");
+    const how = T("recsrc.hHow", "Ao começar, escolha a aba da reunião (ou Tela inteira, para Zoom e Teams instalados) e deixe ligado Compartilhar áudio.");
+    const what = m === "sys" ? T("recsrc.hSys", "Grava só o que sai do computador, como as pessoas falando na chamada.") : T("recsrc.hBoth", "Grava você pelo microfone e as outras pessoas pelo computador, mesmo de fone de ouvido.");
+    return `${what} ${how} ${T("recsrc.hConsent", "Avise os participantes que a reunião está sendo gravada.")}`;
   }
 
   /* HTML da escolha (vazio onde o navegador não captura o computador). */
@@ -55,8 +55,8 @@
     const m = cur || pref();
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     return `<div class="rs-pick" data-rs-pick>
-      <span class="rs-pick-l">${esc(T("rs.title", "De onde vem o som?"))}</span>
-      <div class="rs-seg" role="radiogroup" aria-label="${esc(T("rs.title", "De onde vem o som?"))}">
+      <span class="rs-pick-l">${esc(T("recsrc.title", "De onde vem o som?"))}</span>
+      <div class="rs-seg" role="radiogroup" aria-label="${esc(T("recsrc.title", "De onde vem o som?"))}">
         ${["mic", "both", "sys"].map(k => `<button type="button" role="radio" class="rs-opt${k === m ? " is-on" : ""}" aria-checked="${k === m}" data-rs="${k}">${ICO[k]}<span>${esc(label(k))}</span></button>`).join("")}
       </div>
       <small class="rs-hint" data-rs-hint>${esc(hint(m))}</small>
@@ -121,17 +121,17 @@
     try { sys = await getSystem(); }
     catch (err) {
       const msg = err.code === "noAudio"
-        ? T("rs.noAudio", "O compartilhamento veio sem áudio. Para gravar a reunião, compartilhe de novo deixando ligado Compartilhar áudio.")
-        : err.code === "cancel" ? T("rs.cancel", "O compartilhamento foi cancelado.") : T("rs.fail", "Não foi possível capturar o áudio do computador.");
+        ? T("recsrc.noAudio", "O compartilhamento veio sem áudio. Para gravar a reunião, compartilhe de novo deixando ligado Compartilhar áudio.")
+        : err.code === "cancel" ? T("recsrc.cancel", "O compartilhamento foi cancelado.") : T("recsrc.fail", "Não foi possível capturar o áudio do computador.");
       if (m === "sys") { const e = new Error(msg); e.code = err.code; throw e; }
-      warn = `${msg} ${T("rs.micOnly", "Gravando só o microfone.")}`;
+      warn = `${msg} ${T("recsrc.micOnly", "Gravando só o microfone.")}`;
     }
     let mic = null;
     if (m === "both") {
       try { mic = await md.getUserMedia(micC); }
       catch (err) {
         if (!sys) throw err;
-        warn = T("rs.noMic", "O microfone não foi liberado. Gravando só o áudio do computador.");
+        warn = T("recsrc.noMic", "O microfone não foi liberado. Gravando só o áudio do computador.");
       }
     }
     if (!sys) return { stream: mic, mode: "mic", cleanup: () => stopAll([mic]), warn };
@@ -161,8 +161,8 @@
     sys.getAudioTracks().forEach(t => t.addEventListener("ended", () => {
       if (fired) return;
       fired = true;
-      cb?.(withMic ? T("rs.ended", "O compartilhamento do computador foi encerrado. A gravação continua só com o microfone.")
-        : T("rs.endedSys", "O compartilhamento do computador foi encerrado. Conclua para gerar a ata com o que já foi gravado."));
+      cb?.(withMic ? T("recsrc.ended", "O compartilhamento do computador foi encerrado. A gravação continua só com o microfone.")
+        : T("recsrc.endedSys", "O compartilhamento do computador foi encerrado. Conclua para gerar a ata com o que já foi gravado."));
     }));
   }
 
@@ -178,9 +178,9 @@
       const pop = doc.createElement("div");
       pop.className = "rs-pop";
       pop.setAttribute("role", "menu");
-      pop.innerHTML = `<b class="rs-pop-h">${esc(T("rs.title", "De onde vem o som?"))}</b>
-        ${["both", "mic", "sys"].map(k => `<button type="button" role="menuitem" class="rs-pop-o${k === cur ? " is-on" : ""}" data-rs="${k}">${ICO[k]}<span><b>${esc(label(k))}</b><small>${esc(k === "mic" ? T("rs.sMic", "Sua voz e o som da sala") : k === "both" ? T("rs.sBoth", "Você e as pessoas da chamada") : T("rs.sSys", "Só o que sai do computador"))}</small></span></button>`).join("")}
-        <small class="rs-pop-f">${esc(T("rs.hConsent", "Avise os participantes que a reunião está sendo gravada."))}</small>`;
+      pop.innerHTML = `<b class="rs-pop-h">${esc(T("recsrc.title", "De onde vem o som?"))}</b>
+        ${["both", "mic", "sys"].map(k => `<button type="button" role="menuitem" class="rs-pop-o${k === cur ? " is-on" : ""}" data-rs="${k}">${ICO[k]}<span><b>${esc(label(k))}</b><small>${esc(k === "mic" ? T("recsrc.sMic", "Sua voz e o som da sala") : k === "both" ? T("recsrc.sBoth", "Você e as pessoas da chamada") : T("recsrc.sSys", "Só o que sai do computador"))}</small></span></button>`).join("")}
+        <small class="rs-pop-f">${esc(T("recsrc.hConsent", "Avise os participantes que a reunião está sendo gravada."))}</small>`;
       doc.body.appendChild(pop);
       const r = anchor?.getBoundingClientRect?.() || { left: 16, bottom: 80, right: 16, top: 80 };
       const w = Math.min(300, root.innerWidth - 16);

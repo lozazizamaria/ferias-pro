@@ -93,7 +93,11 @@ test("v170: Agenda, Caderno e aba Ata usam a fonte escolhida; textos nos 7 idiom
   const keys = ["title", "mic", "both", "sys", "hMic", "hBoth", "hSys", "hHow", "hConsent", "noAudio", "cancel", "fail", "micOnly", "ended", "endedSys", "cancelBtn"];
   for (const l of ["pt-BR", "en-US", "es", "fr", "it", "de", "zh-CN"]) {
     const j = JSON.parse(read(`app/locales/${l}.json`));
-    for (const k of keys) assert.ok(j.rs?.[k], `${l}.rs.${k}`);
+    for (const k of keys) assert.ok(j.recsrc?.[k], `${l}.recsrc.${k}`);
     assert.ok(j["minutes.micFail"].includes("{msg}"), l);
+    // o grupo "rs" é do Estúdio de Relatórios: não pode ser substituído pelos textos da fonte de som
+    for (const k of ["subtitle", "stepsAria", "step1", "step2", "step3", "back", "next"]) assert.ok(j.rs?.[k], `${l}.rs.${k} (Estúdio de Relatórios)`);
+    assert.ok(!("hConsent" in (j.rs || {})), `${l}.rs não deve ter textos da gravação`);
   }
+  assert.ok(!/T\("rs\./.test(read("app/audio-source.js")), "a fonte de som usa o grupo recsrc");
 });

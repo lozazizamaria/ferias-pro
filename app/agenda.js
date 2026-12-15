@@ -965,7 +965,7 @@
     } else if (R.state === "srcask") {
       // v170: gravação começada pelo botão da Ata — escolhe a fonte do som antes (o compartilhar precisa de um toque)
       body = `${AS()?.pickerHtml(R.srcMode) || ""}
-        <div class="ag-dock-foot"><button type="button" class="btn ghost" data-r="close">${esc(T("rs.cancelBtn", "Cancelar"))}</button><button type="button" class="btn primary" data-r="start">${ico("mic", 15)} ${esc(T("ag.r.start", "Começar a gravar"))}</button></div>`;
+        <div class="ag-dock-foot"><button type="button" class="btn ghost" data-r="close">${esc(T("recsrc.cancelBtn", "Cancelar"))}</button><button type="button" class="btn primary" data-r="start">${ico("mic", 15)} ${esc(T("ag.r.start", "Começar a gravar"))}</button></div>`;
     } else if (R.state === "rec" || R.state === "paused") {
       body = `<div class="ag-rec-top"><i class="ag-rec-dot ${R.state === "rec" ? "on" : ""}"></i><span class="ag-rec-time" data-r-time>${mmss(elapsed())}</span><span class="ag-meter"><i data-r-meter></i></span></div>
         ${R.srcUsed && R.srcUsed !== "mic" || AS()?.canSystem() ? `<div class="ag-rec-src">${esc(AS()?.label(R.srcUsed || "mic") || "")}</div>` : ""}
