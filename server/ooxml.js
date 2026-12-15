@@ -283,11 +283,11 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
       <p:txBody><a:bodyPr wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720"/><a:lstStyle/>${paragraphsXml}</p:txBody>
     </p:sp>`;
 
-  const makePara = (text, { sizePt = 18, bold = false, color = "111111", align = "l", bullet = false, spaceAfter = 120, level = 1 } = {}) => {
+  const makePara = (text, { sizePt = 18, bold = false, color = "111111", align = "l", bullet = false, spaceAfter = 120, level = 1, spaceBefore = 0 } = {}) => {
     const algn = align === "center" ? "ctr" : (align === "right" ? "r" : "l");
     const buXml = bullet ? `<a:buFont typeface="Arial"/><a:buChar char="${xmlEsc(level > 1 ? TH.sub : TH.bullet)}"/>` : `<a:buNone/>`;
     const marL = bullet ? (level > 1 ? ` marL="685800" indent="-228600"` : ` marL="285750" indent="-171450"`) : "";
-    return `<a:p><a:pPr algn="${algn}"${marL}><a:spcAft><a:spcPts val="${spaceAfter}"/></a:spcAft>${buXml}</a:pPr>`
+    return `<a:p><a:pPr algn="${algn}"${marL}>${spaceBefore ? `<a:spcBef><a:spcPts val="${spaceBefore}"/></a:spcBef>` : ""}<a:spcAft><a:spcPts val="${spaceAfter}"/></a:spcAft>${buXml}</a:pPr>`
       + `<a:r><a:rPr lang="pt-BR" sz="${Math.round(sizePt * 100)}" b="${bold ? 1 : 0}" dirty="0"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:latin typeface="${xmlEsc(TH.font)}"/></a:rPr>`
       + `<a:t>${xmlEsc(text)}</a:t></a:r></a:p>`;
   };
@@ -474,12 +474,14 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
           });
         } else if (Array.isArray(sl.items) && sl.items.length) {
           const nLines = sl.items.reduce((n, it) => n + 1 + (Array.isArray(it?.sub) ? it.sub.length : 0), 0);
-          const base = (nLines > 12 ? 13 : nLines > 8 ? 15 : 17) * TH.bScale;
-          sl.items.forEach(it => {
+          // v177: letras maiores e espaço entre um tópico e outro (e entre o tópico e seus subtópicos)
+          const base = (nLines > 14 ? 15 : nLines > 10 ? 17 : nLines > 7 ? 19 : 21) * TH.bScale;
+          const gap = nLines > 14 ? 900 : nLines > 10 ? 1200 : 1600;
+          sl.items.forEach((it, ii) => {
             const txt = String(it?.text ?? it ?? "").trim();
-            if (txt) paraParts.push(makePara(txt, { sizePt: base, bold: false, color: TH.text, align: "l", bullet: true, spaceAfter: 60 }));
+            if (txt) paraParts.push(makePara(txt, { sizePt: base, bold: false, color: TH.text, align: "l", bullet: true, spaceBefore: ii ? gap : 0, spaceAfter: 400 }));
             (Array.isArray(it?.sub) ? it.sub : []).forEach(sub => {
-              if (String(sub || "").trim()) paraParts.push(makePara(String(sub).trim(), { sizePt: base * 0.86, color: TH.body, align: "l", bullet: true, level: 2, spaceAfter: 50 }));
+              if (String(sub || "").trim()) paraParts.push(makePara(String(sub).trim(), { sizePt: base * 0.86, color: TH.body, align: "l", bullet: true, level: 2, spaceAfter: 300 }));
             });
           });
         } else {
@@ -488,7 +490,7 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
           if (bullets.length) {
             bullets.forEach((b, bi) => {
               paraParts.push(makePara(
-                sl.kind === "agenda" ? `${bi + 1}.  ${b}` : b,
+                sl.kind === "agenda" ? `${String((Number(sl.start) || 0) + bi + 1).padStart(2, "0")}.  ${b}` : b,
                 { sizePt: bulletSize, bold: false, color: TH.text, align: "l", bullet: sl.kind !== "agenda", spaceAfter: 130 }
               ));
             });

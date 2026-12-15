@@ -4885,7 +4885,7 @@ const AI_COST_PROFILES = {
   minimal: ["analyze-activity", "analyze-tickets", "email-to-card", "vehicle-specs", "import-calendar", "transcribe", "improve-minutes", "improve-text", "audio-to-minutes", "summarize-attachments"],
   medium: ["bizagi", "mindmap", "plan-trip", "report-draft"]
 };
-const AI_LONG_OUTPUT = new Set(["transcribe", "audio-to-minutes", "report-draft", "bizagi", "mindmap","generate-slides", "summarize-attachments", "plan-trip", "travel-journey"]);
+const AI_LONG_OUTPUT = new Set(["transcribe", "audio-to-minutes", "report-draft", "bizagi", "mindmap","generate-slides", "summarize-attachments", "plan-trip", "travel-journey", "card-presentation"]);
 function aiCostProfile(action) {
   const a = String(action || "");
   const level = AI_COST_PROFILES.minimal.includes(a) ? "minimal" : AI_COST_PROFILES.medium.includes(a) ? "medium" : "low";
@@ -10045,7 +10045,9 @@ REGRAS INVIOLÁVEIS:
 
 ALÉM disso, monte o roteiro completo dos slides no campo "deck" (NÃO inclua a capa nem o slide de roteiro/sumário: eles são feitos pelo app).
 Nível de detalhe — ${DETAIL_RULES[detailKey]}
-${instructions ? `Instruções de quem pediu a apresentação (siga com prioridade quanto a foco, ordem, tom, público e estrutura, sem inventar fatos):\n"""${instructions}"""\n` : ""}Cada slide tem um título curto (até 70 caracteres) e tópicos; cada tópico pode ter subtópicos. Tópicos e subtópicos são texto simples, sem marcadores, sem numeração, sem markdown e sem emojis.
+${instructions ? `Instruções de quem pediu a apresentação (siga com prioridade quanto a foco, ordem, tom, público e estrutura, sem inventar fatos):\n"""${instructions}"""\nQUANTIDADE DE SLIDES: se as instruções pedirem uma quantidade ou uma regra (ex.: "um slide por participante", "um slide por item", "10 slides"), ELA VALE MAIS do que a faixa de slides do nível de detalhe — faça TODOS os slides pedidos, sem pular nenhum (o nível de detalhe passa a valer só para o tamanho do texto de cada slide).\n` : ""}CONFERÊNCIA OBRIGATÓRIA antes de responder: percorra de novo os dados do cartão e as instruções e confira se todos os itens pedidos estão no deck (por exemplo, todos os participantes listados, todas as etapas, todas as datas); se faltar algum, acrescente o slide que falta.
+ORTOGRAFIA: escreva com a ortografia correta e completa do idioma de resposta, com TODOS os acentos e sinais (em português: acentos, cedilha e til — ex.: preparação, mecânicos, lançamentos, segurança), mesmo que o texto de origem esteja sem acentos. Nunca remova acentos.
+Cada slide tem um título curto (até 70 caracteres) e tópicos; cada tópico pode ter subtópicos. Tópicos e subtópicos são texto simples, sem marcadores, sem numeração, sem markdown e sem emojis.
 Formato do campo "deck": { "slides": [ { "title": "Título do slide", "items": [ { "text": "Tópico", "sub": ["Subtópico"] } ] } ] }
 Use apenas informações reais do cartão, das atas e dos anexos; se faltar dado para algo pedido nas instruções, não invente — simplesmente não inclua.` : "";
 
@@ -10083,7 +10085,7 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
             if (wantDeck) {
               const clean = v => String(v ?? "").replace(/<[^>]*>/g, "").replace(/^\s*(?:[-•*–·]|\d+[.)])\s+/, "").replace(/\s+/g, " ").trim();
               const rawSlides = Array.isArray(resAi.deck?.slides) ? resAi.deck.slides : (Array.isArray(resAi.deck) ? resAi.deck : []);
-              const slidesOut = rawSlides.slice(0, 24).map(sl => ({
+              const slidesOut = rawSlides.slice(0, 60).map(sl => ({
                 title: clean(sl?.title).slice(0, 120),
                 items: (Array.isArray(sl?.items) ? sl.items : Array.isArray(sl?.bullets) ? sl.bullets : []).slice(0, 10).map(it => {
                   const text = clean(typeof it === "string" ? it : it?.text).slice(0, 400);

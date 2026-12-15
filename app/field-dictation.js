@@ -9,7 +9,7 @@
 (function (root) {
   "use strict";
   const doc = root.document;
-  const FIELDS = "#pc-name, #pc-notes, #pc-travelNotes, #pc-newSubtask, #f-name, #f-notes, #f-newSubtask, .actlog-input, #cardPresInstr, .fd-full-ta";
+  const FIELDS = "#pc-name, #pc-notes, #pc-travelNotes, #pc-newSubtask, #f-name, #f-notes, #f-newSubtask, .actlog-input, #cardPresInstr, #cardPresEditBody, .fd-full-ta";
   const T = (k, f, v) => {
     const t = root.MyPlanI18n?.t;
     let s = t ? t("fd." + k, v || null, f) : f;

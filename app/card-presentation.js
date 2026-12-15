@@ -667,6 +667,7 @@
   })();
   let instructions = "";
   let deckStale = false;
+  const designNow = () => design;
   const saveDesign = () => { try { localStorage.setItem(DESIGN_KEY, JSON.stringify(design)); } catch {} };
   const instrKey = () => `ziza-pres-instr:${currentContext?.card?.id || ""}`;
   const deckMode = () => design.detail !== "standard" || Boolean(instructions.trim());
@@ -678,6 +679,7 @@
     return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * p).toString(16).padStart(2, "0")).join("").toUpperCase();
   }
   function themeOf() {
+    const design = (typeof viewingSaved !== "undefined" && viewingSaved?.design) ? { ...defaultDesign(), ...viewingSaved.design } : designNow();
     const bg = design.bg || "#FFFFFF", text = design.text || "#111827", accent = design.accent || text;
     return {
       bg, text, accent,
@@ -722,7 +724,10 @@
     if (th.show.agenda && body.length > 1) {
       const seen = new Set();
       const titles = body.map(s => String(s.title || "").replace(/\s*\(\d+\/\d+\)$/, "")).filter(x => x && !seen.has(x) && seen.add(x));
-      slides.push({ kind: "agenda", title: t("presd.agenda_title", "Roteiro"), bullets: titles.slice(0, 14) });
+      const PER = 10, parts = Math.ceil(titles.length / PER);
+      for (let i = 0; i < parts; i++) {
+        slides.push({ kind: "agenda", start: i * PER, title: t("presd.agenda_title", "Roteiro") + (parts > 1 ? ` (${i + 1}/${parts})` : ""), bullets: titles.slice(i * PER, (i + 1) * PER) });
+      }
     }
     return slides.concat(body);
   }
@@ -755,10 +760,10 @@
 .cpd-no-footer .cp-footer span:first-child, .cpd-no-num .cp-footer span:last-child { visibility: hidden; }
 .cpd-no-kicker .cp-kicker, .cpd-no-kicker .cp-sec-tag { display: none !important; }
 .cp-items, .cp-agenda { margin: 0; padding: 0; list-style: none; }
-.cp-items > li { position: relative; padding-left: 1.15em; margin: 0 0 6px; font-size: calc(.86rem * var(--cpd-bs, 1)); line-height: 1.42; color: var(--cpd-text, #111827); }
+.cp-items > li { position: relative; padding-left: 1.15em; margin: 0 0 .85em; font-size: calc(.86rem * var(--cpd-bs, 1)); line-height: 1.42; color: var(--cpd-text, #111827); }
 .cp-items > li::before { content: "•"; position: absolute; left: .15em; color: var(--cpd-accent-t, #111827); font-weight: 700; }
-.cp-items ul { list-style: none; margin: 3px 0 0; padding: 0 0 0 1.1em; }
-.cp-items ul li { position: relative; padding-left: 1em; margin: 0 0 3px; font-size: .88em; color: var(--cpd-body, #1f2937); }
+.cp-items ul { list-style: none; margin: .35em 0 0; padding: 0 0 0 1.1em; }
+.cp-items ul li { position: relative; padding-left: 1em; margin: 0 0 .25em; font-size: .88em; color: var(--cpd-body, #1f2937); }
 .cp-items ul li::before { content: "–"; position: absolute; left: 0; color: var(--cpd-muted, #6b7280); }
 .cp-agenda { counter-reset: cpa; }
 .cp-agenda li { counter-increment: cpa; display: flex; gap: .7em; align-items: baseline; padding: 5px 0; font-size: calc(.9rem * var(--cpd-bs, 1)); color: var(--cpd-text, #111827); border-bottom: 1px solid var(--cpd-line, #e5e7eb); }
@@ -802,6 +807,39 @@
 .cpd-sw button.on { box-shadow: 0 0 0 2px var(--accent, #4f46e5); }
 .cpd-shows { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 12px; }
 .cpd-shows label { display: inline-flex; gap: 6px; align-items: center; font-size: .78rem; }
+.cpd-spin { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: cpdSpin .7s linear infinite; vertical-align: -2px; }
+@keyframes cpdSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cpd-spin { animation-duration: 2s; } }
+.cpd-busy { cursor: progress !important; opacity: .92; }
+.cpd-note-busy { color: var(--accent, #4f46e5) !important; font-weight: 600; }
+.cpd-count { font-size: .76rem; color: var(--text-muted, #64748b); margin: 6px 0 0; }
+#cardPresSaved { min-width: 0; }
+.cps { border: 1px solid var(--border, #e2e8f0); border-radius: 12px; background: var(--bg-soft, rgba(148,163,184,.06)); }
+.cps > summary { cursor: pointer; padding: 9px 12px; font-weight: 700; font-size: .86rem; display: flex; align-items: center; gap: 8px; list-style: none; }
+.cps > summary::-webkit-details-marker { display: none; }
+.cps-list { list-style: none; margin: 0; padding: 0 10px 10px; display: grid; gap: 6px; }
+.cps-list li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border, #e2e8f0); border-radius: 10px; background: var(--surface, #fff); min-width: 0; }
+.cps-list li.on { border-color: var(--accent, #4f46e5); }
+.cps-txt { flex: 1; min-width: 0; display: grid; }
+.cps-txt b { font-size: .84rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cps-txt small { font-size: .74rem; color: var(--text-muted, #64748b); }
+.cps-del { color: var(--danger, #dc2626) !important; }
+.cps-view { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 12px; margin: 0 0 8px; border-radius: 10px; background: color-mix(in srgb, var(--accent, #4f46e5) 10%, transparent); font-size: .82rem; font-weight: 600; }
+.cps-view span { flex: 1; min-width: 180px; }
+#cardPresEditor { min-width: 0; }
+.cpe { border: 1px solid var(--accent, #4f46e5); border-radius: 12px; padding: 12px; display: grid; gap: 10px; background: var(--surface, #fff); min-width: 0; }
+.cpe-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cpe-head b { font-size: .92rem; }
+.cpe-head span { flex: 1; min-width: 140px; font-size: .76rem; color: var(--text-muted, #64748b); }
+.cpe-f { display: grid; gap: 4px; min-width: 0; }
+.cpe-f > span { font-size: .76rem; font-weight: 700; color: var(--text-muted, #64748b); }
+.cpe-title, .cpe-body { width: 100%; max-width: 100%; box-sizing: border-box; font: inherit; font-size: .9rem; padding: 8px 10px; border: 1px solid var(--border, #cbd5e1); border-radius: 8px; background: var(--input-bg, var(--surface, #fff)); color: var(--text, #0f172a); }
+.cpe-body { resize: vertical; min-height: 150px; line-height: 1.5; }
+.cpe-note { margin: 0; font-size: .76rem; color: var(--text-muted, #64748b); }
+.cpe-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cpe-sp { flex: 1; }
+.cpe-danger { color: var(--danger, #dc2626) !important; }
+.cpe-btn.active { border-color: var(--accent, #4f46e5) !important; color: var(--accent, #4f46e5) !important; }
 .cpd-go { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
 .cpd-note { font-size: .74rem; color: var(--muted, #64748b); margin-right: auto; }
 .cpd-note.warn { color: #b45309; font-weight: 600; }
@@ -863,6 +901,7 @@
         <div class="cpd-sec full">
           <span class="cpd-lbl">${esc(t("presd.detail_lbl", "Nível de detalhe"))}</span>
           <div class="cpd-detail">${DETAILS.map(([v, k, f, hk, hf]) => `<button type="button" class="cpd-opt${ch(design.detail === v)}" data-cpd-detail="${v}"><b>${esc(t(k, f))}</b><small>${esc(t(hk, hf))}</small></button>`).join("")}</div>
+          <p class="cpd-count">${esc(t("presd.count_note", "A quantidade de slides de cada nível é só uma sugestão: se você pedir nas instruções (ex.: um slide por participante), a IA faz todos os slides pedidos, em qualquer nível."))}</p>
         </div>
         <div class="cpd-sec full">
           <span class="cpd-lbl">${esc(t("presd.model_lbl", "Modelo visual"))}</span>
@@ -972,6 +1011,316 @@
     ws?.parentNode.insertBefore(host, dlg.querySelector(".cp-controls-bar") || ws);
   }
 
+  /* ---------- v177: APRESENTAÇÕES SALVAS NO CARTÃO ----------
+     Ficam no projeto (data.cardPresentations, ligadas pelo cardId) com os slides e o visual
+     do momento; depois dá para abrir de novo e baixar em PDF ou PowerPoint. */
+  let viewingSaved = null;
+  const SAVE_SVG = '<svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>';
+  function presHost() { return window.MyPlanAgendaHost || null; }
+  function presTrip() {
+    const id = currentContext?.tripId || presHost()?.activeId?.() || "";
+    return id ? presHost()?.getProject?.(id) || null : null;
+  }
+  function presData() { return presTrip()?.data || currentContext?.state || null; }
+  function savedList() {
+    const d = presData(); const cid = currentContext?.card?.id;
+    if (!d || !cid || !Array.isArray(d.cardPresentations)) return [];
+    return d.cardPresentations.filter(x => x && x.cardId === cid).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  }
+  function cardExists(d, cid) { return Array.isArray(d?.activities) && d.activities.some(a => a && a.id === cid); }
+  function fmtWhen(iso) {
+    try { return new Date(iso).toLocaleString(window.MyPlanI18n?.getLang?.() || undefined, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }); } catch { return String(iso || "").slice(0, 16); }
+  }
+  async function persistPres(msg) {
+    const tr = presTrip(); const H = presHost();
+    if (!tr || !H?.save) throw new Error("no-trip");
+    await H.save(tr, msg || "");
+  }
+  async function saveCurrentPresentation() {
+    const btn = $("#btnCardPresSave");
+    if (!currentSlides.length || !currentContext?.card?.id) return;
+    const tr = presTrip(); const d = presData(); const cid = currentContext.card.id;
+    const toast = m => window.MyPlanUtils?.toast?.(m);
+    if (tr?.role === "viewer") return toast(t("presd.save_viewer", "Este planejamento é só para visualização: não dá para salvar nele."));
+    if (!tr || !d || !cardExists(d, cid)) return toast(t("presd.save_need_card", "Salve o cartão primeiro; depois salve a apresentação nele."));
+    let slides = JSON.parse(JSON.stringify(currentSlides));
+    if (JSON.stringify(slides).length > 1400000) slides = slides.map(x => { const y = { ...x }; delete y.imageDataUrl; return y; });
+    const upd = viewingSaved && d.cardPresentations?.find(x => x && x.id === viewingSaved.id);
+    if (upd) {
+      const prev = upd.slides;
+      upd.slides = slides; upd.updatedAt = new Date().toISOString();
+      if (btn) btn.disabled = true;
+      try {
+        await persistPres("");
+        viewingSaved = upd; editedSlides = null; closeEditor();
+        toast(t("presd.saved_upd", "Alterações salvas na apresentação do cartão."));
+        renderSavedList(); renderPreview();
+      } catch { upd.slides = prev; toast(t("presd.save_fail", "Não foi possível salvar a apresentação agora.")); }
+      finally { if (btn) btn.disabled = false; }
+      return;
+    }
+    const rec = {
+      id: "pres_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      cardId: cid,
+      title: `${String(currentContext.card.name || t("pres.modal_title", "Apresentação")).slice(0, 120)}`,
+      createdAt: new Date().toISOString(),
+      by: window.FeriasApi?.getUser?.()?.name || "",
+      detail: design.detail, preset: design.preset,
+      instructions: instructions.slice(0, 3000),
+      design: JSON.parse(JSON.stringify(design)),
+      footerLeft: getFooterLeft(),
+      slides
+    };
+    if (JSON.stringify(rec).length > 1500000) return toast(t("presd.save_big", "Esta apresentação é grande demais para salvar no cartão. Baixe em PDF ou PowerPoint."));
+    if (!Array.isArray(d.cardPresentations)) d.cardPresentations = [];
+    d.cardPresentations.push(rec);
+    if (btn) btn.disabled = true;
+    try {
+      await persistPres(t("presd.saved_ok", "Apresentação salva no cartão."));
+      toast(t("presd.saved_ok", "Apresentação salva no cartão."));
+      renderSavedList();
+    } catch {
+      d.cardPresentations = d.cardPresentations.filter(x => x !== rec);
+      toast(t("presd.save_fail", "Não foi possível salvar a apresentação agora."));
+    } finally { if (btn) btn.disabled = false; }
+  }
+  function openSaved(id) {
+    const rec = savedList().find(x => x.id === id);
+    if (!rec) return;
+    viewingSaved = rec;
+    editedSlides = null; closeEditor();
+    activeSlideIdx = 0;
+    renderSavedList();
+    renderPreview();
+    $("#cardPresStage")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  function closeSaved() {
+    viewingSaved = null;
+    editedSlides = null; closeEditor();
+    activeSlideIdx = 0;
+    renderSavedList();
+    renderPreview();
+  }
+  async function deleteSaved(id) {
+    const d = presData();
+    if (!d || !Array.isArray(d.cardPresentations)) return;
+    if (!window.confirm(t("presd.del_confirm", "Excluir esta apresentação salva do cartão?"))) return;
+    const before = d.cardPresentations;
+    d.cardPresentations = before.filter(x => !(x && x.id === id));
+    if (viewingSaved?.id === id) viewingSaved = null;
+    try { await persistPres(""); } catch { d.cardPresentations = before; window.MyPlanUtils?.toast?.(t("presd.save_fail", "Não foi possível salvar a apresentação agora.")); }
+    renderSavedList();
+    renderPreview();
+  }
+  function renderSavedList() {
+    const host = $("#cardPresSaved");
+    if (!host) return;
+    const list = savedList();
+    const design = $("#cardPresDesign");
+    if (design) design.hidden = Boolean(viewingSaved);
+    const ctl = $("#cardPresModal .cp-controls-bar");
+    if (ctl) ctl.hidden = Boolean(viewingSaved);
+    const sv = $("#btnCardPresSave");
+    if (sv) {
+      const lbl = sv.querySelector("span");
+      if (lbl) lbl.textContent = viewingSaved ? t("presd.save_changes", "Salvar alterações") : t("presd.save", "Salvar no cartão");
+    }
+    if (!list.length && !viewingSaved) { host.hidden = true; host.innerHTML = ""; return; }
+    host.hidden = false;
+    const banner = viewingSaved ? `<div class="cps-view">${ico("info", 14)}<span>${esc(t("presd.viewing", "Você está vendo a apresentação salva em {when}. Pode baixar em PDF ou PowerPoint abaixo.").replace("{when}", fmtWhen(viewingSaved.createdAt)))}</span><button type="button" class="btn ghost small" data-cps-back>${esc(t("presd.back_edit", "Voltar a criar"))}</button></div>` : "";
+    host.innerHTML = `${banner}<details class="cps"${viewingSaved ? "" : " open"}><summary>${SAVE_SVG}<span>${esc(t("presd.saved_title", "Apresentações salvas neste cartão"))} (${list.length})</span></summary>
+      <ul class="cps-list">${list.map(r => `<li class="${viewingSaved?.id === r.id ? "on" : ""}"><div class="cps-txt"><b>${esc(r.title)}</b><small>${esc(fmtWhen(r.createdAt))} · ${(r.slides || []).length} slides${r.by ? " · " + esc(r.by) : ""}</small></div>
+        <button type="button" class="btn ghost small" data-cps-open="${esc(r.id)}">${esc(t("presd.open", "Abrir"))}</button>
+        <button type="button" class="btn ghost small cps-del" data-cps-del="${esc(r.id)}" aria-label="${esc(t("presd.delete", "Excluir"))}" title="${esc(t("presd.delete", "Excluir"))}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button></li>`).join("")}</ul></details>`;
+    host.querySelector("[data-cps-back]")?.addEventListener("click", closeSaved);
+    host.querySelectorAll("[data-cps-open]").forEach(b => b.addEventListener("click", () => openSaved(b.dataset.cpsOpen)));
+    host.querySelectorAll("[data-cps-del]").forEach(b => b.addEventListener("click", () => deleteSaved(b.dataset.cpsDel)));
+  }
+  function ensureSavedHost() {
+    const dlg = $("#cardPresModal");
+    if (!dlg) return;
+    if (!$("#cardPresSaved")) {
+      const host = document.createElement("div");
+      host.id = "cardPresSaved";
+      host.hidden = true;
+      const ref = $("#cardPresDesign") || dlg.querySelector(".cp-controls-bar");
+      ref?.parentNode.insertBefore(host, ref);
+    }
+    if (!$("#btnCardPresSave")) {
+      const pdf = $("#btnCardPresPdf");
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn ghost"; b.id = "btnCardPresSave";
+      b.innerHTML = `${SAVE_SVG} <span>${esc(t("presd.save", "Salvar no cartão"))}</span>`;
+      b.addEventListener("click", saveCurrentPresentation);
+      pdf?.parentNode.insertBefore(b, pdf);
+    }
+  }
+
+  /* ---------- v177: EDITAR CADA SLIDE NO APP ----------
+     Ao editar, os slides ficam "congelados" em editedSlides (o visual continua mudando na hora);
+     o roteiro é refeito sozinho com os títulos. PDF, PowerPoint e Salvar usam a versão editada. */
+  let editedSlides = null;
+  let editorOpen = false;
+  let editorIdx = -1;
+  let editTimer = 0;
+  const PEN_SVG = '<svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+  function slideToText(sl) {
+    if (!sl) return "";
+    if (sl.kind === "cover") return [sl.subtitle, ...(sl.metaLines || [])].filter(Boolean).join("\n");
+    const L = [];
+    if (Array.isArray(sl.items) && sl.items.length) {
+      sl.items.forEach(it => { L.push(String(it.text || "")); (it.sub || []).forEach(x => L.push("- " + x)); });
+      return L.join("\n");
+    }
+    if (sl.lead) L.push(sl.lead);
+    (sl.kpis || []).forEach(k => { L.push(`${k.label}: ${k.value}`); if (k.sub) L.push("- " + k.sub); });
+    if (sl.table && Array.isArray(sl.table.rows)) sl.table.rows.forEach(r => L.push((r || []).filter(x => x !== "" && x != null).join(" · ")));
+    (sl.blocks || []).forEach(b => {
+      const head = [b.heading, b.meta].filter(Boolean).join(" — ");
+      if (head) L.push(head);
+      if (b.body) L.push("- " + b.body);
+      (b.bullets || []).forEach(x => L.push("- " + x));
+    });
+    if (!sl.blocks) (sl.bullets || []).forEach(x => L.push(String(x)));
+    return L.join("\n");
+  }
+  function textToItems(txt) {
+    const items = [];
+    String(txt || "").split("\n").forEach(raw => {
+      if (!raw.trim()) return;
+      const m = raw.match(/^\s*[-–—]\s*(.*)$/);
+      const isSub = Boolean(m) || /^\s{2,}\S/.test(raw);
+      const text = (m ? m[1] : raw).replace(/^\s*[•*·]\s*/, "").trim();
+      if (!text) return;
+      if (isSub && items.length) items[items.length - 1].sub.push(text);
+      else items.push({ text, sub: [] });
+    });
+    return items;
+  }
+  function reflowAgenda() {
+    if (!editedSlides) return;
+    const at = editedSlides.findIndex(x => x.kind === "agenda");
+    if (at < 0) return;
+    const rest = editedSlides.filter(x => x.kind !== "agenda");
+    const seen = new Set();
+    const titles = rest.filter(x => x.kind !== "cover").map(x => String(x.title || "").replace(/\s*\(\d+\/\d+\)$/, "").trim()).filter(x => x && !seen.has(x) && seen.add(x));
+    const PER = 10, parts = Math.max(1, Math.ceil(titles.length / PER));
+    const ag = [];
+    for (let i = 0; i < parts; i++) ag.push({ kind: "agenda", start: i * PER, title: t("presd.agenda_title", "Roteiro") + (parts > 1 ? ` (${i + 1}/${parts})` : ""), bullets: titles.slice(i * PER, (i + 1) * PER) });
+    const before = editedSlides.slice(0, at).filter(x => x.kind !== "agenda");
+    editedSlides = before.concat(ag, rest.slice(before.length));
+  }
+  function beginEdit() {
+    if (!editedSlides) editedSlides = JSON.parse(JSON.stringify(currentSlides));
+  }
+  function openEditor() {
+    if (!currentSlides.length) return;
+    beginEdit();
+    editorOpen = true;
+    editorIdx = -1;
+    renderPreview();
+    $("#cardPresEditor")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    setTimeout(() => $("#cardPresEditor [data-cpe-title]")?.focus(), 60);
+  }
+  function closeEditor() {
+    editorOpen = false;
+    editorIdx = -1;
+    const host = $("#cardPresEditor");
+    if (host) { host.hidden = true; host.innerHTML = ""; }
+    syncEditBtn();
+  }
+  function syncEditBtn() {
+    const b = $("#btnCardPresEdit");
+    if (b) b.classList.toggle("active", editorOpen);
+  }
+  function renderEditor() {
+    const host = $("#cardPresEditor");
+    if (!host) return;
+    if (!editorOpen || !editedSlides) { host.hidden = true; host.innerHTML = ""; syncEditBtn(); return; }
+    editorIdx = activeSlideIdx;
+    const sl = editedSlides[activeSlideIdx];
+    host.hidden = false;
+    syncEditBtn();
+    if (!sl) { host.innerHTML = ""; return; }
+    const isAgenda = sl.kind === "agenda", isCover = sl.kind === "cover";
+    host.innerHTML = `<div class="cpe">
+      <div class="cpe-head">${PEN_SVG}<b>${esc(t("presd.edit_title", "Editar slide {n}").replace("{n}", String(activeSlideIdx + 1)))}</b><span>${esc(t("presd.edit_live", "As mudanças aparecem na hora no slide."))}</span><button type="button" class="btn primary small" data-cpe-close>${esc(t("presd.edit_done", "Concluir"))}</button></div>
+      ${isAgenda ? `<p class="cpe-note">${esc(t("presd.edit_agenda", "O roteiro é montado sozinho com os títulos dos slides: mude os títulos dos outros slides e ele se atualiza."))}</p>` : `
+      <label class="cpe-f"><span>${esc(t("presd.edit_slide_title", "Título do slide"))}</span><input type="text" class="cpe-title" data-cpe-title maxlength="160" value="${esc(sl.title || "")}"></label>
+      <label class="cpe-f"><span>${esc(isCover ? t("presd.edit_cover_lines", "Linhas abaixo do título (uma por linha)") : t("presd.edit_body", "Tópicos"))}</span><textarea class="cpe-body" id="cardPresEditBody" data-cpe-body rows="8">${esc(slideToText(sl))}</textarea></label>
+      ${isCover ? "" : `<p class="cpe-note">${esc(t("presd.edit_hint", "Um tópico por linha. Para subtópico, comece a linha com um traço (-). Apague uma linha para tirar o tópico."))}</p>`}`}
+      <div class="cpe-tools">
+        <button type="button" class="btn ghost small" data-cpe-add>+ ${esc(t("presd.edit_add", "Novo slide depois deste"))}</button>
+        <button type="button" class="btn ghost small" data-cpe-up ${activeSlideIdx <= 0 ? "disabled" : ""}>${esc(t("presd.edit_up", "Mover para antes"))}</button>
+        <button type="button" class="btn ghost small" data-cpe-down ${activeSlideIdx >= editedSlides.length - 1 ? "disabled" : ""}>${esc(t("presd.edit_down", "Mover para depois"))}</button>
+        <button type="button" class="btn ghost small cpe-danger" data-cpe-del ${editedSlides.length <= 1 ? "disabled" : ""}>${esc(t("presd.edit_del", "Excluir este slide"))}</button>
+        <span class="cpe-sp"></span>
+        <button type="button" class="btn ghost small" data-cpe-reset>${esc(t("presd.edit_reset", "Desfazer todas as edições"))}</button>
+      </div>
+    </div>`;
+    const live = () => { clearTimeout(editTimer); editTimer = setTimeout(() => { reflowAgenda(); renderPreview(); }, 180); };
+    host.querySelector("[data-cpe-title]")?.addEventListener("input", e => { sl.title = e.target.value; live(); });
+    host.querySelector("[data-cpe-body]")?.addEventListener("input", e => {
+      const v = e.target.value;
+      if (isCover) {
+        const lines = v.split("\n").map(x => x.trim()).filter(Boolean);
+        sl.subtitle = lines[0] || ""; sl.metaLines = lines.slice(1);
+      } else {
+        sl.items = textToItems(v);
+        ["kpis", "table", "blocks", "lead", "bullets", "imageDataUrl"].forEach(k => delete sl[k]);
+        if (sl.kind !== "content") sl.kind = "content";
+      }
+      live();
+    });
+    host.querySelector("[data-cpe-close]")?.addEventListener("click", closeEditor);
+    host.querySelector("[data-cpe-add]")?.addEventListener("click", () => {
+      editedSlides.splice(activeSlideIdx + 1, 0, { kind: "content", title: t("presd.edit_new_title", "Novo slide"), items: [{ text: t("presd.edit_new_item", "Novo tópico"), sub: [] }] });
+      activeSlideIdx++;
+      reflowAgenda(); editorIdx = -1; renderPreview();
+      setTimeout(() => { const i = $("#cardPresEditor [data-cpe-title]"); i?.focus(); i?.select(); }, 40);
+    });
+    const move = d => {
+      const j = activeSlideIdx + d;
+      if (j < 0 || j >= editedSlides.length) return;
+      [editedSlides[activeSlideIdx], editedSlides[j]] = [editedSlides[j], editedSlides[activeSlideIdx]];
+      activeSlideIdx = j;
+      reflowAgenda(); editorIdx = -1; renderPreview();
+    };
+    host.querySelector("[data-cpe-up]")?.addEventListener("click", () => move(-1));
+    host.querySelector("[data-cpe-down]")?.addEventListener("click", () => move(1));
+    host.querySelector("[data-cpe-del]")?.addEventListener("click", () => {
+      if (editedSlides.length <= 1) return;
+      if (!window.confirm(t("presd.edit_del_confirm", "Excluir este slide da apresentação?"))) return;
+      editedSlides.splice(activeSlideIdx, 1);
+      if (activeSlideIdx >= editedSlides.length) activeSlideIdx = editedSlides.length - 1;
+      reflowAgenda(); editorIdx = -1; renderPreview();
+    });
+    host.querySelector("[data-cpe-reset]")?.addEventListener("click", () => {
+      if (!window.confirm(t("presd.edit_reset_confirm", "Desfazer todas as edições e voltar aos slides gerados?"))) return;
+      editedSlides = null; editorOpen = false; editorIdx = -1; activeSlideIdx = 0;
+      renderPreview(); closeEditor();
+    });
+  }
+  function ensureEditorHost() {
+    const dlg = $("#cardPresModal");
+    if (!dlg) return;
+    if (!$("#cardPresEditor")) {
+      const host = document.createElement("div");
+      host.id = "cardPresEditor";
+      host.hidden = true;
+      const ws = dlg.querySelector(".cp-workspace");
+      ws?.parentNode.insertBefore(host, ws.nextSibling);
+    }
+    if (!$("#btnCardPresEdit")) {
+      const next = $("#btnCardPresNext");
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn ghost small cpe-btn"; b.id = "btnCardPresEdit";
+      b.innerHTML = `${PEN_SVG} <span>${esc(t("presd.edit_btn", "Editar slide"))}</span>`;
+      b.addEventListener("click", () => (editorOpen ? closeEditor() : openEditor()));
+      next?.parentNode.insertBefore(b, next.nextSibling);
+    }
+  }
+
   /* ---------- PREVIEW HTML (MESMO SlideModel[]) ---------- */
   function renderSlideHtml(sl, idx, total, footerLeft) {
     const numStr = `Slide ${idx + 1} / ${total}`;
@@ -1000,7 +1349,7 @@
     }
 
     if (sl.kind === "agenda") {
-      bodyHtml += `<ol class="cp-agenda">${(sl.bullets || []).map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
+      bodyHtml += `<ol class="cp-agenda" style="counter-reset: cpa ${Number(sl.start) || 0}">${(sl.bullets || []).map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
     } else if (Array.isArray(sl.items) && sl.items.length) {
       bodyHtml += `<div class="cp-content-body"><ul class="cp-items">${sl.items.map(it => `<li>${esc(it.text || "")}${Array.isArray(it.sub) && it.sub.length ? `<ul>${it.sub.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</li>`).join("")}</ul></div>`;
     } else if (sl.table && Array.isArray(sl.table.headers)) {
@@ -1043,6 +1392,7 @@
   }
 
   function getFooterLeft() {
+    if (typeof viewingSaved !== "undefined" && viewingSaved?.footerLeft) return viewingSaved.footerLeft;
     const p = String(currentContext?.state?.title || "Ziza").trim();
     const c = String(currentContext?.card?.name || "").trim();
     return c ? `${p}  •  ${c}` : p;
@@ -1050,7 +1400,7 @@
 
   function renderPreview() {
     applyStageTheme();
-    currentSlides = buildSlidesFromData();
+    currentSlides = editedSlides || (viewingSaved ? JSON.parse(JSON.stringify(viewingSaved.slides || [])) : buildSlidesFromData());
     if (activeSlideIdx >= currentSlides.length) activeSlideIdx = Math.max(0, currentSlides.length - 1);
     const stage = $("#cardPresStage");
     const thumbs = $("#cardPresThumbs");
@@ -1080,6 +1430,9 @@
     const nextBtn = $("#btnCardPresNext");
     if (prevBtn) prevBtn.disabled = activeSlideIdx <= 0;
     if (nextBtn) nextBtn.disabled = activeSlideIdx >= currentSlides.length - 1;
+    if (editorOpen && editorIdx !== activeSlideIdx) renderEditor();
+    const eb = $("#btnCardPresEdit");
+    if (eb) eb.disabled = !currentSlides.length;
   }
 
   /* ---------- MOTOR PDF 16:9 NATIVO (SINGLE SOURCE OF TRUTH — ZERO DESCONFIGURAÇÃO) ---------- */
@@ -1195,13 +1548,17 @@
       ctx.fillText(String(sl.sectionTag).toUpperCase(), padX, y);
       y += 46;
     }
-    ctx.font = `700 ${Math.round(44 * TS)}px ${fontFamily}`;
+    const isDeck = sl.kind === "agenda" || (Array.isArray(sl.items) && sl.items.length);
+    const tPx = Math.round((isDeck ? 58 : 44) * TS);
+    if (isDeck) y += 14;
+    ctx.font = `700 ${tPx}px ${fontFamily}`;
     ctx.fillStyle = th.title;
     const headLines = wrapCanvasLines(ctx, sl.title || `Slide ${idx + 1}`, contentW).slice(0, 2);
     headLines.forEach(ln => {
       ctx.fillText(ln, padX, y);
-      y += Math.round(52 * TS);
+      y += Math.round(tPx * 1.2);
     });
+    if (isDeck) y += 18;
     if (th.show.rules) { ctx.fillStyle = th.line; ctx.fillRect(padX, y - 14, contentW, 2); }
     y += 26;
 
@@ -1342,45 +1699,58 @@
         y += 16;
       });
     } else if (sl.kind === "agenda" && Array.isArray(sl.bullets)) {
-      const fs = Math.round(30 * BS);
+      const fs = Math.round(36 * BS);
       sl.bullets.forEach((b, bi) => {
         if (y > maxBodyY) return;
         ctx.font = `700 ${fs}px ${fontFamily}`;
         ctx.fillStyle = th.accent.toUpperCase() === th.bg.toUpperCase() ? th.title : th.accent;
-        ctx.fillText(String(bi + 1).padStart(2, "0"), padX, y);
+        ctx.fillText(String((Number(sl.start) || 0) + bi + 1).padStart(2, "0"), padX, y);
         ctx.font = `400 ${fs}px ${fontFamily}`;
         ctx.fillStyle = th.text;
         wrapCanvasLines(ctx, String(b), textMaxW - 80).slice(0, 2).forEach((ln, li) => { ctx.fillText(ln, padX + 74, y + li * (fs + 8)); });
-        y += fs + 26;
+        y += fs + 34;
         if (th.show.rules) { ctx.fillStyle = th.line; ctx.fillRect(padX, y - fs - 4, contentW, 1); }
       });
     } else if (Array.isArray(sl.items) && sl.items.length) {
-      const nLines = sl.items.reduce((n, it) => n + 1 + (Array.isArray(it.sub) ? it.sub.length : 0), 0);
-      const f1 = Math.round((nLines > 12 ? 24 : nLines > 8 ? 27 : 30) * BS);
-      const f2 = Math.round(f1 * 0.86);
+      // v177: mesmo visual da prévia — letras grandes, espaço entre tópicos e entre tópico e subtópicos;
+      // o tamanho diminui só o necessário para tudo caber no slide
       const mark = th.accent.toUpperCase() === th.bg.toUpperCase() ? th.title : th.accent;
-      sl.items.forEach(it => {
-        if (y > maxBodyY) return;
-        ctx.font = `400 ${f1}px ${fontFamily}`;
-        wrapCanvasLines(ctx, String(it.text || ""), textMaxW - 44).forEach((ln, li) => {
-          if (y > maxBodyY) return;
-          if (li === 0) { ctx.fillStyle = mark; ctx.font = `700 ${f1}px ${fontFamily}`; ctx.fillText("•", padX + 6, y); ctx.font = `400 ${f1}px ${fontFamily}`; }
-          ctx.fillStyle = th.text;
-          ctx.fillText(ln, padX + 40, y);
-          y += Math.round(f1 * 1.38);
-        });
-        (Array.isArray(it.sub) ? it.sub : []).forEach(sb => {
-          ctx.font = `400 ${f2}px ${fontFamily}`;
-          wrapCanvasLines(ctx, String(sb || ""), textMaxW - 110).forEach((ln, li) => {
-            if (y > maxBodyY) return;
-            if (li === 0) { ctx.fillStyle = th.muted; ctx.fillText("–", padX + 62, y); }
-            ctx.fillStyle = th.body;
-            ctx.fillText(ln, padX + 92, y);
-            y += Math.round(f2 * 1.36);
+      const layout = (f1, draw) => {
+        const f2 = Math.round(f1 * 0.88);
+        const lh1 = Math.round(f1 * 1.42), lh2 = Math.round(f2 * 1.42);
+        const gapTopic = Math.round(f1 * 0.85), gapSub = Math.round(f1 * 0.3);
+        let yy = y;
+        sl.items.forEach((it, ii) => {
+          if (ii) yy += gapTopic;
+          ctx.font = `400 ${f1}px ${fontFamily}`;
+          wrapCanvasLines(ctx, String(it.text || ""), textMaxW - 50).forEach((ln, li) => {
+            if (draw && yy <= maxBodyY) {
+              if (li === 0) { ctx.fillStyle = mark; ctx.font = `700 ${f1}px ${fontFamily}`; ctx.fillText("•", padX + 6, yy); ctx.font = `400 ${f1}px ${fontFamily}`; }
+              ctx.fillStyle = th.text;
+              ctx.fillText(ln, padX + 46, yy);
+            }
+            yy += lh1;
+          });
+          const subs = Array.isArray(it.sub) ? it.sub.filter(Boolean) : [];
+          if (subs.length) yy += gapSub;
+          subs.forEach(sb => {
+            ctx.font = `400 ${f2}px ${fontFamily}`;
+            wrapCanvasLines(ctx, String(sb), textMaxW - 130).forEach((ln, li) => {
+              if (draw && yy <= maxBodyY) {
+                if (li === 0) { ctx.fillStyle = th.muted; ctx.fillText("–", padX + 74, yy); }
+                ctx.fillStyle = th.body;
+                ctx.fillText(ln, padX + 110, yy);
+              }
+              yy += lh2;
+            });
           });
         });
-        y += Math.round(f1 * 0.35);
-      });
+        return yy - lh1;
+      };
+      let f1 = Math.round(44 * BS);
+      y += Math.round(f1 * 0.4);
+      while (f1 > 20 && layout(f1, false) > maxBodyY) f1 -= 2;
+      y = layout(f1, true);
     } else if (Array.isArray(sl.bullets) && sl.bullets.length) {
       ctx.font = `400 ${Math.round(24 * BS)}px ${fontFamily}`;
       ctx.fillStyle = th.text;
@@ -1506,6 +1876,9 @@
 
   async function runAiSynthesis() {
     if (!currentContext) return;
+    if (editedSlides && !window.confirm(t("presd.edit_lost", "Gerar de novo substitui as edições que você fez nos slides. Continuar?"))) return;
+    editedSlides = null;
+    if (editorOpen) closeEditor();
     const statusEl = $("#cardPresStatus");
     const btnPptx = $("#btnCardPresPptx");
     const btnPdf = $("#btnCardPresPdf");
@@ -1514,6 +1887,16 @@
     if (btnPdf) btnPdf.disabled = true;
     if (btnRegen) btnRegen.disabled = true;
     if (statusEl) statusEl.hidden = true;
+    // v177: o botão mostra que está gerando (bolinha girando) até a IA responder
+    const goBtn = document.querySelector("#cardPresDesign [data-cpd-go]");
+    if (goBtn) {
+      goBtn.disabled = true;
+      goBtn.classList.add("cpd-busy");
+      goBtn.setAttribute("aria-busy", "true");
+      goBtn.innerHTML = `<span class="cpd-spin" aria-hidden="true"></span> ${esc(t("presd.generating", "Gerando a apresentação…"))}`;
+    }
+    const goNote = document.querySelector("#cardPresDesignNote");
+    if (goNote) { goNote.textContent = t("presd.generating_hint", "A IA está lendo o cartão e montando os slides. Isso pode levar até 1 minuto."); goNote.classList.add("cpd-note-busy"); }
 
     setProgress(15, t("pres.step_collect", "Hidratando 100% do cartão, checklist, ações, atas e anexos..."), true);
 
@@ -1583,6 +1966,7 @@
       if (btnPptx) btnPptx.disabled = false;
       if (btnPdf) btnPdf.disabled = false;
       if (btnRegen) btnRegen.disabled = false;
+      if (document.querySelector("#cardPresDesign [data-cpd-go].cpd-busy")) renderDesignPanel();
     }
   }
 
@@ -1686,6 +2070,7 @@
     dlg.querySelectorAll("input[data-cp-sec]").forEach(cb => {
       cb.addEventListener("change", () => {
         secPrefs[cb.dataset.cpSec] = cb.checked;
+        if (editedSlides) { editedSlides = null; closeEditor(); }
         renderPreview();
       });
     });
@@ -1696,6 +2081,11 @@
     bindModalEvents();
     ensureDesignStyle();
     ensureDesignHost();
+    ensureSavedHost();
+    ensureEditorHost();
+    viewingSaved = null;
+    editedSlides = null;
+    closeEditor();
     const dlg = $("#cardPresModal");
     if (!dlg) return;
 
@@ -1705,6 +2095,7 @@
     try { instructions = localStorage.getItem(instrKey()) || ""; } catch { instructions = ""; }
     deckStale = deckMode();
     renderDesignPanel();
+    renderSavedList();
 
     dlg.querySelectorAll("input[data-cp-sec]").forEach(cb => {
       cb.checked = Boolean(secPrefs[cb.dataset.cpSec]);
@@ -1721,7 +2112,9 @@
 
   window.MyPlanCardPresentation = {
     openForCard,
-    _design: { themeOf, themePayload, PRESETS, paginateDeckSlide, setDesign: d => { design = { ...defaultDesign(), ...d }; }, setDeck: (deck, instr) => { currentAiResult = { ...(currentAiResult || {}), deck }; instructions = instr || ""; }, build: () => buildSlidesFromData() },
+    _edit: { open: openEditor, close: closeEditor, slideToText, textToItems, get: () => editedSlides, reflow: () => { reflowAgenda(); return editedSlides; }, set: v => { editedSlides = v; } },
+    _saved: { save: saveCurrentPresentation, list: savedList, open: openSaved, close: closeSaved, remove: deleteSaved },
+    _design: { canvas: (i) => renderSlideToCanvas16x9(currentSlides[i], i, currentSlides.length, getFooterLeft()), themeOf, themePayload, PRESETS, paginateDeckSlide, setDesign: d => { design = { ...defaultDesign(), ...d }; }, setDeck: (deck, instr) => { currentAiResult = { ...(currentAiResult || {}), deck }; instructions = instr || ""; }, build: () => buildSlidesFromData() },
     _buildSlidesForTest: (ctx) => {
       currentContext = hydrateCardContext(ctx);
       currentAiResult = null;
