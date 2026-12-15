@@ -4221,7 +4221,14 @@
       "s": "Petit",
       "m": "Moyen",
       "l": "Grand"
-    }
+    },
+    "noteEdit": "Modifier la note",
+    "noteDel": "Supprimer la note",
+    "noteCancel": "Annuler",
+    "noteEdited": "Note modifiée aussi dans la carte « {c} »",
+    "noteEditedOnly": "Note modifiée. Elle n'était plus dans les observations de la carte « {c} ».",
+    "noteDelConfirm": "Supprimer cette note ? Elle sera aussi retirée des observations de la carte.",
+    "noteDeleted": "Note supprimée de la carte « {c} »"
   },
   "cardShare": {
     "untitled": "Carte",

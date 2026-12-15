@@ -287,14 +287,55 @@
     const t = String(text || "").trim().slice(0, 2000);
     if (!t) return false;
     const stamp = stampOf(now);
-    a.notes = [String(a.notes || "").trim(), `${t}\n— ${by ? `${by}, ` : ""}Agenda ${stamp}`].filter(Boolean).join("\n\n").slice(0, 12000);
+    const foot = `— ${by ? `${by}, ` : ""}Agenda ${stamp}`;
+    a.notes = [String(a.notes || "").trim(), `${t}\n${foot}`].filter(Boolean).join("\n\n").slice(0, 12000);
     if (!Array.isArray(a.agendaNotes)) a.agendaNotes = [];
-    a.agendaNotes.push({ day: validIso(day) ? day : todayIso(now), text: t, at: new Date(now || Date.now()).toISOString(), by: String(by || "").slice(0, 80) });
+    a.agendaNotes.push({ day: validIso(day) ? day : todayIso(now), text: t, at: new Date(now || Date.now()).toISOString(), by: String(by || "").slice(0, 80), foot });
     if (a.agendaNotes.length > 200) a.agendaNotes = a.agendaNotes.slice(-200);
     return true;
   }
   function notesForDay(a, day) {
     return (Array.isArray(a?.agendaNotes) ? a.agendaNotes : []).filter(n => n && n.day === day);
+  }
+  /* v173: editar/excluir a anotação da agenda também muda o trecho correspondente nas observações do cartão. */
+  function noteFoot(n) { return n.foot || `— ${n.by ? `${n.by}, ` : ""}Agenda ${stampOf(n.at)}`; }
+  /** Posição do trecho "texto\n— rodapé" nas observações: [início, fim] ou null. */
+  function findNoteBlock(notes, n) {
+    const src = String(notes || "");
+    const exact = `${n.text}\n${noteFoot(n)}`;
+    let i = src.indexOf(exact);
+    if (i >= 0) return [i, i + exact.length];
+    // rodapé gravado em outro fuso ou por versão antiga: aceita qualquer rodapé "— … Agenda …" logo depois do texto
+    const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const m = new RegExp(`${esc(n.text)}\\n— [^\\n]*Agenda [^\\n]*`).exec(src);
+    return m ? [m.index, m.index + m[0].length] : null;
+  }
+  function editNote(a, idx, text) {
+    const list = Array.isArray(a?.agendaNotes) ? a.agendaNotes : [];
+    const n = list[idx];
+    const t = String(text || "").trim().slice(0, 2000);
+    if (!n || !t) return { ok: false };
+    const pos = findNoteBlock(a.notes, n);
+    if (pos) {
+      const src = String(a.notes || "");
+      a.notes = (src.slice(0, pos[0]) + `${t}\n${noteFoot(n)}` + src.slice(pos[1])).slice(0, 12000);
+    }
+    n.foot = noteFoot(n);
+    n.text = t;
+    n.editedAt = new Date().toISOString();
+    return { ok: true, synced: Boolean(pos) };
+  }
+  function deleteNote(a, idx) {
+    const list = Array.isArray(a?.agendaNotes) ? a.agendaNotes : [];
+    const n = list[idx];
+    if (!n) return { ok: false };
+    const pos = findNoteBlock(a.notes, n);
+    if (pos) {
+      const src = String(a.notes || "");
+      a.notes = (src.slice(0, pos[0]).replace(/\s+$/, "") + "\n\n" + src.slice(pos[1]).replace(/^\s+/, "")).trim();
+    }
+    list.splice(idx, 1);
+    return { ok: true, synced: Boolean(pos) };
   }
 
   /** Cor estável por projeto (quando o projeto não define uma). */
@@ -308,6 +349,6 @@
   return {
     isoOf, parseIso, validIso, todayIso, addDays, diffDays, weekStart, monthStart, addMonths, monthGrid,
     timeMin, fmtMin, fold, assigneeNames, buildEntries, sortDay, groupByDay, applyFilters, carryOver,
-    dayInsights, parseQuickLine, shiftCard, rescheduleTo, appendNote, notesForDay, colorFor, stampOf
+    dayInsights, parseQuickLine, shiftCard, rescheduleTo, appendNote, notesForDay, editNote, deleteNote, findNoteBlock, colorFor, stampOf
   };
 });

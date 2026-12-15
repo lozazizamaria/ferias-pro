@@ -4221,7 +4221,14 @@
       "s": "Pequeno",
       "m": "Médio",
       "l": "Grande"
-    }
+    },
+    "noteEdit": "Editar anotação",
+    "noteDel": "Excluir anotação",
+    "noteCancel": "Cancelar",
+    "noteEdited": "Anotação alterada também no cartão “{c}”",
+    "noteEditedOnly": "Anotação alterada. Ela já não estava nas observações do cartão “{c}”.",
+    "noteDelConfirm": "Excluir esta anotação? Ela também sai das observações do cartão.",
+    "noteDeleted": "Anotação excluída do cartão “{c}”"
   },
   "cardShare": {
     "untitled": "Cartão",

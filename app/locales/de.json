@@ -4221,7 +4221,14 @@
       "s": "Klein",
       "m": "Mittel",
       "l": "Groß"
-    }
+    },
+    "noteEdit": "Notiz bearbeiten",
+    "noteDel": "Notiz löschen",
+    "noteCancel": "Abbrechen",
+    "noteEdited": "Notiz auch in der Karte „{c}“ geändert",
+    "noteEditedOnly": "Notiz geändert. Sie stand nicht mehr in den Anmerkungen der Karte „{c}“.",
+    "noteDelConfirm": "Diese Notiz löschen? Sie wird auch aus den Anmerkungen der Karte entfernt.",
+    "noteDeleted": "Notiz aus der Karte „{c}“ gelöscht"
   },
   "cardShare": {
     "untitled": "Karte",

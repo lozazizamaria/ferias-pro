@@ -513,3 +513,19 @@ body.mb-shell .ag-dock { bottom: calc(84px + env(safe-area-inset-bottom)); right
 .ag-pend span { overflow-wrap: anywhere; }
 .ag-pend input, .ag-pend-mode input { margin: 2px 0 0; flex: 0 0 auto; accent-color: var(--accent, #7c5cff); width: 16px; height: 16px; }
 .ag-pend-mode { display: grid; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--border); }
+
+/* v173: anotações da agenda com editar e excluir (mudam junto nas observações do cartão) */
+.ag-notes li { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
+.ag-note-t { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ag-note-acts { display: inline-flex; gap: 2px; flex: 0 0 auto; opacity: 0; transition: opacity .15s; }
+.ag-notes li:hover .ag-note-acts, .ag-notes li:focus-within .ag-note-acts { opacity: 1; }
+@media (hover: none) { .ag-note-acts { opacity: .75; } }
+.ag-note-b { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--ag-muted, currentColor); cursor: pointer; font: inherit; }
+.ag-note-b:hover, .ag-note-b:focus-visible { background: color-mix(in srgb, var(--ag-ink) 12%, transparent); color: var(--ag-ink); outline: none; }
+.ag-note-b[data-note-del]:hover { color: #c0392b; }
+.ag-note-edit { display: block !important; }
+.ag-note-edit .ag-note-form { flex-direction: column; align-items: stretch; }
+.ag-note-edit textarea { width: 100%; min-width: 0; box-sizing: border-box; resize: vertical; font: inherit; color: var(--ag-ink); background: color-mix(in srgb, var(--ag-paper, #fff) 70%, transparent); border: 1px dashed color-mix(in srgb, var(--ag-ink) 40%, transparent); border-radius: 8px; padding: 4px 8px; line-height: 1.35; }
+.ag-note-edit textarea:focus { outline: 2px solid color-mix(in srgb, var(--ag-ink) 35%, transparent); outline-offset: 1px; }
+.ag-note-btns { display: flex; gap: 6px; justify-content: flex-end; }
+#agPrintSheet .ag-note-acts { display: none !important; }

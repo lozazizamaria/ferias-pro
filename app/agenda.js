@@ -49,7 +49,9 @@
     reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     decision: '<path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
-    pending: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'
+    pending: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    pen: '<path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+    trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'
   };
   const ico = (n, s = 16) => `<svg class="mp-ico" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IP[n] || ""}</svg>`;
   /* Quadradinho desenhado à mão (cada um levemente diferente) */
@@ -402,7 +404,13 @@
         <button type="button" class="ag-title ${hl}" data-open="${k}">${esc(e.title)}</button>
         ${late ? `<span class="ag-late-tag">${esc(T("ag.late", "atrasado"))}</span>` : ""}
         <div class="ag-meta">${meta}</div>
-        ${notes.length ? `<ul class="ag-notes">${notes.slice(-4).map(n => `<li>${esc(n.text)}</li>`).join("")}</ul>` : ""}
+        ${notes.length ? `<ul class="ag-notes">${notes.slice(-4).map(n => {
+          // v173: cada anotação pode ser editada ou excluída (muda junto nas observações do cartão)
+          const ni = ctx.a.agendaNotes.indexOf(n);
+          const nk = `${k}|${ni}`;
+          if (S.noteEdit === `${e.key}|${ni}`) return `<li class="ag-note-edit"><form class="ag-note-form" data-note-edit="${nk}"><textarea rows="2" maxlength="2000" aria-label="${esc(T("ag.noteEdit", "Editar anotação"))}">${esc(n.text)}</textarea><span class="ag-note-btns"><button type="submit" class="ag-mini">${esc(T("ag.save", "Salvar"))}</button><button type="button" class="ag-mini" data-note-cancel>${esc(T("ag.noteCancel", "Cancelar"))}</button></span></form></li>`;
+          return `<li><span class="ag-note-t">${esc(n.text)}</span>${e.canEdit ? `<span class="ag-note-acts"><button type="button" class="ag-note-b" data-note-ed="${nk}" title="${esc(T("ag.noteEdit", "Editar anotação"))}" aria-label="${esc(T("ag.noteEdit", "Editar anotação"))}">${ico("pen", 13)}</button><button type="button" class="ag-note-b" data-note-del="${nk}" title="${esc(T("ag.noteDel", "Excluir anotação"))}" aria-label="${esc(T("ag.noteDel", "Excluir anotação"))}">${ico("trash", 13)}</button></span>` : ""}</li>`;
+        }).join("")}</ul>` : ""}
         ${S.noteKey === e.key ? `<form class="ag-note-form" data-note-form="${k}"><input type="text" maxlength="400" placeholder="${esc(T("ag.notePh", "Sua anotação vai para as observações do cartão…"))}"><button type="submit" class="ag-mini">${esc(T("ag.save", "Salvar"))}</button></form>` : ""}
       </div>
       <div class="ag-acts">
@@ -506,6 +514,33 @@
     K().appendNote(ctx.a, text, { day: e.day, by: userName() });
     S.noteKey = "";
     persist(ctx.trip, T("ag.noteSaved", "Anotação salva no cartão “{c}”", { c: ctx.a.name || "" }));
+  }
+  /* v173: a anotação muda nos dois lugares — no dia da agenda e nas observações do cartão */
+  function saveNoteEdit(key, idx, text) {
+    const e = findEntry(key);
+    const ctx = e && ctxOf(e);
+    S.noteEdit = "";
+    try { doc.activeElement?.blur?.(); } catch {}
+    if (!ctx) return render();
+    if (!String(text || "").trim()) return removeNote(key, idx);
+    const n = ctx.a.agendaNotes?.[idx];
+    if (n && n.text === String(text).trim()) return render();
+    const res = K().editNote(ctx.a, idx, text);
+    if (!res.ok) return render();
+    ctx.a.updatedAt = new Date().toISOString();
+    persist(ctx.trip, res.synced ? T("ag.noteEdited", "Anotação alterada também no cartão “{c}”", { c: ctx.a.name || "" })
+      : T("ag.noteEditedOnly", "Anotação alterada. Ela já não estava nas observações do cartão “{c}”.", { c: ctx.a.name || "" }));
+  }
+  function removeNote(key, idx) {
+    const e = findEntry(key);
+    const ctx = e && ctxOf(e);
+    const n = ctx?.a.agendaNotes?.[idx];
+    if (!n) return;
+    if (!root.confirm(T("ag.noteDelConfirm", "Excluir esta anotação? Ela também sai das observações do cartão."))) return;
+    const res = K().deleteNote(ctx.a, idx);
+    if (!res.ok) return;
+    ctx.a.updatedAt = new Date().toISOString();
+    persist(ctx.trip, T("ag.noteDeleted", "Anotação excluída do cartão “{c}”", { c: ctx.a.name || "" }));
   }
   function moveEntry(key, toDay, mode) {
     const e = findEntry(key);
@@ -791,6 +826,20 @@
       const inp = f.querySelector("input");
       f.onsubmit = ev => { ev.preventDefault(); const v = inp.value; inp.value = ""; inp.blur(); addNote(f.dataset.noteForm, v); };
       inp.onkeydown = ev => { if (ev.key === "Escape") { S.noteKey = ""; render(); } };
+    });
+    // v173: editar e excluir anotações (sincroniza com as observações do cartão)
+    const splitNk = nk => { const i = String(nk).lastIndexOf("|"); return [nk.slice(0, i), Number(nk.slice(i + 1))]; };
+    r.querySelectorAll("[data-note-ed]").forEach(b => { b.onclick = ev => { ev.stopPropagation(); const [key, idx] = splitNk(b.dataset.noteEd); S.noteEdit = `${key}|${idx}`; render(); setTimeout(() => { const ta = S.root?.querySelector("form[data-note-edit] textarea"); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 30); }; });
+    r.querySelectorAll("[data-note-del]").forEach(b => { b.onclick = ev => { ev.stopPropagation(); const [key, idx] = splitNk(b.dataset.noteDel); removeNote(key, idx); }; });
+    r.querySelectorAll("form[data-note-edit]").forEach(f => {
+      const ta = f.querySelector("textarea");
+      const [key, idx] = splitNk(f.dataset.noteEdit);
+      f.onsubmit = ev => { ev.preventDefault(); saveNoteEdit(key, idx, ta.value); };
+      ta.onkeydown = ev => {
+        if (ev.key === "Escape") { S.noteEdit = ""; ta.blur(); render(); }
+        else if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); saveNoteEdit(key, idx, ta.value); }
+      };
+      f.querySelector("[data-note-cancel]").onclick = () => { S.noteEdit = ""; ta.blur(); render(); };
     });
     // arrastar para remarcar
     r.querySelectorAll("[draggable=true][data-key]").forEach(li => {

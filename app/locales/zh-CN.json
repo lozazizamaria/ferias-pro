@@ -4221,7 +4221,14 @@
       "s": "小",
       "m": "中",
       "l": "大"
-    }
+    },
+    "noteEdit": "编辑笔记",
+    "noteDel": "删除笔记",
+    "noteCancel": "取消",
+    "noteEdited": "笔记已同步修改到卡片“{c}”",
+    "noteEditedOnly": "笔记已修改。它已不在卡片“{c}”的备注中。",
+    "noteDelConfirm": "删除这条笔记？它也会从卡片备注中移除。",
+    "noteDeleted": "已从卡片“{c}”删除笔记"
   },
   "cardShare": {
     "untitled": "卡片",

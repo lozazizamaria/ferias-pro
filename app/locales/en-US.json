@@ -4221,7 +4221,14 @@
       "s": "Small",
       "m": "Medium",
       "l": "Large"
-    }
+    },
+    "noteEdit": "Edit note",
+    "noteDel": "Delete note",
+    "noteCancel": "Cancel",
+    "noteEdited": "Note also changed on the card “{c}”",
+    "noteEditedOnly": "Note changed. It was no longer in the notes of the card “{c}”.",
+    "noteDelConfirm": "Delete this note? It will also be removed from the card's notes.",
+    "noteDeleted": "Note deleted from the card “{c}”"
   },
   "cardShare": {
     "untitled": "Card",

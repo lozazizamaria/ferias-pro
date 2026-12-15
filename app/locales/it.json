@@ -4221,7 +4221,14 @@
       "s": "Piccolo",
       "m": "Medio",
       "l": "Grande"
-    }
+    },
+    "noteEdit": "Modifica nota",
+    "noteDel": "Elimina nota",
+    "noteCancel": "Annulla",
+    "noteEdited": "Nota modificata anche nella scheda “{c}”",
+    "noteEditedOnly": "Nota modificata. Non era più nelle osservazioni della scheda “{c}”.",
+    "noteDelConfirm": "Eliminare questa nota? Verrà tolta anche dalle osservazioni della scheda.",
+    "noteDeleted": "Nota eliminata dalla scheda “{c}”"
   },
   "cardShare": {
     "untitled": "Scheda",
