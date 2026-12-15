@@ -1304,7 +1304,7 @@
         busy(T("ag.r.uploading", "Enviando o áudio para o servidor… {p}%", { p: 0 }));
         const uploadId = await root.FeriasApi.uploadMedia(blob, { fileName: audioName, mimeType: R.mime, onProgress: f => { const pc = Math.floor(f * 100); if (pc !== lastPct) { lastPct = pc; busy(T("ag.r.uploading", "Enviando o áudio para o servidor… {p}%", { p: pc })); } } });
         try {
-          const att = await root.FeriasApi.attachUpload(uploadId, ctx.trip.id, a.id, audioName);
+          const att = await root.FeriasApi.attachUpload(uploadId, ctx.trip.id, a.id, audioName, { keep: true });
           if (att) { if (!Array.isArray(a.attachments)) a.attachments = []; a.attachments.push(att); attOk = true; H().save?.(ctx.trip); }
         } catch (err) { audioMsg = String(err?.message || ""); }
         busy(T("ag.r.workingLong", "A IA está ouvindo a reunião e escrevendo a ata… em reuniões longas pode levar alguns minutos."));

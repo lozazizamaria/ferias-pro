@@ -89,6 +89,7 @@
     out.push(L.projects < 0 ? T("billing.b.projectsUnl", "Projetos profissionais ilimitados") : T("billing.b.projects", "{n} projetos profissionais", { n: L.projects }));
     out.push(L.personalProjects < 0 ? T("billing.b.personalUnl", "Planejamentos pessoais ilimitados") : T("billing.b.personal", "{n} planejamentos pessoais", { n: L.personalProjects }));
     out.push(T("billing.b.storage", "{size} de armazenamento", { size: sizeLabel(L.storageMb) }));
+    if (Number.isFinite(L.fileMb)) out.push(T("billing.b.file", "Anexos de até {size} por arquivo", { size: L.fileMb < 0 ? sizeLabel(2048) : sizeLabel(L.fileMb) }));
     out.push(L.collaborators < 0 ? T("billing.b.collabUnl", "Colaboradores ilimitados por projeto") : T("billing.b.collab", "Até {n} colaboradores por projeto", { n: L.collaborators }));
     if (L.aiCreditsMonthly > 0) out.push(p.perSeat ? T("billing.b.aiSeat", "{n} créditos de IA por mês, por usuário", { n: L.aiCreditsMonthly }) : T("billing.b.ai", "{n} créditos de IA por mês", { n: L.aiCreditsMonthly }));
     else if (state.pricing?.welcomeCredits) out.push(T("billing.b.aiWelcome", "{n} créditos de IA de boas-vindas", { n: state.pricing.welcomeCredits }));
@@ -144,6 +145,7 @@
   /* ---------- Paywall contextual ---------- */
   const REASONS = {
     AI_CREDITS: { ico: ICO.spark, title: ["billing.pw.aiTitle", "Desbloqueie a IA do Ziza"], body: ["billing.pw.aiBody", "Transforme áudio, fotos, PDFs e textos em cartões, atas e fluxos em segundos. Seu conteúdo continua aqui: é só ativar e gerar."] },
+    FILE_LIMIT: { ico: ICO.disk, title: ["billing.pw.fileTitle", "Arquivo maior que o seu plano permite"], body: ["billing.pw.fileBody", "Este arquivo tem {size}. O plano {plan} permite anexos de até {limit} por arquivo. Para anexar arquivos maiores, faça o upgrade."] },
     STORAGE_LIMIT: { ico: ICO.disk, title: ["billing.pw.storageTitle", "Seu espaço de armazenamento acabou"], body: ["billing.pw.storageBody", "Você usou {used} de {limit}. Faça upgrade para continuar anexando arquivos. Nada do que você já guardou será apagado."] },
     PROJECT_LIMIT: { ico: ICO.folder, title: ["billing.pw.projectTitle", "Você chegou ao limite de projetos"], body: ["billing.pw.projectBody", "Seu plano permite {limit} projeto(s) deste tipo. Faça upgrade para criar quantos quiser."] },
     COLLAB_LIMIT: { ico: ICO.users, title: ["billing.pw.collabTitle", "Convide mais pessoas"], body: ["billing.pw.collabBody", "Este projeto já tem {used} de {limit} colaboradores do seu plano. Faça upgrade para trabalhar com a equipe toda."] },
@@ -164,17 +166,21 @@
     const featurePlan = info.feature ? (state.pricing?.plans || []).filter(p => p.id !== "free" && p.features[info.feature]).sort((a, b) => a.order - b.order)[0] : null;
     const vars = {
       used: info.reason === "STORAGE_LIMIT" ? sizeLabel(Number(info.usedMb) || 0) : info.used,
-      limit: info.reason === "STORAGE_LIMIT" ? sizeLabel(Number(info.limitMb) || 0) : info.limit,
+      limit: info.reason === "STORAGE_LIMIT" || info.reason === "FILE_LIMIT" ? sizeLabel(Number(info.limitMb) || 0) : info.limit,
+      size: info.reason === "FILE_LIMIT" ? sizeLabel(Math.round((Number(info.fileMb) || 0) * 10) / 10) : "",
       feature: info.feature ? T(...FEATURE_NAMES[info.feature] || ["", info.feature]) : "",
-      plan: featurePlan?.name || cheap?.name || "Plus"
+      plan: info.reason === "FILE_LIMIT" ? (info.planName || "Free") : (featurePlan?.name || cheap?.name || "Plus")
     };
+    // v180: comparação do limite por arquivo de cada plano (o que comporta o arquivo fica em destaque)
+    const ladder = info.reason === "FILE_LIMIT" && Array.isArray(info.plans) && info.plans.length
+      ? `<ul class="mpb-file-ladder">${info.plans.map(p => `<li class="${p.id === info.suggestedPlanId ? "fits" : ""}">${SVG(p.id === info.suggestedPlanId ? ICO.check : ICO.disk, 14)}<span>${esc(T("billing.pw.fileLadder", "{plan}: anexos de até {size} por arquivo", { plan: p.name, size: sizeLabel(Number(p.fileMb) || 0) }))}</span></li>`).join("")}</ul>` : "";
     const pack = (state.pricing?.packs || [])[0];
     const trial = state.pricing?.trial;
     const canTrial = trial && state.me && !state.me.subscription.trialUsed && state.me.subscription.planId === "free" && !state.me.exempt;
     const trialPlan = trial ? (state.pricing.plans.find(p => p.id === trial.planId) || null) : null;
     const costLine = info.reason === "AI_CREDITS" && info.cost
       ? `<div class="mpb-costline">${SVG(ICO.spark, 14)} ${esc(T("billing.pw.costLine", "Esta geração usa {cost} crédito(s) · seu saldo: {balance}", { cost: info.cost, balance: info.balance ?? 0 }))}</div>` : "";
-    const ownerNote = info.ownerQuota ? `<p class="mpb-note">${esc(T("billing.pw.ownerQuota", "O espaço usado é o do dono deste projeto. Peça a ele para fazer upgrade."))}</p>` : "";
+    const ownerNote = info.ownerQuota ? `<p class="mpb-note">${esc(info.reason === "FILE_LIMIT" ? T("billing.pw.ownerFile", "O limite por arquivo é o do plano do dono deste projeto. Peça a ele para fazer upgrade.") : T("billing.pw.ownerQuota", "O espaço usado é o do dono deste projeto. Peça a ele para fazer upgrade."))}</p>` : "";
     // v153: créditos de boas-vindas retidos até confirmar o e-mail
     const welcomePending = Number(info.welcomePending || state.me?.credits?.welcomePending || 0);
     const verifyNote = info.reason === "AI_CREDITS" && welcomePending > 0
@@ -186,7 +192,7 @@
         <div class="mpb-hero-ico">${SVG(r.ico, 30)}</div>
         <h2 class="mpb-pw-title" id="mpbTitle">${esc(T(...r.title, vars))}</h2>
         <p class="mpb-pw-body">${esc(T(r.body[0], r.body[1], vars))}</p>
-        ${costLine}${verifyNote}${ownerNote}
+        ${costLine}${verifyNote}${ladder}${ownerNote}
         <div class="mpb-pw-actions">
           ${cheap ? `<button type="button" class="mpb-btn primary" data-mpb="plans">${esc(T("billing.pw.seePlans", "Ver planos a partir de {price}/mês", { price: money(cheap.prices[cur].month, cur) }))}</button>` : ""}
           ${info.reason === "AI_CREDITS" && pack ? `<button type="button" class="mpb-btn" data-mpb="buy-pack" data-pack="${esc(pack.id)}">${SVG(ICO.box, 15)} ${esc(T("billing.pw.buyPack", "Comprar só {n} créditos · {price}", { n: pack.credits, price: money(pack.prices[cur], cur) }))}</button>` : ""}

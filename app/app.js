@@ -12377,7 +12377,8 @@ $("#f-attachInput").onchange = async e => {
     try {
       if (loadEl) loadEl.hidden = false;
       if (loadTxt) loadTxt.textContent = `Carregando arquivo "${file.name}" (${i + 1}/${files.length})...`;
-      const att = await window.FeriasApi.uploadAttachment(activeTrip.id, modalDraftId, file);
+      const baseTxt = loadTxt ? loadTxt.textContent : "";
+      const att = await window.FeriasApi.uploadAttachment(activeTrip.id, modalDraftId, file, { onProgress: f => { if (loadTxt) loadTxt.textContent = `${baseTxt} ${Math.floor(f * 100)}%`; } });
       if (att?.id) personalModalTempAttIds.push(att.id);
       modalAttachments.push(att);
       renderModalAttachments();
@@ -16886,7 +16887,7 @@ function loadAgendaModule() {
     const link = document.createElement("link");
     link.id = "agendaCss";
     link.rel = "stylesheet";
-    link.href = "agenda.css?v=179";
+    link.href = "agenda.css?v=180";
     document.head.appendChild(link);
   }
   if (!U?.loadLazyModule) return Promise.resolve(null);

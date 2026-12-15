@@ -19,6 +19,8 @@ const CURRENCIES = ["BRL", "USD"];
 const LEDGER_MAX = 20000;
 const PAYMENTS_MAX = 5000;
 const UNLIMITED = -1;
+// v180: teto técnico de um anexo (envio em partes); o plano define o limite abaixo disso
+const FILE_HARD_MAX_MB = 2048;
 
 /* ---------- Configuração padrão (valores da proposta comercial) ---------- */
 function defaultConfig() {
@@ -35,28 +37,28 @@ function defaultConfig() {
         id: "free", name: "Free", active: true, order: 1, highlight: false, perSeat: false, minSeats: 1,
         tagline: "", extraBullets: "",
         prices: { BRL: { month: 0, year: 0 }, USD: { month: 0, year: 0 } },
-        limits: { projects: 3, personalProjects: 10, storageMb: 250, collaborators: 2, aiCreditsMonthly: 0 },
+        limits: { projects: 3, personalProjects: 10, storageMb: 250, fileMb: 10, collaborators: 2, aiCreditsMonthly: 0 },
         features: { customLogo: false, bizagiSimulation: false, byok: true, whatsappChip: false }
       },
       {
         id: "plus", name: "Plus", active: true, order: 2, highlight: false, perSeat: false, minSeats: 1,
         tagline: "", extraBullets: "",
         prices: { BRL: { month: 14.9, year: 149 }, USD: { month: 3.99, year: 39.9 } },
-        limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 5120, collaborators: 5, aiCreditsMonthly: 600 },
+        limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 5120, fileMb: 100, collaborators: 5, aiCreditsMonthly: 600 },
         features: { customLogo: true, bizagiSimulation: true, byok: true, whatsappChip: false }
       },
       {
         id: "pro", name: "Pro", active: true, order: 3, highlight: true, perSeat: false, minSeats: 1,
         tagline: "", extraBullets: "",
         prices: { BRL: { month: 29.9, year: 299 }, USD: { month: 7.99, year: 79.9 } },
-        limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 20480, collaborators: UNLIMITED, aiCreditsMonthly: 2000 },
+        limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 20480, fileMb: 500, collaborators: UNLIMITED, aiCreditsMonthly: 2000 },
         features: { customLogo: true, bizagiSimulation: true, byok: true, whatsappChip: true }
       },
       {
         id: "team", name: "Team", active: true, order: 4, highlight: false, perSeat: true, minSeats: 2,
         tagline: "", extraBullets: "",
         prices: { BRL: { month: 24.9, year: 249 }, USD: { month: 6.99, year: 69.9 } },
-        limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 51200, collaborators: UNLIMITED, aiCreditsMonthly: 1200 },
+        limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: 51200, fileMb: 1024, collaborators: UNLIMITED, aiCreditsMonthly: 1200 },
         features: { customLogo: true, bizagiSimulation: true, byok: true, whatsappChip: true }
       }
     ],
@@ -142,6 +144,8 @@ function sanitizeConfig(input) {
         projects: int(lim.projects, base.limits.projects),
         personalProjects: int(lim.personalProjects, base.limits.personalProjects),
         storageMb: int(lim.storageMb, base.limits.storageMb),
+        // v180: tamanho máximo de UM anexo (MB); -1 = até o teto técnico do servidor
+        fileMb: int(lim.fileMb, Number.isFinite(base.limits.fileMb) ? base.limits.fileMb : 10, -1, FILE_HARD_MAX_MB),
         collaborators: int(lim.collaborators, base.limits.collaborators),
         aiCreditsMonthly: int(lim.aiCreditsMonthly, base.limits.aiCreditsMonthly, 0)
       },
@@ -274,6 +278,15 @@ function install(ctx) {
     const b = db.billing;
     if (!b.config) b.config = defaultConfig();
     if (!(Number(b.config.version) >= 2)) migrateCreditsX10(b);
+    // v180: configuração salva antes do limite por arquivo ganha o padrão de cada plano
+    if (Array.isArray(b.config.plans) && b.config.plans.some(pl => pl && pl.limits && !Number.isFinite(pl.limits.fileMb))) {
+      const defs = defaultConfig().plans;
+      for (const pl of b.config.plans) {
+        if (!pl || !pl.limits || Number.isFinite(pl.limits.fileMb)) continue;
+        const d = defs.find(x => x.id === pl.id);
+        pl.limits.fileMb = d ? d.limits.fileMb : (pl.id === "free" ? 10 : 100);
+      }
+    }
     if (!b.accounts || typeof b.accounts !== "object") b.accounts = {};
     if (!b.checkouts || typeof b.checkouts !== "object") b.checkouts = {};
     if (!Array.isArray(b.ledger)) b.ledger = [];
@@ -383,7 +396,7 @@ function install(ctx) {
     if (!user) return null;
     if (config().exemptSuperAdmin && isSuperAdminEmail(user.email)) {
       const best = [...config().plans].sort((a, b) => b.order - a.order)[0];
-      return { exempt: true, payerId: user.id, plan: { ...best, limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: UNLIMITED, collaborators: UNLIMITED, aiCreditsMonthly: 0 }, features: { customLogo: true, bizagiSimulation: true, byok: true, whatsappChip: true } }, acc: account(user.id), source: "exempt" };
+      return { exempt: true, payerId: user.id, plan: { ...best, limits: { projects: UNLIMITED, personalProjects: UNLIMITED, storageMb: UNLIMITED, fileMb: UNLIMITED, collaborators: UNLIMITED, aiCreditsMonthly: 0 }, features: { customLogo: true, bizagiSimulation: true, byok: true, whatsappChip: true } }, acc: account(user.id), source: "exempt" };
     }
     const own = account(user.id);
     const ownPlan = planById(own.planId) || freePlan();
@@ -494,6 +507,29 @@ function install(ctx) {
     const used = storageUsedBytes(ownerUser.id);
     if (used + addBytes <= limitMb * 1024 * 1024) return null;
     return paywall("STORAGE_LIMIT", "Espaço de armazenamento do seu plano esgotado.", { limitMb, usedMb: Math.round(used / 1048576 * 10) / 10, planId: ent.plan.id });
+  }
+
+  /* v180: tamanho máximo de um anexo pelo plano do dono do projeto (abre a janela de upgrade) */
+  function fileLimitMb(ownerUser) {
+    const ent = entitlement(ownerUser);
+    if (!ent || ent.exempt) return FILE_HARD_MAX_MB;
+    const mb = Number(ent.plan.limits.fileMb);
+    if (!Number.isFinite(mb)) return 10;
+    return mb < 0 ? FILE_HARD_MAX_MB : Math.min(mb, FILE_HARD_MAX_MB);
+  }
+  function checkFileSize(ownerUser, bytes) {
+    const limitMb = fileLimitMb(ownerUser);
+    if (bytes <= limitMb * 1048576) return null;
+    const ent = entitlement(ownerUser);
+    const ladder = [...config().plans].filter(p => p.active && p.id !== "free")
+      .sort((a, b) => a.order - b.order)
+      .map(p => ({ id: p.id, name: p.name, fileMb: p.limits.fileMb < 0 ? FILE_HARD_MAX_MB : p.limits.fileMb }));
+    const fits = ladder.find(p => p.fileMb * 1048576 >= bytes);
+    const gate = paywall("FILE_LIMIT", `Arquivo maior que o limite do plano (${limitMb} MB por arquivo).`, {
+      limitMb, fileMb: Math.round(bytes / 1048576 * 10) / 10, planId: ent?.plan?.id || "free", planName: ent?.plan?.name || "Free", plans: ladder
+    });
+    if (fits) gate.body.paywall.suggestedPlanId = fits.id;
+    return gate;
   }
 
   /** Antes da rota de IA: confere saldo e prepara a cobrança no contexto da requisição. */
@@ -1093,8 +1129,8 @@ function install(ctx) {
   return {
     handle, aiPrecheck, onAiSuccess, onRegister, releaseWelcome, entitlement, account, meView, publicPricing,
     balanceFor, costOf, chargeCredits, hasFeature, featurePaywall, costUsdOf, meteredCredits, addAiUsage, currentAction,
-    checkProjectCreate, checkCollaborator, checkStorage, applyPaidCheckout, adminOverview, store
+    checkProjectCreate, checkCollaborator, checkStorage, checkFileSize, fileLimitMb, applyPaidCheckout, adminOverview, store
   };
 }
 
-module.exports = { install, defaultConfig, sanitizeConfig, aiActionFor, UNLIMITED };
+module.exports = { install, defaultConfig, sanitizeConfig, aiActionFor, UNLIMITED, FILE_HARD_MAX_MB };

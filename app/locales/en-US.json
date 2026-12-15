@@ -2858,7 +2858,8 @@
       "projectsUnl": "Unlimited professional projects",
       "sim": "Bizagi flow simulation and Gantt generation",
       "storage": "{size} of storage",
-      "team": "Credits shared across the team"
+      "team": "Credits shared across the team",
+      "file": "Attachments up to {size} per file"
     },
     "back": "Back",
     "buy": "Buy",
@@ -2951,7 +2952,11 @@
       "ownKey": "Use my own Gemini key",
       "ownKeyHint": "With your Gemini key saved in My Profile & Credentials, the AI works without spending credits.",
       "welcomePending": "Confirm your email to unlock {n} free welcome credits.",
-      "resendVerify": "Resend confirmation email"
+      "resendVerify": "Resend confirmation email",
+      "fileTitle": "This file is larger than your plan allows",
+      "fileBody": "This file is {size}. The {plan} plan allows attachments up to {limit} per file. To attach larger files, please upgrade.",
+      "fileLadder": "{plan}: attachments up to {size} per file",
+      "ownerFile": "The per-file limit comes from the project owner's plan. Ask them to upgrade."
     },
     "refBody": "Anyone who signs up with your link gets {n} credits. Referrals: {count}.",
     "refLanding": "Refer friends and earn {n} AI credits per sign-up.",

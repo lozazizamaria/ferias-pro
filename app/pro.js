@@ -13484,7 +13484,8 @@
         try {
           if (loadEl) loadEl.hidden = false;
           if (loadTxt) loadTxt.textContent = `Carregando arquivo "${f.name}" (${i + 1}/${files.length})...`;
-          const up = await window.FeriasApi.uploadAttachment(tTripId, proModalDraftId, f);
+          const baseTxt = loadTxt ? loadTxt.textContent : "";
+          const up = await window.FeriasApi.uploadAttachment(tTripId, proModalDraftId, f, { onProgress: pc => { if (loadTxt) loadTxt.textContent = `${baseTxt} ${Math.floor(pc * 100)}%`; } });
           const rec = {
             ...up,
             size: up.size || f.size || 0,

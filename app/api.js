@@ -723,7 +723,8 @@
   }
 
   /* ---------- Anexos ---------- */
-  const ATTACH_MAX_BYTES = 10 * 1024 * 1024; // mesmo teto do servidor
+  const ATTACH_MAX_BYTES = 10 * 1024 * 1024; // envio direto (de uma vez); acima disso sobe em partes
+  const ATTACH_CHUNKED_FROM = 8 * 1024 * 1024; // v180: o limite por arquivo vem do plano do dono do projeto
 
   // v120: foto do celular (4–8 MB) vira WebP/JPEG nítido de ~300 KB antes do envio.
   // Só imagens JPEG/PNG/WebP acima de 450 KB; GIF (animação), SVG e demais arquivos seguem intactos.
@@ -780,11 +781,28 @@
     }
   }
 
-  async function uploadAttachment(tripId, activityId, file) {
+  async function uploadAttachment(tripId, activityId, file, opts = {}) {
     if (!file || typeof file.size !== "number") throw new Error("Arquivo inválido.");
     file = await optimizeImageForUpload(file);
+    // v180: arquivo grande sobe em partes; o servidor confere o limite do plano antes do primeiro byte
+    // (acima dele abre a janela de upgrade e, se a pessoa assinar, o envio continua sozinho)
+    if (serverAvailable && file.size > ATTACH_CHUNKED_FROM) {
+      let uploadId;
+      try {
+        uploadId = await uploadMedia(file, { fileName: file.name, mimeType: file.type || "application/octet-stream", tripId, purpose: "attachment", onProgress: opts.onProgress });
+      } catch (err) {
+        if (err?.code === "FILE_LIMIT") {
+          const lim = Number(err.paywall?.limitMb) || 10;
+          const e = new Error(`"${file.name}" tem ${(file.size / 1048576).toFixed(1)} MB — o seu plano permite anexos de até ${lim >= 1024 ? (lim / 1024).toFixed(lim % 1024 ? 1 : 0) + " GB" : lim + " MB"} por arquivo.`);
+          e.code = "FILE_LIMIT"; e.paywall = err.paywall;
+          throw e;
+        }
+        throw err;
+      }
+      return attachUpload(uploadId, tripId, activityId, file.name);
+    }
     if (file.size > ATTACH_MAX_BYTES) {
-      throw new Error(`"${file.name}" tem ${(file.size / 1048576).toFixed(1)} MB — o limite por arquivo é 10 MB.`);
+      throw new Error(`"${file.name}" tem ${(file.size / 1048576).toFixed(1)} MB — sem conexão com o servidor, o limite por arquivo é 10 MB.`);
     }
     const base64Data = await new Promise((resolve, reject) => {
       const fr = new FileReader();
@@ -1039,11 +1057,15 @@
     throw new Error("A IA demorou demais para gerar a ata. O áudio continua salvo; tente de novo.");
   }
   /* v179: áudio grande (reunião de horas) sobe em partes de 8 MB; parte que falha é repetida. */
-  async function uploadMedia(blob, { fileName = "audio.webm", mimeType, onProgress } = {}) {
+  async function uploadMedia(blob, { fileName = "audio.webm", mimeType, onProgress, tripId = "", purpose = "recording" } = {}) {
     if (!serverAvailable) throw new Error("Sem conexão com o servidor.");
-    const type = String(mimeType || blob.type || "audio/webm").split(";")[0] || "audio/webm";
-    const st = await req("/api/media-uploads", { method: "POST", body: JSON.stringify({ size: blob.size, mimeType: type, fileName }), timeoutMs: 30000 });
-    if (!st.ok || !st.data?.uploadId) throw new Error(st.data?.message || st.data?.error || "Não foi possível começar o envio do áudio.");
+    const type = String(mimeType || blob.type || (purpose === "attachment" ? "application/octet-stream" : "audio/webm")).split(";")[0] || "application/octet-stream";
+    const st = await req("/api/media-uploads", { method: "POST", body: JSON.stringify({ size: blob.size, mimeType: type, fileName, tripId: tripId || undefined, purpose }), timeoutMs: 30000 });
+    if (!st.ok || !st.data?.uploadId) {
+      const e = new Error(st.data?.message || st.data?.error || "Não foi possível começar o envio do arquivo.");
+      e.status = st.status; e.code = st.data?.code || ""; e.paywall = st.data?.paywall || null;
+      throw e;
+    }
     const id = st.data.uploadId;
     const CH = Number(st.data.chunkMax) || 8 * 1024 * 1024;
     const fetcher = window.MyPlanUtils?.fetchWithTimeout || ((u, o) => fetch(u, o));
@@ -1068,8 +1090,8 @@
     }
     return id;
   }
-  async function attachUpload(uploadId, tripId, activityId, fileName) {
-    const r = await req(`/api/media-uploads/${encodeURIComponent(uploadId)}/attach`, { method: "POST", body: JSON.stringify({ tripId, activityId, fileName }), timeoutMs: 120000 });
+  async function attachUpload(uploadId, tripId, activityId, fileName, { keep = false } = {}) {
+    const r = await req(`/api/media-uploads/${encodeURIComponent(uploadId)}/attach`, { method: "POST", body: JSON.stringify({ tripId, activityId, fileName, keep }), timeoutMs: 300000 });
     if (!r.ok) { const e = new Error(r.data?.message || r.data?.error || "Não foi possível anexar o áudio."); e.status = r.status; throw e; }
     return r.data?.attachment || null;
   }

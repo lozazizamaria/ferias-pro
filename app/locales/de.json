@@ -2858,7 +2858,8 @@
       "projectsUnl": "Unbegrenzt viele berufliche Projekte",
       "sim": "Bizagi-Ablaufsimulation und Erstellung im Gantt",
       "storage": "{size} Speicherplatz",
-      "team": "Credits für das ganze Team"
+      "team": "Credits für das ganze Team",
+      "file": "Anhänge bis {size} pro Datei"
     },
     "back": "Zurück",
     "buy": "Kaufen",
@@ -2951,7 +2952,11 @@
       "ownKey": "Eigenen Gemini-Schlüssel verwenden",
       "ownKeyHint": "Mit Ihrem Gemini-Schlüssel unter Mein Profil und Zugangsdaten funktioniert die KI ohne Guthabenverbrauch.",
       "welcomePending": "Bestätigen Sie Ihre E-Mail, um {n} kostenlose Willkommens-Credits freizuschalten.",
-      "resendVerify": "Bestätigungs-E-Mail erneut senden"
+      "resendVerify": "Bestätigungs-E-Mail erneut senden",
+      "fileTitle": "Datei größer als in deinem Tarif erlaubt",
+      "fileBody": "Diese Datei hat {size}. Der Tarif {plan} erlaubt Anhänge bis {limit} pro Datei. Für größere Dateien führe bitte ein Upgrade durch.",
+      "fileLadder": "{plan}: Anhänge bis {size} pro Datei",
+      "ownerFile": "Das Limit pro Datei richtet sich nach dem Tarif des Projektinhabers. Bitte ihn um ein Upgrade."
     },
     "refBody": "Wer sich über Ihren Link registriert, erhält {n} Credits. Empfehlungen: {count}.",
     "refLanding": "Empfehlen Sie Freunde und erhalten Sie {n} KI-Credits pro Registrierung.",

@@ -2846,6 +2846,27 @@ function storeAttachmentBlob(buf) {
   }
   return { sha, deduped };
 }
+/* v180: guarda um arquivo grande já em disco (envio em partes) sem carregá-lo inteiro na memória */
+async function storeAttachmentFile(srcPath, { move = false } = {}) {
+  const h = crypto.createHash("sha256");
+  await new Promise((resolve, reject) => {
+    fs.createReadStream(srcPath).on("data", d => h.update(d)).on("end", resolve).on("error", reject);
+  });
+  const sha = h.digest("hex");
+  const size = fs.statSync(srcPath).size;
+  const fp = path.join(UPLOADS_DIR, `sha_${sha}`);
+  let deduped = false;
+  try { deduped = fs.statSync(fp).size === size; } catch {}
+  if (!deduped) {
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    const tmp = `${fp}.${process.pid}.${Date.now()}.tmp`;
+    let moved = false;
+    if (move) { try { fs.renameSync(srcPath, tmp); moved = true; } catch {} }
+    if (!moved) fs.copyFileSync(srcPath, tmp);
+    fs.renameSync(tmp, fp);
+  } else if (move) { try { fs.unlinkSync(srcPath); } catch {} }
+  return { sha, deduped, size };
+}
 /** Apaga o arquivo físico de um anexo só quando nenhum outro anexo usa o mesmo conteúdo. */
 function removeAttachmentFile(meta) {
   if (!meta) return;
@@ -4903,7 +4924,7 @@ function startAiJob(userId, compute) {
 }
 /* v179: envio de áudios grandes em partes (reunião de 4 h ≈ 40 MB). Cada parte tem até 8 MB
    (abaixo do limite do proxy); o arquivo fica em DATA_DIR/tmp-uploads por até 12 h. */
-const MEDIA_UPLOAD_MAX = 600 * 1024 * 1024;
+const MEDIA_UPLOAD_MAX = 2048 * 1024 * 1024; // v180: teto técnico; o plano define o limite por arquivo
 const MEDIA_CHUNK_MAX = 9 * 1024 * 1024;
 const MEDIA_UPLOADS = new Map();
 const mediaUploadDir = () => path.join(DATA_DIR, "tmp-uploads");
@@ -8426,9 +8447,15 @@ const server = http.createServer(async (req, res) => {
       if (!rawB64) return sendJson(res, 400, { ok: false, error: "Arquivo vazio." });
       const buf = Buffer.from(rawB64, "base64");
       if (buf.length > 10 * 1024 * 1024) {
-        return sendJson(res, 413, { ok: false, error: "Arquivo excede o limite de 10 MB." });
+        return sendJson(res, 413, { ok: false, error: "Arquivo excede o limite de 10 MB deste envio; arquivos maiores sobem em partes." });
       }
       const storageOwner = db.users[trip.ownerId] || auth.user;
+      // v180: limite por arquivo do plano do dono do projeto
+      const fileGate = getBilling().checkFileSize(storageOwner, buf.length);
+      if (fileGate) {
+        if (storageOwner.id !== auth.user.id) fileGate.body.paywall.ownerQuota = true;
+        return sendJson(res, fileGate.status, fileGate.body);
+      }
       const storeGate = getBilling().checkStorage(storageOwner, buf.length);
       if (storeGate) {
         if (storageOwner.id !== auth.user.id) storeGate.body.paywall.ownerQuota = true;
@@ -9332,15 +9359,32 @@ Regras:
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const body = await readBody(req);
       const size = Math.floor(Number(body.size) || 0);
-      const mimeType = String(body.mimeType || "audio/webm").slice(0, 100);
-      if (!/^(audio|video)\//.test(mimeType)) return sendJson(res, 400, { ok: false, error: "Só arquivos de áudio." });
-      if (size <= 0 || size > MEDIA_UPLOAD_MAX) return sendJson(res, 413, { ok: false, error: `O áudio passa do limite de ${Math.round(MEDIA_UPLOAD_MAX / 1048576)} MB.` });
+      const mimeType = String(body.mimeType || "application/octet-stream").slice(0, 100) || "application/octet-stream";
+      // v180: "recording" = gravação de reunião feita pelo app (sempre anexada; conta só no espaço total).
+      // "attachment" = arquivo escolhido pela pessoa: vale o limite por arquivo do plano do dono do projeto.
+      const isAudio = /^(audio|video)\//.test(mimeType);
+      const purpose = body.purpose === "attachment" ? "attachment" : "recording";
+      if (purpose === "recording" && !isAudio) return sendJson(res, 400, { ok: false, error: "Só arquivos de áudio." });
+      if (size <= 0 || size > MEDIA_UPLOAD_MAX) return sendJson(res, 413, { ok: false, error: `O arquivo passa do limite de ${Math.round(MEDIA_UPLOAD_MAX / 1048576)} MB.` });
+      if (body.tripId) {
+        const trip = db.trips[String(body.tripId)];
+        if (!trip) return sendJson(res, 404, { ok: false, error: "Projeto não encontrado." });
+        const access = getTripAccess(trip, auth.user);
+        if (access !== "owner" && access !== "editor") return sendJson(res, 403, { ok: false, error: "Sem permissão para anexar arquivos." });
+        const storageOwner = db.users[trip.ownerId] || auth.user;
+        // conferido ANTES de enviar qualquer parte: a janela de upgrade aparece na hora
+        const gate = (purpose === "attachment" ? getBilling().checkFileSize(storageOwner, size) : null) || getBilling().checkStorage(storageOwner, size);
+        if (gate) {
+          if (storageOwner.id !== auth.user.id) gate.body.paywall.ownerQuota = true;
+          return sendJson(res, gate.status, gate.body);
+        }
+      }
       cleanupMediaUploads();
       fs.mkdirSync(mediaUploadDir(), { recursive: true });
       const id = "up_" + crypto.randomBytes(12).toString("hex");
       const p = path.join(mediaUploadDir(), id);
       fs.writeFileSync(p, Buffer.alloc(0));
-      MEDIA_UPLOADS.set(id, { id, userId: auth.user.id, size, received: 0, mimeType, fileName: safeFileName(body.fileName || "audio"), path: p, createdAt: Date.now() });
+      MEDIA_UPLOADS.set(id, { id, userId: auth.user.id, size, received: 0, mimeType, purpose, isAudio, fileName: safeFileName(body.fileName || "arquivo"), path: p, createdAt: Date.now() });
       return sendJson(res, 201, { ok: true, uploadId: id, chunkMax: 8 * 1024 * 1024 });
     }
     /* parte do áudio (corpo binário); ?offset= garante a ordem e permite repetir a parte que falhou */
@@ -9371,18 +9415,22 @@ Regras:
       if (!trip) return sendJson(res, 404, { ok: false, error: "Projeto não encontrado." });
       const access = getTripAccess(trip, auth.user);
       if (access !== "owner" && access !== "editor") return sendJson(res, 403, { ok: false, error: "Sem permissão para anexar arquivos." });
-      const buf = fs.readFileSync(up.path);
       const storageOwner = db.users[trip.ownerId] || auth.user;
-      const storeGate = getBilling().checkStorage(storageOwner, buf.length);
+      // gravação de reunião do app (áudio) fica sempre anexada; os demais arquivos seguem o limite do plano
+      const fileGate = up.purpose === "recording" && up.isAudio ? null : getBilling().checkFileSize(storageOwner, up.size);
+      const storeGate = fileGate || getBilling().checkStorage(storageOwner, up.size);
       if (storeGate) {
         if (storageOwner.id !== auth.user.id) storeGate.body.paywall.ownerQuota = true;
         return sendJson(res, storeGate.status, storeGate.body);
       }
       const attId = uid("att_");
-      const { sha, deduped } = storeAttachmentBlob(buf);
+      // a gravação continua disponível para a IA gerar a ata (keep); o resto sai da pasta temporária
+      const keep = body.keep === true;
+      const { sha, deduped, size } = await storeAttachmentFile(up.path, { move: !keep });
+      if (!keep) MEDIA_UPLOADS.delete(up.id);
       const meta = {
         id: attId, blob: sha, tripId: trip.id, activityId: String(body.activityId || ""),
-        fileName: safeFileName(body.fileName || up.fileName), mimeType: up.mimeType, size: buf.length,
+        fileName: safeFileName(body.fileName || up.fileName), mimeType: up.mimeType, size,
         uploadedBy: auth.user.name, uploadedAt: Date.now()
       };
       db.attachments[attId] = meta;

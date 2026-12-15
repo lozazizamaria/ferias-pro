@@ -41,6 +41,13 @@
   display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; padding: 6px 12px;
   border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--text);
 }
+/* v180: limite por arquivo de cada plano na janela de upgrade */
+.mpb-file-ladder { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; width: 100%; max-width: 360px; text-align: left; }
+.mpb-file-ladder li { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.88rem; min-width: 0; }
+.mpb-file-ladder li span { min-width: 0; overflow-wrap: anywhere; }
+.mpb-file-ladder li svg { flex-shrink: 0; color: var(--muted); }
+.mpb-file-ladder li.fits { border-color: var(--accent, #2563eb); font-weight: 600; }
+.mpb-file-ladder li.fits svg { color: var(--accent, #2563eb); }
 .mpb-pw-actions { display: grid; gap: 8px; width: 100%; margin-top: 8px; }
 
 /* ---------- Botões ---------- */

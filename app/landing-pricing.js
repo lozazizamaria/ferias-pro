@@ -46,6 +46,7 @@
     out.push(L.projects < 0 ? T("billing.b.projectsUnl", "Projetos profissionais ilimitados") : T("billing.b.projects", "{n} projetos profissionais", { n: L.projects }));
     out.push(L.personalProjects < 0 ? T("billing.b.personalUnl", "Planejamentos pessoais ilimitados") : T("billing.b.personal", "{n} planejamentos pessoais", { n: L.personalProjects }));
     out.push(T("billing.b.storage", "{size} de armazenamento", { size: size(L.storageMb) }));
+    if (Number.isFinite(L.fileMb)) out.push(T("billing.b.file", "Anexos de até {size} por arquivo", { size: size(L.fileMb < 0 ? 2048 : L.fileMb) }));
     out.push(L.collaborators < 0 ? T("billing.b.collabUnl", "Colaboradores ilimitados por projeto") : T("billing.b.collab", "Até {n} colaboradores por projeto", { n: L.collaborators }));
     if (L.aiCreditsMonthly > 0) out.push(p.perSeat ? T("billing.b.aiSeat", "{n} créditos de IA por mês, por usuário", { n: L.aiCreditsMonthly }) : T("billing.b.ai", "{n} créditos de IA por mês", { n: L.aiCreditsMonthly }));
     else if (data.welcomeCredits) out.push(T("billing.b.aiWelcome", "{n} créditos de IA de boas-vindas", { n: data.welcomeCredits }));

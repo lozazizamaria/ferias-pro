@@ -55,6 +55,7 @@
         ${fld("Projetos profissionais", `${b}.limits.projects`, p.limits.projects)}
         ${fld("Planejamentos pessoais", `${b}.limits.personalProjects`, p.limits.personalProjects)}
         ${fld("Armazenamento (MB)", `${b}.limits.storageMb`, p.limits.storageMb)}
+        ${fld("Tamanho máximo por arquivo (MB)", `${b}.limits.fileMb`, p.limits.fileMb ?? 10)}
         ${fld("Colaboradores por projeto", `${b}.limits.collaborators`, p.limits.collaborators)}
         ${fld(p.perSeat ? "Créditos de IA/mês por usuário" : "Créditos de IA por mês", `${b}.limits.aiCreditsMonthly`, p.limits.aiCreditsMonthly)}
       </div>

@@ -2858,7 +2858,8 @@
       "projectsUnl": "Proyectos profesionales ilimitados",
       "sim": "Simulación de flujos Bizagi y generación en el Gantt",
       "storage": "{size} de almacenamiento",
-      "team": "Créditos compartidos por el equipo"
+      "team": "Créditos compartidos por el equipo",
+      "file": "Adjuntos de hasta {size} por archivo"
     },
     "back": "Volver",
     "buy": "Comprar",
@@ -2951,7 +2952,11 @@
       "ownKey": "Usar mi propia clave de Gemini",
       "ownKeyHint": "Con tu clave de Gemini registrada en Mi Perfil y Credenciales, la IA funciona sin gastar créditos.",
       "welcomePending": "Confirma tu correo para liberar {n} créditos gratis de bienvenida.",
-      "resendVerify": "Reenviar correo de confirmación"
+      "resendVerify": "Reenviar correo de confirmación",
+      "fileTitle": "Archivo más grande de lo que permite tu plan",
+      "fileBody": "Este archivo tiene {size}. El plan {plan} permite adjuntos de hasta {limit} por archivo. Para adjuntar archivos más grandes, mejora tu plan.",
+      "fileLadder": "{plan}: adjuntos de hasta {size} por archivo",
+      "ownerFile": "El límite por archivo es el del plan del dueño de este proyecto. Pídele que mejore su plan."
     },
     "refBody": "Quien se registre con tu enlace gana {n} créditos. Recomendaciones: {count}.",
     "refLanding": "Recomienda a tus amigos y gana {n} créditos de IA por registro.",

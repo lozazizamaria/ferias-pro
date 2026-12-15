@@ -2858,7 +2858,8 @@
       "projectsUnl": "专业项目不限数量",
       "sim": "Bizagi 流程模拟并生成到甘特图",
       "storage": "{size} 存储空间",
-      "team": "团队共享点数"
+      "team": "团队共享点数",
+      "file": "每个附件最大 {size}"
     },
     "back": "返回",
     "buy": "购买",
@@ -2951,7 +2952,11 @@
       "ownKey": "使用我自己的 Gemini 密钥",
       "ownKeyHint": "在“我的资料与凭据”中保存您的 Gemini 密钥后，使用 AI 不消耗点数。",
       "welcomePending": "确认您的邮箱即可领取 {n} 个免费欢迎点数。",
-      "resendVerify": "重新发送确认邮件"
+      "resendVerify": "重新发送确认邮件",
+      "fileTitle": "文件超出了你的套餐允许的大小",
+      "fileBody": "此文件大小为 {size}。{plan} 套餐允许每个附件最大 {limit}。如需上传更大的文件，请升级套餐。",
+      "fileLadder": "{plan}：每个附件最大 {size}",
+      "ownerFile": "单个文件的限制取决于项目所有者的套餐。请让其升级。"
     },
     "refBody": "通过您的链接注册的用户可获得 {n} 个点数。已邀请：{count}。",
     "refLanding": "邀请好友，每成功注册一位即可获得 {n} 个 AI 点数。",
