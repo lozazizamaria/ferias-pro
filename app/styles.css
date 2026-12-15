@@ -20131,3 +20131,9 @@ body.pro-card-dragging, body.pro-card-dragging * { cursor: grabbing !important; 
 .pm-cal-err { color: var(--danger, #dc2626); }
 .pm-cal-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px dashed var(--border); min-width: 0; }
 .pm-cal-list li .link-btn { flex: 1 1 160px; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+
+/* v168: banner de instalação — botões sempre numa linha própria embaixo do texto (nunca espremidos ao lado do passo a passo) */
+.pwa-banner .pwa-text { flex: 1 1 calc(100% - 60px); min-width: 0; }
+.pwa-banner .pwa-btns { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+.pwa-banner .pwa-btns .btn { min-height: 40px; }
+@media (max-width: 759px) { .pwa-banner .pwa-btns .btn { flex: 1 1 0; justify-content: center; } }

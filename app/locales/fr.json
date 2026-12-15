@@ -3856,7 +3856,13 @@
     "howIos": "Touchez Partager (carré avec une flèche) dans la barre de Safari puis Sur l’écran d’accueil.",
     "howIosOther": "Sur iPhone, ouvrez cette adresse dans Safari, touchez Partager puis Sur l’écran d’accueil.",
     "howAndroid": "Ouvrez le menu (trois points) du navigateur et touchez Installer l’application. Évitez Créer un raccourci, qui s’ouvre avec la barre d’adresse.",
-    "howSamsung": "Touchez le menu (trois lignes) du navigateur et choisissez Ajouter la page à > Écran d’accueil."
+    "howSamsung": "Touchez le menu (trois lignes) du navigateur et choisissez Ajouter la page à > Écran d’accueil.",
+    "gotIt": "Compris",
+    "descDesktop": "Installez Ziza sur votre ordinateur : il s'ouvre dans sa propre fenêtre, avec une icône sur le bureau.",
+    "howInApp": "Ouvrez cette adresse dans Chrome (menu > Ouvrir dans le navigateur) pour installer Ziza.",
+    "howEdge": "Dans Edge, cliquez sur l'icône Installer dans la barre d'adresse ou ouvrez le menu (trois points) > Applications > Installer ce site en tant qu'application.",
+    "howUnsupported": "Ce navigateur n'installe pas d'applications. Ouvrez Ziza dans Chrome ou Edge pour l'installer.",
+    "howDesktop": "Dans Chrome, cliquez sur l'icône Installer dans la barre d'adresse (à droite) ou ouvrez le menu (trois points) > Caster, enregistrer et partager > Installer la page en tant qu'application."
   },
   "mm": {
     "lbl": {

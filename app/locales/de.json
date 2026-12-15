@@ -3856,7 +3856,13 @@
     "howIos": "Tippe in der Safari-Leiste auf Teilen (Quadrat mit Pfeil) und wähle Zum Home-Bildschirm.",
     "howIosOther": "Öffne diese Adresse auf dem iPhone in Safari, tippe auf Teilen und dann auf Zum Home-Bildschirm.",
     "howAndroid": "Öffne das Browsermenü (drei Punkte) und tippe auf App installieren. Vermeide Verknüpfung erstellen, das mit Adressleiste öffnet.",
-    "howSamsung": "Tippe auf das Browsermenü (drei Linien) und wähle Seite hinzufügen zu > Startbildschirm."
+    "howSamsung": "Tippe auf das Browsermenü (drei Linien) und wähle Seite hinzufügen zu > Startbildschirm.",
+    "gotIt": "Verstanden",
+    "descDesktop": "Installiere Ziza auf dem Computer: Es öffnet sich in einem eigenen Fenster, mit Symbol auf dem Desktop.",
+    "howInApp": "Öffne diese Adresse in Chrome (Menü > Im Browser öffnen), um Ziza zu installieren.",
+    "howEdge": "Klicke in Edge auf das Installieren-Symbol in der Adressleiste oder öffne das Menü (drei Punkte) > Apps > Diese Website als App installieren.",
+    "howUnsupported": "Dieser Browser kann keine Apps installieren. Öffne Ziza in Chrome oder Edge, um es zu installieren.",
+    "howDesktop": "Klicke in Chrome auf das Installieren-Symbol in der Adressleiste (rechts) oder öffne das Menü (drei Punkte) > Streamen, speichern und teilen > Seite als App installieren."
   },
   "mm": {
     "lbl": {

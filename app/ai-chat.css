@@ -83,3 +83,6 @@ body:has(.ag-dock) .zc-fab, body:has(dialog[open]) .zc-fab { display: none; }
   body.zc-open .zc-fab { display: none; }
   body.zc-open { overflow: hidden; }
 }
+
+/* v168: o botão da Ziza não cobre o aviso de instalar o app */
+body:has(#pwaInstallBanner:not([hidden])) .zc-fab { display: none; }

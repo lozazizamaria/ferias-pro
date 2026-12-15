@@ -3856,7 +3856,13 @@
     "howIos": "Tap Share (square with an arrow) in the Safari bar and choose Add to Home Screen.",
     "howIosOther": "On iPhone, open this address in Safari, tap Share and then Add to Home Screen.",
     "howAndroid": "Open the browser menu (three dots) and tap Install app. Avoid Create shortcut, which opens with the address bar.",
-    "howSamsung": "Tap the browser menu (three lines) and choose Add page to > Home screen."
+    "howSamsung": "Tap the browser menu (three lines) and choose Add page to > Home screen.",
+    "gotIt": "Got it",
+    "descDesktop": "Install Ziza on your computer: it opens in its own window, with an icon on your desktop.",
+    "howInApp": "Open this address in Chrome (menu > Open in browser) to install Ziza.",
+    "howEdge": "In Edge, click the Install icon in the address bar or open the menu (three dots) > Apps > Install this site as an app.",
+    "howUnsupported": "This browser can't install apps. Open Ziza in Chrome or Edge to install it.",
+    "howDesktop": "In Chrome, click the Install icon in the address bar (on the right) or open the menu (three dots) > Cast, save and share > Install page as app."
   },
   "mm": {
     "lbl": {

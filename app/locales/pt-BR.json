@@ -3856,7 +3856,13 @@
     "howIos": "Toque em Compartilhar (quadrado com seta) na barra do Safari e escolha Adicionar à Tela de Início.",
     "howIosOther": "No iPhone, abra este endereço no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.",
     "howAndroid": "Abra o menu (três pontos) do navegador e toque em Instalar aplicativo. Evite Criar atalho, que abre com a barra de endereço.",
-    "howSamsung": "Toque no menu (três linhas) do navegador e escolha Adicionar página a > Tela inicial."
+    "howSamsung": "Toque no menu (três linhas) do navegador e escolha Adicionar página a > Tela inicial.",
+    "gotIt": "Entendi",
+    "descDesktop": "Instale o Ziza no computador: abre em janela própria, com ícone na área de trabalho.",
+    "howInApp": "Abra este endereço no Chrome (menu > Abrir no navegador) para instalar o Ziza.",
+    "howEdge": "No Edge, clique no ícone Instalar na barra de endereço ou abra o menu (três pontos) > Aplicativos > Instalar este site como aplicativo.",
+    "howUnsupported": "Este navegador não instala aplicativos. Abra o Ziza no Chrome ou no Edge para instalar.",
+    "howDesktop": "No Chrome, clique no ícone Instalar na barra de endereço (à direita) ou abra o menu (três pontos) > Transmitir, salvar e compartilhar > Instalar página como app."
   },
   "mm": {
     "lbl": {

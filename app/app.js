@@ -9722,12 +9722,58 @@ async function importXlsx(file) {
 }
 
 /* ---------- PWA INSTALL POP-UP ---------- */
+/* v168: o botão principal nunca some. Sem o convite nativo do navegador ele vira
+   "Como instalar" -> mostra o passo a passo (celular ou computador) -> "Entendi".
+   Se o navegador liberar o convite depois, o botão volta a ser "Instalar". */
+function pwaEnv() {
+  const ua = navigator.userAgent || "";
+  const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isMobile = isIOS || /android|mobile/i.test(ua);
+  return { ua, isIOS, isMobile };
+}
+
+function pwaHowToText() {
+  const { ua, isIOS, isMobile } = pwaEnv();
+  if (isIOS) {
+    if (/CriOS|FxiOS|EdgiOS|Instagram|FBAN|FBAV/i.test(ua)) return tPwa("howIosOther", "No iPhone, abra este endereço no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.");
+    return tPwa("howIos", "Toque em Compartilhar (quadrado com seta) na barra do Safari e escolha Adicionar à Tela de Início.");
+  }
+  if (isMobile) {
+    if (/SamsungBrowser/i.test(ua)) return tPwa("howSamsung", "Toque no menu (três linhas) do navegador e escolha Adicionar página a > Tela inicial.");
+    if (/Instagram|FBAN|FBAV|Line\//i.test(ua)) return tPwa("howInApp", "Abra este endereço no Chrome (menu > Abrir no navegador) para instalar o Ziza.");
+    return tPwa("howAndroid", "Abra o menu (três pontos) do navegador e toque em Instalar aplicativo. Evite Criar atalho, que abre com a barra de endereço.");
+  }
+  if (/Edg\//i.test(ua)) return tPwa("howEdge", "No Edge, clique no ícone Instalar na barra de endereço ou abra o menu (três pontos) > Aplicativos > Instalar este site como aplicativo.");
+  if (/Firefox\//i.test(ua) || (/Safari\//i.test(ua) && !/Chrome\//i.test(ua))) return tPwa("howUnsupported", "Este navegador não instala aplicativos. Abra o Ziza no Chrome ou no Edge para instalar.");
+  return tPwa("howDesktop", "No Chrome, clique no ícone Instalar na barra de endereço (à direita) ou abra o menu (três pontos) > Transmitir, salvar e compartilhar > Instalar página como app.");
+}
+
+/* Estado do botão principal: "install" (convite nativo disponível), "how" (abre o passo a passo), "ok" (fecha). */
+function setPwaPrimary(mode) {
+  const btn = $("#btnPwaInstall");
+  if (!btn) return;
+  btn.dataset.mode = mode;
+  btn.hidden = false;
+  btn.textContent = mode === "install" ? tPwa("install", "Instalar") : mode === "ok" ? tPwa("gotIt", "Entendi") : tPwa("howBtn", "Como instalar");
+}
+
+function showPwaHowTo() {
+  const el = $("#pwaHowTo");
+  const banner = $("#pwaInstallBanner");
+  if (!el || !banner) return;
+  el.textContent = pwaHowToText();
+  el.hidden = false;
+  banner.classList.add("is-howto");
+  setPwaPrimary(deferredInstallPrompt ? "install" : "ok");
+  banner.hidden = false;
+}
+
 function setupPwaInstall() {
   const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
   if (isStandalone) return;
 
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const isMobile = isIOS || window.innerWidth <= 900 || /android|mobile/i.test(navigator.userAgent);
+  const { isIOS } = pwaEnv();
+  const isMobile = pwaEnv().isMobile || window.innerWidth <= 900;
   const dismissedAt = Number(localStorage.getItem(PWA_DISMISS_KEY) || 0);
   const recentlyDismissed = Date.now() - dismissedAt < 3 * DAY;
 
@@ -9735,48 +9781,36 @@ function setupPwaInstall() {
 
   pwaPromptWaiters.push(() => {
     $("#btnMenuInstall").hidden = false;
-    if (!recentlyDismissed) showPwaBanner(false);
+    const banner = $("#pwaInstallBanner");
+    if (banner && !banner.hidden) setPwaPrimary("install");
+    else if (!recentlyDismissed) showPwaBanner();
   });
 
   if (deferredInstallPrompt && !recentlyDismissed) {
-    showPwaBanner(false);
+    showPwaBanner();
   } else if (isMobile && !recentlyDismissed) {
-    setTimeout(() => showPwaBanner(isIOS), 700);
+    setTimeout(() => showPwaBanner(), 700);
   }
 
-  const howTo = () => {
-    const ua = navigator.userAgent || "";
-    if (isIOS) {
-      if (/CriOS|FxiOS|EdgiOS|Instagram|FBAN|FBAV/i.test(ua)) return tPwa("howIosOther", "No iPhone, abra este endereço no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.");
-      return tPwa("howIos", "Toque em Compartilhar (quadrado com seta) na barra do Safari e escolha Adicionar à Tela de Início.");
-    }
-    if (/SamsungBrowser/i.test(ua)) return tPwa("howSamsung", "Toque no menu (três linhas) do navegador e escolha Adicionar página a > Tela inicial.");
-    return tPwa("howAndroid", "Abra o menu (três pontos) do navegador e toque em Instalar aplicativo. Evite Criar atalho, que abre com a barra de endereço.");
-  };
-  const showHowTo = () => {
-    const el = $("#pwaHowTo");
-    if (!el) return;
-    el.textContent = howTo();
-    el.hidden = false;
-    $("#btnPwaInstall").hidden = true;
-    $("#pwaInstallBanner").hidden = false;
-  };
-
   $("#btnPwaInstall").onclick = async () => {
+    const mode = $("#btnPwaInstall").dataset.mode;
     if (deferredInstallPrompt) {
       const promptEv = deferredInstallPrompt;
       deferredInstallPrompt = null;
-      await promptEv.prompt();
+      try { await promptEv.prompt(); } catch { showPwaHowTo(); return; }
       const res = await promptEv.userChoice.catch(() => ({ outcome: "dismissed" }));
       if (res && res.outcome === "accepted") $("#pwaInstallBanner").hidden = true;
+      else showPwaHowTo();
+    } else if (mode === "ok") {
+      $("#pwaInstallBanner").hidden = true;
     } else {
-      showHowTo();
+      showPwaHowTo();
     }
   };
 
   $("#btnMenuInstall").onclick = () => {
-    if (deferredInstallPrompt) $("#btnPwaInstall").click();
-    else { showPwaBanner(isIOS); showHowTo(); }
+    if (deferredInstallPrompt) { showPwaBanner(); $("#btnPwaInstall").click(); }
+    else { showPwaBanner(); showPwaHowTo(); }
   };
   $("#btnPwaDismiss").onclick = () => {
     localStorage.setItem(PWA_DISMISS_KEY, String(Date.now()));
@@ -9788,15 +9822,17 @@ function tPwa(key, fallback) {
   return window.MyPlanI18n?.t ? window.MyPlanI18n.t("pwa." + key, null, fallback) : fallback;
 }
 
-function showPwaBanner(isIOS) {
+function showPwaBanner() {
   const banner = $("#pwaInstallBanner");
   if (!banner || $("#appShell").hidden) return;
+  const { isIOS, isMobile } = pwaEnv();
   $("#pwaPromptDesc").textContent = isIOS
     ? tPwa("descIos", "Adicione o Ziza à Tela de Início para abrir em tela cheia, como um aplicativo.")
-    : tPwa("desc", "Instale o Ziza no celular: ícone na tela inicial, abre em tela cheia e mais rápido.");
-  $("#btnPwaInstall").textContent = isIOS ? tPwa("howBtn", "Como instalar") : tPwa("install", "Instalar");
-  $("#btnPwaInstall").hidden = false;
+    : isMobile ? tPwa("desc", "Instale o Ziza no celular: ícone na tela inicial, abre em tela cheia e mais rápido.")
+    : tPwa("descDesktop", "Instale o Ziza no computador: abre em janela própria, com ícone na área de trabalho.");
+  setPwaPrimary(deferredInstallPrompt ? "install" : "how");
   if ($("#pwaHowTo")) $("#pwaHowTo").hidden = true;
+  banner.classList.remove("is-howto");
   banner.hidden = false;
 }
 
@@ -16862,7 +16898,7 @@ function loadAgendaModule() {
     const link = document.createElement("link");
     link.id = "agendaCss";
     link.rel = "stylesheet";
-    link.href = "agenda.css?v=167";
+    link.href = "agenda.css?v=168";
     document.head.appendChild(link);
   }
   if (!U?.loadLazyModule) return Promise.resolve(null);
