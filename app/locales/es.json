@@ -4639,5 +4639,7 @@
   "presd.edit_del_confirm": "¿Eliminar esta diapositiva de la presentación?",
   "presd.edit_reset_confirm": "¿Deshacer todas las ediciones y volver a las diapositivas generadas?",
   "presd.edit_btn": "Editar diapositiva",
-  "presd.edit_lost": "Generar de nuevo reemplaza las ediciones que hiciste en las diapositivas. ¿Continuar?"
+  "presd.edit_lost": "Generar de nuevo reemplaza las ediciones que hiciste en las diapositivas. ¿Continuar?",
+  "presd.reordered": "Orden de las diapositivas actualizado; el guion sigue el nuevo orden.",
+  "presd.drag_hint": "Arrastra para cambiar el orden (o Alt + flechas)"
 }

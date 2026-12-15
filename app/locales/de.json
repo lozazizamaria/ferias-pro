@@ -4639,5 +4639,7 @@
   "presd.edit_del_confirm": "Diese Folie aus der Präsentation löschen?",
   "presd.edit_reset_confirm": "Alle Änderungen rückgängig machen und zu den erzeugten Folien zurückkehren?",
   "presd.edit_btn": "Folie bearbeiten",
-  "presd.edit_lost": "Neu erstellen ersetzt deine Änderungen an den Folien. Fortfahren?"
+  "presd.edit_lost": "Neu erstellen ersetzt deine Änderungen an den Folien. Fortfahren?",
+  "presd.reordered": "Folienreihenfolge aktualisiert; die Gliederung folgt der neuen Reihenfolge.",
+  "presd.drag_hint": "Ziehen, um die Reihenfolge zu ändern (oder Alt + Pfeiltasten)"
 }

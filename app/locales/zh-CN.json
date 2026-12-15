@@ -4639,5 +4639,7 @@
   "presd.edit_del_confirm": "要从演示中删除这张幻灯片吗？",
   "presd.edit_reset_confirm": "撤销所有编辑并回到生成的幻灯片？",
   "presd.edit_btn": "编辑幻灯片",
-  "presd.edit_lost": "重新生成会替换你对幻灯片所做的编辑。继续吗？"
+  "presd.edit_lost": "重新生成会替换你对幻灯片所做的编辑。继续吗？",
+  "presd.reordered": "幻灯片顺序已更新，目录随新顺序更新。",
+  "presd.drag_hint": "拖动以更改顺序（或 Alt + 方向键）"
 }

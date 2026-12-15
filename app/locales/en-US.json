@@ -4639,5 +4639,7 @@
   "presd.edit_del_confirm": "Delete this slide from the presentation?",
   "presd.edit_reset_confirm": "Undo all edits and go back to the generated slides?",
   "presd.edit_btn": "Edit slide",
-  "presd.edit_lost": "Generating again replaces the edits you made to the slides. Continue?"
+  "presd.edit_lost": "Generating again replaces the edits you made to the slides. Continue?",
+  "presd.reordered": "Slide order updated; the outline follows the new order.",
+  "presd.drag_hint": "Drag to change the order (or Alt + arrows)"
 }

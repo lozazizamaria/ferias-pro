@@ -4639,5 +4639,7 @@
   "presd.edit_del_confirm": "Eliminare questa slide dalla presentazione?",
   "presd.edit_reset_confirm": "Annullare tutte le modifiche e tornare alle slide generate?",
   "presd.edit_btn": "Modifica slide",
-  "presd.edit_lost": "Generare di nuovo sostituisce le modifiche fatte alle slide. Continuare?"
+  "presd.edit_lost": "Generare di nuovo sostituisce le modifiche fatte alle slide. Continuare?",
+  "presd.reordered": "Ordine delle slide aggiornato; la scaletta segue il nuovo ordine.",
+  "presd.drag_hint": "Trascina per cambiare l'ordine (o Alt + frecce)"
 }

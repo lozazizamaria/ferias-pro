@@ -4639,5 +4639,7 @@
   "presd.edit_del_confirm": "Supprimer cette diapositive de la présentation ?",
   "presd.edit_reset_confirm": "Annuler toutes les modifications et revenir aux diapositives générées ?",
   "presd.edit_btn": "Modifier la diapositive",
-  "presd.edit_lost": "Générer à nouveau remplace vos modifications des diapositives. Continuer ?"
+  "presd.edit_lost": "Générer à nouveau remplace vos modifications des diapositives. Continuer ?",
+  "presd.reordered": "Ordre des diapositives mis à jour ; le plan suit le nouvel ordre.",
+  "presd.drag_hint": "Faites glisser pour changer l'ordre (ou Alt + flèches)"
 }

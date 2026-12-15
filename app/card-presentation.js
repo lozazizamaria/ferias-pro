@@ -827,6 +827,13 @@
 .cps-view { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 12px; margin: 0 0 8px; border-radius: 10px; background: color-mix(in srgb, var(--accent, #4f46e5) 10%, transparent); font-size: .82rem; font-weight: 600; }
 .cps-view span { flex: 1; min-width: 180px; }
 #cardPresEditor { min-width: 0; }
+.cp-thumb { user-select: none; -webkit-user-select: none; }
+.cp-thumb-grip { display: inline-flex; color: var(--text-muted, #94a3b8); cursor: grab; touch-action: none; flex-shrink: 0; margin-left: -2px; }
+.cp-thumb:hover .cp-thumb-grip { color: var(--text, #334155); }
+.cp-dragging { opacity: .45; cursor: grabbing !important; }
+.cp-drop-before { box-shadow: 0 -3px 0 0 var(--accent, #4f46e5); }
+.cp-drop-after { box-shadow: 0 3px 0 0 var(--accent, #4f46e5); }
+@media (max-width: 760px) { .cp-drop-before { box-shadow: -3px 0 0 0 var(--accent, #4f46e5); } .cp-drop-after { box-shadow: 3px 0 0 0 var(--accent, #4f46e5); } }
 .cpe { border: 1px solid var(--accent, #4f46e5); border-radius: 12px; padding: 12px; display: grid; gap: 10px; background: var(--surface, #fff); min-width: 0; }
 .cpe-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cpe-head b { font-size: .92rem; }
@@ -1301,6 +1308,87 @@
       renderPreview(); closeEditor();
     });
   }
+  /* v178: arrastar as miniaturas para mudar a ordem dos slides (mouse em qualquer ponto,
+     toque pela alça; Alt+setas no teclado). O roteiro é refeito sozinho. */
+  const GRIP_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg>';
+  let thumbDragJustEnded = 0;
+  function moveSlide(from, to) {
+    if (from === to || from < 0) return;
+    beginEdit();
+    if (from >= editedSlides.length) return;
+    const [sl] = editedSlides.splice(from, 1);
+    editedSlides.splice(Math.max(0, Math.min(to, editedSlides.length)), 0, sl);
+    reflowAgenda();
+    activeSlideIdx = Math.max(0, editedSlides.indexOf(sl));
+    editorIdx = -1;
+    renderPreview();
+    window.MyPlanUtils?.toast?.(t("presd.reordered", "Ordem dos slides atualizada; o roteiro acompanha a nova ordem."));
+  }
+  function bindThumbDrag(box) {
+    if (!box || box.dataset.dragBound) return;
+    box.dataset.dragBound = "1";
+    let drag = null;
+    const vertical = () => getComputedStyle(box).flexDirection !== "row";
+    const clearMarks = () => box.querySelectorAll(".cp-drop-before, .cp-drop-after").forEach(x => x.classList.remove("cp-drop-before", "cp-drop-after"));
+    const targetOf = (x, y, dragged) => {
+      const v = vertical();
+      const list = [...box.querySelectorAll(".cp-thumb")].filter(b => b !== dragged);
+      for (const b of list) {
+        const r = b.getBoundingClientRect();
+        if ((v ? y : x) < (v ? r.top + r.height / 2 : r.left + r.width / 2)) return { el: b, before: true };
+      }
+      return list.length ? { el: list[list.length - 1], before: false } : null;
+    };
+    box.addEventListener("pointerdown", e => {
+      const el = e.target.closest(".cp-thumb");
+      if (!el || e.button > 0) return;
+      const onGrip = Boolean(e.target.closest(".cp-thumb-grip"));
+      if (e.pointerType !== "mouse" && !onGrip) return; // no toque, arrasta pela alça (o resto rola a lista)
+      drag = { el, from: Number(el.dataset.cpIdx), x0: e.clientX, y0: e.clientY, on: onGrip && e.pointerType !== "mouse", id: e.pointerId };
+      if (drag.on) { el.classList.add("cp-dragging"); try { box.setPointerCapture(e.pointerId); } catch {} e.preventDefault(); }
+    });
+    box.addEventListener("pointermove", e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.on) {
+        if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
+        drag.on = true;
+        drag.el.classList.add("cp-dragging");
+        try { box.setPointerCapture(e.pointerId); } catch {}
+      }
+      e.preventDefault();
+      clearMarks();
+      const tg = targetOf(e.clientX, e.clientY, drag.el);
+      if (tg) tg.el.classList.add(tg.before ? "cp-drop-before" : "cp-drop-after");
+      const r = box.getBoundingClientRect();
+      if (vertical()) { if (e.clientY < r.top + 24) box.scrollTop -= 12; else if (e.clientY > r.bottom - 24) box.scrollTop += 12; }
+      else { if (e.clientX < r.left + 24) box.scrollLeft -= 12; else if (e.clientX > r.right - 24) box.scrollLeft += 12; }
+    });
+    const end = e => {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      const d = drag; drag = null;
+      d.el.classList.remove("cp-dragging");
+      if (!d.on) return;
+      thumbDragJustEnded = Date.now();
+      const tg = e && e.type === "pointerup" ? targetOf(e.clientX, e.clientY, d.el) : null;
+      clearMarks();
+      if (!tg) return;
+      let to = Number(tg.el.dataset.cpIdx) + (tg.before ? 0 : 1);
+      if (d.from < to) to -= 1;
+      moveSlide(d.from, to);
+    };
+    box.addEventListener("pointerup", end);
+    box.addEventListener("pointercancel", end);
+    box.addEventListener("keydown", e => {
+      const el = e.target.closest(".cp-thumb");
+      if (!el || !e.altKey || !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
+      e.preventDefault();
+      const i = Number(el.dataset.cpIdx), d = (e.key === "ArrowUp" || e.key === "ArrowLeft") ? -1 : 1;
+      if (i + d < 0 || i + d >= currentSlides.length) return;
+      moveSlide(i, i + d);
+      setTimeout(() => box.querySelector(`[data-cp-idx="${activeSlideIdx}"]`)?.focus(), 0);
+    });
+  }
+
   function ensureEditorHost() {
     const dlg = $("#cardPresModal");
     if (!dlg) return;
@@ -1416,16 +1504,19 @@
     if (thumbs) {
       thumbs.innerHTML = currentSlides.map((sl, i) => `
         <button type="button" class="cp-thumb${i === activeSlideIdx ? " active" : ""}" data-cp-idx="${i}">
+          <span class="cp-thumb-grip" aria-hidden="true" title="${esc(t("presd.drag_hint", "Arraste para mudar a ordem (ou Alt + setas)"))}">${GRIP_SVG}</span>
           <span class="cp-thumb-num">${i + 1}</span>
           <span class="cp-thumb-title">${esc(sl.title || `Slide ${i + 1}`)}</span>
         </button>`).join("");
       thumbs.querySelectorAll("[data-cp-idx]").forEach(b => {
         b.onclick = () => {
+          if (Date.now() - thumbDragJustEnded < 350) return;
           activeSlideIdx = Number(b.dataset.cpIdx || 0);
           renderPreview();
         };
       });
     }
+    bindThumbDrag(thumbs);
     const prevBtn = $("#btnCardPresPrev");
     const nextBtn = $("#btnCardPresNext");
     if (prevBtn) prevBtn.disabled = activeSlideIdx <= 0;
@@ -2112,7 +2203,7 @@
 
   window.MyPlanCardPresentation = {
     openForCard,
-    _edit: { open: openEditor, close: closeEditor, slideToText, textToItems, get: () => editedSlides, reflow: () => { reflowAgenda(); return editedSlides; }, set: v => { editedSlides = v; } },
+    _edit: { move: moveSlide, open: openEditor, close: closeEditor, slideToText, textToItems, get: () => editedSlides, reflow: () => { reflowAgenda(); return editedSlides; }, set: v => { editedSlides = v; } },
     _saved: { save: saveCurrentPresentation, list: savedList, open: openSaved, close: closeSaved, remove: deleteSaved },
     _design: { canvas: (i) => renderSlideToCanvas16x9(currentSlides[i], i, currentSlides.length, getFooterLeft()), themeOf, themePayload, PRESETS, paginateDeckSlide, setDesign: d => { design = { ...defaultDesign(), ...d }; }, setDeck: (deck, instr) => { currentAiResult = { ...(currentAiResult || {}), deck }; instructions = instr || ""; }, build: () => buildSlidesFromData() },
     _buildSlidesForTest: (ctx) => {
