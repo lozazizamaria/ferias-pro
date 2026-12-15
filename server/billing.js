@@ -69,7 +69,7 @@ function defaultConfig() {
       default: 10,
       "transcribe": 20, "import-calendar": 20, "plan-trip": 30, "vehicle-specs": 10,
       "analyze-activity": 20, "analyze-tickets": 20, "summarize-attachments": 30,
-      "improve-minutes": 10, "audio-to-minutes": 30, "generate-slides": 30,
+      "improve-minutes": 10, "improve-text": 5, "audio-to-minutes": 30, "generate-slides": 30,
       "travel-journey": 30, "card-presentation": 30, "report-draft": 30, "bizagi": 50, "mindmap": 30,
       "email-to-card": 10, "project-briefing": 20, "raid-suggest": 20, "ask-project": 10,
       "whatsapp-text": 20, "whatsapp-media": 40

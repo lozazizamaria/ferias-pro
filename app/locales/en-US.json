@@ -4506,5 +4506,26 @@
     "endedSys": "Computer sharing ended. Finish to create the minutes from what was recorded.",
     "cancelBtn": "Cancel"
   },
-  "minutes.micFail": "Couldn't access the microphone: {msg}"
+  "minutes.micFail": "Couldn't access the microphone: {msg}",
+  "fd": {
+    "mic": "Dictate by voice",
+    "stop": "Stop dictation",
+    "ai": "Improve the dictated text with AI",
+    "expand": "Expand",
+    "close": "Close",
+    "cancel": "Cancel",
+    "done": "Done",
+    "listening": "Listening… speak freely. Tap again to stop.",
+    "transcribing": "Transcribing…",
+    "nothing": "Didn't catch anything. Try again.",
+    "noSupport": "This browser doesn't support dictation.",
+    "denied": "Allow microphone access to dictate.",
+    "err": "Dictation stopped. Tap the microphone to continue.",
+    "aiNone": "Dictate something first to improve it with AI.",
+    "aiBusy": "Improving with AI…",
+    "aiDone": "Dictated text improved with AI.",
+    "aiErr": "AI couldn't improve the text.",
+    "aiCredits": "Not enough AI credits to improve the text.",
+    "aiOff": "AI isn't available right now."
+  }
 }

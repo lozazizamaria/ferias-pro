@@ -4506,5 +4506,26 @@
     "endedSys": "La condivisione del computer è terminata. Concludi per generare il verbale con quanto registrato.",
     "cancelBtn": "Annulla"
   },
-  "minutes.micFail": "Impossibile accedere al microfono: {msg}"
+  "minutes.micFail": "Impossibile accedere al microfono: {msg}",
+  "fd": {
+    "mic": "Detta a voce",
+    "stop": "Interrompi dettatura",
+    "ai": "Migliora il testo dettato con l'IA",
+    "expand": "Ingrandisci",
+    "close": "Chiudi",
+    "cancel": "Annulla",
+    "done": "Fatto",
+    "listening": "In ascolto… parla liberamente. Tocca di nuovo per fermare.",
+    "transcribing": "Trascrizione…",
+    "nothing": "Non ho capito nulla. Riprova.",
+    "noSupport": "Questo browser non supporta la dettatura.",
+    "denied": "Consenti l'uso del microfono per dettare.",
+    "err": "La dettatura si è interrotta. Tocca il microfono per continuare.",
+    "aiNone": "Detta prima qualcosa per migliorarlo con l'IA.",
+    "aiBusy": "Miglioramento con l'IA…",
+    "aiDone": "Testo dettato migliorato con l'IA.",
+    "aiErr": "L'IA non è riuscita a migliorare il testo.",
+    "aiCredits": "Crediti IA insufficienti per migliorare il testo.",
+    "aiOff": "L'IA non è disponibile ora."
+  }
 }

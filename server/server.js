@@ -4882,7 +4882,7 @@ function assertAiGlobalBudget(apiKey) {
    level: quanto o modelo "pensa" (tokens de raciocínio são cobrados como saída).
    Extração de dados (ler bilhete, e-mail, foto) não precisa de raciocínio. */
 const AI_COST_PROFILES = {
-  minimal: ["analyze-activity", "analyze-tickets", "email-to-card", "vehicle-specs", "import-calendar", "transcribe", "improve-minutes", "audio-to-minutes", "summarize-attachments"],
+  minimal: ["analyze-activity", "analyze-tickets", "email-to-card", "vehicle-specs", "import-calendar", "transcribe", "improve-minutes", "improve-text", "audio-to-minutes", "summarize-attachments"],
   medium: ["bizagi", "mindmap", "plan-trip", "report-draft"]
 };
 const AI_LONG_OUTPUT = new Set(["transcribe", "audio-to-minutes", "report-draft", "bizagi", "mindmap","generate-slides", "summarize-attachments", "plan-trip", "travel-journey"]);
@@ -9107,6 +9107,35 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato:
     }
 
     /* ---------- IA: MELHORAR ATA DE REUNIÃO & GERAR APRESENTAÇÃO CLEAN ---------- */
+    /* v174: melhora o texto ditado num campo do cartão (texto simples entra, texto simples sai) */
+    if (pathname === "/api/ai/improve-text" && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const creds = getEffectiveCredentials(auth.user);
+      if (!creds.geminiKey) {
+        return sendJson(res, 412, { ok: false, error: "GEMINI_NOT_CONFIGURED", message: "Configure sua Gemini API Key em Parâmetros ou na Central de Integrações para melhorar textos com IA." });
+      }
+      const body = await readBody(req);
+      const textIn = String(body.text || "").trim().slice(0, 8000);
+      if (!textIn) return sendJson(res, 400, { ok: false, error: "Nada para melhorar." });
+      const isTitle = String(body.field || "") === "title";
+      const fieldLabel = String(body.fieldLabel || "").slice(0, 80);
+      const sysPrompt = `Você revisa textos DITADOS por voz para um campo de um cartão de planejamento${fieldLabel ? ` (campo: ${fieldLabel})` : ""}.
+Corrija pontuação, maiúsculas, ortografia e concordância; tire vícios de fala (né, tipo, é…, então assim), repetições e hesitações; deixe claro e profissional.
+NUNCA invente fatos, nomes, datas ou números, e não acrescente nada que não foi dito. Mantenha o idioma do texto.
+${isTitle ? "É um TÍTULO: uma única linha curta e objetiva (até 120 caracteres), sem ponto final." : "Mantenha a ordem das ideias; use parágrafos curtos ou itens com '• ' quando houver uma lista falada."}
+Retorne EXCLUSIVAMENTE um JSON válido: { "text": "texto revisado, sem HTML nem markdown" }`;
+      try {
+        const result = await callGeminiJSON(creds.geminiKey, [{ text: `Texto ditado:\n${textIn}` }], withAiLanguageDirective(sysPrompt, resolveRequestLang(req, body, auth.user)));
+        let out = String(result?.text || "").replace(/<[^>]*>/g, "").trim();
+        if (isTitle) out = out.split(/\n+/)[0].replace(/\.\s*$/, "").slice(0, 160);
+        if (!out) return sendJson(res, 502, { ok: false, error: "A IA não devolveu o texto." });
+        return sendJson(res, 200, { ok: true, text: out.slice(0, 12000) });
+      } catch (err) {
+        return sendJson(res, 502, { ok: false, error: err.message || "Falha ao melhorar o texto com IA." });
+      }
+    }
+
     if (pathname === "/api/ai/improve-minutes" && req.method === "POST") {
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });

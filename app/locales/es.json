@@ -4506,5 +4506,26 @@
     "endedSys": "Se dejó de compartir la computadora. Termina para generar el acta con lo ya grabado.",
     "cancelBtn": "Cancelar"
   },
-  "minutes.micFail": "No se pudo acceder al micrófono: {msg}"
+  "minutes.micFail": "No se pudo acceder al micrófono: {msg}",
+  "fd": {
+    "mic": "Dictar por voz",
+    "stop": "Detener dictado",
+    "ai": "Mejorar el texto dictado con IA",
+    "expand": "Ampliar",
+    "close": "Cerrar",
+    "cancel": "Cancelar",
+    "done": "Listo",
+    "listening": "Escuchando… habla con calma. Toca de nuevo para detener.",
+    "transcribing": "Transcribiendo…",
+    "nothing": "No entendí nada. Inténtalo de nuevo.",
+    "noSupport": "Este navegador no permite dictado.",
+    "denied": "Permite el uso del micrófono para dictar.",
+    "err": "El dictado se detuvo. Toca el micrófono para continuar.",
+    "aiNone": "Dicta algo primero para mejorarlo con IA.",
+    "aiBusy": "Mejorando con IA…",
+    "aiDone": "Texto dictado mejorado con IA.",
+    "aiErr": "La IA no pudo mejorar el texto.",
+    "aiCredits": "Créditos de IA insuficientes para mejorar el texto.",
+    "aiOff": "La IA no está disponible ahora."
+  }
 }

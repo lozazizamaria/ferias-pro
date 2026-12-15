@@ -4506,5 +4506,26 @@
     "endedSys": "O compartilhamento do computador foi encerrado. Conclua para gerar a ata com o que já foi gravado.",
     "cancelBtn": "Cancelar"
   },
-  "minutes.micFail": "Não foi possível acessar o microfone: {msg}"
+  "minutes.micFail": "Não foi possível acessar o microfone: {msg}",
+  "fd": {
+    "mic": "Ditar por voz",
+    "stop": "Parar ditado",
+    "ai": "Melhorar o texto ditado com IA",
+    "expand": "Ampliar",
+    "close": "Fechar",
+    "cancel": "Cancelar",
+    "done": "Concluir",
+    "listening": "Ouvindo… fale à vontade. Toque de novo para parar.",
+    "transcribing": "Transcrevendo…",
+    "nothing": "Não entendi nada. Tente de novo.",
+    "noSupport": "Este navegador não permite ditado.",
+    "denied": "Permita o uso do microfone para ditar.",
+    "err": "O ditado parou. Toque no microfone para continuar.",
+    "aiNone": "Dite algo primeiro para melhorar com IA.",
+    "aiBusy": "Melhorando com IA…",
+    "aiDone": "Texto ditado melhorado com IA.",
+    "aiErr": "A IA não conseguiu melhorar o texto.",
+    "aiCredits": "Créditos de IA insuficientes para melhorar o texto.",
+    "aiOff": "A IA não está disponível agora."
+  }
 }

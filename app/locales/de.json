@@ -4506,5 +4506,26 @@
     "endedSys": "Die Computerfreigabe wurde beendet. Schließe ab, um das Protokoll aus dem Aufgenommenen zu erstellen.",
     "cancelBtn": "Abbrechen"
   },
-  "minutes.micFail": "Kein Zugriff auf das Mikrofon: {msg}"
+  "minutes.micFail": "Kein Zugriff auf das Mikrofon: {msg}",
+  "fd": {
+    "mic": "Per Sprache diktieren",
+    "stop": "Diktat beenden",
+    "ai": "Diktierten Text mit KI verbessern",
+    "expand": "Vergrößern",
+    "close": "Schließen",
+    "cancel": "Abbrechen",
+    "done": "Fertig",
+    "listening": "Hört zu… sprich frei. Tippe erneut zum Beenden.",
+    "transcribing": "Wird transkribiert…",
+    "nothing": "Nichts verstanden. Versuch es noch einmal.",
+    "noSupport": "Dieser Browser unterstützt kein Diktat.",
+    "denied": "Erlaube den Mikrofonzugriff zum Diktieren.",
+    "err": "Das Diktat wurde beendet. Tippe aufs Mikrofon, um weiterzumachen.",
+    "aiNone": "Diktiere zuerst etwas, um es mit KI zu verbessern.",
+    "aiBusy": "Wird mit KI verbessert…",
+    "aiDone": "Diktierter Text mit KI verbessert.",
+    "aiErr": "Die KI konnte den Text nicht verbessern.",
+    "aiCredits": "Nicht genug KI-Guthaben, um den Text zu verbessern.",
+    "aiOff": "Die KI ist gerade nicht verfügbar."
+  }
 }

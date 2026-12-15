@@ -195,7 +195,7 @@
           <span class="route-title">${ico("fileText", 15)} ${esc(t("actions.title", "Ações Adotadas"))} <small class="muted">(${entries.length})</small></span>
         </div>
         <div class="actlog-composer">
-          <input type="text" class="actlog-input" placeholder="${esc(t("actions.placeholder", "Descreva a ação tomada..."))}" autocomplete="off">
+          <textarea class="actlog-input" rows="2" data-fd-label="${esc(t("actions.title", "Ações Adotadas"))}" placeholder="${esc(t("actions.placeholder", "Descreva a ação tomada..."))}" autocomplete="off"></textarea>
           <input type="file" class="actlog-file-input" multiple hidden>
           <button type="button" class="btn ghost icon-only actlog-attach-btn" title="${esc(t("actions.attach_tip", "Anexar arquivo à ação"))}" aria-label="${esc(t("actions.attach_tip", "Anexar arquivo à ação"))}" ${uploading ? "disabled" : ""}>${ico("paperclip", 15)}</button>
           <button type="button" class="btn primary small actlog-submit-btn" ${uploading ? "disabled" : ""}>${esc(uploading ? t("actions.uploading", "Enviando...") : t("actions.register_btn", "Registrar Ação"))}</button>
@@ -218,12 +218,16 @@
       }
       if (subBtn && inp) {
         subBtn.onclick = () => registerAction(inp.value);
+        // v174: caixa que cresce com o texto; Enter registra, Shift+Enter quebra a linha
         inp.onkeydown = (e) => {
-          if (e.key === "Enter") {
+          if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
             e.preventDefault();
             registerAction(inp.value);
           }
         };
+        const grow = () => { inp.style.height = "auto"; inp.style.height = `${Math.min(inp.scrollHeight + 2, 260)}px`; };
+        inp.addEventListener("input", grow);
+        grow();
       }
 
       host.querySelectorAll("[data-rm-pend]").forEach(btn => {

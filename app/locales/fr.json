@@ -4506,5 +4506,26 @@
     "endedSys": "Le partage de l'ordinateur est terminé. Terminez pour générer le compte rendu avec ce qui a été enregistré.",
     "cancelBtn": "Annuler"
   },
-  "minutes.micFail": "Impossible d'accéder au micro : {msg}"
+  "minutes.micFail": "Impossible d'accéder au micro : {msg}",
+  "fd": {
+    "mic": "Dicter à la voix",
+    "stop": "Arrêter la dictée",
+    "ai": "Améliorer le texte dicté avec l'IA",
+    "expand": "Agrandir",
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "done": "Terminer",
+    "listening": "À l'écoute… parlez librement. Touchez à nouveau pour arrêter.",
+    "transcribing": "Transcription…",
+    "nothing": "Rien compris. Réessayez.",
+    "noSupport": "Ce navigateur ne permet pas la dictée.",
+    "denied": "Autorisez le micro pour dicter.",
+    "err": "La dictée s'est arrêtée. Touchez le micro pour continuer.",
+    "aiNone": "Dictez d'abord quelque chose pour l'améliorer avec l'IA.",
+    "aiBusy": "Amélioration avec l'IA…",
+    "aiDone": "Texte dicté amélioré avec l'IA.",
+    "aiErr": "L'IA n'a pas pu améliorer le texte.",
+    "aiCredits": "Crédits d'IA insuffisants pour améliorer le texte.",
+    "aiOff": "L'IA n'est pas disponible pour le moment."
+  }
 }

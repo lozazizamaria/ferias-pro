@@ -1009,6 +1009,14 @@
     return r.data;
   }
 
+  /* v174: melhora o texto ditado num campo do cartão */
+  async function aiImproveText(payload) {
+    if (!serverAvailable) throw new Error("GEMINI_NOT_CONFIGURED");
+    const r = await req("/api/ai/improve-text", { method: "POST", body: JSON.stringify({ ...payload, lang: window.MyPlanI18n?.getLang?.() || "pt-BR" }) });
+    if (!r.ok) { const e = new Error(r.data?.message || r.data?.error || "Falha ao melhorar o texto com IA."); e.status = r.status; throw e; }
+    return r.data;
+  }
+
   async function aiAudioToMinutes(payload) {
     if (!serverAvailable) throw new Error("GEMINI_NOT_CONFIGURED");
     const r = await req("/api/ai/audio-to-minutes", { method: "POST", body: JSON.stringify(payload), timeoutMs: 90000 });
@@ -1343,6 +1351,7 @@
     aiAnalyzeTickets,
     aiSummarizeAttachments,
     aiImproveMinutes,
+    aiImproveText,
     aiAudioToMinutes,
     aiGenerateSlides,
     aiGenerateTravelJourney,

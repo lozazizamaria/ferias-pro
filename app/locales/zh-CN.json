@@ -4506,5 +4506,26 @@
     "endedSys": "电脑共享已结束。请完成录音，用已录内容生成纪要。",
     "cancelBtn": "取消"
   },
-  "minutes.micFail": "无法访问麦克风：{msg}"
+  "minutes.micFail": "无法访问麦克风：{msg}",
+  "fd": {
+    "mic": "语音输入",
+    "stop": "停止听写",
+    "ai": "用 AI 优化听写的文字",
+    "expand": "放大",
+    "close": "关闭",
+    "cancel": "取消",
+    "done": "完成",
+    "listening": "正在聆听…请说话。再点一次停止。",
+    "transcribing": "正在转写…",
+    "nothing": "没有听清，请再试一次。",
+    "noSupport": "此浏览器不支持听写。",
+    "denied": "请允许使用麦克风进行听写。",
+    "err": "听写已停止。点麦克风继续。",
+    "aiNone": "请先听写一些内容再用 AI 优化。",
+    "aiBusy": "正在用 AI 优化…",
+    "aiDone": "已用 AI 优化听写的文字。",
+    "aiErr": "AI 无法优化该文字。",
+    "aiCredits": "AI 点数不足，无法优化文字。",
+    "aiOff": "AI 暂时不可用。"
+  }
 }
