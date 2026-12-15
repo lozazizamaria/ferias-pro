@@ -842,6 +842,7 @@
   };
   /* ---------- v163: Caderno de Reunião (linhas + tela cheia) ---------- */
   const NC = () => root.MyPlanNotebookCore;
+  const AS = () => root.MyPlanAudioSource; // v170: fonte do som da gravação
   async function nbLoad(withUi) {
     const U = root.MyPlanUtils;
     if (!NC()) await U?.loadLazyModule?.("notebookCore");
@@ -920,7 +921,7 @@
   function openRecorder() {
     nbLoad(false);
     if (R.state === "rec" || R.state === "paused") { if (prefs().nbFull !== false) return openNotebook(); }
-    if (R.state === "idle" || R.state === "done") { R.state = "setup"; R.result = null; R.err = ""; R.notes = ""; R.title = ""; R.min = false; }
+    if (R.state === "idle" || R.state === "done") { R.state = "setup"; R.result = null; R.err = ""; R.notes = ""; R.title = ""; R.min = false; R.srcMode = AS()?.pref() || "mic"; }
     else R.min = false;
     renderDock();
   }
@@ -946,7 +947,7 @@
     }
     const head = `<div class="ag-dock-h"><b>${ico("mic", 16)} ${esc(T("ag.r.btn", "Gravar reunião"))}</b>
       <span>${R.state === "rec" || R.state === "paused" ? `<button type="button" class="icon-btn" data-r="min" aria-label="${esc(T("ag.r.minimize", "Minimizar"))}">${ico("minus", 16)}</button>` : ""}
-      ${R.state === "setup" || R.state === "done" ? `<button type="button" class="icon-btn" data-r="close" aria-label="${esc(T("ag.close", "Fechar"))}">${ico("x", 16)}</button>` : ""}</span></div>`;
+      ${R.state === "setup" || R.state === "done" || R.state === "srcask" ? `<button type="button" class="icon-btn" data-r="close" aria-label="${esc(T("ag.close", "Fechar"))}">${ico("x", 16)}</button>` : ""}</span></div>`;
     let body = "";
     if (R.state === "setup") {
       const cards = dayCardsForRec();
@@ -957,11 +958,17 @@
         </select></label>
         ${editable.length > 1 ? `<label class="ag-pop-f" data-r-projwrap><span>${esc(T("ag.r.project", "Projeto do novo cartão"))}</span><select data-r-proj>${editable.map(p => `<option value="${esc(p.id)}" ${p.id === (R.newProj || prefs().newProject || H().activeId?.()) ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : ""}
         <label class="ag-pop-f"><span>${esc(T("ag.r.title", "Assunto"))}</span><input type="text" data-r-title maxlength="140" value="${esc(R.title)}" placeholder="${esc(T("ag.r.titlePh", "Ex.: Alinhamento semanal"))}"></label>
+        ${AS()?.pickerHtml(R.srcMode) || ""}
         <label class="ag-pop-chk ag-dock-chk"><input type="checkbox" data-r-nbfull ${prefs().nbFull !== false ? "checked" : ""}> ${esc(T("nb.openFull", "Abrir o caderno em tela cheia ao começar"))}</label>
         <p class="ag-dock-hint">${esc(T("ag.r.hint", "Grave enquanto anota. Você pode folhear a agenda, minimizar este painel e continuar escrevendo. Ao concluir, a IA escreve a ata no cartão e o áudio fica anexado. Usa créditos de IA."))}</p>
         <div class="ag-dock-foot"><button type="button" class="btn primary" data-r="start">${ico("mic", 15)} ${esc(T("ag.r.start", "Começar a gravar"))}</button></div>`;
+    } else if (R.state === "srcask") {
+      // v170: gravação começada pelo botão da Ata — escolhe a fonte do som antes (o compartilhar precisa de um toque)
+      body = `${AS()?.pickerHtml(R.srcMode) || ""}
+        <div class="ag-dock-foot"><button type="button" class="btn ghost" data-r="close">${esc(T("rs.cancelBtn", "Cancelar"))}</button><button type="button" class="btn primary" data-r="start">${ico("mic", 15)} ${esc(T("ag.r.start", "Começar a gravar"))}</button></div>`;
     } else if (R.state === "rec" || R.state === "paused") {
       body = `<div class="ag-rec-top"><i class="ag-rec-dot ${R.state === "rec" ? "on" : ""}"></i><span class="ag-rec-time" data-r-time>${mmss(elapsed())}</span><span class="ag-meter"><i data-r-meter></i></span></div>
+        ${R.srcUsed && R.srcUsed !== "mic" || AS()?.canSystem() ? `<div class="ag-rec-src">${esc(AS()?.label(R.srcUsed || "mic") || "")}</div>` : ""}
         <div class="ag-dock-lines" data-r-lines></div>
         <input type="text" class="ag-rec-line" data-r-line maxlength="2000" placeholder="${esc(T("nb.dockPh", "Escreva uma linha e tecle Enter…"))}">
         <button type="button" class="btn ghost small ag-dock-nb" data-r="notebook">${ico("expand", 14)} ${esc(T("nb.openBtn", "Caderno em tela cheia"))}</button>
@@ -982,7 +989,7 @@
       const b = ev.target.closest("[data-r]");
       if (!b) return;
       const a = b.dataset.r;
-      if (a === "close") { if (R.state === "setup" || R.state === "done") { R.state = "idle"; renderDock(); refreshBar(); } }
+      if (a === "close") { if (R.state === "setup" || R.state === "done" || R.state === "srcask") { R.state = "idle"; renderDock(); refreshBar(); } }
       else if (a === "min") { R.min = true; renderDock(); }
       else if (a === "start") startRec();
       else if (a === "pause") pauseRec();
@@ -995,6 +1002,7 @@
       else if (a === "openDec") openDecisions();
       else if (a === "pendCreate") createPending(d);
     };
+    AS()?.bindPicker(d, m => { R.srcMode = m; });
     const nf = d.querySelector("[data-r-nbfull]");
     if (nf) nf.onchange = () => { prefs().nbFull = nf.checked; savePref(); };
     const ql = d.querySelector("[data-r-line]");
@@ -1018,10 +1026,20 @@
   }
   async function startRec() {
     if (!root.navigator?.mediaDevices?.getUserMedia || typeof root.MediaRecorder === "undefined") return toast(T("ag.r.noMic", "Este navegador não permite gravar áudio."));
+    // v170: fonte do som — só microfone, só computador ou os dois juntos
     try {
-      R.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-    } catch {
-      return toast(T("ag.r.micDenied", "Não foi possível acessar o microfone."));
+      if (AS()) {
+        const src = await AS().open(R.srcMode || AS().pref(), { onSystemEnded: msg => toast(msg) });
+        R.stream = src.stream;
+        R.srcCleanup = src.cleanup;
+        R.srcUsed = src.mode;
+        if (src.warn) setTimeout(() => toast(src.warn), 400);
+      } else {
+        R.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        R.srcUsed = "mic";
+      }
+    } catch (err) {
+      return toast(err?.code ? String(err.message) : T("ag.r.micDenied", "Não foi possível acessar o microfone."));
     }
     const types = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm"];
     R.mime = types.find(t => { try { return MediaRecorder.isTypeSupported(t); } catch { return false; } }) || "";
@@ -1066,6 +1084,8 @@
     R.title = String(o.title || "");
     R.presetTarget = o.target && o.target.tripId && o.target.cardId ? { tripId: o.target.tripId, cardId: o.target.cardId } : null;
     if (o.notebook !== false) { prefs().nbFull = true; savePref(); }
+    // v170: no computador, pergunta de onde vem o som antes de gravar (o compartilhar precisa de um toque)
+    if (AS()?.canSystem()) { R.srcMode = AS().pref(); R.state = "srcask"; renderDock(); refreshBar(); return; }
     await startRec();
     if (R.state !== "rec") { R.state = "idle"; renderDock(); }
   }
@@ -1123,6 +1143,8 @@
     try { R.actx?.close(); } catch {}
     R.actx = null;
     try { R.stream?.getTracks().forEach(t => t.stop()); } catch {}
+    try { R.srcCleanup?.(); } catch {}
+    R.srcCleanup = null;
     R.stream = null;
     wakeLock(false);
     root.removeEventListener("beforeunload", beforeUnload);

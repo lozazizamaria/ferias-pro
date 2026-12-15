@@ -807,6 +807,8 @@
       try { pmAudioStream.getTracks().forEach(t => t.stop()); } catch {}
       pmAudioStream = null;
     }
+    try { pmAudioCleanup?.(); } catch {}
+    pmAudioCleanup = null;
     pmAudioRecorder = null;
     pmAudioChunks = [];
     if ($("#pm-audioBar")) $("#pm-audioBar").hidden = true;
@@ -847,7 +849,8 @@
     });
   }
 
-  async function startPmAudioRecording() {
+  let pmAudioCleanup = null;
+  async function startPmAudioRecording(srcMode) {
     if (pmAudioRecorder && pmAudioRecorder.state !== "inactive") return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       return toast("Seu navegador não suporta gravação de áudio pelo microfone.");
@@ -857,7 +860,18 @@
       pmAudioChunks = [];
       pmAudioElapsedSec = 0;
       pmAudioPaused = false;
-      pmAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // v170: fonte do som — só microfone, só computador ou os dois juntos
+      const AS = window.MyPlanAudioSource;
+      let srcWarn = "";
+      if (AS) {
+        const src = await AS.open(srcMode || AS.pref(), { onSystemEnded: msg => toast(msg) });
+        pmAudioStream = src.stream;
+        pmAudioCleanup = src.cleanup;
+        srcWarn = src.warn;
+      } else {
+        pmAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
+      if (srcWarn) setTimeout(() => toast(srcWarn), 400);
       const mimeType = host?.core?.pickSupportedAudioMime?.() || "";
       // v162: qualidade de voz (2 h cabem no limite de envio) e áudio salvo no aparelho durante a gravação
       pmAudioRecorder = window.MyPlanRecGuard?.makeRecorder
@@ -888,7 +902,7 @@
       }, 1000);
     } catch (err) {
       resetPmAudioUI();
-      toast("Não foi possível acessar o microfone: " + (err.message || err));
+      toast(err?.code ? String(err.message) : t("minutes.micFail", "Não foi possível acessar o microfone: {msg}", { msg: err?.message || err }));
     }
   }
 
@@ -1919,7 +1933,12 @@
     }
 
     // Dropdown IA + Gravar Áudio + Histórico + Slides + Exportar
-    if ($("#btnPmRecordAudio")) $("#btnPmRecordAudio").onclick = () => startPmAudioRecording();
+    if ($("#btnPmRecordAudio")) $("#btnPmRecordAudio").onclick = async () => {
+      // v170: no computador, um menu pequeno pergunta de onde vem o som (o toque na opção já começa a gravar)
+      const AS = window.MyPlanAudioSource;
+      const m = AS ? await AS.choose($("#btnPmRecordAudio")) : "mic";
+      if (m) startPmAudioRecording(m);
+    };
     if ($("#btnPmNotebook")) {
       const sp = $("#btnPmNotebook span");
       if (sp) sp.textContent = t("nb.ataBtn", "Gravar com caderno em tela cheia");

@@ -9722,60 +9722,62 @@ async function importXlsx(file) {
 }
 
 /* ---------- PWA INSTALL POP-UP ---------- */
-/* v169: aviso direto — só aparece quando o navegador deixa instalar com um toque.
-   Um botão "Baixar" (abre a instalação do próprio navegador) e um X. Sem textos explicativos.
-   Onde o navegador não permite instalar direto (iPhone, Firefox…), o aviso não aparece;
-   o item "Instalar aplicativo Ziza" do menu mostra só uma dica curta. */
+/* v170: o aviso volta ao formato direto de antes (Instalar o Ziza · Instalar · Agora não) e aparece
+   de novo a cada abertura ou atualização do app enquanto ele não estiver instalado.
+   "Agora não" fecha só até a próxima vez que o app for aberto. */
 function pwaEnv() {
   const ua = navigator.userAgent || "";
   const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const isMobile = isIOS || /android|mobile/i.test(ua);
+  const isMobile = isIOS || /android|mobile/i.test(ua) || window.innerWidth <= 900;
   return { ua, isIOS, isMobile };
 }
 
-function pwaHowToText() {
+/* Só usada quando o navegador não abre a instalação sozinho: uma frase curta. */
+function pwaShortTip() {
   const { ua, isIOS, isMobile } = pwaEnv();
-  if (isIOS) {
-    if (/CriOS|FxiOS|EdgiOS|Instagram|FBAN|FBAV/i.test(ua)) return tPwa("howIosOther", "No iPhone, abra este endereço no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.");
-    return tPwa("howIos", "Toque em Compartilhar (quadrado com seta) na barra do Safari e escolha Adicionar à Tela de Início.");
-  }
-  if (isMobile) {
-    if (/SamsungBrowser/i.test(ua)) return tPwa("howSamsung", "Toque no menu (três linhas) do navegador e escolha Adicionar página a > Tela inicial.");
-    if (/Instagram|FBAN|FBAV|Line\//i.test(ua)) return tPwa("howInApp", "Abra este endereço no Chrome (menu > Abrir no navegador) para instalar o Ziza.");
-    return tPwa("howAndroid", "Abra o menu (três pontos) do navegador e toque em Instalar aplicativo. Evite Criar atalho, que abre com a barra de endereço.");
-  }
-  if (/Edg\//i.test(ua)) return tPwa("howEdge", "No Edge, clique no ícone Instalar na barra de endereço ou abra o menu (três pontos) > Aplicativos > Instalar este site como aplicativo.");
-  if (/Firefox\//i.test(ua) || (/Safari\//i.test(ua) && !/Chrome\//i.test(ua))) return tPwa("howUnsupported", "Este navegador não instala aplicativos. Abra o Ziza no Chrome ou no Edge para instalar.");
-  return tPwa("howDesktop", "No Chrome, clique no ícone Instalar na barra de endereço (à direita) ou abra o menu (três pontos) > Transmitir, salvar e compartilhar > Instalar página como app.");
+  if (isIOS) return tPwa("tipIos", "No Safari: Compartilhar > Adicionar à Tela de Início.");
+  if (isMobile) return tPwa("tipAndroid", "No menu do navegador, toque em Instalar aplicativo.");
+  if (/Firefox\//i.test(ua)) return tPwa("howUnsupported", "Este navegador não instala aplicativos. Abra o Ziza no Chrome ou no Edge para instalar.");
+  return tPwa("tipDesktop", "Clique em Instalar na barra de endereço do navegador.");
+}
+
+function waitInstallPrompt(ms) {
+  if (deferredInstallPrompt) return Promise.resolve(deferredInstallPrompt);
+  return new Promise(resolve => {
+    const t = setTimeout(() => resolve(null), ms);
+    pwaPromptWaiters.push(ev => { clearTimeout(t); resolve(ev); });
+  });
 }
 
 async function runPwaInstall() {
-  if (!deferredInstallPrompt) { toast(pwaHowToText()); return false; }
-  const promptEv = deferredInstallPrompt;
+  const ev = deferredInstallPrompt || await waitInstallPrompt(2500);
+  if (!ev) { toast(pwaShortTip()); return false; }
   deferredInstallPrompt = null;
-  $("#pwaInstallBanner").hidden = true;
-  try { await promptEv.prompt(); } catch { return false; }
-  const res = await promptEv.userChoice.catch(() => ({ outcome: "dismissed" }));
-  return Boolean(res && res.outcome === "accepted");
+  try { await ev.prompt(); } catch { return false; }
+  const res = await ev.userChoice.catch(() => ({ outcome: "dismissed" }));
+  const ok = Boolean(res && res.outcome === "accepted");
+  if (ok) $("#pwaInstallBanner").hidden = true;
+  return ok;
 }
 
 function setupPwaInstall() {
   const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
   if (isStandalone) return;
-  const dismissedAt = Number(localStorage.getItem(PWA_DISMISS_KEY) || 0);
-  const recentlyDismissed = Date.now() - dismissedAt < 3 * DAY;
+  try { localStorage.removeItem(PWA_DISMISS_KEY); } catch {}
+  let closedNow = false;
 
   $("#btnMenuInstall").hidden = false;
   pwaPromptWaiters.push(() => {
     $("#btnMenuInstall").hidden = false;
-    if (!recentlyDismissed) showPwaBanner();
+    if (!closedNow) showPwaBanner();
   });
-  if (deferredInstallPrompt && !recentlyDismissed) showPwaBanner();
+  if (deferredInstallPrompt) showPwaBanner();
+  else if (pwaEnv().isMobile) setTimeout(() => { if (!closedNow) showPwaBanner(); }, 700);
 
   $("#btnPwaInstall").onclick = () => runPwaInstall();
   $("#btnMenuInstall").onclick = () => runPwaInstall();
   $("#btnPwaDismiss").onclick = () => {
-    localStorage.setItem(PWA_DISMISS_KEY, String(Date.now()));
+    closedNow = true;
     $("#pwaInstallBanner").hidden = true;
   };
 }
@@ -9786,7 +9788,11 @@ function tPwa(key, fallback) {
 
 function showPwaBanner() {
   const banner = $("#pwaInstallBanner");
-  if (!banner || $("#appShell").hidden || !deferredInstallPrompt) return;
+  if (!banner || $("#appShell").hidden) return;
+  const { isMobile } = pwaEnv();
+  $("#pwaPromptDesc").textContent = isMobile
+    ? tPwa("desc", "Instale o Ziza no celular: ícone na tela inicial, abre em tela cheia e mais rápido.")
+    : tPwa("descDesktop", "Instale o Ziza no computador: abre em janela própria, com ícone na área de trabalho.");
   banner.hidden = false;
 }
 
@@ -16852,7 +16858,7 @@ function loadAgendaModule() {
     const link = document.createElement("link");
     link.id = "agendaCss";
     link.rel = "stylesheet";
-    link.href = "agenda.css?v=169";
+    link.href = "agenda.css?v=170";
     document.head.appendChild(link);
   }
   if (!U?.loadLazyModule) return Promise.resolve(null);
