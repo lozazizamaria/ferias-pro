@@ -3867,7 +3867,10 @@
     "get": "Download",
     "tipIos": "In Safari: Share > Add to Home Screen.",
     "tipAndroid": "In the browser menu, tap Install app.",
-    "tipDesktop": "Click Install in the browser's address bar."
+    "tipDesktop": "Click Install in the browser's address bar.",
+    "preparing": "Preparing…",
+    "installNow": "Install now",
+    "installed": "If Ziza is already installed on this device, open it from its icon."
   },
   "mm": {
     "lbl": {
@@ -4160,7 +4163,8 @@
       "script": "Elegant script",
       "print": "Print",
       "serif": "Classic serif",
-      "type": "Typewriter"
+      "type": "Typewriter",
+      "carry": "Show what was left behind (pending from earlier days)"
     },
     "lk": {
       "font": "Handwriting",

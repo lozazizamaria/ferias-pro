@@ -20151,3 +20151,11 @@ body.pro-card-dragging, body.pro-card-dragging * { cursor: grabbing !important; 
 .rs-pop-o:hover, .rs-pop-o:focus-visible { background: color-mix(in srgb, var(--accent2, #4f46e5) 10%, transparent); outline: none; }
 .rs-pop-o.is-on { color: var(--accent2, var(--accent, #4f46e5)); }
 .rs-pop-f { font-size: .72rem; color: var(--muted, #6b7280); padding: 4px 4px 0; line-height: 1.35; }
+
+/* v172: botão Instalar esperando a liberação do navegador e pronto para instalar */
+#btnPwaInstall.is-wait { opacity: .85; cursor: progress; }
+#btnPwaInstall.is-wait::before { content: ""; width: 12px; height: 12px; margin-right: 6px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; display: inline-block; vertical-align: -2px; animation: pwaSpin .8s linear infinite; }
+#btnPwaInstall.is-ready { animation: pwaPulse 1.4s ease-in-out infinite; }
+@keyframes pwaSpin { to { transform: rotate(360deg); } }
+@keyframes pwaPulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent2, #4f46e5) 55%, transparent); } 50% { box-shadow: 0 0 0 7px transparent; } }
+@media (prefers-reduced-motion: reduce) { #btnPwaInstall.is-wait::before, #btnPwaInstall.is-ready { animation: none; } }

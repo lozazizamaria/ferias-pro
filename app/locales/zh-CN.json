@@ -3867,7 +3867,10 @@
     "get": "下载",
     "tipIos": "在 Safari 中：分享 > 添加到主屏幕。",
     "tipAndroid": "在浏览器菜单中点按“安装应用”。",
-    "tipDesktop": "点击浏览器地址栏中的“安装”。"
+    "tipDesktop": "点击浏览器地址栏中的“安装”。",
+    "preparing": "正在准备…",
+    "installNow": "立即安装",
+    "installed": "如果此设备已安装 Ziza，请通过它的图标打开。"
   },
   "mm": {
     "lbl": {
@@ -4160,7 +4163,8 @@
       "script": "优雅草书",
       "print": "印刷体",
       "serif": "经典衬线",
-      "type": "打字机"
+      "type": "打字机",
+      "carry": "显示遗留事项（之前几天未完成的）"
     },
     "lk": {
       "font": "字体",

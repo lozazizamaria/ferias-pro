@@ -12,6 +12,9 @@ test("v170: aviso de instalar direto (Instalar · Agora não) e volta a cada abe
   const fn = app.slice(app.indexOf("/* ---------- PWA INSTALL POP-UP"), app.indexOf("/* ---------- AUTH, SENHA FORTE"));
   assert.ok(fn.includes("async function runPwaInstall()"));
   assert.ok(fn.includes("await ev.prompt()"));
+  assert.ok(fn.includes("if (deferredInstallPrompt) return promptPwaInstall(deferredInstallPrompt)"), "com a liberação em mãos, o toque instala na hora");
+  assert.ok(fn.includes("waitInstallPrompt(45000)"), "sem a liberação, espera por ela em vez de mostrar instruções");
+  assert.ok(!fn.includes("toast(pwaShortTip())"), "sem instruções em aviso solto");
   assert.ok(!fn.includes("localStorage.setItem(PWA_DISMISS_KEY"), "Agora não não pode esconder o aviso nas próximas aberturas");
   assert.ok(fn.includes("closedNow = true"), "Agora não fecha só nesta abertura");
   assert.ok(!fn.includes("pwaHowTo"), "sem passo a passo no aviso");
@@ -25,6 +28,17 @@ test("v170: aviso de instalar direto (Instalar · Agora não) e volta a cada abe
 test("v170: textos do aviso nos 7 idiomas", () => {
   for (const l of ["pt-BR", "en-US", "es", "fr", "it", "de", "zh-CN"]) {
     const j = JSON.parse(read(`app/locales/${l}.json`));
-    for (const k of ["title", "desc", "descDesktop", "install", "later", "tipIos", "tipAndroid", "tipDesktop"]) assert.ok(j.pwa[k], `${l}.pwa.${k}`);
+    for (const k of ["title", "desc", "descDesktop", "install", "later", "tipIos", "preparing", "installNow", "installed"]) assert.ok(j.pwa[k], `${l}.pwa.${k}`);
+  }
+});
+
+test("v172: filtro da Agenda pode esconder o Ficou para trás", () => {
+  const ag = read("app/agenda.js");
+  assert.ok(ag.includes("showCarry: true, types: [], tags: [], newProject"), "ligado por padrão");
+  assert.ok(ag.includes('P.view === "day" && P.showCarry !== false'), "respeita o filtro");
+  assert.ok(ag.includes("data-fcarry") && ag.includes("P.showCarry = ev.target.checked"));
+  for (const l of ["pt-BR", "en-US", "es", "fr", "it", "de", "zh-CN"]) {
+    const j = JSON.parse(read(`app/locales/${l}.json`));
+    assert.ok(j.ag?.f?.carry || j["ag.f.carry"], l);
   }
 });

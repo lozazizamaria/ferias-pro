@@ -3867,7 +3867,10 @@
     "get": "Télécharger",
     "tipIos": "Dans Safari : Partager > Sur l'écran d'accueil.",
     "tipAndroid": "Dans le menu du navigateur, touchez Installer l'application.",
-    "tipDesktop": "Cliquez sur Installer dans la barre d'adresse du navigateur."
+    "tipDesktop": "Cliquez sur Installer dans la barre d'adresse du navigateur.",
+    "preparing": "Préparation…",
+    "installNow": "Installer maintenant",
+    "installed": "Si Ziza est déjà installé sur cet appareil, ouvrez-le depuis son icône."
   },
   "mm": {
     "lbl": {
@@ -4160,7 +4163,8 @@
       "script": "Cursive élégante",
       "print": "Script",
       "serif": "Classique à empattement",
-      "type": "Machine à écrire"
+      "type": "Machine à écrire",
+      "carry": "Afficher ce qui est resté en retard (en attente des jours précédents)"
     },
     "lk": {
       "font": "Écriture",

@@ -9749,15 +9749,44 @@ function waitInstallPrompt(ms) {
   });
 }
 
-async function runPwaInstall() {
-  const ev = deferredInstallPrompt || await waitInstallPrompt(2500);
-  if (!ev) { toast(pwaShortTip()); return false; }
+/* v172: "Instalar" automático. Com a liberação do navegador em mãos, o toque abre a instalação na hora.
+   Sem ela (o navegador só libera depois de um tempo de uso da página), o botão fica em "Preparando…"
+   e vira "Instalar agora" assim que a liberação chega — o navegador exige esse toque para instalar. */
+let pwaWaiting = false;
+async function promptPwaInstall(ev) {
   deferredInstallPrompt = null;
+  const btn = $("#btnPwaInstall");
+  btn.classList.remove("is-ready");
+  btn.textContent = tPwa("install", "Instalar");
   try { await ev.prompt(); } catch { return false; }
   const res = await ev.userChoice.catch(() => ({ outcome: "dismissed" }));
   const ok = Boolean(res && res.outcome === "accepted");
   if (ok) $("#pwaInstallBanner").hidden = true;
   return ok;
+}
+async function runPwaInstall() {
+  if (deferredInstallPrompt) return promptPwaInstall(deferredInstallPrompt);
+  showPwaBanner(true);
+  if (pwaEnv().isIOS) { $("#pwaPromptDesc").textContent = pwaShortTip(); return false; }
+  if (pwaWaiting) return false;
+  pwaWaiting = true;
+  const btn = $("#btnPwaInstall");
+  btn.disabled = true;
+  btn.classList.add("is-wait");
+  btn.textContent = tPwa("preparing", "Preparando…");
+  const ev = await waitInstallPrompt(45000);
+  pwaWaiting = false;
+  btn.disabled = false;
+  btn.classList.remove("is-wait");
+  if (!ev) {
+    btn.textContent = tPwa("install", "Instalar");
+    $("#pwaPromptDesc").textContent = tPwa("installed", "Se o Ziza já estiver instalado neste aparelho, abra pelo ícone dele.");
+    return false;
+  }
+  btn.textContent = tPwa("installNow", "Instalar agora");
+  btn.classList.add("is-ready");
+  btn.focus();
+  return false;
 }
 
 function setupPwaInstall() {
@@ -16858,7 +16887,7 @@ function loadAgendaModule() {
     const link = document.createElement("link");
     link.id = "agendaCss";
     link.rel = "stylesheet";
-    link.href = "agenda.css?v=171";
+    link.href = "agenda.css?v=172";
     document.head.appendChild(link);
   }
   if (!U?.loadLazyModule) return Promise.resolve(null);

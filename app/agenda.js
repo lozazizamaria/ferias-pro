@@ -65,7 +65,7 @@
   const LS_LOOK = "ziza-agenda-look-v1";
   const LS_PREF = "ziza-agenda-pref-v1";
   const LOOK_DEF = { paper: "auto", lines: "ruled", cover: "leather", binding: "spiral", font: "hand", ink: "blue", size: "m", anim: true };
-  const PREF_DEF = { view: "day", scope: "all", status: "all", onlyMine: false, showItems: true, showSpans: true, types: [], tags: [], newProject: "" };
+  const PREF_DEF = { view: "day", scope: "all", status: "all", onlyMine: false, showItems: true, showSpans: true, showCarry: true, types: [], tags: [], newProject: "" };
   const readJson = (k, def) => { try { return { ...def, ...(JSON.parse(localStorage.getItem(k) || "{}") || {}) }; } catch { return { ...def }; } };
   const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
@@ -213,7 +213,8 @@
     const list = K().applyFilters(raw, { q: S.q, status: P.status, types: P.types, tags: P.tags, onlyMine: P.onlyMine, me }, today());
     S.map = new Map(list.map(e => [e.key, e]));
     const days = K().groupByDay(list);
-    const showCarry = P.view === "day" && from <= today() && to >= today();
+    // v172: o filtro pode esconder o "Ficou para trás" para ver só o que é do dia
+    const showCarry = P.view === "day" && P.showCarry !== false && from <= today() && to >= today();
     const carry = showCarry ? K().carryOver(projs, today()).filter(e => K().applyFilters([e], { types: P.types, tags: P.tags, onlyMine: P.onlyMine, me, q: S.q }).length) : [];
     carry.forEach(e => S.map.set(e.key, e));
 
@@ -272,7 +273,7 @@
     if (v === "week") { const s = K().weekStart(S.date), e = K().addDays(s, 6); title = `${dayShort(s)} – ${dayShort(e)} ${e.slice(0, 4)}`; }
     else if (v === "month") title = monthYear(S.date);
     else title = isMobile() ? dfmt(S.date, { day: "numeric", month: "long", year: "numeric" }) : `${dayShort(S.date)} – ${dfmt(K().addDays(S.date, 1), { day: "2-digit", month: "short", year: "numeric" })}`;
-    const nFilters = (P.status !== "all" ? 1 : 0) + (P.onlyMine ? 1 : 0) + P.types.length + P.tags.length + (P.scope !== "all" ? 1 : 0) + (!P.showItems ? 1 : 0);
+    const nFilters = (P.status !== "all" ? 1 : 0) + (P.onlyMine ? 1 : 0) + P.types.length + P.tags.length + (P.scope !== "all" ? 1 : 0) + (!P.showItems ? 1 : 0) + (P.showCarry === false ? 1 : 0);
     const seg = (id, label) => `<button type="button" class="${v === id ? "active" : ""}" data-view="${id}" aria-pressed="${v === id}">${esc(label)}</button>`;
     return `<div class="ag-bar" role="toolbar" aria-label="${esc(T("ag.title", "Minha Agenda"))}">
       <div class="ag-bar-l">
@@ -632,6 +633,7 @@
       <label class="ag-pop-chk"><input type="checkbox" data-fmine ${P.onlyMine ? "checked" : ""}> ${esc(T("ag.f.mine", "Só onde eu sou responsável"))}</label>
       <label class="ag-pop-chk"><input type="checkbox" data-fitems ${P.showItems ? "checked" : ""}> ${esc(T("ag.f.items", "Mostrar itens de checklist com data"))}</label>
       <label class="ag-pop-chk"><input type="checkbox" data-fspans ${P.showSpans ? "checked" : ""}> ${esc(T("ag.f.spans", "Mostrar cartões de vários dias em andamento"))}</label>
+      <label class="ag-pop-chk"><input type="checkbox" data-fcarry ${P.showCarry !== false ? "checked" : ""}> ${esc(T("ag.f.carry", "Mostrar o que ficou para trás (pendentes de dias anteriores)"))}</label>
       ${f.types.length ? `<p class="ag-pop-h">${esc(T("ag.f.types", "Tipos"))}</p><div class="ag-pop-chips">${f.types.map(t => chip("types", t, P.types.some(x => K().fold(x) === K().fold(t)))).join("")}</div>` : ""}
       ${f.tags.length ? `<p class="ag-pop-h">${esc(T("ag.f.tags", "Etiquetas"))}</p><div class="ag-pop-chips">${f.tags.map(t => chip("tags", t, P.tags.some(x => K().fold(x) === K().fold(t)))).join("")}</div>` : ""}
     </div>
@@ -649,6 +651,7 @@
     p.querySelector("[data-fmine]").onchange = ev => { P.onlyMine = ev.target.checked; apply(); };
     p.querySelector("[data-fitems]").onchange = ev => { P.showItems = ev.target.checked; apply(); };
     p.querySelector("[data-fspans]").onchange = ev => { P.showSpans = ev.target.checked; apply(); };
+    p.querySelector("[data-fcarry]").onchange = ev => { P.showCarry = ev.target.checked; apply(); };
     p.querySelectorAll("[data-fchip]").forEach(b => {
       b.onclick = () => {
         const g = b.dataset.fchip, v = b.dataset.v;
@@ -658,7 +661,7 @@
         apply();
       };
     });
-    p.querySelector("[data-freset]").onclick = () => { Object.assign(P, { scope: "all", status: "all", onlyMine: false, showItems: true, showSpans: true, types: [], tags: [] }); apply(); };
+    p.querySelector("[data-freset]").onclick = () => { Object.assign(P, { scope: "all", status: "all", onlyMine: false, showItems: true, showSpans: true, showCarry: true, types: [], tags: [] }); apply(); };
   }
   function openLook(anchor) {
     const L = look();
