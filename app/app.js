@@ -15759,8 +15759,7 @@ function sendPlanToMyWhatsApp() {
       }
     }
   }
-  const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
-  window.open(url, "_blank", "noopener");
+  window.MyPlanUtils?.openWhatsApp ? window.MyPlanUtils.openWhatsApp(text) : window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   toast("Abrindo WhatsApp para escolher contato ou grupo...");
 }
 
@@ -16887,7 +16886,7 @@ function loadAgendaModule() {
     const link = document.createElement("link");
     link.id = "agendaCss";
     link.rel = "stylesheet";
-    link.href = "agenda.css?v=175";
+    link.href = "agenda.css?v=176";
     document.head.appendChild(link);
   }
   if (!U?.loadLazyModule) return Promise.resolve(null);

@@ -1054,7 +1054,7 @@
     }
     // Fallback Desktop / sem Web Share de arquivos: baixa a imagem + abre WhatsApp com legenda pronta
     if (canvas) downloadCanvasPng(canvas, `${facts?.projectTitle || "Jornada"}_Story_9x16`, null);
-    window.open(`https://wa.me/?text=${encodeURIComponent(caption)}`, "_blank", "noopener");
+    (window.MyPlanUtils?.openWhatsApp ? window.MyPlanUtils.openWhatsApp(caption) : window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(caption)}`, "_blank", "noopener"));
     toast?.("Imagem baixada e legenda aberta no WhatsApp para compartilhar!");
   }
 
@@ -1190,7 +1190,7 @@
     if (waTl) {
       waTl.onclick = () => {
         const cap = currentCopy?.shareCaption || `${currentCopy?.headline || currentFacts?.projectTitle}`;
-        window.open(`https://wa.me/?text=${encodeURIComponent(cap)}`, "_blank", "noopener");
+        (window.MyPlanUtils?.openWhatsApp ? window.MyPlanUtils.openWhatsApp(cap) : window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(cap)}`, "_blank", "noopener"));
       };
     }
   }

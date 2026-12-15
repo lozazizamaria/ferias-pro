@@ -74,7 +74,10 @@
     const link = cardLink(trip, card, mode);
     return [`*${String(card?.name || T("untitled", "Cartão")).trim()}*`, link || ""].filter(Boolean).join("\n");
   }
-  function openWa(text) { root.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener"); }
+  function openWa(text) {
+    if (root.MyPlanUtils?.openWhatsApp) return root.MyPlanUtils.openWhatsApp(text);
+    root.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+  }
   async function copy(text) {
     try { await root.navigator.clipboard.writeText(text); return true; }
     catch {
@@ -107,13 +110,14 @@
     menu = doc.createElement("div");
     menu.className = "card-share-menu";
     menu.setAttribute("role", "menu");
-    if ("showPopover" in HTMLElement.prototype) menu.setAttribute("popover", "manual");
+    const hostDlg = anchor.closest?.("dialog[open]") || null;
+    if (!hostDlg && "showPopover" in HTMLElement.prototype) menu.setAttribute("popover", "manual");
     menu.innerHTML = `
       <button type="button" role="menuitem" data-cs="summary">${svg(ICO.summary)}<span><b>${esc(T("sendSummary", "Enviar resumo"))}</b><small>${esc(T("sendSummaryHint", "Todos os detalhes do cartão e o link"))}</small></span></button>
       <button type="button" role="menuitem" data-cs="link" ${hasLink ? "" : "disabled"}>${svg(ICO.link)}<span><b>${esc(T("shareLink", "Compartilhar link"))}</b><small>${esc(hasLink ? T("shareLinkHint", "Só o título e o link do cartão") : T("needSave", "Salve o cartão para gerar o link"))}</small></span></button>
       <button type="button" role="menuitem" data-cs="copy" ${hasLink ? "" : "disabled"}>${svg(ICO.copy)}<span><b>${esc(T("copyLink", "Copiar link"))}</b></span></button>`;
-    doc.body.appendChild(menu);
-    try { menu.showPopover?.(); } catch {}
+    (hostDlg || doc.body).appendChild(menu);
+    if (!hostDlg) { try { menu.showPopover?.(); } catch {} }
     const r = anchor.getBoundingClientRect();
     const w = Math.min(280, root.innerWidth - 16);
     menu.style.width = w + "px";
@@ -122,6 +126,12 @@
     const top = r.bottom + 6 + h > root.innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6;
     menu.style.left = left + "px";
     menu.style.top = top + "px";
+    // dentro de uma janela com transform, "fixed" é relativo à janela: corrige a posição medida
+    const got = menu.getBoundingClientRect();
+    if (Math.abs(got.left - left) > 1 || Math.abs(got.top - top) > 1) {
+      menu.style.left = (2 * left - got.left) + "px";
+      menu.style.top = (2 * top - got.top) + "px";
+    }
     menu.querySelector("button:not([disabled])")?.focus();
     menu.addEventListener("click", async e => {
       const b = e.target.closest("[data-cs]");

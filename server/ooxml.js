@@ -259,6 +259,18 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
     ? spec.slides
     : [{ kind: "cover", title: spec.title || "Apresentação", subtitle: "", bullets: [] }];
 
+  const hx = (v, d) => { const m = String(v || "").replace(/^#/, "").match(/^[0-9a-f]{6}$/i); return m ? m[0].toUpperCase() : d; };
+  const rt = spec.theme && typeof spec.theme === "object" ? spec.theme : {};
+  const sh = rt.show && typeof rt.show === "object" ? rt.show : {};
+  const TH = {
+    bg: hx(rt.bg, "FFFFFF"), title: hx(rt.title, "000000"), text: hx(rt.text, "111827"), body: hx(rt.body, "1F2937"),
+    muted: hx(rt.muted, "6B7280"), muted2: hx(rt.muted2, "4B5563"), line: hx(rt.line, "E5E7EB"), panel: hx(rt.panel, "F9FAFB"),
+    head: hx(rt.head, "F3F4F6"), accent: hx(rt.accent, "111827"),
+    font: /^[A-Za-z0-9 ]{2,40}$/.test(String(rt.font || "")) ? String(rt.font) : "Arial",
+    tScale: Math.min(1.6, Math.max(0.7, Number(rt.titleScale) || 1)), bScale: Math.min(1.4, Math.max(0.75, Number(rt.bodyScale) || 1)),
+    footer: sh.footer !== false, numbers: sh.numbers !== false, rules: sh.rules !== false, bar: sh.accentBar !== false, kicker: sh.kicker !== false,
+    bullet: String(rt.bullet || "•").slice(0, 2), sub: String(rt.subBullet || "–").slice(0, 2)
+  };
   const W = 12192000; // 13.333 in (16:9 widescreen)
   const H = 6858000;  // 7.5 in
   const mediaFiles = [];
@@ -271,12 +283,12 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
       <p:txBody><a:bodyPr wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720"/><a:lstStyle/>${paragraphsXml}</p:txBody>
     </p:sp>`;
 
-  const makePara = (text, { sizePt = 18, bold = false, color = "111111", align = "l", bullet = false, spaceAfter = 120 } = {}) => {
+  const makePara = (text, { sizePt = 18, bold = false, color = "111111", align = "l", bullet = false, spaceAfter = 120, level = 1 } = {}) => {
     const algn = align === "center" ? "ctr" : (align === "right" ? "r" : "l");
-    const buXml = bullet ? `<a:buChar char="•"/>` : `<a:buNone/>`;
-    const marL = bullet ? ` marL="285750" indent="-171450"` : "";
+    const buXml = bullet ? `<a:buFont typeface="Arial"/><a:buChar char="${xmlEsc(level > 1 ? TH.sub : TH.bullet)}"/>` : `<a:buNone/>`;
+    const marL = bullet ? (level > 1 ? ` marL="685800" indent="-228600"` : ` marL="285750" indent="-171450"`) : "";
     return `<a:p><a:pPr algn="${algn}"${marL}><a:spcAft><a:spcPts val="${spaceAfter}"/></a:spcAft>${buXml}</a:pPr>`
-      + `<a:r><a:rPr lang="pt-BR" sz="${Math.round(sizePt * 100)}" b="${bold ? 1 : 0}" dirty="0"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:latin typeface="Arial"/></a:rPr>`
+      + `<a:r><a:rPr lang="pt-BR" sz="${Math.round(sizePt * 100)}" b="${bold ? 1 : 0}" dirty="0"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:latin typeface="${xmlEsc(TH.font)}"/></a:rPr>`
       + `<a:t>${xmlEsc(text)}</a:t></a:r></a:p>`;
   };
 
@@ -300,19 +312,19 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
       ? rawWeights.map(w => Math.floor((cx * (Number(w) || 1)) / totalWeight))
       : cols.map(() => Math.floor(cx / nCols));
     const gridCols = colWidths.map(w => `<a:gridCol w="${w}"/>`).join("");
-    const cellBorder = `<a:lnL w="6350" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:lnL>`
-      + `<a:lnR w="6350" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:lnR>`
-      + `<a:lnT w="6350" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:lnT>`
-      + `<a:lnB w="6350" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:lnB>`;
+    const cellBorder = `<a:lnL w="6350" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="${TH.line}"/></a:solidFill></a:lnL>`
+      + `<a:lnR w="6350" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="${TH.line}"/></a:solidFill></a:lnR>`
+      + `<a:lnT w="6350" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="${TH.line}"/></a:solidFill></a:lnT>`
+      + `<a:lnB w="6350" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="${TH.line}"/></a:solidFill></a:lnB>`;
     const compact = Boolean(opts.compact) || (Array.isArray(rows) && rows.length > 11);
     const makeCell = (txt, isHeader, altRow) => {
-      const fill = isHeader ? "F3F4F6" : (altRow ? "F9FAFB" : "FFFFFF");
+      const fill = isHeader ? TH.head : (altRow ? TH.panel : TH.bg);
       const sz = isHeader ? (compact ? 950 : 1200) : (compact ? 900 : 1100);
       const b = isHeader ? 1 : 0;
-      const clr = isHeader ? "111827" : "1F2937";
+      const clr = isHeader ? TH.text : TH.body;
       const pad = compact ? 30000 : 45720;
       return `<a:tc><a:txBody><a:bodyPr wrap="square" lIns="54000" rIns="54000" tIns="${pad}" bIns="${pad}"/><a:lstStyle/>`
-        + `<a:p><a:pPr algn="l"/><a:r><a:rPr lang="pt-BR" sz="${sz}" b="${b}" dirty="0"><a:solidFill><a:srgbClr val="${clr}"/></a:solidFill><a:latin typeface="Arial"/></a:rPr><a:t>${xmlEsc(String(txt ?? ""))}</a:t></a:r></a:p>`
+        + `<a:p><a:pPr algn="l"/><a:r><a:rPr lang="pt-BR" sz="${sz}" b="${b}" dirty="0"><a:solidFill><a:srgbClr val="${clr}"/></a:solidFill><a:latin typeface="${xmlEsc(TH.font)}"/></a:rPr><a:t>${xmlEsc(String(txt ?? ""))}</a:t></a:r></a:p>`
         + `</a:txBody><a:tcPr marL="54000" marR="54000" marT="${pad}" marB="${pad}" anchor="ctr">${cellBorder}<a:solidFill><a:srgbClr val="${fill}"/></a:solidFill></a:tcPr></a:tc>`;
     };
     const headerTr = `<a:tr h="${compact ? 290000 : 360000}">${cols.map(h => makeCell(h, true, false)).join("")}</a:tr>`;
@@ -347,39 +359,40 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
 
     if (sl.kind === "cover" || (idx === 0 && !sl.kind)) {
       // Slide 1: Capa Executiva Ultra Clean — Fundo #FFFFFF, barra fina superior preta, texto #000000
-      shapes.push(makeRect(sid(), "TopAccent", 762000, 680000, 1400000, 45000, "111827"));
-      if (sl.kicker) {
+      if (TH.bar) shapes.push(makeRect(sid(), "TopAccent", 762000, 680000, 1400000, 45000, TH.accent));
+      if (sl.kicker && TH.kicker) {
         shapes.push(makeTextShape(sid(), "Kicker", 762000, 860000, 10668000, 380000,
           makePara(String(sl.kicker).toUpperCase(), { sizePt: 11, bold: true, color: "6B7280", align: "l", spaceAfter: 40 })
         ));
       }
       shapes.push(makeTextShape(sid(), "Titulo", 762000, 1420000, 10668000, 1750000,
-        makePara(sl.title || "Apresentação", { sizePt: 38, bold: true, color: "000000", align: "l", spaceAfter: 160 })
+        makePara(sl.title || "Apresentação", { sizePt: 38 * TH.tScale, bold: true, color: TH.title, align: "l", spaceAfter: 160 })
       ));
       const subLines = [sl.subtitle, ...(Array.isArray(sl.metaLines) ? sl.metaLines : [])].filter(Boolean);
       if (subLines.length) {
-        shapes.push(makeRect(sid(), "DivisorCapa", 762000, 3360000, 10668000, 14000, "E5E7EB"));
+        if (TH.rules) shapes.push(makeRect(sid(), "DivisorCapa", 762000, 3360000, 10668000, 14000, TH.line));
         shapes.push(makeTextShape(sid(), "Subtitulo", 762000, 3620000, 10668000, 2200000,
-          subLines.map((ln, i) => makePara(ln, { sizePt: i === 0 ? 18 : 13, bold: i === 0, color: i === 0 ? "111827" : "4B5563", align: "l", spaceAfter: 110 })).join("")
+          subLines.map((ln, i) => makePara(ln, { sizePt: (i === 0 ? 18 : 13) * TH.bScale, bold: i === 0, color: i === 0 ? TH.text : TH.muted2, align: "l", spaceAfter: 110 })).join("")
         ));
       }
-      shapes.push(makeTextShape(sid(), "RodapeCapaLeft", 762000, 6320000, 7200000, 320000,
-        makePara(footerBrand, { sizePt: 10, color: "6B7280", align: "l", spaceAfter: 0 })
+      if (TH.footer) shapes.push(makeTextShape(sid(), "RodapeCapaLeft", 762000, 6320000, 7200000, 320000,
+        makePara(footerBrand, { sizePt: 10, color: TH.muted, align: "l", spaceAfter: 0 })
       ));
-      shapes.push(makeTextShape(sid(), "RodapeCapaRight", 8600000, 6320000, 2830000, 320000,
-        makePara(`Slide ${sNum} / ${slides.length}`, { sizePt: 10, color: "6B7280", align: "right", spaceAfter: 0 })
+      if (TH.numbers) shapes.push(makeTextShape(sid(), "RodapeCapaRight", 8600000, 6320000, 2830000, 320000,
+        makePara(`Slide ${sNum} / ${slides.length}`, { sizePt: 10, color: TH.muted, align: "right", spaceAfter: 0 })
       ));
     } else {
       // Cabeçalho Ultra Clean (Fundo #FFFFFF, Título #000000, Linha #E5E7EB)
-      if (sl.sectionTag) {
+      if (sl.sectionTag && TH.kicker) {
         shapes.push(makeTextShape(sid(), "SectionTag", 762000, 320000, 10668000, 260000,
-          makePara(String(sl.sectionTag).toUpperCase(), { sizePt: 9.5, bold: true, color: "6B7280", align: "l", spaceAfter: 0 })
+          makePara(String(sl.sectionTag).toUpperCase(), { sizePt: 9.5, bold: true, color: TH.muted, align: "l", spaceAfter: 0 })
         ));
       }
-      shapes.push(makeTextShape(sid(), "Titulo", 762000, sl.sectionTag ? 540000 : 440000, 10668000, 760000,
-        makePara(sl.title || `Slide ${sNum}`, { sizePt: 26, bold: true, color: "000000", align: "l", spaceAfter: 40 })
+      if (TH.bar && rt.show) shapes.push(makeRect(sid(), "Destaque", 762000, 300000, 700000, 36000, TH.accent));
+      shapes.push(makeTextShape(sid(), "Titulo", 762000, sl.sectionTag && TH.kicker ? 540000 : 440000, 10668000, 760000,
+        makePara(sl.title || `Slide ${sNum}`, { sizePt: 26 * TH.tScale, bold: true, color: TH.title, align: "l", spaceAfter: 40 })
       ));
-      shapes.push(makeRect(sid(), "Linha", 762000, 1340000, 10668000, 14000, "E5E7EB"));
+      if (TH.rules) shapes.push(makeRect(sid(), "Linha", 762000, 1340000, 10668000, 14000, TH.line));
 
       let contentTop = 1560000;
 
@@ -391,11 +404,11 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
         const cardH = 1050000;
         kpis.forEach((kp, ki) => {
           const kx = 762000 + ki * (cardW + gap);
-          shapes.push(makeRect(sid(), `KpiBox${ki}`, kx, contentTop, cardW, cardH, "F9FAFB", "E5E7EB"));
+          shapes.push(makeRect(sid(), `KpiBox${ki}`, kx, contentTop, cardW, cardH, TH.panel, TH.line));
           shapes.push(makeTextShape(sid(), `KpiTxt${ki}`, kx + 110000, contentTop + 100000, cardW - 220000, cardH - 180000,
-            makePara(String(kp.label || "").toUpperCase(), { sizePt: 9.5, bold: true, color: "6B7280", align: "l", spaceAfter: 80 }) +
-            makePara(String(kp.value ?? "—"), { sizePt: 22, bold: true, color: "000000", align: "l", spaceAfter: 40 }) +
-            (kp.sub ? makePara(String(kp.sub), { sizePt: 9.5, color: "4B5563", align: "l", spaceAfter: 0 }) : "")
+            makePara(String(kp.label || "").toUpperCase(), { sizePt: 9.5, bold: true, color: TH.muted, align: "l", spaceAfter: 80 }) +
+            makePara(String(kp.value ?? "—"), { sizePt: 22, bold: true, color: TH.accent === "111827" ? TH.title : TH.accent, align: "l", spaceAfter: 40 }) +
+            (kp.sub ? makePara(String(kp.sub), { sizePt: 9.5, color: TH.muted2, align: "l", spaceAfter: 0 }) : "")
           ));
         });
         contentTop += cardH + 260000;
@@ -406,7 +419,7 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
       if (fullImgParsed) {
         if (sl.lead) {
           shapes.push(makeTextShape(sid(), "LeadFullImg", 762000, contentTop - 60000, 10668000, 380000,
-            makePara(String(sl.lead), { sizePt: 13, bold: false, color: "111827", align: "l", spaceAfter: 40 })
+            makePara(String(sl.lead), { sizePt: 13 * TH.bScale, bold: false, color: TH.text, align: "l", spaceAfter: 40 })
           ));
           contentTop += 340000;
         }
@@ -420,12 +433,12 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
           <p:pic>
             <p:nvPicPr><p:cNvPr id="${sid()}" name="Grafico ${iId}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
             <p:blipFill><a:blip r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
-            <p:spPr><a:xfrm><a:off x="762000" y="${contentTop}"/><a:ext cx="10668000" cy="${picH}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:ln w="6350"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:ln></p:spPr>
+            <p:spPr><a:xfrm><a:off x="762000" y="${contentTop}"/><a:ext cx="10668000" cy="${picH}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:ln w="6350"><a:solidFill><a:srgbClr val="${TH.line}"/></a:solidFill></a:ln></p:spPr>
           </p:pic>`);
       } else if (sl.table && Array.isArray(sl.table.headers) && sl.table.headers.length) {
         if (sl.lead) {
           shapes.push(makeTextShape(sid(), "LeadTbl", 762000, contentTop - 50000, 10668000, 340000,
-            makePara(String(sl.lead), { sizePt: 12.5, bold: false, color: "111827", align: "l", spaceAfter: 30 })
+            makePara(String(sl.lead), { sizePt: 12.5 * TH.bScale, bold: false, color: TH.text, align: "l", spaceAfter: 30 })
           ));
           contentTop += 300000;
         }
@@ -438,39 +451,49 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
 
         const paraParts = [];
         if (sl.lead) {
-          paraParts.push(makePara(String(sl.lead), { sizePt: 15, bold: false, color: "111827", align: "l", spaceAfter: 180 }));
+          paraParts.push(makePara(String(sl.lead), { sizePt: 15 * TH.bScale, bold: false, color: TH.text, align: "l", spaceAfter: 180 }));
         }
         if (Array.isArray(sl.blocks) && sl.blocks.length) {
           sl.blocks.forEach(bl => {
             if (bl.heading) {
-              paraParts.push(makePara(String(bl.heading), { sizePt: 13.5, bold: true, color: "000000", align: "l", spaceAfter: 40 }));
+              paraParts.push(makePara(String(bl.heading), { sizePt: 13.5 * TH.bScale, bold: true, color: TH.title, align: "l", spaceAfter: 40 }));
             }
             if (bl.meta) {
-              paraParts.push(makePara(String(bl.meta), { sizePt: 10.5, bold: true, color: "6B7280", align: "l", spaceAfter: 50 }));
+              paraParts.push(makePara(String(bl.meta), { sizePt: 10.5 * TH.bScale, bold: true, color: TH.muted, align: "l", spaceAfter: 50 }));
             }
             if (bl.body) {
               String(bl.body).split(/\r?\n/).filter(Boolean).forEach(line => {
-                paraParts.push(makePara(line, { sizePt: 12, bold: false, color: "1F2937", align: "l", spaceAfter: 90 }));
+                paraParts.push(makePara(line, { sizePt: 12 * TH.bScale, bold: false, color: TH.body, align: "l", spaceAfter: 90 }));
               });
             }
             if (Array.isArray(bl.bullets)) {
               bl.bullets.forEach(b => {
-                paraParts.push(makePara(String(b), { sizePt: 12, color: "111827", align: "l", bullet: true, spaceAfter: 70 }));
+                paraParts.push(makePara(String(b), { sizePt: 12 * TH.bScale, color: TH.text, align: "l", bullet: true, spaceAfter: 70 }));
               });
             }
           });
+        } else if (Array.isArray(sl.items) && sl.items.length) {
+          const nLines = sl.items.reduce((n, it) => n + 1 + (Array.isArray(it?.sub) ? it.sub.length : 0), 0);
+          const base = (nLines > 12 ? 13 : nLines > 8 ? 15 : 17) * TH.bScale;
+          sl.items.forEach(it => {
+            const txt = String(it?.text ?? it ?? "").trim();
+            if (txt) paraParts.push(makePara(txt, { sizePt: base, bold: false, color: TH.text, align: "l", bullet: true, spaceAfter: 60 }));
+            (Array.isArray(it?.sub) ? it.sub : []).forEach(sub => {
+              if (String(sub || "").trim()) paraParts.push(makePara(String(sub).trim(), { sizePt: base * 0.86, color: TH.body, align: "l", bullet: true, level: 2, spaceAfter: 50 }));
+            });
+          });
         } else {
           const bullets = Array.isArray(sl.bullets) ? sl.bullets.filter(Boolean) : [];
-          const bulletSize = bullets.length > 8 ? 12.5 : 14.5;
+          const bulletSize = (bullets.length > 8 ? 12.5 : 14.5) * TH.bScale;
           if (bullets.length) {
             bullets.forEach((b, bi) => {
               paraParts.push(makePara(
                 sl.kind === "agenda" ? `${bi + 1}.  ${b}` : b,
-                { sizePt: bulletSize, bold: false, color: "111827", align: "l", bullet: sl.kind !== "agenda", spaceAfter: 130 }
+                { sizePt: bulletSize, bold: false, color: TH.text, align: "l", bullet: sl.kind !== "agenda", spaceAfter: 130 }
               ));
             });
           } else if (sl.subtitle && !sl.lead) {
-            paraParts.push(makePara(sl.subtitle, { sizePt: 16, color: "111827" }));
+            paraParts.push(makePara(sl.subtitle, { sizePt: 16 * TH.bScale, color: TH.text }));
           }
         }
 
@@ -488,25 +511,25 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
             <p:pic>
               <p:nvPicPr><p:cNvPr id="${sid()}" name="Imagem ${iId}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
               <p:blipFill><a:blip r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
-              <p:spPr><a:xfrm><a:off x="7162800" y="${contentTop}"/><a:ext cx="4267200" cy="3600000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:ln w="6350"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:ln></p:spPr>
+              <p:spPr><a:xfrm><a:off x="7162800" y="${contentTop}"/><a:ext cx="4267200" cy="3600000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:ln w="6350"><a:solidFill><a:srgbClr val="${TH.line}"/></a:solidFill></a:ln></p:spPr>
             </p:pic>`);
         }
       }
 
       // Rodapé discreto em cinza com nome do projeto + Slide X / Y
-      shapes.push(makeRect(sid(), "LinhaRodape", 762000, 6240000, 10668000, 9525, "E5E7EB"));
-      shapes.push(makeTextShape(sid(), "RodapeLeft", 762000, 6310000, 7400000, 320000,
-        makePara(footerBrand, { sizePt: 9.5, color: "6B7280", align: "l", spaceAfter: 0 })
+      if (TH.footer && TH.rules) shapes.push(makeRect(sid(), "LinhaRodape", 762000, 6240000, 10668000, 9525, TH.line));
+      if (TH.footer) shapes.push(makeTextShape(sid(), "RodapeLeft", 762000, 6310000, 7400000, 320000,
+        makePara(footerBrand, { sizePt: 9.5, color: TH.muted, align: "l", spaceAfter: 0 })
       ));
-      shapes.push(makeTextShape(sid(), "RodapeRight", 8600000, 6310000, 2830000, 320000,
-        makePara(`Slide ${sNum} / ${slides.length}`, { sizePt: 9.5, color: "6B7280", align: "right", spaceAfter: 0 })
+      if (TH.numbers) shapes.push(makeTextShape(sid(), "RodapeRight", 8600000, 6310000, 2830000, 320000,
+        makePara(`Slide ${sNum} / ${slides.length}`, { sizePt: 9.5, color: TH.muted, align: "right", spaceAfter: 0 })
       ));
     }
 
     const slideXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
   <p:cSld>
-    <p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>
+    <p:bg><p:bgPr><a:solidFill><a:srgbClr val="${TH.bg}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>
     <p:spTree>
       <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
       <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>

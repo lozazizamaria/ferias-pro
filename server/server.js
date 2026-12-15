@@ -10028,11 +10028,32 @@ REGRAS INVIOLÁVEIS:
 
       const creds = getEffectiveCredentials(auth.user);
       let aiSynthesis = null;
+      let aiDeck = null;
+      /* v176: a pessoa diz como quer a apresentação (texto ou ditado) e escolhe o nível de detalhe;
+         a IA monta os slides (título + tópicos com subtópicos) a partir dos dados reais do cartão */
+      const DETAIL_RULES = {
+        detailed: "DETALHADO: 8 a 14 slides; cada slide com 4 a 6 tópicos em frases completas e informativas, e 2 a 4 subtópicos sempre que houver detalhes (datas, responsáveis, números, decisões).",
+        medium: "INTERMEDIÁRIO: 6 a 9 slides; 3 a 5 tópicos por slide, objetivos; subtópicos só quando forem essenciais (no máximo 2 por tópico).",
+        short: "RESUMIDO: 4 a 6 slides; 3 a 4 tópicos curtos por slide; no máximo 1 subtópico, só se indispensável.",
+        topics: "SÓ TÓPICOS: 3 a 6 slides; apenas tópicos curtíssimos (até 8 palavras cada), sem frases longas e sem subtópicos.",
+        auto: "Siga as instruções da pessoa para decidir a quantidade de slides e o nível de detalhe; na dúvida, use 6 a 9 slides com 3 a 5 tópicos."
+      };
+      const instructions = String(body.instructions || "").replace(/\s+\n/g, "\n").trim().slice(0, 3000);
+      const detailKey = Object.prototype.hasOwnProperty.call(DETAIL_RULES, body.detail) ? String(body.detail) : (instructions ? "auto" : "");
+      const wantDeck = Boolean(detailKey);
+      const deckPrompt = wantDeck ? `
+
+ALÉM disso, monte o roteiro completo dos slides no campo "deck" (NÃO inclua a capa nem o slide de roteiro/sumário: eles são feitos pelo app).
+Nível de detalhe — ${DETAIL_RULES[detailKey]}
+${instructions ? `Instruções de quem pediu a apresentação (siga com prioridade quanto a foco, ordem, tom, público e estrutura, sem inventar fatos):\n"""${instructions}"""\n` : ""}Cada slide tem um título curto (até 70 caracteres) e tópicos; cada tópico pode ter subtópicos. Tópicos e subtópicos são texto simples, sem marcadores, sem numeração, sem markdown e sem emojis.
+Formato do campo "deck": { "slides": [ { "title": "Título do slide", "items": [ { "text": "Tópico", "sub": ["Subtópico"] } ] } ] }
+Use apenas informações reais do cartão, das atas e dos anexos; se faltar dado para algo pedido nas instruções, não invente — simplesmente não inclua.` : "";
 
       if (creds.geminiKey) {
-        const sysPres = withAiLanguageDirective(`Você é um consultor executivo sênior. Analise todos os dados deste cartão/atividade, suas atas de reunião e anexos (PDFs, textos e imagens enviadas) para estruturar o conteúdo de uma apresentação executiva de slides limpa e objetiva.
+        const sysPres = withAiLanguageDirective(`Você é um consultor executivo sênior. Analise todos os dados deste cartão/atividade, suas atas de reunião e anexos (PDFs, textos e imagens enviadas) para estruturar o conteúdo de uma apresentação executiva de slides limpa e objetiva.${deckPrompt}
 Responda EXCLUSIVAMENTE com um JSON válido no formato:
-{
+{${wantDeck ? `
+  "deck": { "slides": [ { "title": "...", "items": [ { "text": "...", "sub": ["..."] } ] } ] },` : ""}
   "executiveSummary": "Parágrafo executivo claro (3 a 5 frases) sintetizando o objetivo, o que foi planejado e o status real da execução.",
   "highlights": ["3 a 5 pontos-chave objetivos sobre entregas, marcos ou contexto"],
   "minutesSummaries": [
@@ -10059,6 +10080,19 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
               attachmentSummaries: Array.isArray(resAi.attachmentSummaries) ? resAi.attachmentSummaries.slice(0, 12) : [],
               nextSteps: Array.isArray(resAi.nextSteps) ? resAi.nextSteps.map(s => String(s || "").trim()).filter(Boolean).slice(0, 6) : []
             };
+            if (wantDeck) {
+              const clean = v => String(v ?? "").replace(/<[^>]*>/g, "").replace(/^\s*(?:[-•*–·]|\d+[.)])\s+/, "").replace(/\s+/g, " ").trim();
+              const rawSlides = Array.isArray(resAi.deck?.slides) ? resAi.deck.slides : (Array.isArray(resAi.deck) ? resAi.deck : []);
+              const slidesOut = rawSlides.slice(0, 24).map(sl => ({
+                title: clean(sl?.title).slice(0, 120),
+                items: (Array.isArray(sl?.items) ? sl.items : Array.isArray(sl?.bullets) ? sl.bullets : []).slice(0, 10).map(it => {
+                  const text = clean(typeof it === "string" ? it : it?.text).slice(0, 400);
+                  const sub = (Array.isArray(it?.sub) ? it.sub : []).map(x => clean(x).slice(0, 300)).filter(Boolean).slice(0, 6);
+                  return { text, sub };
+                }).filter(it => it.text || it.sub.length)
+              })).filter(sl => sl.title && sl.items.length);
+              if (slidesOut.length) aiDeck = { detail: detailKey, slides: slidesOut };
+            }
           }
         } catch {}
       }
@@ -10075,6 +10109,7 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
         usedAi: Boolean(aiSynthesis),
         lang: aiLang,
         synthesis: aiSynthesis,
+        deck: aiDeck,
         attachments: finalAttachments
       });
     }

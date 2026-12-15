@@ -11,6 +11,36 @@
     return String(a || "").localeCompare(String(b || ""));
   }
 
+  /* v177: link do WhatsApp sem a página intermediária do wa.me:
+     no computador abre direto o WhatsApp Web; no celular abre o aplicativo. */
+  function isMobileDevice() {
+    const ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
+    return /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(ua) || (/Macintosh/.test(ua) && typeof navigator !== "undefined" && navigator.maxTouchPoints > 1);
+  }
+  function waShareUrl(text, phone) {
+    const t = encodeURIComponent(String(text || ""));
+    const ph = String(phone || "").replace(/\D/g, "");
+    if (isMobileDevice()) return `https://api.whatsapp.com/send?${ph ? `phone=${ph}&` : ""}text=${t}`;
+    return `https://web.whatsapp.com/send?${ph ? `phone=${ph}&` : ""}text=${t}`;
+  }
+  /* abre por um link de verdade (funciona no app instalado, no celular e em janelas por cima) */
+  function openWhatsApp(text, phone) {
+    const url = waShareUrl(text, phone);
+    try {
+      const a = document.createElement("a");
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.style.display = "none";
+      (document.querySelector("dialog[open]") || document.body).appendChild(a);
+      a.click();
+      setTimeout(() => a.remove(), 0);
+    } catch {
+      try { window.open(url, "_blank", "noopener"); } catch { window.location.href = url; }
+    }
+    return url;
+  }
+
   function fetchWithTimeout(url, options = {}, timeoutMs = 20000) {
     if (options && options.signal) return fetch(url, options);
     const ctrl = new AbortController();
@@ -694,7 +724,7 @@
   }
 
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "175";
+  const APP_ASSET_VER = "176";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);
@@ -1008,6 +1038,9 @@
     safeDownloadName,
     safeCmpIso,
     fetchWithTimeout,
+    waShareUrl,
+    openWhatsApp,
+    isMobileDevice,
     sanitizeStyleAttr,
     isUnsafeRichUrl,
     sanitizeMinuteHtml,

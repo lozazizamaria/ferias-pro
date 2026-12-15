@@ -45,3 +45,9 @@
 .fd-restore-b { display: inline-flex; gap: 6px; flex: 0 0 auto; }
 .actlog-composer .fd-restore { flex: 1 1 100%; }
 .fd-rec { height: min(70vh, 560px); }
+
+/* v176: a caixa pode crescer só para baixo e nunca passa da largura da coluna,
+   assim os botões (microfone, IA e ampliar) nunca somem à direita */
+textarea.fd-field { resize: vertical !important; max-width: 100% !important; min-width: 0 !important; box-sizing: border-box; }
+.fd-field { max-width: 100% !important; }
+.fd-bar { max-width: 100%; flex-wrap: wrap; }

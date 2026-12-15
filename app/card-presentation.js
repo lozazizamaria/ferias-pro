@@ -283,7 +283,7 @@
   }
 
   /* ---------- CAMADA 2: MONTAGEM DETERMINÍSTICA ILIMITADA (SlideModel[]) ---------- */
-  function buildSlidesFromData() {
+  function buildStandardSlides() {
     if (!currentContext) return [];
     const { card, state, mode, minutes, checklist, actionsLog, assignees } = currentContext;
     const ai = currentAiResult?.synthesis || null;
@@ -626,6 +626,352 @@
     return slides;
   }
 
+  /* ---------- v176: OPÇÕES DA APRESENTAÇÃO (detalhe, instruções, modelo visual, fonte, cores, o que aparece) ---------- */
+  const DESIGN_KEY = "ziza-pres-design-v1";
+  const SHOW_ALL = { cover: true, agenda: true, numbers: true, footer: true, rules: true, accentBar: true, kicker: true };
+  const PRESETS = {
+    minimal:   { bg: "#FFFFFF", text: "#000000", accent: "#000000", font: "Arial", titleAccent: false, show: { cover: true, agenda: true, numbers: false, footer: false, rules: false, accentBar: false, kicker: false } },
+    executive: { bg: "#FFFFFF", text: "#111827", accent: "#111827", font: "Arial", titleAccent: false, show: { ...SHOW_ALL } },
+    corporate: { bg: "#FFFFFF", text: "#0F172A", accent: "#1D4ED8", font: "Calibri", titleAccent: true, show: { ...SHOW_ALL } },
+    dark:      { bg: "#0F172A", text: "#F1F5F9", accent: "#38BDF8", font: "Arial", titleAccent: false, show: { ...SHOW_ALL } },
+    elegant:   { bg: "#FBF7EF", text: "#1C1917", accent: "#9A3412", font: "Georgia", titleAccent: false, show: { ...SHOW_ALL, kicker: false } },
+    vibrant:   { bg: "#FFFFFF", text: "#1E1B4B", accent: "#7C3AED", font: "Trebuchet MS", titleAccent: true, show: { ...SHOW_ALL } },
+    nature:    { bg: "#F6FAF5", text: "#14281D", accent: "#15803D", font: "Verdana", titleAccent: true, show: { ...SHOW_ALL } }
+  };
+  const PRESET_LABEL = {
+    minimal: ["presd.p_minimal", "Minimalista"], executive: ["presd.p_executive", "Executivo"], corporate: ["presd.p_corporate", "Corporativo"],
+    dark: ["presd.p_dark", "Moderno escuro"], elegant: ["presd.p_elegant", "Elegante"], vibrant: ["presd.p_vibrant", "Vibrante"], nature: ["presd.p_nature", "Natureza"]
+  };
+  const DETAILS = [
+    ["standard", "presd.d_standard", "Completo do cartão", "presd.d_standard_h", "Todas as seções com os dados do cartão"],
+    ["detailed", "presd.d_detailed", "Detalhado", "presd.d_detailed_h", "8 a 14 slides, tópicos e subtópicos"],
+    ["medium", "presd.d_medium", "Intermediário", "presd.d_medium_h", "6 a 9 slides, tópicos objetivos"],
+    ["short", "presd.d_short", "Resumido", "presd.d_short_h", "4 a 6 slides, poucos tópicos"],
+    ["topics", "presd.d_topics", "Só tópicos", "presd.d_topics_h", "3 a 6 slides, frases curtíssimas"]
+  ];
+  const FONTS = ["Arial", "Calibri", "Georgia", "Times New Roman", "Trebuchet MS", "Verdana"];
+  const FONT_STACK = { Arial: "Arial, Helvetica, sans-serif", Calibri: "Calibri, Carlito, Arial, sans-serif", Georgia: "Georgia, 'Times New Roman', serif", "Times New Roman": "'Times New Roman', Times, serif", "Trebuchet MS": "'Trebuchet MS', Tahoma, sans-serif", Verdana: "Verdana, Geneva, sans-serif" };
+  const ACCENTS = ["#000000", "#111827", "#1D4ED8", "#0EA5E9", "#0F766E", "#15803D", "#CA8A04", "#EA580C", "#DC2626", "#DB2777", "#7C3AED"];
+  const BGS = ["#FFFFFF", "#F8FAFC", "#FBF7EF", "#F6FAF5", "#F5F3FF", "#0F172A", "#111111"];
+  const SHOW_KEYS = [
+    ["cover", "presd.s_cover", "Capa"], ["agenda", "presd.s_agenda", "Roteiro (sumário)"], ["numbers", "presd.s_numbers", "Numeração dos slides"],
+    ["footer", "presd.s_footer", "Rodapé com o nome do projeto"], ["rules", "presd.s_rules", "Linhas divisórias"], ["accentBar", "presd.s_bar", "Faixa de destaque"], ["kicker", "presd.s_kicker", "Etiqueta da seção"]
+  ];
+  const defaultDesign = () => ({ preset: "executive", detail: "standard", ...JSON.parse(JSON.stringify(PRESETS.executive)), titleScale: 1, bodyScale: 1 });
+  let design = (() => {
+    try {
+      const d = JSON.parse(localStorage.getItem(DESIGN_KEY) || "null");
+      if (d && typeof d === "object") return { ...defaultDesign(), ...d, show: { ...SHOW_ALL, ...(d.show || {}) } };
+    } catch {}
+    return defaultDesign();
+  })();
+  let instructions = "";
+  let deckStale = false;
+  const saveDesign = () => { try { localStorage.setItem(DESIGN_KEY, JSON.stringify(design)); } catch {} };
+  const instrKey = () => `ziza-pres-instr:${currentContext?.card?.id || ""}`;
+  const deckMode = () => design.detail !== "standard" || Boolean(instructions.trim());
+
+  /* mistura duas cores hex (p = quanto da segunda) */
+  function mix(a, b, p) {
+    const h = x => { const m = String(x).replace("#", ""); return [0, 2, 4].map(i => parseInt(m.slice(i, i + 2), 16) || 0); };
+    const [A, B] = [h(a), h(b)];
+    return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * p).toString(16).padStart(2, "0")).join("").toUpperCase();
+  }
+  function themeOf() {
+    const bg = design.bg || "#FFFFFF", text = design.text || "#111827", accent = design.accent || text;
+    return {
+      bg, text, accent,
+      title: design.titleAccent ? accent : text,
+      body: mix(text, bg, 0.12), muted: mix(text, bg, 0.45), muted2: mix(text, bg, 0.3),
+      line: mix(text, bg, 0.85), panel: mix(text, bg, 0.96), head: mix(text, bg, 0.92),
+      font: FONTS.includes(design.font) ? design.font : "Arial",
+      stack: FONT_STACK[design.font] || FONT_STACK.Arial,
+      tScale: Number(design.titleScale) || 1, bScale: Number(design.bodyScale) || 1,
+      show: { ...SHOW_ALL, ...(design.show || {}) }
+    };
+  }
+  function themePayload() {
+    const th = themeOf();
+    const x = v => v.replace("#", "");
+    return { bg: x(th.bg), title: x(th.title), text: x(th.text), body: x(th.body), muted: x(th.muted), muted2: x(th.muted2), line: x(th.line), panel: x(th.panel), head: x(th.head), accent: x(th.accent),
+      font: th.font, titleScale: th.tScale, bodyScale: th.bScale, bullet: "•", subBullet: "–",
+      show: { footer: th.show.footer, numbers: th.show.numbers, rules: th.show.rules, accentBar: th.show.accentBar, kicker: th.show.kicker } };
+  }
+
+  /* slides montados pela IA: divide os que ficariam cheios demais */
+  function paginateDeckSlide(sl) {
+    const out = [];
+    let cur = [], w = 0;
+    const MAX = 9;
+    (sl.items || []).forEach(it => {
+      const iw = 1 + (Array.isArray(it.sub) ? it.sub.length * 0.8 : 0) + (String(it.text || "").length > 120 ? 0.6 : 0);
+      if (cur.length && w + iw > MAX) { out.push(cur); cur = []; w = 0; }
+      cur.push(it); w += iw;
+    });
+    if (cur.length) out.push(cur);
+    return out.map((items, i) => ({ kind: "content", title: out.length > 1 ? `${sl.title} (${i + 1}/${out.length})` : sl.title, items }));
+  }
+  function buildSlidesFromData() {
+    const std = buildStandardSlides();
+    const th = themeOf();
+    const deck = currentAiResult?.deck;
+    const cover = std.find(s => s.kind === "cover");
+    let body = (deckMode() && deck?.slides?.length) ? deck.slides.flatMap(paginateDeckSlide) : std.filter(s => s.kind !== "cover");
+    const slides = [];
+    if (th.show.cover && cover) slides.push(cover);
+    if (th.show.agenda && body.length > 1) {
+      const seen = new Set();
+      const titles = body.map(s => String(s.title || "").replace(/\s*\(\d+\/\d+\)$/, "")).filter(x => x && !seen.has(x) && seen.add(x));
+      slides.push({ kind: "agenda", title: t("presd.agenda_title", "Roteiro"), bullets: titles.slice(0, 14) });
+    }
+    return slides.concat(body);
+  }
+
+  function ensureDesignStyle() {
+    if (document.getElementById("cpdStyle")) return;
+    const st = document.createElement("style");
+    st.id = "cpdStyle";
+    st.textContent = `
+#cardPresStage.cpd-on, #cardPresStage.cpd-on .cp-slide { background: var(--cpd-bg) !important; color: var(--cpd-text) !important; font-family: var(--cpd-font) !important; }
+.cpd-on .cp-cover-title { color: var(--cpd-title) !important; font-size: calc(clamp(1.3rem, 2.5vw, 2rem) * var(--cpd-ts)) !important; }
+.cpd-on .cp-head h2 { color: var(--cpd-title) !important; font-size: calc(clamp(1.05rem, 1.8vw, 1.38rem) * var(--cpd-ts)) !important; }
+.cpd-on .cp-kicker, .cpd-on .cp-sec-tag, .cpd-on .cp-footer, .cpd-on .cp-kpi small, .cpd-on .cp-block-meta { color: var(--cpd-muted) !important; }
+.cpd-on .cp-hr { background: var(--cpd-line) !important; }
+.cpd-on .cp-footer { border-top-color: var(--cpd-line) !important; }
+.cpd-on .cp-top-bar { background: var(--cpd-accent) !important; }
+.cpd-on .cp-cover-sub, .cpd-on .cp-lead, .cpd-on .cp-bullets, .cpd-on .cp-block h4 { color: var(--cpd-text) !important; }
+.cpd-on .cp-cover-line, .cpd-on .cp-block p, .cpd-on .cp-block ul, .cpd-on .cp-kpi span { color: var(--cpd-body) !important; }
+.cpd-on .cp-lead, .cpd-on .cp-bullets { font-size: calc(.82rem * var(--cpd-bs)) !important; }
+.cpd-on .cp-kpi { background: var(--cpd-panel) !important; border-color: var(--cpd-line) !important; }
+.cpd-on .cp-kpi strong { color: var(--cpd-accent-t) !important; }
+.cpd-on .cp-table th { background: var(--cpd-head) !important; }
+.cpd-on .cp-table th, .cpd-on .cp-table td { border-color: var(--cpd-line) !important; color: var(--cpd-text) !important; }
+.cpd-on .cp-table tbody tr:nth-child(even) { background: var(--cpd-panel) !important; }
+.cpd-on .cp-bar-c { display: block; width: 46px; height: 3px; margin: 0 0 8px; }
+.cp-bar-c { display: none; }
+.cpd-no-bar .cp-top-bar, .cpd-no-bar .cp-bar-c { display: none !important; }
+.cpd-no-rules .cp-hr { visibility: hidden; }
+.cpd-no-rules .cp-footer { border-top: 0 !important; }
+.cpd-no-footer .cp-footer span:first-child, .cpd-no-num .cp-footer span:last-child { visibility: hidden; }
+.cpd-no-kicker .cp-kicker, .cpd-no-kicker .cp-sec-tag { display: none !important; }
+.cp-items, .cp-agenda { margin: 0; padding: 0; list-style: none; }
+.cp-items > li { position: relative; padding-left: 1.15em; margin: 0 0 6px; font-size: calc(.86rem * var(--cpd-bs, 1)); line-height: 1.42; color: var(--cpd-text, #111827); }
+.cp-items > li::before { content: "•"; position: absolute; left: .15em; color: var(--cpd-accent-t, #111827); font-weight: 700; }
+.cp-items ul { list-style: none; margin: 3px 0 0; padding: 0 0 0 1.1em; }
+.cp-items ul li { position: relative; padding-left: 1em; margin: 0 0 3px; font-size: .88em; color: var(--cpd-body, #1f2937); }
+.cp-items ul li::before { content: "–"; position: absolute; left: 0; color: var(--cpd-muted, #6b7280); }
+.cp-agenda { counter-reset: cpa; }
+.cp-agenda li { counter-increment: cpa; display: flex; gap: .7em; align-items: baseline; padding: 5px 0; font-size: calc(.9rem * var(--cpd-bs, 1)); color: var(--cpd-text, #111827); border-bottom: 1px solid var(--cpd-line, #e5e7eb); }
+.cpd-no-rules .cp-agenda li { border-bottom: 0; }
+.cp-agenda li::before { content: counter(cpa, decimal-leading-zero); font-weight: 800; color: var(--cpd-accent-t, #111827); min-width: 1.6em; }
+.card-pres-shell { overflow-y: auto; }
+.card-pres-shell > * { flex-shrink: 0; }
+.card-pres-shell > .cp-workspace { flex: 1 0 auto; min-height: min(58vh, 480px); }
+.cpd { border: 1px solid var(--border, #e2e8f0); border-radius: 12px; background: var(--bg-soft, rgba(148,163,184,.06)); min-width: 0; }
+.cpd > summary { cursor: pointer; padding: 9px 12px; font-weight: 700; font-size: .86rem; display: flex; align-items: center; gap: 8px; list-style: none; }
+.cpd > summary::-webkit-details-marker { display: none; }
+.cpd > summary .cpd-chev { margin-left: auto; transition: transform .2s; }
+.cpd[open] > summary .cpd-chev { transform: rotate(180deg); }
+.cpd-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 16px; padding: 0 12px 12px; min-width: 0; }
+.cpd-sec { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.cpd-sec.full { grid-column: 1 / -1; }
+.cpd-lbl { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted, #64748b); }
+.cpd textarea { width: 100%; min-height: 64px; box-sizing: border-box; resize: vertical; font: inherit; font-size: .85rem; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border, #cbd5e1); background: var(--panel, #fff); color: var(--text); }
+.cpd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cpd-chip { border: 1px solid var(--border, #e2e8f0); background: var(--panel, #fff); color: var(--text); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: .74rem; cursor: pointer; }
+.cpd-chip:hover { border-color: var(--accent, #4f46e5); }
+.cpd-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px; }
+.cpd-opt { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 7px 9px; border-radius: 10px; border: 1.5px solid var(--border, #e2e8f0); background: var(--panel, #fff); color: var(--text); cursor: pointer; font: inherit; min-width: 0; }
+.cpd-opt b { font-size: .8rem; }
+.cpd-opt small { font-size: .68rem; color: var(--muted, #64748b); line-height: 1.25; }
+.cpd-opt.on { border-color: var(--accent, #4f46e5); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #4f46e5) 22%, transparent); }
+.cpd-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.cpd-pre { padding: 0; border-radius: 10px; border: 1.5px solid var(--border, #e2e8f0); background: transparent; cursor: pointer; overflow: hidden; font: inherit; color: var(--text); text-align: left; }
+.cpd-pre.on { border-color: var(--accent, #4f46e5); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #4f46e5) 22%, transparent); }
+.cpd-mini { display: block; aspect-ratio: 16/9; padding: 7px 8px; box-sizing: border-box; }
+.cpd-mini i { display: block; height: 3px; width: 26%; margin-bottom: 5px; }
+.cpd-mini b { display: block; font-size: .62rem; line-height: 1.1; margin-bottom: 4px; }
+.cpd-mini u { display: block; height: 2px; margin: 3px 0; opacity: .55; text-decoration: none; }
+.cpd-pre > span:last-child { display: block; padding: 4px 7px; font-size: .72rem; font-weight: 600; background: var(--panel, #fff); }
+.cpd-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.cpd-row label { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; }
+.cpd-row select { font: inherit; font-size: .8rem; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--border, #cbd5e1); background: var(--panel, #fff); color: var(--text); max-width: 100%; }
+.cpd-row input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--border, #cbd5e1); border-radius: 6px; background: none; cursor: pointer; }
+.cpd-sw { display: flex; flex-wrap: wrap; gap: 5px; }
+.cpd-sw button { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--panel, #fff); box-shadow: 0 0 0 1px var(--border, #cbd5e1); cursor: pointer; padding: 0; }
+.cpd-sw button.on { box-shadow: 0 0 0 2px var(--accent, #4f46e5); }
+.cpd-shows { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 12px; }
+.cpd-shows label { display: inline-flex; gap: 6px; align-items: center; font-size: .78rem; }
+.cpd-go { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.cpd-note { font-size: .74rem; color: var(--muted, #64748b); margin-right: auto; }
+.cpd-note.warn { color: #b45309; font-weight: 600; }
+@media (max-width: 760px) { .cpd-body { grid-template-columns: minmax(0, 1fr); } }
+`;
+    document.head.appendChild(st);
+  }
+  function applyStageTheme() {
+    const stage = $("#cardPresStage");
+    if (!stage) return;
+    const th = themeOf();
+    const accentT = mix(th.accent, th.bg, 0) === mix(th.bg, th.bg, 0) ? th.text : th.accent;
+    stage.classList.add("cpd-on");
+    stage.style.setProperty("--cpd-bg", th.bg);
+    stage.style.setProperty("--cpd-text", th.text);
+    stage.style.setProperty("--cpd-title", th.title);
+    stage.style.setProperty("--cpd-body", th.body);
+    stage.style.setProperty("--cpd-muted", th.muted);
+    stage.style.setProperty("--cpd-line", th.line);
+    stage.style.setProperty("--cpd-panel", th.panel);
+    stage.style.setProperty("--cpd-head", th.head);
+    stage.style.setProperty("--cpd-accent", th.accent);
+    stage.style.setProperty("--cpd-accent-t", accentT);
+    stage.style.setProperty("--cpd-font", th.stack);
+    stage.style.setProperty("--cpd-ts", String(th.tScale));
+    stage.style.setProperty("--cpd-bs", String(th.bScale));
+    stage.classList.toggle("cpd-no-bar", !th.show.accentBar);
+    stage.classList.toggle("cpd-no-rules", !th.show.rules);
+    stage.classList.toggle("cpd-no-footer", !th.show.footer);
+    stage.classList.toggle("cpd-no-num", !th.show.numbers);
+    stage.classList.toggle("cpd-no-kicker", !th.show.kicker);
+  }
+
+  function presetMini(k) {
+    const p = PRESETS[k];
+    const title = p.titleAccent ? p.accent : p.text;
+    const line = mix(p.text, p.bg, 0.6);
+    return `<span class="cpd-mini" style="background:${p.bg};font-family:${FONT_STACK[p.font]}">${p.show.accentBar ? `<i style="background:${p.accent}"></i>` : ""}<b style="color:${title}">${esc(t("presd.mini_title", "Título"))}</b><u style="background:${line};width:80%"></u><u style="background:${line};width:62%"></u><u style="background:${line};width:70%"></u></span>`;
+  }
+  function renderDesignPanel() {
+    const host = $("#cardPresDesign");
+    if (!host) return;
+    const keepOpen = host.querySelector("details")?.open ?? true;
+    const ch = (cond) => (cond ? " on" : "");
+    host.innerHTML = `<details class="cpd"${keepOpen ? " open" : ""}>
+      <summary>${ico("sparkles", 15)} ${esc(t("presd.panel", "Como você quer a apresentação"))}<span class="cpd-chev">${ico("chevronDown", 14)}</span></summary>
+      <div class="cpd-body">
+        <div class="cpd-sec full">
+          <span class="cpd-lbl">${esc(t("presd.instr_lbl", "Descreva (ou dite no microfone) como quer a apresentação"))}</span>
+          <textarea id="cardPresInstr" data-fd-label="${esc(t("presd.instr_lbl", "Descreva (ou dite no microfone) como quer a apresentação"))}" placeholder="${esc(t("presd.instr_ph", "Ex.: para a diretoria, foco nos riscos e nas decisões; comece pelo objetivo e termine com os próximos passos e prazos."))}">${esc(instructions)}</textarea>
+          <div class="cpd-chips">${[
+            ["presd.c_board", "Para a diretoria, linguagem executiva"],
+            ["presd.c_risks", "Destacar riscos, pendências e decisões"],
+            ["presd.c_timeline", "Organizar em ordem cronológica"],
+            ["presd.c_next", "Terminar com próximos passos, responsáveis e prazos"],
+            ["presd.c_team", "Para a equipe, com orientações práticas"]
+          ].map(([k, f]) => `<button type="button" class="cpd-chip" data-cpd-chip="${esc(t(k, f))}">+ ${esc(t(k, f))}</button>`).join("")}</div>
+        </div>
+        <div class="cpd-sec full">
+          <span class="cpd-lbl">${esc(t("presd.detail_lbl", "Nível de detalhe"))}</span>
+          <div class="cpd-detail">${DETAILS.map(([v, k, f, hk, hf]) => `<button type="button" class="cpd-opt${ch(design.detail === v)}" data-cpd-detail="${v}"><b>${esc(t(k, f))}</b><small>${esc(t(hk, hf))}</small></button>`).join("")}</div>
+        </div>
+        <div class="cpd-sec full">
+          <span class="cpd-lbl">${esc(t("presd.model_lbl", "Modelo visual"))}</span>
+          <div class="cpd-presets">${Object.keys(PRESETS).map(k => `<button type="button" class="cpd-pre${ch(design.preset === k)}" data-cpd-preset="${k}">${presetMini(k)}<span>${esc(t(PRESET_LABEL[k][0], PRESET_LABEL[k][1]))}</span></button>`).join("")}</div>
+        </div>
+        <div class="cpd-sec">
+          <span class="cpd-lbl">${esc(t("presd.type_lbl", "Fonte e tamanho"))}</span>
+          <div class="cpd-row">
+            <label>${esc(t("presd.font", "Fonte"))} <select data-cpd="font">${FONTS.map(f => `<option value="${esc(f)}"${design.font === f ? " selected" : ""} style="font-family:${FONT_STACK[f]}">${esc(f)}</option>`).join("")}</select></label>
+            <label>${esc(t("presd.tsize", "Títulos"))} <select data-cpd="titleScale">${[[1, "presd.sz_normal", "Normal"], [1.18, "presd.sz_large", "Grandes"], [1.35, "presd.sz_xl", "Muito grandes"]].map(([v, k, f]) => `<option value="${v}"${Number(design.titleScale) === v ? " selected" : ""}>${esc(t(k, f))}</option>`).join("")}</select></label>
+            <label>${esc(t("presd.bsize", "Texto"))} <select data-cpd="bodyScale">${[[0.9, "presd.sz_small", "Menor"], [1, "presd.sz_normal", "Normal"], [1.12, "presd.sz_large", "Grandes"]].map(([v, k, f]) => `<option value="${v}"${Number(design.bodyScale) === v ? " selected" : ""}>${esc(t(k, f))}</option>`).join("")}</select></label>
+          </div>
+        </div>
+        <div class="cpd-sec">
+          <span class="cpd-lbl">${esc(t("presd.color_lbl", "Cores e paleta"))}</span>
+          <div class="cpd-row">
+            <label>${esc(t("presd.bg", "Fundo"))} <input type="color" data-cpd="bg" value="${esc(design.bg)}"></label>
+            <label>${esc(t("presd.text", "Texto"))} <input type="color" data-cpd="text" value="${esc(design.text)}"></label>
+            <label>${esc(t("presd.accent", "Destaque"))} <input type="color" data-cpd="accent" value="${esc(design.accent)}"></label>
+            <label><input type="checkbox" data-cpd="titleAccent"${design.titleAccent ? " checked" : ""}> ${esc(t("presd.title_accent", "Títulos na cor de destaque"))}</label>
+          </div>
+          <div class="cpd-row"><span class="muted small">${esc(t("presd.accent", "Destaque"))}</span><div class="cpd-sw">${ACCENTS.map(c => `<button type="button" class="${design.accent.toUpperCase() === c ? "on" : ""}" style="background:${c}" data-cpd-accent="${c}" aria-label="${c}"></button>`).join("")}</div></div>
+          <div class="cpd-row"><span class="muted small">${esc(t("presd.bg", "Fundo"))}</span><div class="cpd-sw">${BGS.map(c => `<button type="button" class="${design.bg.toUpperCase() === c ? "on" : ""}" style="background:${c}" data-cpd-bg="${c}" aria-label="${c}"></button>`).join("")}</div></div>
+        </div>
+        <div class="cpd-sec full">
+          <span class="cpd-lbl">${esc(t("presd.show_lbl", "O que aparece nos slides"))}</span>
+          <div class="cpd-shows">${SHOW_KEYS.map(([k, tk, f]) => `<label><input type="checkbox" data-cpd-show="${k}"${design.show?.[k] !== false ? " checked" : ""}> ${esc(t(tk, f))}</label>`).join("")}</div>
+        </div>
+        <div class="cpd-sec full">
+          <div class="cpd-go">
+            <span class="cpd-note${deckStale ? " warn" : ""}" id="cardPresDesignNote">${esc(deckStale ? t("presd.stale", "Você mudou o detalhe ou as instruções: toque em Gerar para a IA refazer os slides.") : t("presd.live", "O visual muda na hora; o conteúdo pela IA é refeito ao tocar em Gerar."))}</span>
+            <button type="button" class="btn ghost small" data-cpd-reset>${esc(t("presd.reset", "Voltar ao padrão"))}</button>
+            <button type="button" class="btn primary small" data-cpd-go>${ico("sparkles", 14)} ${esc(t("presd.generate", "Gerar apresentação com IA"))}</button>
+          </div>
+        </div>
+      </div>
+    </details>`;
+    bindDesignPanel(host);
+  }
+  function markStale() {
+    deckStale = true;
+    const n = $("#cardPresDesignNote");
+    if (n) { n.classList.add("warn"); n.textContent = t("presd.stale", "Você mudou o detalhe ou as instruções: toque em Gerar para a IA refazer os slides."); }
+  }
+  function visualChanged() { saveDesign(); renderPreview(); }
+  function bindDesignPanel(host) {
+    const ta = host.querySelector("#cardPresInstr");
+    if (ta) {
+      ta.addEventListener("input", () => {
+        instructions = ta.value;
+        try { localStorage.setItem(instrKey(), instructions); } catch {}
+        markStale();
+      });
+    }
+    host.querySelectorAll("[data-cpd-chip]").forEach(b => b.onclick = () => {
+      if (!ta) return;
+      const add = b.dataset.cpdChip;
+      ta.value = ta.value.trim() ? `${ta.value.replace(/\s+$/, "")}\n${add}` : add;
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    host.querySelectorAll("[data-cpd-detail]").forEach(b => b.onclick = () => {
+      design.detail = b.dataset.cpdDetail;
+      host.querySelectorAll("[data-cpd-detail]").forEach(x => x.classList.toggle("on", x === b));
+      saveDesign();
+      if (deckMode() && !currentAiResult?.deck) markStale();
+      else if (deckMode()) markStale();
+      renderPreview();
+    });
+    host.querySelectorAll("[data-cpd-preset]").forEach(b => b.onclick = () => {
+      const p = PRESETS[b.dataset.cpdPreset];
+      if (!p) return;
+      design = { ...design, ...JSON.parse(JSON.stringify(p)), preset: b.dataset.cpdPreset, show: { ...p.show } };
+      saveDesign();
+      renderDesignPanel();
+      renderPreview();
+    });
+    host.querySelectorAll("[data-cpd]").forEach(el => {
+      const ev = el.type === "color" ? "input" : "change";
+      el.addEventListener(ev, () => {
+        const k = el.dataset.cpd;
+        design[k] = el.type === "checkbox" ? el.checked : (k === "titleScale" || k === "bodyScale" ? Number(el.value) : el.value);
+        design.preset = "custom";
+        host.querySelectorAll("[data-cpd-preset]").forEach(x => x.classList.remove("on"));
+        visualChanged();
+      });
+    });
+    host.querySelectorAll("[data-cpd-accent]").forEach(b => b.onclick = () => { design.accent = b.dataset.cpdAccent; design.preset = "custom"; saveDesign(); renderDesignPanel(); renderPreview(); });
+    host.querySelectorAll("[data-cpd-bg]").forEach(b => b.onclick = () => {
+      design.bg = b.dataset.cpdBg;
+      // fundo escuro pede texto claro (e vice-versa)
+      const dark = parseInt(design.bg.slice(1, 3), 16) < 90;
+      const textDark = parseInt(String(design.text).slice(1, 3), 16) < 90;
+      if (dark && textDark) design.text = "#F1F5F9";
+      if (!dark && !textDark) design.text = "#111827";
+      design.preset = "custom"; saveDesign(); renderDesignPanel(); renderPreview();
+    });
+    host.querySelectorAll("[data-cpd-show]").forEach(cb => cb.onchange = () => { design.show = { ...design.show, [cb.dataset.cpdShow]: cb.checked }; visualChanged(); });
+    host.querySelector("[data-cpd-reset]")?.addEventListener("click", () => { design = defaultDesign(); saveDesign(); renderDesignPanel(); renderPreview(); });
+    host.querySelector("[data-cpd-go]")?.addEventListener("click", () => runAiSynthesis());
+  }
+  function ensureDesignHost() {
+    const dlg = $("#cardPresModal");
+    if (!dlg || $("#cardPresDesign")) return;
+    const host = document.createElement("div");
+    host.id = "cardPresDesign";
+    const ws = dlg.querySelector(".cp-workspace");
+    ws?.parentNode.insertBefore(host, dlg.querySelector(".cp-controls-bar") || ws);
+  }
+
   /* ---------- PREVIEW HTML (MESMO SlideModel[]) ---------- */
   function renderSlideHtml(sl, idx, total, footerLeft) {
     const numStr = `Slide ${idx + 1} / ${total}`;
@@ -653,7 +999,11 @@
         </div>`).join("")}</div>`;
     }
 
-    if (sl.table && Array.isArray(sl.table.headers)) {
+    if (sl.kind === "agenda") {
+      bodyHtml += `<ol class="cp-agenda">${(sl.bullets || []).map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
+    } else if (Array.isArray(sl.items) && sl.items.length) {
+      bodyHtml += `<div class="cp-content-body"><ul class="cp-items">${sl.items.map(it => `<li>${esc(it.text || "")}${Array.isArray(it.sub) && it.sub.length ? `<ul>${it.sub.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</li>`).join("")}</ul></div>`;
+    } else if (sl.table && Array.isArray(sl.table.headers)) {
       bodyHtml += `<table class="cp-table">
         <thead><tr>${sl.table.headers.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>
         <tbody>${(sl.table.rows || []).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody>
@@ -682,6 +1032,7 @@
 
     return `<div class="cp-slide">
       <div class="cp-head">
+        <div class="cp-top-bar cp-bar-c"></div>
         ${sl.sectionTag ? `<div class="cp-sec-tag">${esc(sl.sectionTag)}</div>` : ""}
         <h2>${esc(sl.title || "")}</h2>
       </div>
@@ -698,6 +1049,7 @@
   }
 
   function renderPreview() {
+    applyStageTheme();
     currentSlides = buildSlidesFromData();
     if (activeSlideIdx >= currentSlides.length) activeSlideIdx = Math.max(0, currentSlides.length - 1);
     const stage = $("#cardPresStage");
@@ -769,61 +1121,59 @@
     cv.height = H;
     const ctx = cv.getContext("2d");
 
-    // Fundo branco puro #FFFFFF
-    ctx.fillStyle = "#FFFFFF";
+    const th = themeOf();
+    const TS = th.tScale, BS = th.bScale;
+    ctx.fillStyle = th.bg;
     ctx.fillRect(0, 0, W, H);
 
     const padX = 110;
     const contentW = W - padX * 2;
     const footerY = H - 64;
     const maxBodyY = footerY - 36;
-    const fontFamily = "Arial, Helvetica, sans-serif";
+    const fontFamily = th.stack;
 
     // Rodapé padrão em TODOS os slides
     const drawFooter = () => {
-      ctx.fillStyle = "#E5E7EB";
-      ctx.fillRect(padX, footerY - 22, contentW, 2);
+      if (th.show.footer && th.show.rules) { ctx.fillStyle = th.line; ctx.fillRect(padX, footerY - 22, contentW, 2); }
       ctx.font = `400 20px ${fontFamily}`;
-      ctx.fillStyle = "#6B7280";
+      ctx.fillStyle = th.muted;
       ctx.textAlign = "left";
-      ctx.fillText(footerLeft.slice(0, 95), padX, footerY + 12);
+      if (th.show.footer) ctx.fillText(footerLeft.slice(0, 95), padX, footerY + 12);
       ctx.textAlign = "right";
-      ctx.fillText(`Slide ${idx + 1} / ${total}`, W - padX, footerY + 12);
+      if (th.show.numbers) ctx.fillText(`Slide ${idx + 1} / ${total}`, W - padX, footerY + 12);
       ctx.textAlign = "left";
     };
 
     if (sl.kind === "cover") {
-      ctx.fillStyle = "#111827";
-      ctx.fillRect(padX, 110, 210, 8);
+      if (th.show.accentBar) { ctx.fillStyle = th.accent; ctx.fillRect(padX, 110, 210, 8); }
 
       let y = 165;
-      if (sl.kicker) {
+      if (sl.kicker && th.show.kicker) {
         ctx.font = `700 22px ${fontFamily}`;
-        ctx.fillStyle = "#6B7280";
+        ctx.fillStyle = th.muted;
         ctx.fillText(String(sl.kicker).toUpperCase(), padX, y);
         y += 85;
       } else {
         y += 45;
       }
 
-      ctx.font = `700 66px ${fontFamily}`;
-      ctx.fillStyle = "#000000";
+      ctx.font = `700 ${Math.round(66 * TS)}px ${fontFamily}`;
+      ctx.fillStyle = th.title;
       const titleLines = wrapCanvasLines(ctx, sl.title || "Apresentação", contentW).slice(0, 3);
       titleLines.forEach(ln => {
         ctx.fillText(ln, padX, y);
-        y += 80;
+        y += Math.round(80 * TS);
       });
 
       y += 24;
-      ctx.fillStyle = "#E5E7EB";
-      ctx.fillRect(padX, y, contentW, 2);
+      if (th.show.rules) { ctx.fillStyle = th.line; ctx.fillRect(padX, y, contentW, 2); }
       y += 56;
 
       const subLines = [sl.subtitle, ...(sl.metaLines || [])].filter(Boolean);
       subLines.forEach((ln, i) => {
         if (y > maxBodyY) return;
-        ctx.font = i === 0 ? `700 32px ${fontFamily}` : `400 26px ${fontFamily}`;
-        ctx.fillStyle = i === 0 ? "#111827" : "#4B5563";
+        ctx.font = i === 0 ? `700 ${Math.round(32 * BS)}px ${fontFamily}` : `400 ${Math.round(26 * BS)}px ${fontFamily}`;
+        ctx.fillStyle = i === 0 ? th.text : th.muted2;
         wrapCanvasLines(ctx, ln, contentW).forEach(wln => {
           if (y <= maxBodyY) {
             ctx.fillText(wln, padX, y);
@@ -838,21 +1188,21 @@
 
     // Cabeçalho padrão dos slides de conteúdo
     let y = 84;
-    if (sl.sectionTag) {
+    if (th.show.accentBar) { ctx.fillStyle = th.accent; ctx.fillRect(padX, 44, 120, 6); y += 10; }
+    if (sl.sectionTag && th.show.kicker) {
       ctx.font = `700 19px ${fontFamily}`;
-      ctx.fillStyle = "#6B7280";
+      ctx.fillStyle = th.muted;
       ctx.fillText(String(sl.sectionTag).toUpperCase(), padX, y);
       y += 46;
     }
-    ctx.font = `700 44px ${fontFamily}`;
-    ctx.fillStyle = "#000000";
+    ctx.font = `700 ${Math.round(44 * TS)}px ${fontFamily}`;
+    ctx.fillStyle = th.title;
     const headLines = wrapCanvasLines(ctx, sl.title || `Slide ${idx + 1}`, contentW).slice(0, 2);
     headLines.forEach(ln => {
       ctx.fillText(ln, padX, y);
-      y += 52;
+      y += Math.round(52 * TS);
     });
-    ctx.fillStyle = "#E5E7EB";
-    ctx.fillRect(padX, y - 14, contentW, 2);
+    if (th.show.rules) { ctx.fillStyle = th.line; ctx.fillRect(padX, y - 14, contentW, 2); }
     y += 26;
 
     // Cards KPI
@@ -863,23 +1213,24 @@
       const cardH = 152;
       kpis.forEach((kp, ki) => {
         const kx = padX + ki * (cardW + gap);
-        ctx.fillStyle = "#F9FAFB";
+        ctx.fillStyle = th.panel;
         ctx.fillRect(kx, y, cardW, cardH);
-        ctx.strokeStyle = "#E5E7EB";
+        ctx.strokeStyle = th.line;
         ctx.lineWidth = 2;
         ctx.strokeRect(kx, y, cardW, cardH);
 
         ctx.font = `700 18px ${fontFamily}`;
-        ctx.fillStyle = "#6B7280";
+        ctx.fillStyle = th.muted;
         ctx.fillText(String(kp.label || "").toUpperCase().slice(0, 26), kx + 22, y + 38);
 
         ctx.font = `700 46px ${fontFamily}`;
-        ctx.fillStyle = "#000000";
+        ctx.fillStyle = th.title;
+        ctx.fillStyle = th.accent.toUpperCase() === th.bg.toUpperCase() ? th.title : (th.accent === "#111827" ? th.title : th.accent);
         ctx.fillText(String(kp.value ?? "—"), kx + 22, y + 96);
 
         if (kp.sub) {
           ctx.font = `400 19px ${fontFamily}`;
-          ctx.fillStyle = "#4B5563";
+          ctx.fillStyle = th.muted2;
           ctx.fillText(String(kp.sub).slice(0, 32), kx + 22, y + 130);
         }
       });
@@ -905,13 +1256,13 @@
 
         let cx = padX;
         for (let ci = 0; ci < nCols; ci++) {
-          ctx.fillStyle = isHead ? "#F3F4F6" : (alt ? "#F9FAFB" : "#FFFFFF");
+          ctx.fillStyle = isHead ? th.head : (alt ? th.panel : th.bg);
           ctx.fillRect(cx, y, colWidths[ci], rowH);
-          ctx.strokeStyle = "#E5E7EB";
+          ctx.strokeStyle = th.line;
           ctx.lineWidth = 1.5;
           ctx.strokeRect(cx, y, colWidths[ci], rowH);
 
-          ctx.fillStyle = isHead ? "#111827" : "#1F2937";
+          ctx.fillStyle = isHead ? th.text : th.body;
           let ty = y + 32;
           wrapped[ci].forEach(ln => {
             ctx.fillText(ln, cx + 14, ty);
@@ -940,7 +1291,7 @@
 
     if (sl.lead && y < maxBodyY) {
       ctx.font = `400 26px ${fontFamily}`;
-      ctx.fillStyle = "#111827";
+      ctx.fillStyle = th.text;
       wrapCanvasLines(ctx, sl.lead, textMaxW).forEach(ln => {
         if (y <= maxBodyY) {
           ctx.fillText(ln, padX, y);
@@ -955,28 +1306,28 @@
         if (y > maxBodyY) return;
         if (bl.heading) {
           ctx.font = `700 25px ${fontFamily}`;
-          ctx.fillStyle = "#000000";
+          ctx.fillStyle = th.title;
           wrapCanvasLines(ctx, bl.heading, textMaxW).forEach(ln => {
             if (y <= maxBodyY) { ctx.fillText(ln, padX, y); y += 34; }
           });
         }
         if (bl.meta && y <= maxBodyY) {
           ctx.font = `700 19px ${fontFamily}`;
-          ctx.fillStyle = "#6B7280";
+          ctx.fillStyle = th.muted;
           wrapCanvasLines(ctx, bl.meta, textMaxW).forEach(ln => {
             if (y <= maxBodyY) { ctx.fillText(ln, padX, y); y += 28; }
           });
         }
         if (bl.body && y <= maxBodyY) {
           ctx.font = `400 22px ${fontFamily}`;
-          ctx.fillStyle = "#1F2937";
+          ctx.fillStyle = th.body;
           wrapCanvasLines(ctx, bl.body, textMaxW).forEach(ln => {
             if (y <= maxBodyY) { ctx.fillText(ln, padX, y); y += 31; }
           });
         }
         if (Array.isArray(bl.bullets)) {
           ctx.font = `400 22px ${fontFamily}`;
-          ctx.fillStyle = "#111827";
+          ctx.fillStyle = th.text;
           bl.bullets.forEach(b => {
             if (y > maxBodyY) return;
             const wLines = wrapCanvasLines(ctx, b, textMaxW - 32);
@@ -990,9 +1341,49 @@
         }
         y += 16;
       });
+    } else if (sl.kind === "agenda" && Array.isArray(sl.bullets)) {
+      const fs = Math.round(30 * BS);
+      sl.bullets.forEach((b, bi) => {
+        if (y > maxBodyY) return;
+        ctx.font = `700 ${fs}px ${fontFamily}`;
+        ctx.fillStyle = th.accent.toUpperCase() === th.bg.toUpperCase() ? th.title : th.accent;
+        ctx.fillText(String(bi + 1).padStart(2, "0"), padX, y);
+        ctx.font = `400 ${fs}px ${fontFamily}`;
+        ctx.fillStyle = th.text;
+        wrapCanvasLines(ctx, String(b), textMaxW - 80).slice(0, 2).forEach((ln, li) => { ctx.fillText(ln, padX + 74, y + li * (fs + 8)); });
+        y += fs + 26;
+        if (th.show.rules) { ctx.fillStyle = th.line; ctx.fillRect(padX, y - fs - 4, contentW, 1); }
+      });
+    } else if (Array.isArray(sl.items) && sl.items.length) {
+      const nLines = sl.items.reduce((n, it) => n + 1 + (Array.isArray(it.sub) ? it.sub.length : 0), 0);
+      const f1 = Math.round((nLines > 12 ? 24 : nLines > 8 ? 27 : 30) * BS);
+      const f2 = Math.round(f1 * 0.86);
+      const mark = th.accent.toUpperCase() === th.bg.toUpperCase() ? th.title : th.accent;
+      sl.items.forEach(it => {
+        if (y > maxBodyY) return;
+        ctx.font = `400 ${f1}px ${fontFamily}`;
+        wrapCanvasLines(ctx, String(it.text || ""), textMaxW - 44).forEach((ln, li) => {
+          if (y > maxBodyY) return;
+          if (li === 0) { ctx.fillStyle = mark; ctx.font = `700 ${f1}px ${fontFamily}`; ctx.fillText("•", padX + 6, y); ctx.font = `400 ${f1}px ${fontFamily}`; }
+          ctx.fillStyle = th.text;
+          ctx.fillText(ln, padX + 40, y);
+          y += Math.round(f1 * 1.38);
+        });
+        (Array.isArray(it.sub) ? it.sub : []).forEach(sb => {
+          ctx.font = `400 ${f2}px ${fontFamily}`;
+          wrapCanvasLines(ctx, String(sb || ""), textMaxW - 110).forEach((ln, li) => {
+            if (y > maxBodyY) return;
+            if (li === 0) { ctx.fillStyle = th.muted; ctx.fillText("–", padX + 62, y); }
+            ctx.fillStyle = th.body;
+            ctx.fillText(ln, padX + 92, y);
+            y += Math.round(f2 * 1.36);
+          });
+        });
+        y += Math.round(f1 * 0.35);
+      });
     } else if (Array.isArray(sl.bullets) && sl.bullets.length) {
-      ctx.font = `400 24px ${fontFamily}`;
-      ctx.fillStyle = "#111827";
+      ctx.font = `400 ${Math.round(24 * BS)}px ${fontFamily}`;
+      ctx.fillStyle = th.text;
       sl.bullets.forEach(b => {
         if (y > maxBodyY) return;
         const wLines = wrapCanvasLines(ctx, b, textMaxW - 36);
@@ -1019,7 +1410,7 @@
         const dx = boxX + (boxW - dw) / 2;
         const dy = boxY + (boxH - dh) / 2;
         ctx.drawImage(imgObj, dx, dy, dw, dh);
-        ctx.strokeStyle = "#E5E7EB";
+        ctx.strokeStyle = th.line;
         ctx.lineWidth = 2;
         ctx.strokeRect(dx, dy, dw, dh);
       }
@@ -1152,6 +1543,7 @@
           mode: currentContext.mode || "professional",
           lang: window.MyPlanI18n?.getLang?.() || "pt-BR",
           includeFinancial: secPrefs.financial,
+          ...(deckMode() ? { detail: design.detail === "standard" ? "auto" : design.detail, instructions: instructions.trim() } : {}),
           card: normalizedCard,
           minutes: currentContext.minutes,
           attachments: currentContext.attachments
@@ -1163,10 +1555,15 @@
       if (res.ok && data.ok) {
         currentAiResult = data;
       }
+      const wantedDeck = deckMode();
+      deckStale = false;
+      renderDesignPanel();
       renderPreview();
       if (statusEl) {
         statusEl.hidden = false;
-        const msg = data?.usedAi
+        const msg = wantedDeck && !data?.deck
+          ? t("presd.no_deck", "A IA não montou os slides agora (sem chave de IA, sem créditos ou sem conexão). Mostrando o modelo completo do cartão.")
+          : data?.usedAi
           ? t("pres.ai_ready", "Apresentação completa estruturada com IA Gemini.")
           : t("pres.std_ready", "Apresentação executiva completa estruturada.");
         statusEl.innerHTML = `${ico("checkCircle", 14)} ${esc(msg)} <strong>(${currentSlides.length} slides)</strong>`;
@@ -1207,6 +1604,7 @@
           projectTitle: currentContext?.state?.title || "Ziza",
           footerLeft,
           footerBrand: footerLeft,
+          theme: themePayload(),
           slides: currentSlides
         })
       });
@@ -1296,12 +1694,17 @@
   async function openForCard({ card, state, mode, tripId }) {
     if (!card) return;
     bindModalEvents();
+    ensureDesignStyle();
+    ensureDesignHost();
     const dlg = $("#cardPresModal");
     if (!dlg) return;
 
     currentContext = hydrateCardContext({ card, state, mode, tripId });
     currentAiResult = null;
     activeSlideIdx = 0;
+    try { instructions = localStorage.getItem(instrKey()) || ""; } catch { instructions = ""; }
+    deckStale = deckMode();
+    renderDesignPanel();
 
     dlg.querySelectorAll("input[data-cp-sec]").forEach(cb => {
       cb.checked = Boolean(secPrefs[cb.dataset.cpSec]);
@@ -1312,11 +1715,13 @@
 
     renderPreview();
     if (!dlg.open) dlg.showModal();
-    await runAiSynthesis();
+    // modelo completo do cartão: gera na hora, como antes; com detalhe/instruções espera o "Gerar" (evita gastar créditos duas vezes)
+    if (!deckMode()) await runAiSynthesis();
   }
 
   window.MyPlanCardPresentation = {
     openForCard,
+    _design: { themeOf, themePayload, PRESETS, paginateDeckSlide, setDesign: d => { design = { ...defaultDesign(), ...d }; }, setDeck: (deck, instr) => { currentAiResult = { ...(currentAiResult || {}), deck }; instructions = instr || ""; }, build: () => buildSlidesFromData() },
     _buildSlidesForTest: (ctx) => {
       currentContext = hydrateCardContext(ctx);
       currentAiResult = null;

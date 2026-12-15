@@ -10571,7 +10571,7 @@
     else if (dtFmt) parts.push(`${dtFmt}`);
     else if (time) parts.push(`${String(time).slice(0, 5)}`);
     if (cleanUrl) parts.push(`Google Meet: ${cleanUrl}`);
-    return `https://wa.me/?text=${encodeURIComponent(parts.join("\n\n"))}`;
+    return window.MyPlanUtils?.waShareUrl ? window.MyPlanUtils.waShareUrl(parts.join("\n\n")) : `https://api.whatsapp.com/send?text=${encodeURIComponent(parts.join("\n\n"))}`;
   }
 
   function openMinuteForMeet({ title, date, time, url }) {

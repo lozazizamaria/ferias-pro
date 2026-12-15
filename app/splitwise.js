@@ -596,7 +596,7 @@
     } else if (!pix && paymentInfo) {
       lines.push(`*${tSw("splitwise.viewPaymentInfo", null, "Payment Info")}:* ${paymentInfo}`);
     }
-    return `https://wa.me/?text=${encodeURIComponent(lines.join("\n\n"))}`;
+    return window.MyPlanUtils?.waShareUrl ? window.MyPlanUtils.waShareUrl(lines.join("\n\n")) : `https://api.whatsapp.com/send?text=${encodeURIComponent(lines.join("\n\n"))}`;
   }
 
   function openPixModal({ fromName, toParticipant, amountCents, tripTitle, toast }) {
@@ -1178,7 +1178,7 @@
         const url = `${window.location.origin}/?splitwiseInvite=${encodeURIComponent(data.token)}`;
         linkInput.value = url;
         const msg = `*Convite — Dividir Despesas*\n\nVocê foi convidado(a) para acompanhar e dividir os gastos de *${tripTitle || "nosso planejamento"}*:\n\n${url}\n\nPelo link você pode ver os gastos, lançar suas despesas e consultar os acertos/Pix.`;
-        waBtn.href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+        waBtn.href = window.MyPlanUtils?.waShareUrl ? window.MyPlanUtils.waShareUrl(msg) : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
         statusEl.innerHTML = `<span class="sw-pix-tag">Link ativo — restrito apenas ao Dividir Despesas deste projeto</span>`;
         linkWrap.hidden = false;
         createWrap.hidden = true;
