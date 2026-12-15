@@ -23,7 +23,7 @@ test("v175: reunião sem internet fica guardada inteira e vira ata quando a cone
   const ag = read("app/agenda.js");
   assert.ok(ag.includes("function keepOffline(durMs, ctx)"));
   assert.ok(ag.includes("if (blob.size && offlineNow()) return keepOffline(durMs, null);"));
-  assert.ok(ag.includes("if (blob.size && isNetErr(err)) return keepOffline(durMs, ctx);"), "não cria ata pela metade quando a rede falha");
+  assert.ok(ag.includes("if (blob.size && isNetErr(err) && !attOk) return keepOffline(durMs, ctx);"), "não cria ata pela metade quando a rede falha (v179: salvo se o áudio já foi anexado ao cartão)");
   const mn = read("app/minutes.js");
   assert.ok(mn.includes("guard.setMeta({ offline: true"));
   const rg = read("app/rec-guard.js");

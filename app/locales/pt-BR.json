@@ -4083,7 +4083,13 @@
       "pendDoneCheck": "{n} pendência(s) adicionada(s) ao checklist do cartão “{c}”.",
       "pendDoneEach": "{n} tarefa(s) criada(s) no projeto.",
       "pendNote": "Pendência da reunião “{m}”.",
-      "offline": "Sem internet: a gravação de {dur} ficou guardada neste aparelho. A ata será gerada sozinha quando a internet voltar."
+      "offline": "Sem internet: a gravação de {dur} ficou guardada neste aparelho. A ata será gerada sozinha quando a internet voltar.",
+      "uploading": "Enviando o áudio para o servidor… {p}%",
+      "workingLong": "A IA está ouvindo a reunião e escrevendo a ata… em reuniões longas pode levar alguns minutos.",
+      "audioSavedLocal": "O áudio não coube no cartão ({e}); uma cópia foi baixada neste aparelho.",
+      "fromFile": "Gerar ata de um arquivo de áudio",
+      "fileHint": "Use um áudio já gravado (por exemplo, o que você baixou): a IA gera a ata e o áudio fica anexado ao cartão.",
+      "fileOffline": "Sem internet agora. Envie o arquivo quando a conexão voltar."
     },
     "look": "Aparência da agenda",
     "print": "Imprimir",

@@ -4083,7 +4083,13 @@
       "pendDoneCheck": "{n} pendiente(s) añadido(s) al checklist de “{c}”.",
       "pendDoneEach": "{n} tarea(s) creada(s) en el proyecto.",
       "pendNote": "Pendiente de la reunión “{m}”.",
-      "offline": "Sin internet: la grabación de {dur} quedó guardada en este dispositivo. El acta se generará sola cuando vuelva internet."
+      "offline": "Sin internet: la grabación de {dur} quedó guardada en este dispositivo. El acta se generará sola cuando vuelva internet.",
+      "uploading": "Enviando el audio al servidor… {p}%",
+      "workingLong": "La IA está escuchando la reunión y redactando el acta… en reuniones largas puede tardar unos minutos.",
+      "audioSavedLocal": "El audio no cupo en la tarjeta ({e}); se descargó una copia en este dispositivo.",
+      "fromFile": "Generar acta desde un archivo de audio",
+      "fileHint": "Usa un audio ya grabado (por ejemplo, el que descargaste): la IA genera el acta y el audio queda adjunto a la tarjeta.",
+      "fileOffline": "Sin internet ahora. Envía el archivo cuando vuelva la conexión."
     },
     "look": "Apariencia de la agenda",
     "print": "Imprimir",

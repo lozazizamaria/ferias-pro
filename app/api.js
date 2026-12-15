@@ -1017,9 +1017,66 @@
     return r.data;
   }
 
-  async function aiAudioToMinutes(payload) {
+  /* v179: reuniões longas — o servidor gera a ata em segundo plano e o app consulta até terminar
+     (sem limite de 1 minuto do proxy). Envio do áudio com até 10 min (internet lenta). */
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  async function waitAiJob(jobId, { maxMs = 30 * 60 * 1000, onProgress } = {}) {
+    const t0 = Date.now();
+    let netFails = 0;
+    while (Date.now() - t0 < maxMs) {
+      await sleep(Date.now() - t0 < 30000 ? 3000 : 5000);
+      let r;
+      try { r = await req(`/api/ai/jobs/${encodeURIComponent(jobId)}`, { timeoutMs: 30000 }); }
+      catch (err) {
+        if (++netFails >= 8) throw err;
+        continue;
+      }
+      netFails = 0;
+      if (!r.ok) throw new Error(r.data?.message || r.data?.error || "Falha ao acompanhar a geração da ata.");
+      if (r.data?.status === "done") return { ok: r.data.code >= 200 && r.data.code < 300, status: r.data.code, data: r.data.result };
+      try { onProgress?.(Date.now() - t0); } catch {}
+    }
+    throw new Error("A IA demorou demais para gerar a ata. O áudio continua salvo; tente de novo.");
+  }
+  /* v179: áudio grande (reunião de horas) sobe em partes de 8 MB; parte que falha é repetida. */
+  async function uploadMedia(blob, { fileName = "audio.webm", mimeType, onProgress } = {}) {
+    if (!serverAvailable) throw new Error("Sem conexão com o servidor.");
+    const type = String(mimeType || blob.type || "audio/webm").split(";")[0] || "audio/webm";
+    const st = await req("/api/media-uploads", { method: "POST", body: JSON.stringify({ size: blob.size, mimeType: type, fileName }), timeoutMs: 30000 });
+    if (!st.ok || !st.data?.uploadId) throw new Error(st.data?.message || st.data?.error || "Não foi possível começar o envio do áudio.");
+    const id = st.data.uploadId;
+    const CH = Number(st.data.chunkMax) || 8 * 1024 * 1024;
+    const fetcher = window.MyPlanUtils?.fetchWithTimeout || ((u, o) => fetch(u, o));
+    let off = 0, tries = 0;
+    while (off < blob.size) {
+      const part = blob.slice(off, Math.min(off + CH, blob.size));
+      try {
+        const res = await fetcher(`/api/media-uploads/${id}?offset=${off}`, { method: "PUT", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/octet-stream" }, body: part }, 240000);
+        const j = await res.json().catch(() => null);
+        if (res.ok || res.status === 409) {
+          const got = Number(j?.received);
+          if (Number.isFinite(got) && got >= 0) off = got; else if (res.ok) off += part.size;
+          tries = 0;
+          try { onProgress?.(off / blob.size); } catch {}
+          continue;
+        }
+        throw new Error(j?.message || j?.error || `HTTP ${res.status}`);
+      } catch (err) {
+        if (++tries > 6) throw err;
+        await sleep(Math.min(30000, 2000 * tries));
+      }
+    }
+    return id;
+  }
+  async function attachUpload(uploadId, tripId, activityId, fileName) {
+    const r = await req(`/api/media-uploads/${encodeURIComponent(uploadId)}/attach`, { method: "POST", body: JSON.stringify({ tripId, activityId, fileName }), timeoutMs: 120000 });
+    if (!r.ok) { const e = new Error(r.data?.message || r.data?.error || "Não foi possível anexar o áudio."); e.status = r.status; throw e; }
+    return r.data?.attachment || null;
+  }
+  async function aiAudioToMinutes(payload, opts = {}) {
     if (!serverAvailable) throw new Error("GEMINI_NOT_CONFIGURED");
-    const r = await req("/api/ai/audio-to-minutes", { method: "POST", body: JSON.stringify(payload), timeoutMs: 90000 });
+    let r = await req("/api/ai/audio-to-minutes", { method: "POST", body: JSON.stringify({ ...payload, async: true }), timeoutMs: 600000 });
+    if (r.ok && r.data?.jobId) r = await waitAiJob(r.data.jobId, opts);
     if (!r.ok) throw new Error(r.data?.message || r.data?.error || "Falha ao gerar ata a partir do áudio.");
     return r.data;
   }
@@ -1353,6 +1410,8 @@
     aiImproveMinutes,
     aiImproveText,
     aiAudioToMinutes,
+    uploadMedia,
+    attachUpload,
     aiGenerateSlides,
     aiGenerateTravelJourney,
     exportMinutesDocx,

@@ -4886,11 +4886,88 @@ const AI_COST_PROFILES = {
   medium: ["bizagi", "mindmap", "plan-trip", "report-draft"]
 };
 const AI_LONG_OUTPUT = new Set(["transcribe", "audio-to-minutes", "report-draft", "bizagi", "mindmap","generate-slides", "summarize-attachments", "plan-trip", "travel-journey", "card-presentation"]);
+/* v179: tarefas de IA em segundo plano (resultado guardado por 2 h, só para o dono) */
+const AI_JOBS = new Map();
+function startAiJob(userId, compute) {
+  const now = Date.now();
+  for (const [k, j] of AI_JOBS) if (now - j.createdAt > 2 * 3600 * 1000) AI_JOBS.delete(k);
+  const id = "job_" + crypto.randomBytes(12).toString("hex");
+  const job = { userId, status: "running", createdAt: now, code: 0, data: null };
+  AI_JOBS.set(id, job);
+  Promise.resolve().then(compute).then(out => {
+    job.status = "done"; job.code = out?.status || 500; job.data = out?.data || { ok: false, error: "Sem resposta." };
+  }).catch(err => {
+    job.status = "done"; job.code = 500; job.data = { ok: false, error: String(err?.message || err || "Falha na tarefa de IA.") };
+  });
+  return id;
+}
+/* v179: envio de áudios grandes em partes (reunião de 4 h ≈ 40 MB). Cada parte tem até 8 MB
+   (abaixo do limite do proxy); o arquivo fica em DATA_DIR/tmp-uploads por até 12 h. */
+const MEDIA_UPLOAD_MAX = 600 * 1024 * 1024;
+const MEDIA_CHUNK_MAX = 9 * 1024 * 1024;
+const MEDIA_UPLOADS = new Map();
+const mediaUploadDir = () => path.join(DATA_DIR, "tmp-uploads");
+function cleanupMediaUploads() {
+  const now = Date.now();
+  for (const [id, u] of MEDIA_UPLOADS) {
+    if (now - u.createdAt > 12 * 3600 * 1000) { try { fs.unlinkSync(u.path); } catch {} MEDIA_UPLOADS.delete(id); }
+  }
+}
+function getMediaUpload(id, userId) {
+  const u = MEDIA_UPLOADS.get(String(id || ""));
+  return u && u.userId === userId ? u : null;
+}
+function readRawBody(req, max) {
+  return new Promise((resolve, reject) => {
+    const parts = []; let size = 0;
+    req.on("data", c => { size += c.length; if (size > max) { reject(new Error("PAYLOAD_TOO_LARGE")); req.destroy(); return; } parts.push(c); });
+    req.on("end", () => resolve(Buffer.concat(parts)));
+    req.on("error", reject);
+  });
+}
+/* Gemini: até ~14 MB vai junto na chamada (como antes); acima disso usa o envio de arquivos grandes
+   do Gemini (aceita horas de áudio) e apaga o arquivo de lá no fim. */
+async function geminiMediaFromUpload(apiKey, up) {
+  const size = fs.statSync(up.path).size;
+  if (size <= 14 * 1024 * 1024) {
+    return { part: { inlineData: { mimeType: up.mimeType, data: fs.readFileSync(up.path).toString("base64") } }, cleanup: async () => {} };
+  }
+  const base = "https://generativelanguage.googleapis.com";
+  const start = await fetchWithTimeout(`${base}/upload/v1beta/files`, {
+    method: "POST",
+    headers: { "x-goog-api-key": apiKey, "X-Goog-Upload-Protocol": "resumable", "X-Goog-Upload-Command": "start", "X-Goog-Upload-Header-Content-Length": String(size), "X-Goog-Upload-Header-Content-Type": up.mimeType, "Content-Type": "application/json" },
+    body: JSON.stringify({ file: { display_name: String(up.fileName || "reuniao").slice(0, 120) } })
+  }, 60000);
+  const upUrl = start.headers.get("x-goog-upload-url");
+  if (!start.ok || !upUrl) throw new Error(`Falha ao enviar o áudio para a IA (HTTP ${start.status}).`);
+  const sent = await fetchWithTimeout(upUrl, {
+    method: "POST",
+    headers: { "Content-Length": String(size), "X-Goog-Upload-Offset": "0", "X-Goog-Upload-Command": "upload, finalize" },
+    body: fs.readFileSync(up.path)
+  }, 900000);
+  const sj = await sent.json().catch(() => null);
+  let file = sj?.file;
+  if (!sent.ok || !file?.name) throw new Error(sj?.error?.message || `Falha ao enviar o áudio para a IA (HTTP ${sent.status}).`);
+  const t0 = Date.now();
+  while (file.state === "PROCESSING" && Date.now() - t0 < 15 * 60000) {
+    await new Promise(r => setTimeout(r, 4000));
+    const g = await fetchWithTimeout(`${base}/v1beta/${file.name}`, { headers: { "x-goog-api-key": apiKey } }, 30000);
+    const gj = await g.json().catch(() => null);
+    if (gj?.name) file = gj;
+  }
+  if (file.state !== "ACTIVE") throw new Error("A IA não conseguiu preparar o áudio (arquivo não ficou pronto).");
+  return {
+    part: { fileData: { mimeType: file.mimeType || up.mimeType, fileUri: file.uri } },
+    cleanup: async () => { try { await fetchWithTimeout(`${base}/v1beta/${file.name}`, { method: "DELETE", headers: { "x-goog-api-key": apiKey } }, 20000); } catch {} }
+  };
+}
 function aiCostProfile(action) {
   const a = String(action || "");
   const level = AI_COST_PROFILES.minimal.includes(a) ? "minimal" : AI_COST_PROFILES.medium.includes(a) ? "medium" : "low";
   const long = AI_LONG_OUTPUT.has(a);
-  return { level, maxOut: long ? 32768 : 8192, timeoutMs: long ? 120000 : 45000 };
+  // v179: áudio longo (reunião de 1 h ou mais) precisa de mais tempo na IA
+  const slowMedia = a === "audio-to-minutes" || a === "transcribe";
+  return { level, maxOut: long ? 32768 : 8192, timeoutMs: slowMedia ? 600000 : long ? 120000 : 45000 };
 }
 /** Gemini 3.x usa thinkingLevel; 2.x usa thinkingBudget (0 desliga no Flash). */
 function thinkingConfigFor(model, level) {
@@ -9179,8 +9256,13 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato:
         return sendJson(res, 412, { ok: false, error: "GEMINI_NOT_CONFIGURED", message: "Configure sua Gemini API Key em Parâmetros ou na Central de Integrações para gerar Atas por Áudio com IA." });
       }
       const body = await readBody(req);
-      const audioPart = parseGeminiMediaPart(body.audio || body);
-      if (!audioPart) {
+      let audioPart = body.uploadId ? null : parseGeminiMediaPart(body.audio || body);
+      // v179: áudio grande enviado antes em partes (/api/media-uploads)
+      const mediaUp = body.uploadId ? getMediaUpload(body.uploadId, auth.user.id) : null;
+      if (body.uploadId && (!mediaUp || mediaUp.received !== mediaUp.size)) {
+        return sendJson(res, 400, { ok: false, error: "UPLOAD_INCOMPLETE", message: "O áudio não chegou inteiro ao servidor. Tente de novo." });
+      }
+      if (!audioPart && !mediaUp) {
         return sendJson(res, 400, { ok: false, error: "Áudio da gravação não enviado ou inválido." });
       }
       const cardName = String(body.cardName || "").trim();
@@ -9212,24 +9294,110 @@ Regras:
         userNotes ? `Anotações feitas pelo usuário durante a reunião (com marcações de tempo [mm:ss]; use-as para priorizar assuntos, decisões e nomes, sem copiá-las literalmente):\n${userNotes}` : ""
       ].filter(Boolean).join("\n");
 
-      try {
-        const result = await callGeminiJSON(creds.geminiKey, [
-          { text: `${ctxLines ? ctxLines + "\n\n" : ""}Transcreva e gere a Ata Executiva completa a partir deste áudio gravado:` },
-          audioPart
-        ], withAiLanguageDirective(sysPrompt, resolveRequestLang(req, body, auth.user)));
-        const htmlOut = String(result?.html || "").trim();
-        if (!htmlOut) return sendJson(res, 502, { ok: false, error: "A IA não retornou conteúdo para a ata." });
-        return sendJson(res, 200, {
-          ok: true,
-          title: String(result?.title || "").trim(),
-          html: htmlOut,
-          summary: String(result?.summary || "Ata Executiva gerada a partir do áudio!"),
-          // v169: resumo detalhado em texto para o campo Descrição / Escopo / Pauta do cartão
-          details: String(result?.details || "").replace(/<[^>]*>/g, "").trim().slice(0, 20000)
-        });
-      } catch (err) {
-        return sendJson(res, 502, { ok: false, error: err.message || "Falha ao processar áudio com Gemini." });
+      const lang = resolveRequestLang(req, body, auth.user);
+      const compute = async () => {
+        let media = null;
+        try {
+          if (mediaUp) { media = await geminiMediaFromUpload(creds.geminiKey, mediaUp); audioPart = media.part; }
+          const result = await callGeminiJSON(creds.geminiKey, [
+            { text: `${ctxLines ? ctxLines + "\n\n" : ""}Transcreva e gere a Ata Executiva completa a partir deste áudio gravado:` },
+            audioPart
+          ], withAiLanguageDirective(sysPrompt, lang));
+          const htmlOut = String(result?.html || "").trim();
+          if (!htmlOut) return { status: 502, data: { ok: false, error: "A IA não retornou conteúdo para a ata." } };
+          return { status: 200, data: {
+            ok: true,
+            title: String(result?.title || "").trim(),
+            html: htmlOut,
+            summary: String(result?.summary || "Ata Executiva gerada a partir do áudio!"),
+            // v169: resumo detalhado em texto para o campo Descrição / Escopo / Pauta do cartão
+            details: String(result?.details || "").replace(/<[^>]*>/g, "").trim().slice(0, 20000)
+          } };
+        } catch (err) {
+          return { status: 502, data: { ok: false, error: err.message || "Falha ao processar áudio com Gemini." } };
+        } finally {
+          if (media) media.cleanup().catch(() => {});
+        }
+      };
+      // v179: reunião longa (1 h ou mais) leva mais de 1 minuto na IA — o proxy cortava a espera.
+      // Com async, o servidor responde na hora com um número de tarefa e o app consulta até terminar.
+      if (body.async === true) return sendJson(res, 202, { ok: true, jobId: startAiJob(auth.user.id, compute) });
+      const out = await compute();
+      return sendJson(res, out.status, out.data);
+    }
+
+    /* v179: envio de áudio grande em partes — início */
+    if (pathname === "/api/media-uploads" && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const body = await readBody(req);
+      const size = Math.floor(Number(body.size) || 0);
+      const mimeType = String(body.mimeType || "audio/webm").slice(0, 100);
+      if (!/^(audio|video)\//.test(mimeType)) return sendJson(res, 400, { ok: false, error: "Só arquivos de áudio." });
+      if (size <= 0 || size > MEDIA_UPLOAD_MAX) return sendJson(res, 413, { ok: false, error: `O áudio passa do limite de ${Math.round(MEDIA_UPLOAD_MAX / 1048576)} MB.` });
+      cleanupMediaUploads();
+      fs.mkdirSync(mediaUploadDir(), { recursive: true });
+      const id = "up_" + crypto.randomBytes(12).toString("hex");
+      const p = path.join(mediaUploadDir(), id);
+      fs.writeFileSync(p, Buffer.alloc(0));
+      MEDIA_UPLOADS.set(id, { id, userId: auth.user.id, size, received: 0, mimeType, fileName: safeFileName(body.fileName || "audio"), path: p, createdAt: Date.now() });
+      return sendJson(res, 201, { ok: true, uploadId: id, chunkMax: 8 * 1024 * 1024 });
+    }
+    /* parte do áudio (corpo binário); ?offset= garante a ordem e permite repetir a parte que falhou */
+    const mediaPartMatch = pathname.match(/^\/api\/media-uploads\/(up_[a-f0-9]+)$/);
+    if (mediaPartMatch && req.method === "PUT") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const up = getMediaUpload(mediaPartMatch[1], auth.user.id);
+      if (!up) return sendJson(res, 404, { ok: false, error: "UPLOAD_NOT_FOUND" });
+      const offset = Math.floor(Number(url.searchParams.get("offset")) || 0);
+      const buf = await readRawBody(req, MEDIA_CHUNK_MAX);
+      if (offset < up.received) return sendJson(res, 200, { ok: true, received: up.received }); // parte repetida
+      if (offset !== up.received) return sendJson(res, 409, { ok: false, error: "OFFSET_MISMATCH", received: up.received });
+      if (up.received + buf.length > up.size) return sendJson(res, 413, { ok: false, error: "Tamanho maior que o informado." });
+      fs.appendFileSync(up.path, buf);
+      up.received += buf.length;
+      return sendJson(res, 200, { ok: true, received: up.received });
+    }
+    /* anexa o áudio inteiro ao cartão (sem o teto de 10 MB dos anexos comuns; respeita o espaço do plano) */
+    const mediaAttachMatch = pathname.match(/^\/api\/media-uploads\/(up_[a-f0-9]+)\/attach$/);
+    if (mediaAttachMatch && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const up = getMediaUpload(mediaAttachMatch[1], auth.user.id);
+      if (!up || up.received !== up.size) return sendJson(res, 400, { ok: false, error: "UPLOAD_INCOMPLETE" });
+      const body = await readBody(req);
+      const trip = db.trips[String(body.tripId || "")];
+      if (!trip) return sendJson(res, 404, { ok: false, error: "Projeto não encontrado." });
+      const access = getTripAccess(trip, auth.user);
+      if (access !== "owner" && access !== "editor") return sendJson(res, 403, { ok: false, error: "Sem permissão para anexar arquivos." });
+      const buf = fs.readFileSync(up.path);
+      const storageOwner = db.users[trip.ownerId] || auth.user;
+      const storeGate = getBilling().checkStorage(storageOwner, buf.length);
+      if (storeGate) {
+        if (storageOwner.id !== auth.user.id) storeGate.body.paywall.ownerQuota = true;
+        return sendJson(res, storeGate.status, storeGate.body);
       }
+      const attId = uid("att_");
+      const { sha, deduped } = storeAttachmentBlob(buf);
+      const meta = {
+        id: attId, blob: sha, tripId: trip.id, activityId: String(body.activityId || ""),
+        fileName: safeFileName(body.fileName || up.fileName), mimeType: up.mimeType, size: buf.length,
+        uploadedBy: auth.user.name, uploadedAt: Date.now()
+      };
+      db.attachments[attId] = meta;
+      saveDb();
+      return sendJson(res, 201, { ok: true, attachment: meta, deduped });
+    }
+
+    /* v179: andamento de uma tarefa de IA demorada (só o dono vê) */
+    if (pathname.startsWith("/api/ai/jobs/") && req.method === "GET") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const job = AI_JOBS.get(decodeURIComponent(pathname.slice("/api/ai/jobs/".length)));
+      if (!job || job.userId !== auth.user.id) return sendJson(res, 404, { ok: false, error: "JOB_NOT_FOUND", message: "A tarefa não foi encontrada (o servidor pode ter reiniciado). O áudio continua salvo no aparelho; tente de novo." });
+      if (job.status === "running") return sendJson(res, 200, { ok: true, status: "running", elapsedMs: Date.now() - job.createdAt });
+      return sendJson(res, 200, { ok: true, status: "done", code: job.code, result: job.data });
     }
 
     if (pathname === "/api/ai/generate-slides" && req.method === "POST") {

@@ -4083,7 +4083,13 @@
       "pendDoneCheck": "{n} punto/i aperto/i aggiunto/i alla checklist di “{c}”.",
       "pendDoneEach": "{n} attività create nel progetto.",
       "pendNote": "Punto aperto della riunione “{m}”.",
-      "offline": "Niente internet: la registrazione di {dur} è salvata su questo dispositivo. Il verbale verrà generato da solo quando torna internet."
+      "offline": "Niente internet: la registrazione di {dur} è salvata su questo dispositivo. Il verbale verrà generato da solo quando torna internet.",
+      "uploading": "Invio dell'audio al server… {p}%",
+      "workingLong": "L'IA sta ascoltando la riunione e scrivendo il verbale… per riunioni lunghe può richiedere alcuni minuti.",
+      "audioSavedLocal": "L'audio non è entrato nella scheda ({e}); una copia è stata scaricata su questo dispositivo.",
+      "fromFile": "Genera verbale da un file audio",
+      "fileHint": "Usa un audio già registrato (ad esempio quello scaricato): l'IA scrive il verbale e l'audio resta allegato alla scheda.",
+      "fileOffline": "Nessuna connessione ora. Invia il file quando torna la connessione."
     },
     "look": "Aspetto dell'agenda",
     "print": "Stampa",

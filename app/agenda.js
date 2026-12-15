@@ -1013,7 +1013,7 @@
         ${AS()?.pickerHtml(R.srcMode) || ""}
         <label class="ag-pop-chk ag-dock-chk"><input type="checkbox" data-r-nbfull ${prefs().nbFull !== false ? "checked" : ""}> ${esc(T("nb.openFull", "Abrir o caderno em tela cheia ao começar"))}</label>
         <p class="ag-dock-hint">${esc(T("ag.r.hint", "Grave enquanto anota. Você pode folhear a agenda, minimizar este painel e continuar escrevendo. Ao concluir, a IA escreve a ata no cartão e o áudio fica anexado. Usa créditos de IA."))}</p>
-        <div class="ag-dock-foot"><button type="button" class="btn primary" data-r="start">${ico("mic", 15)} ${esc(T("ag.r.start", "Começar a gravar"))}</button></div>`;
+        <div class="ag-dock-foot"><button type="button" class="btn ghost" data-r="file" title="${esc(T("ag.r.fileHint", "Use um áudio já gravado (por exemplo, o que você baixou): a IA gera a ata e o áudio fica anexado ao cartão."))}">${ico("upload", 15)} ${esc(T("ag.r.fromFile", "Gerar ata de um arquivo de áudio"))}</button><input type="file" hidden data-r-file accept="audio/*,.webm,.mp3,.m4a,.wav,.ogg,.aac,.flac"><button type="button" class="btn primary" data-r="start">${ico("mic", 15)} ${esc(T("ag.r.start", "Começar a gravar"))}</button></div>`;
     } else if (R.state === "srcask") {
       // v170: gravação começada pelo botão da Ata — escolhe a fonte do som antes (o compartilhar precisa de um toque)
       body = `${AS()?.pickerHtml(R.srcMode) || ""}
@@ -1030,7 +1030,7 @@
         </div>
         <div class="ag-dock-foot"><button type="button" class="btn ghost small danger-text" data-r="discard">${esc(T("ag.r.discard", "Descartar"))}</button><button type="button" class="btn primary" data-r="finish">${ico("stop", 14)} ${esc(T("ag.r.finish", "Concluir e gerar ata"))}</button></div>`;
     } else if (R.state === "busy") {
-      body = `<div class="ag-dock-busy"><span class="mm-spin ag-spin"></span><p>${esc(T("ag.r.working", "A IA está escrevendo a ata…"))}</p><small>${esc(T("ag.r.workingHint", "Pode continuar usando a agenda."))}</small></div>`;
+      body = `<div class="ag-dock-busy"><span class="mm-spin ag-spin"></span><p>${esc(R.busyMsg || T("ag.r.working", "A IA está escrevendo a ata…"))}</p><small>${esc(T("ag.r.workingHint", "Pode continuar usando a agenda."))}</small></div>`;
     } else if (R.state === "done") {
       body = `<div class="ag-dock-done">${ico("check", 22)}<p>${esc(R.result?.msg || "")}</p>${R.err ? `<small class="ag-dock-err">${esc(R.err)}</small>` : ""}</div>
         ${tagBoxes(R.result)}
@@ -1044,6 +1044,7 @@
       if (a === "close") { if (R.state === "setup" || R.state === "done" || R.state === "srcask") { R.state = "idle"; renderDock(); refreshBar(); } }
       else if (a === "min") { R.min = true; renderDock(); }
       else if (a === "start") startRec();
+      else if (a === "file") d.querySelector("[data-r-file]")?.click();
       else if (a === "pause") pauseRec();
       else if (a === "resume") resumeRec();
       else if (a === "mark") markMoment();
@@ -1054,6 +1055,8 @@
       else if (a === "openDec") openDecisions();
       else if (a === "pendCreate") createPending(d);
     };
+    const fin = d.querySelector("[data-r-file]");
+    if (fin) fin.onchange = () => { const f = fin.files && fin.files[0]; fin.value = ""; if (f) minutesFromFile(f, d); };
     AS()?.bindPicker(d, m => { R.srcMode = m; });
     const nf = d.querySelector("[data-r-nbfull]");
     if (nf) nf.onchange = () => { prefs().nbFull = nf.checked; savePref(); };
@@ -1285,19 +1288,37 @@
     const a = ctx.a;
     // 2) ata pela IA (áudio + anotações); se falhar, a ata guarda as anotações
     let html = "", details = "", title = R.title.trim(), aiErr = "";
+    // v179: áudio grande (reunião longa) sobe em partes, é anexado inteiro ao cartão antes da IA
+    // (fica salvo mesmo se a IA falhar) e a ata é gerada em segundo plano no servidor
+    const ext = /ogg/.test(R.mime) ? "ogg" : /mp4/.test(R.mime) ? "m4a" : /mpeg|mp3/.test(R.mime) ? "mp3" : /wav/.test(R.mime) ? "wav" : "webm";
+    const audioName = R.fileName || `${T("ag.r.fileName", "Gravacao")}-${day}-${hhmm.replace(":", "h")}.${ext}`;
+    const BIG = 7 * 1024 * 1024;
+    let audioMsg = "", attOk = false;
+    const busy = m => { R.busyMsg = m; renderDock(); };
     try {
       if (!blob.size) throw new Error(T("ag.r.empty", "Nenhum áudio foi captado."));
-      const dataBase64 = await blobToDataUrl(blob);
-      const res = await root.FeriasApi.aiAudioToMinutes({
-        audio: { dataBase64, mimeType: R.mime || "audio/webm" },
-        cardName: a.name || "", title, meetingDate: `${day} ${hhmm}`,
-        participants: K().assigneeNames(a), notes: R.notes
-      });
+      const meta = { cardName: a.name || "", title, meetingDate: `${day} ${hhmm}`, participants: K().assigneeNames(a), notes: R.notes };
+      let res;
+      if (blob.size > BIG && root.FeriasApi.uploadMedia) {
+        let lastPct = -1;
+        busy(T("ag.r.uploading", "Enviando o áudio para o servidor… {p}%", { p: 0 }));
+        const uploadId = await root.FeriasApi.uploadMedia(blob, { fileName: audioName, mimeType: R.mime, onProgress: f => { const pc = Math.floor(f * 100); if (pc !== lastPct) { lastPct = pc; busy(T("ag.r.uploading", "Enviando o áudio para o servidor… {p}%", { p: pc })); } } });
+        try {
+          const att = await root.FeriasApi.attachUpload(uploadId, ctx.trip.id, a.id, audioName);
+          if (att) { if (!Array.isArray(a.attachments)) a.attachments = []; a.attachments.push(att); attOk = true; H().save?.(ctx.trip); }
+        } catch (err) { audioMsg = String(err?.message || ""); }
+        busy(T("ag.r.workingLong", "A IA está ouvindo a reunião e escrevendo a ata… em reuniões longas pode levar alguns minutos."));
+        res = await root.FeriasApi.aiAudioToMinutes({ uploadId, ...meta });
+      } else {
+        const dataBase64 = await blobToDataUrl(blob);
+        res = await root.FeriasApi.aiAudioToMinutes({ audio: { dataBase64, mimeType: R.mime || "audio/webm" }, ...meta });
+      }
       html = String(res?.html || "");
       details = String(res?.details || "").trim();
       if (!title && res?.title) title = String(res.title);
     } catch (err) {
-      if (blob.size && isNetErr(err)) return keepOffline(durMs, ctx);
+      R.busyMsg = "";
+      if (blob.size && isNetErr(err) && !attOk) return keepOffline(durMs, ctx);
       aiErr = /402|créditos|credits/i.test(String(err?.message)) ? T("ag.r.noCredits", "Créditos de IA insuficientes — a ata ficou só com as suas anotações.")
         : `${T("ag.r.aiFail", "A IA não gerou a ata")}: ${String(err?.message || "").slice(0, 140)}`;
     }
@@ -1323,22 +1344,31 @@
     if (html && root.MyPlanMinutes?.mergeMeetingIntoCardNotes) {
       root.MyPlanMinutes.mergeMeetingIntoCardNotes(a, details || root.MyPlanMinutes.minuteHtmlToText(html), `${dayShort(day)} ${hhmm}`);
     }
-    // 3) áudio anexado ao cartão (até 10 MB)
-    let audioMsg = "";
-    if (blob.size && blob.size <= 10 * 1024 * 1024 && root.FeriasApi?.uploadAttachment) {
+    R.busyMsg = "";
+    // 3) áudio anexado ao cartão (pequeno: anexo comum; grande: já foi anexado acima)
+    if (!attOk && blob.size && blob.size <= BIG && root.FeriasApi?.uploadAttachment) {
       try {
-        const ext = /ogg/.test(R.mime) ? "ogg" : /mp4/.test(R.mime) ? "m4a" : "webm";
-        const file = new File([blob], `${T("ag.r.fileName", "Gravacao")}-${day}-${hhmm.replace(":", "h")}.${ext}`, { type: R.mime || "audio/webm" });
+        const file = new File([blob], audioName, { type: R.mime || "audio/webm" });
         const att = await root.FeriasApi.uploadAttachment(ctx.trip.id, a.id, file);
-        if (att) { if (!Array.isArray(a.attachments)) a.attachments = []; a.attachments.push(att); }
+        if (att) { if (!Array.isArray(a.attachments)) a.attachments = []; a.attachments.push(att); attOk = true; }
       } catch (err) { audioMsg = String(err?.message || ""); }
-    } else if (blob.size > 10 * 1024 * 1024) audioMsg = T("ag.r.audioBig", "O áudio passou de 10 MB e não foi anexado.");
+    }
+    // sem lugar no cartão (ex.: espaço do plano cheio): baixa uma cópia no aparelho antes de liberar a gravação
+    if (!attOk && blob.size && html) {
+      try {
+        const u = URL.createObjectURL(blob);
+        const dl = document.createElement("a");
+        dl.href = u; dl.download = audioName; document.body.appendChild(dl); dl.click(); dl.remove();
+        setTimeout(() => URL.revokeObjectURL(u), 60000);
+        audioMsg = T("ag.r.audioSavedLocal", "O áudio não coube no cartão ({e}); uma cópia foi baixada neste aparelho.", { e: (audioMsg || "").slice(0, 80) });
+      } catch {}
+    }
     // v166: etiquetas do caderno viram destino real (Decisão → registro do projeto; Pendência → sugestão de tarefa)
     const tagOut = tagDestinations(ctx.trip, a, day, hhmm, min.title);
     a.updatedAt = new Date().toISOString();
     H().save?.(ctx.trip, "");
     // v162: o áudio só sai do aparelho depois de virar ata ou ficar anexado ao cartão
-    const kept = Boolean(html) || (audioMsg === "" && blob.size > 0 && blob.size <= 10 * 1024 * 1024);
+    const kept = Boolean(html) || attOk;
     if (R.guard) {
       if (kept) R.guard.done();
       else { R.guard.keep(); setTimeout(() => root.MyPlanRecGuard?.offer(), 4000); }
@@ -1465,6 +1495,44 @@
     await nbLoad(false).catch(() => null);
     R.lines = Array.isArray(meta.lines) && meta.lines.length && NC() ? NC().normalizeLines(meta.lines) : (NC() ? NC().fromText(R.notes) : []);
     try { return Boolean(await finishRec()); } catch { R.state = "done"; renderDock(); return false; }
+  }
+  /* v179: ata a partir de um arquivo de áudio (ex.: o que foi baixado da janela de recuperação) */
+  function audioMimeOf(f) {
+    const ext = String(f.name || "").toLowerCase().split(".").pop();
+    const by = { webm: "audio/webm", mp3: "audio/mpeg", m4a: "audio/mp4", mp4: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", aac: "audio/aac", flac: "audio/flac" };
+    const t = String(f.type || "");
+    return by[ext] || (t.startsWith("audio/") ? t.split(";")[0] : "audio/webm");
+  }
+  function audioDurationMs(f) {
+    return new Promise(resolve => {
+      try {
+        const u = URL.createObjectURL(f);
+        const el = new Audio();
+        const done = v => { try { URL.revokeObjectURL(u); } catch {} resolve(v); };
+        el.preload = "metadata";
+        el.onloadedmetadata = () => {
+          if (Number.isFinite(el.duration) && el.duration > 0) return done(Math.round(el.duration * 1000));
+          el.currentTime = 1e7; // webm sem duração no cabeçalho
+          el.ontimeupdate = () => { el.ontimeupdate = null; done(Number.isFinite(el.duration) ? Math.round(el.duration * 1000) : 0); };
+        };
+        el.onerror = () => done(0);
+        setTimeout(() => done(0), 8000);
+        el.src = u;
+      } catch { resolve(0); }
+    });
+  }
+  async function minutesFromFile(file, d) {
+    if (!file || !file.size) return;
+    if (offlineNow()) { toast(T("ag.r.fileOffline", "Sem internet agora. Envie o arquivo quando a conexão voltar.")); return; }
+    const picked = R.cardKey ? findEntry(R.cardKey) : null;
+    const title = String(d?.querySelector("[data-r-title]")?.value || R.title || "").trim();
+    const newProj = String(d?.querySelector("[data-r-proj]")?.value || R.newProj || prefs().newProject || "");
+    const durMs = await audioDurationMs(file);
+    R.fileName = file.name;
+    try {
+      await recoverRec({ id: "", blob: file, mime: audioMimeOf(file), durMs, startedAt: file.lastModified || Date.now(), source: "file",
+        meta: { target: picked ? { tripId: picked.tripId, cardId: picked.cardId } : null, title, newProj } });
+    } finally { R.fileName = ""; }
   }
   function openMinute() {
     const r = R.result;

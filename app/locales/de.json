@@ -4083,7 +4083,13 @@
       "pendDoneCheck": "{n} offene(r) Punkt(e) zur Checkliste von „{c}“ hinzugefügt.",
       "pendDoneEach": "{n} Aufgabe(n) im Projekt angelegt.",
       "pendNote": "Offener Punkt aus der Besprechung „{m}“.",
-      "offline": "Kein Internet: Die Aufnahme von {dur} wurde auf diesem Gerät gespeichert. Das Protokoll wird automatisch erstellt, sobald das Internet zurück ist."
+      "offline": "Kein Internet: Die Aufnahme von {dur} wurde auf diesem Gerät gespeichert. Das Protokoll wird automatisch erstellt, sobald das Internet zurück ist.",
+      "uploading": "Audio wird an den Server gesendet… {p} %",
+      "workingLong": "Die KI hört die Besprechung und schreibt das Protokoll… bei langen Besprechungen kann das einige Minuten dauern.",
+      "audioSavedLocal": "Das Audio passte nicht in die Karte ({e}); eine Kopie wurde auf dieses Gerät heruntergeladen.",
+      "fromFile": "Protokoll aus einer Audiodatei erstellen",
+      "fileHint": "Nutze eine bereits aufgenommene Audiodatei (z. B. die heruntergeladene): Die KI schreibt das Protokoll und das Audio wird an die Karte angehängt.",
+      "fileOffline": "Gerade kein Internet. Sende die Datei, wenn die Verbindung zurück ist."
     },
     "look": "Aussehen des Kalenders",
     "print": "Drucken",

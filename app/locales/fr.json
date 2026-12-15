@@ -4083,7 +4083,13 @@
       "pendDoneCheck": "{n} point(s) ajouté(s) à la checklist de « {c} ».",
       "pendDoneEach": "{n} tâche(s) créée(s) dans le projet.",
       "pendNote": "Point en suspens de la réunion « {m} ».",
-      "offline": "Pas d'internet : l'enregistrement de {dur} est sauvegardé sur cet appareil. Le compte rendu sera généré automatiquement au retour d'internet."
+      "offline": "Pas d'internet : l'enregistrement de {dur} est sauvegardé sur cet appareil. Le compte rendu sera généré automatiquement au retour d'internet.",
+      "uploading": "Envoi de l'audio au serveur… {p} %",
+      "workingLong": "L'IA écoute la réunion et rédige le compte rendu… pour une longue réunion, cela peut prendre quelques minutes.",
+      "audioSavedLocal": "L'audio n'a pas pu être joint à la carte ({e}) ; une copie a été téléchargée sur cet appareil.",
+      "fromFile": "Générer le compte rendu depuis un fichier audio",
+      "fileHint": "Utilisez un audio déjà enregistré (par exemple celui que vous avez téléchargé) : l'IA rédige le compte rendu et l'audio est joint à la carte.",
+      "fileOffline": "Pas d'internet pour le moment. Envoyez le fichier quand la connexion reviendra."
     },
     "look": "Apparence de l'agenda",
     "print": "Imprimer",

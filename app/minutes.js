@@ -998,15 +998,19 @@
 
     try {
       if (navigator.onLine === false) throw new Error("offline");
-      const dataBase64 = await new Promise((resolve, reject) => {
-        const rd = new FileReader();
-        rd.onload = () => resolve(String(rd.result || ""));
-        rd.onerror = reject;
-        rd.readAsDataURL(blob);
-      });
+      // v179: áudio grande (reunião longa) sobe em partes e a IA usa o envio de arquivos grandes
+      const big = blob.size > 7 * 1024 * 1024 && window.FeriasApi.uploadMedia;
+      const audioIn = big
+        ? { uploadId: await window.FeriasApi.uploadMedia(blob, { fileName: "reuniao", mimeType: mime }) }
+        : { audio: { dataBase64: await new Promise((resolve, reject) => {
+            const rd = new FileReader();
+            rd.onload = () => resolve(String(rd.result || ""));
+            rd.onerror = reject;
+            rd.readAsDataURL(blob);
+          }), mimeType: mime } };
       const ctx = getActiveContext();
       const res = await window.FeriasApi.aiAudioToMinutes({
-        audio: { dataBase64, mimeType: mime },
+        ...audioIn,
         cardName: ctx?.card?.name || "",
         title: $("#pm-title")?.value || ctx?.minute?.title || "",
         meetingDate: $("#pm-meetingDate")?.value || "",

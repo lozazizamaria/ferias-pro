@@ -4083,7 +4083,13 @@
       "pendDoneCheck": "{n} follow-up(s) added to the checklist of “{c}”.",
       "pendDoneEach": "{n} task(s) created in the project.",
       "pendNote": "Follow-up from the meeting “{m}”.",
-      "offline": "No internet: the {dur} recording was saved on this device. The minutes will be generated automatically when the internet is back."
+      "offline": "No internet: the {dur} recording was saved on this device. The minutes will be generated automatically when the internet is back.",
+      "uploading": "Sending the audio to the server… {p}%",
+      "workingLong": "AI is listening to the meeting and writing the minutes… long meetings can take a few minutes.",
+      "audioSavedLocal": "The audio didn't fit in the card ({e}); a copy was downloaded to this device.",
+      "fromFile": "Generate minutes from an audio file",
+      "fileHint": "Use audio you already recorded (for example, the one you downloaded): AI writes the minutes and the audio is attached to the card.",
+      "fileOffline": "No internet right now. Send the file when the connection is back."
     },
     "look": "Planner appearance",
     "print": "Print",
