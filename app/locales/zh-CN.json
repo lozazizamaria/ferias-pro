@@ -4082,7 +4082,8 @@
       "pendFail": "找不到会议卡片，无法创建任务。",
       "pendDoneCheck": "已将 {n} 项待办加入“{c}”的清单。",
       "pendDoneEach": "已在项目中创建 {n} 个任务。",
-      "pendNote": "来自会议“{m}”的待办。"
+      "pendNote": "来自会议“{m}”的待办。",
+      "offline": "没有网络：{dur} 的录音已保存在本设备上。网络恢复后会自动生成会议纪要。"
     },
     "look": "日程本外观",
     "print": "打印",
@@ -4316,7 +4317,12 @@
       "dictation": "听写",
       "report": "报告要求",
       "audio": "音频录音"
-    }
+    },
+    "subNet": "这些录音已保存在本设备上，尚未转为文字。",
+    "transcribe": "转写听写",
+    "transcribing": "正在转写…",
+    "stillFail": "还没有成功。音频仍已保存，请稍后再试。",
+    "autoNet": "网络已恢复：正在根据保存的录音生成会议纪要…"
   },
   "nb": {
     "a": {
@@ -4526,6 +4532,21 @@
     "aiDone": "已用 AI 优化听写的文字。",
     "aiErr": "AI 无法优化该文字。",
     "aiCredits": "AI 点数不足，无法优化文字。",
-    "aiOff": "AI 暂时不可用。"
-  }
+    "aiOff": "AI 暂时不可用。",
+    "recOnly": "正在录音…停止后会显示文字。",
+    "offlineRec": "没有网络 — 仍在设备上录音。说完后点一下停止。",
+    "offlineNoRec": "网络中断，听写已停止。字段中已有的文字会保留。",
+    "offlineKept": "没有网络：音频已保存在本设备上。网络恢复后文字会自动加入。",
+    "keptFail": "音频已保存在本设备上，之后可以转写。",
+    "recovered": "完成：离线录制的音频已转为文字。",
+    "recoveredHead": "已恢复的听写（{f}，{d}）：",
+    "recoveredCard": "已保存的听写已转为卡片“{c}”中的文字。",
+    "recoveredTitle": "已恢复的听写",
+    "copy": "复制文字",
+    "copied": "已复制",
+    "draftFound": "此字段有未保存的文字（{d}）：",
+    "draftRestore": "恢复",
+    "draftDiscard": "丢弃"
+  },
+  "minutes.offlineKept": "没有网络：录音已保存在本设备上。网络恢复后会自动生成会议纪要。"
 }

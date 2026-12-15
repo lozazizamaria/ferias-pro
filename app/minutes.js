@@ -991,8 +991,13 @@
       return;
     }
     let audioUsed = false;
+    let netLost = false;
+    // v175: sem internet, a gravação fica inteira no aparelho e vira ata sozinha quando a conexão voltar
+    const netErr = e => (navigator.onLine === false) || e?.name === "AbortError"
+      || /failed to fetch|networkerror|network error|load failed|timeout|tempo limite|offline/i.test(String(e?.message || e || ""));
 
     try {
+      if (navigator.onLine === false) throw new Error("offline");
       const dataBase64 = await new Promise((resolve, reject) => {
         const rd = new FileReader();
         rd.onload = () => resolve(String(rd.result || ""));
@@ -1040,12 +1045,16 @@
         toast(`${res.summary || t("minutes.audioOk", "Ata Executiva gerada com sucesso a partir do áudio!")}`);
       }
     } catch (err) {
-      toast("" + (err.message || t("minutes.audioErr", "Falha ao gerar ata a partir do áudio.")));
+      if (netErr(err)) {
+        netLost = true;
+        toast(t("minutes.offlineKept", "Sem internet: a gravação ficou guardada neste aparelho. A ata será gerada sozinha quando a internet voltar."));
+      } else toast("" + (err.message || t("minutes.audioErr", "Falha ao gerar ata a partir do áudio.")));
     } finally {
       resetPmAudioUI();
       // a gravação só sai do aparelho depois de virar ata; se falhou, fica para tentar de novo
       if (guard) {
         if (audioUsed) guard.done();
+        else if (netLost) { guard.setMeta({ offline: true, title: $("#pm-title")?.value || "" }); guard.keep(); }
         else { guard.keep(); setTimeout(() => window.MyPlanRecGuard?.offer(), 3000); }
       }
     }

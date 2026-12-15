@@ -4082,7 +4082,8 @@
       "pendFail": "No encontré la tarjeta de la reunión para crear las tareas.",
       "pendDoneCheck": "{n} pendiente(s) añadido(s) al checklist de “{c}”.",
       "pendDoneEach": "{n} tarea(s) creada(s) en el proyecto.",
-      "pendNote": "Pendiente de la reunión “{m}”."
+      "pendNote": "Pendiente de la reunión “{m}”.",
+      "offline": "Sin internet: la grabación de {dur} quedó guardada en este dispositivo. El acta se generará sola cuando vuelva internet."
     },
     "look": "Apariencia de la agenda",
     "print": "Imprimir",
@@ -4316,7 +4317,12 @@
       "dictation": "Dictado",
       "report": "Directrices del informe",
       "audio": "Grabación de audio"
-    }
+    },
+    "subNet": "Estas grabaciones quedaron guardadas en este dispositivo y aún no se convirtieron en texto.",
+    "transcribe": "Transcribir el dictado",
+    "transcribing": "Transcribiendo…",
+    "stillFail": "Todavía no funcionó. El audio sigue guardado; inténtalo más tarde.",
+    "autoNet": "Volvió internet: generando el acta de la grabación guardada…"
   },
   "nb": {
     "a": {
@@ -4526,6 +4532,21 @@
     "aiDone": "Texto dictado mejorado con IA.",
     "aiErr": "La IA no pudo mejorar el texto.",
     "aiCredits": "Créditos de IA insuficientes para mejorar el texto.",
-    "aiOff": "La IA no está disponible ahora."
-  }
+    "aiOff": "La IA no está disponible ahora.",
+    "recOnly": "Grabando… el texto aparece cuando te detengas.",
+    "offlineRec": "Sin internet — sigo grabando en el dispositivo. Toca para detener cuando termines.",
+    "offlineNoRec": "Se cayó internet y el dictado se detuvo. Lo que ya apareció en el campo se mantiene.",
+    "offlineKept": "Sin internet: el audio quedó guardado en este dispositivo. El texto se añadirá solo cuando vuelva internet.",
+    "keptFail": "El audio quedó guardado en este dispositivo y se puede transcribir después.",
+    "recovered": "Listo: el audio grabado sin internet se convirtió en texto.",
+    "recoveredHead": "Dictado recuperado ({f}, {d}):",
+    "recoveredCard": "El dictado guardado se convirtió en texto en la tarjeta “{c}”.",
+    "recoveredTitle": "Dictado recuperado",
+    "copy": "Copiar texto",
+    "copied": "Copiado",
+    "draftFound": "Hay texto de este campo que no se guardó ({d}):",
+    "draftRestore": "Recuperar",
+    "draftDiscard": "Descartar"
+  },
+  "minutes.offlineKept": "Sin internet: la grabación quedó guardada en este dispositivo. El acta se generará sola cuando vuelva internet."
 }

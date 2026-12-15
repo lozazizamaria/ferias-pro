@@ -4082,7 +4082,8 @@
       "pendFail": "Couldn't find the meeting card to create the tasks.",
       "pendDoneCheck": "{n} follow-up(s) added to the checklist of “{c}”.",
       "pendDoneEach": "{n} task(s) created in the project.",
-      "pendNote": "Follow-up from the meeting “{m}”."
+      "pendNote": "Follow-up from the meeting “{m}”.",
+      "offline": "No internet: the {dur} recording was saved on this device. The minutes will be generated automatically when the internet is back."
     },
     "look": "Planner appearance",
     "print": "Print",
@@ -4316,7 +4317,12 @@
       "dictation": "Dictation",
       "report": "Report guidelines",
       "audio": "Audio recording"
-    }
+    },
+    "subNet": "These recordings were saved on this device and haven't become text yet.",
+    "transcribe": "Transcribe dictation",
+    "transcribing": "Transcribing…",
+    "stillFail": "It didn't work yet. The audio is still saved; try again later.",
+    "autoNet": "Internet is back: generating the minutes from the saved recording…"
   },
   "nb": {
     "a": {
@@ -4526,6 +4532,21 @@
     "aiDone": "Dictated text improved with AI.",
     "aiErr": "AI couldn't improve the text.",
     "aiCredits": "Not enough AI credits to improve the text.",
-    "aiOff": "AI isn't available right now."
-  }
+    "aiOff": "AI isn't available right now.",
+    "recOnly": "Recording… the text appears when you stop.",
+    "offlineRec": "No internet — still recording on this device. Tap to stop when you're done.",
+    "offlineNoRec": "The internet dropped and dictation stopped. What already appeared in the field stays there.",
+    "offlineKept": "No internet: the audio was saved on this device. The text will be added automatically when the internet is back.",
+    "keptFail": "The audio was saved on this device and can be transcribed later.",
+    "recovered": "Done: the audio recorded offline became text.",
+    "recoveredHead": "Recovered dictation ({f}, {d}):",
+    "recoveredCard": "The saved dictation became text on the card “{c}”.",
+    "recoveredTitle": "Recovered dictation",
+    "copy": "Copy text",
+    "copied": "Copied",
+    "draftFound": "There is unsaved text for this field ({d}):",
+    "draftRestore": "Recover",
+    "draftDiscard": "Discard"
+  },
+  "minutes.offlineKept": "No internet: the recording was saved on this device. The minutes will be generated automatically when the internet is back."
 }

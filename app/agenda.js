@@ -1231,6 +1231,29 @@
   }
   const blobToDataUrl = blob => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result || "")); fr.onerror = rej; fr.readAsDataURL(blob); });
 
+  /* v175: sem internet a gravação não vira uma ata pela metade — fica inteira no aparelho
+     (com título, anotações e o cartão de destino) e a ata é gerada sozinha quando a conexão voltar. */
+  const offlineNow = () => root.navigator && root.navigator.onLine === false;
+  const isNetErr = err => offlineNow() || err?.name === "AbortError" || err?.name === "TimeoutError"
+    || /failed to fetch|networkerror|network error|load failed|timeout|tempo esgotado|tempo limite|offline|err_internet|err_network/i.test(String(err?.message || err || ""));
+  function keepOffline(durMs, ctx) {
+    const meta = { offline: true, notes: R.notes, lines: R.lines, title: R.title, newProj: R.newProj };
+    if (ctx) { meta.target = { tripId: ctx.trip.id, cardId: ctx.a.id }; H().save?.(ctx.trip, ""); }
+    else if (R.target) meta.target = R.target;
+    if (R.guard) { R.guard.setMeta(meta); R.guard.keep(); }
+    else if (R.recId) root.MyPlanRecGuard?.patchMeta?.(R.recId, meta);
+    R.guard = null;
+    R.recId = "";
+    R.chunks = [];
+    R.lines = [];
+    R.state = "done";
+    R.err = "";
+    R.result = { msg: T("ag.r.offline", "Sem internet: a gravação de {dur} ficou guardada neste aparelho. A ata será gerada sozinha quando a internet voltar.", { dur: mmss(durMs) }) };
+    renderDock();
+    render();
+    return false;
+  }
+
   async function finishRec() {
     if (R.state !== "rec" && R.state !== "paused") return;
     if (R.state === "rec") R.acc += Date.now() - R.segStart;
@@ -1247,6 +1270,7 @@
     const startedAt = new Date(R.startedAt);
     const hhmm = `${String(startedAt.getHours()).padStart(2, "0")}:${String(startedAt.getMinutes()).padStart(2, "0")}`;
     const day = S.date === today() ? today() : K().isoOf(startedAt);
+    if (blob.size && offlineNow()) return keepOffline(durMs, null);
     // 1) cartão de destino
     let ctx = R.target ? ctxOf(R.target) : null;
     if (!ctx) {
@@ -1273,6 +1297,7 @@
       details = String(res?.details || "").trim();
       if (!title && res?.title) title = String(res.title);
     } catch (err) {
+      if (blob.size && isNetErr(err)) return keepOffline(durMs, ctx);
       aiErr = /402|créditos|credits/i.test(String(err?.message)) ? T("ag.r.noCredits", "Créditos de IA insuficientes — a ata ficou só com as suas anotações.")
         : `${T("ag.r.aiFail", "A IA não gerou a ata")}: ${String(err?.message || "").slice(0, 140)}`;
     }
@@ -1319,6 +1344,7 @@
       else { R.guard.keep(); setTimeout(() => root.MyPlanRecGuard?.offer(), 4000); }
     }
     R.guard = null;
+    R.recId = "";
     R.chunks = [];
     R.lines = [];
     R.state = "done";
@@ -1430,6 +1456,7 @@
     if (meta.target?.tripId) { try { await H().loadProject?.(meta.target.tripId); } catch {} }
     if (meta.newProj) { try { await H().loadProject?.(meta.newProj); } catch {} }
     Object.assign(R, {
+      recId: String(rc.id || ""),
       rec: null, stream: null, chunks: [rc.blob], mime: String(rc.mime || "audio/webm"), guard: null,
       startedAt: Number(rc.startedAt) || Date.now(), acc: Number(rc.durMs) || 0, segStart: Date.now(),
       target: meta.target || null, title: String(meta.title || ""), notes: String(meta.notes || ""),

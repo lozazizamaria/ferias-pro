@@ -4082,7 +4082,8 @@
       "pendFail": "Besprechungskarte nicht gefunden, um die Aufgaben anzulegen.",
       "pendDoneCheck": "{n} offene(r) Punkt(e) zur Checkliste von „{c}“ hinzugefügt.",
       "pendDoneEach": "{n} Aufgabe(n) im Projekt angelegt.",
-      "pendNote": "Offener Punkt aus der Besprechung „{m}“."
+      "pendNote": "Offener Punkt aus der Besprechung „{m}“.",
+      "offline": "Kein Internet: Die Aufnahme von {dur} wurde auf diesem Gerät gespeichert. Das Protokoll wird automatisch erstellt, sobald das Internet zurück ist."
     },
     "look": "Aussehen des Kalenders",
     "print": "Drucken",
@@ -4316,7 +4317,12 @@
       "dictation": "Diktat",
       "report": "Berichtsvorgaben",
       "audio": "Audioaufnahme"
-    }
+    },
+    "subNet": "Diese Aufnahmen sind auf diesem Gerät gespeichert und noch nicht zu Text geworden.",
+    "transcribe": "Diktat transkribieren",
+    "transcribing": "Wird transkribiert…",
+    "stillFail": "Hat noch nicht geklappt. Das Audio bleibt gespeichert; versuch es später erneut.",
+    "autoNet": "Das Internet ist zurück: Protokoll der gespeicherten Aufnahme wird erstellt…"
   },
   "nb": {
     "a": {
@@ -4526,6 +4532,21 @@
     "aiDone": "Diktierter Text mit KI verbessert.",
     "aiErr": "Die KI konnte den Text nicht verbessern.",
     "aiCredits": "Nicht genug KI-Guthaben, um den Text zu verbessern.",
-    "aiOff": "Die KI ist gerade nicht verfügbar."
-  }
+    "aiOff": "Die KI ist gerade nicht verfügbar.",
+    "recOnly": "Aufnahme läuft… der Text erscheint, wenn du stoppst.",
+    "offlineRec": "Kein Internet — die Aufnahme läuft auf dem Gerät weiter. Tippe zum Beenden, wenn du fertig bist.",
+    "offlineNoRec": "Das Internet ist ausgefallen und das Diktat hat gestoppt. Was schon im Feld steht, bleibt erhalten.",
+    "offlineKept": "Kein Internet: Das Audio wurde auf diesem Gerät gespeichert. Der Text wird automatisch eingefügt, sobald das Internet zurück ist.",
+    "keptFail": "Das Audio wurde auf diesem Gerät gespeichert und kann später transkribiert werden.",
+    "recovered": "Fertig: Das offline aufgenommene Audio wurde zu Text.",
+    "recoveredHead": "Wiederhergestelltes Diktat ({f}, {d}):",
+    "recoveredCard": "Das gespeicherte Diktat wurde in der Karte „{c}“ zu Text.",
+    "recoveredTitle": "Wiederhergestelltes Diktat",
+    "copy": "Text kopieren",
+    "copied": "Kopiert",
+    "draftFound": "In diesem Feld gibt es nicht gespeicherten Text ({d}):",
+    "draftRestore": "Wiederherstellen",
+    "draftDiscard": "Verwerfen"
+  },
+  "minutes.offlineKept": "Kein Internet: Die Aufnahme wurde auf diesem Gerät gespeichert. Das Protokoll wird automatisch erstellt, sobald das Internet zurück ist."
 }

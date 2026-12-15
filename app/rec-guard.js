@@ -111,6 +111,18 @@
     return new Blob(parts, { type: sess.mime || "audio/webm" });
   }
 
+  /* v175: atualiza os dados de uma gravação já guardada (ex.: marcar que caiu a internet) */
+  async function patchMeta(sid, patch) {
+    const all = await listSessions();
+    const sess = all.find(x => x.id === sid);
+    if (!sess) return false;
+    sess.meta = { ...(sess.meta || {}), ...(patch || {}) };
+    sess.updatedAt = Date.now();
+    await putSession(sess);
+    return true;
+  }
+  const isOffline = () => root.navigator && root.navigator.onLine === false;
+
   /* ---------- aviso discreto (faixa no rodapé) ---------- */
   function ensureStyle() {
     if (doc.getElementById("rgStyle")) return;
@@ -344,7 +356,7 @@
   let dlg = null, showing = false;
   async function offer() {
     if (showing) return;
-    const list = await pending();
+    const list = (await pending()).filter(s => s.source === "dictation" ? Boolean(s.meta?.failed) : !(s.meta?.offline && !s.meta?.failed));
     // se o app acabou de ser reaberto, a gravação interrompida ainda parece "viva": confere de novo em 25 s
     if (!list.length) { if (maybeLive) setTimeout(offer, 25000); return; }
     showing = true;
@@ -358,13 +370,13 @@
     const renderList = items => {
       if (!items.length) { dlg.close(); return; }
       dlg.innerHTML = `<h2>${ico(IP.mic, 18)}${esc(T("rg.title", "Gravação não finalizada"))}</h2>
-<p class="rg-sub">${esc(T("rg.sub", "O Ziza fechou durante a gravação, mas o áudio ficou salvo neste aparelho."))}</p>
+<p class="rg-sub">${esc(items.some(s => s.meta?.offline || s.source === "dictation") ? T("rg.subNet", "Estas gravações ficaram salvas neste aparelho e ainda não viraram texto.") : T("rg.sub", "O Ziza fechou durante a gravação, mas o áudio ficou salvo neste aparelho."))}</p>
 ${items.map(s => {
         const [k, fb] = SOURCE_LABEL[s.source] || ["rg.src.audio", "Gravação de áudio"];
         const label = s.label || s.meta?.title || T(k, fb);
         const mb = (s.bytes / 1048576).toFixed(1);
         return `<div class="rg-item" data-id="${esc(s.id)}"><div><b>${esc(label)}</b><small>${esc(T("rg.info", "{d} · {dur} gravados · {mb} MB", { d: fmtWhen(s.startedAt), dur: mmss(s.durMs), mb }))}</small></div>
-<div class="rg-acts"><button type="button" class="rg-main" data-a="minute">${ico(IP.doc, 15)}<span>${esc(T("rg.minute", "Gerar a ata"))}</span></button>
+<div class="rg-acts"><button type="button" class="rg-main" data-a="minute">${ico(IP.doc, 15)}<span>${esc(s.source === "dictation" ? T("rg.transcribe", "Transcrever o ditado") : T("rg.minute", "Gerar a ata"))}</span></button>
 <button type="button" data-a="down">${ico(IP.down, 15)}<span>${esc(T("rg.download", "Baixar o áudio"))}</span></button>
 <button type="button" data-a="discard">${ico(IP.trash, 15)}<span>${esc(T("rg.discard", "Descartar"))}</span></button></div><div class="rg-msg" data-msg></div></div>`;
       }).join("")}
@@ -385,6 +397,15 @@ ${items.map(s => {
           await drop();
         };
         el.querySelector('[data-a="minute"]').onclick = async () => {
+          if (s.source === "dictation") {
+            busy(true);
+            msg.textContent = T("rg.transcribing", "Transcrevendo…");
+            const ok = await root.MyPlanFieldDictation?.recoverSession?.(s, true);
+            if (ok) return renderList(items.filter(x => x.id !== s.id));
+            busy(false);
+            msg.textContent = T("rg.stillFail", "Ainda não deu certo. O áudio continua salvo; tente de novo mais tarde.");
+            return;
+          }
           busy(true);
           msg.textContent = T("rg.working", "Gerando a ata com a IA… pode levar alguns minutos.");
           try {
@@ -393,7 +414,7 @@ ${items.map(s => {
             const ag = await loadAgenda();
             if (!ag) throw new Error(T("rg.noAgenda", "Abra um projeto e tente de novo."));
             dlg.close();
-            const ok = await ag.recover({ blob, mime: s.mime, durMs: s.durMs, startedAt: s.startedAt, meta: s.meta || {}, source: s.source });
+            const ok = await ag.recover({ id: s.id, blob, mime: s.mime, durMs: s.durMs, startedAt: s.startedAt, meta: s.meta || {}, source: s.source });
             if (ok) await removeSession(s.id);
             else setTimeout(offer, 1500);
           } catch (err) {
@@ -407,13 +428,39 @@ ${items.map(s => {
     try { dlg.showModal(); } catch { dlg.setAttribute("open", ""); }
   }
 
+  /* v175: gravação de reunião que ficou guardada porque a internet caiu vira ata sozinha
+     assim que a conexão volta (ao reconectar ou ao abrir o app). */
+  let retrying = false;
+  async function autoRetry() {
+    if (retrying || isOffline() || !root.FeriasApi?.getUser?.()) return;
+    retrying = true;
+    let failed = false;
+    try {
+      const list = (await pending()).filter(s => s.source !== "dictation" && s.meta?.offline && !s.meta?.failed);
+      for (const s of list) {
+        if (isOffline()) break;
+        const ag = await loadAgenda();
+        if (!ag || ag.isRecording?.()) break;
+        notice(T("rg.autoNet", "A internet voltou: gerando a ata da gravação que ficou guardada…"), { ms: 8000 });
+        const blob = await readBlob(s);
+        if (!blob || !blob.size) { await removeSession(s.id); continue; }
+        let ok = false;
+        try { ok = await ag.recover({ id: s.id, blob, mime: s.mime, durMs: s.durMs, startedAt: s.startedAt, meta: s.meta || {}, source: s.source }); } catch {}
+        if (ok) await removeSession(s.id);
+        else if (!isOffline()) { failed = true; await patchMeta(s.id, { failed: true }); }
+      }
+    } finally { retrying = false; }
+    if (failed) setTimeout(offer, 1500);
+  }
+  root.addEventListener("online", () => setTimeout(autoRetry, 2500));
+
   /* Verifica ao abrir: espera o login e o app ficarem prontos. */
   function boot() {
     let tries = 0;
     const tick = () => {
       tries++;
       const user = root.FeriasApi?.getUser?.();
-      if (user) return offer();
+      if (user) { autoRetry(); return setTimeout(offer, 1200); }
       if (tries < 40) setTimeout(tick, 3000);
     };
     setTimeout(tick, 4000);
@@ -424,6 +471,11 @@ ${items.map(s => {
   root.MyPlanRecGuard = {
     attach,
     offer,
+    read: readBlob,
+    remove: removeSession,
+    patchMeta,
+    autoRetry,
+    isOffline,
     pending,
     notice,
     /* opções do MediaRecorder próprias para voz: 2 h ≈ 22 MB (≈ 29 MB em base64), dentro do limite de envio */

@@ -4082,7 +4082,8 @@
       "pendFail": "Carte de la réunion introuvable pour créer les tâches.",
       "pendDoneCheck": "{n} point(s) ajouté(s) à la checklist de « {c} ».",
       "pendDoneEach": "{n} tâche(s) créée(s) dans le projet.",
-      "pendNote": "Point en suspens de la réunion « {m} »."
+      "pendNote": "Point en suspens de la réunion « {m} ».",
+      "offline": "Pas d'internet : l'enregistrement de {dur} est sauvegardé sur cet appareil. Le compte rendu sera généré automatiquement au retour d'internet."
     },
     "look": "Apparence de l'agenda",
     "print": "Imprimer",
@@ -4316,7 +4317,12 @@
       "dictation": "Dictée",
       "report": "Consignes du rapport",
       "audio": "Enregistrement audio"
-    }
+    },
+    "subNet": "Ces enregistrements sont sauvegardés sur cet appareil et ne sont pas encore devenus du texte.",
+    "transcribe": "Transcrire la dictée",
+    "transcribing": "Transcription…",
+    "stillFail": "Cela n'a pas encore fonctionné. L'audio reste enregistré ; réessayez plus tard.",
+    "autoNet": "Internet est revenu : génération du compte rendu de l'enregistrement sauvegardé…"
   },
   "nb": {
     "a": {
@@ -4526,6 +4532,21 @@
     "aiDone": "Texte dicté amélioré avec l'IA.",
     "aiErr": "L'IA n'a pas pu améliorer le texte.",
     "aiCredits": "Crédits d'IA insuffisants pour améliorer le texte.",
-    "aiOff": "L'IA n'est pas disponible pour le moment."
-  }
+    "aiOff": "L'IA n'est pas disponible pour le moment.",
+    "recOnly": "Enregistrement… le texte apparaît quand vous arrêtez.",
+    "offlineRec": "Pas d'internet — j'enregistre toujours sur l'appareil. Touchez pour arrêter quand vous avez fini.",
+    "offlineNoRec": "Internet a coupé et la dictée s'est arrêtée. Ce qui est déjà dans le champ y reste.",
+    "offlineKept": "Pas d'internet : l'audio est enregistré sur cet appareil. Le texte sera ajouté automatiquement au retour d'internet.",
+    "keptFail": "L'audio est enregistré sur cet appareil et pourra être transcrit plus tard.",
+    "recovered": "C'est fait : l'audio enregistré hors ligne est devenu du texte.",
+    "recoveredHead": "Dictée récupérée ({f}, {d}) :",
+    "recoveredCard": "La dictée enregistrée est devenue du texte dans la carte « {c} ».",
+    "recoveredTitle": "Dictée récupérée",
+    "copy": "Copier le texte",
+    "copied": "Copié",
+    "draftFound": "Ce champ contient du texte non enregistré ({d}) :",
+    "draftRestore": "Récupérer",
+    "draftDiscard": "Ignorer"
+  },
+  "minutes.offlineKept": "Pas d'internet : l'enregistrement est sauvegardé sur cet appareil. Le compte rendu sera généré automatiquement au retour d'internet."
 }

@@ -53,7 +53,7 @@
     el.dataset.kind = kind || "";
     el.hidden = !msg;
     clearTimeout(el._t);
-    if (msg && kind !== "live") el._t = setTimeout(() => { el.hidden = true; }, kind === "err" ? 6000 : 3000);
+    if (msg && kind !== "live" && kind !== "keep") el._t = setTimeout(() => { el.hidden = true; }, kind === "err" ? 6000 : 3000);
   }
   function paint(f) {
     const bar = f._fdBar;
@@ -86,72 +86,117 @@
   }
   const cap = s => s ? s.charAt(0).toLocaleUpperCase() + s.slice(1) : s;
 
-  /* ---------- ditado ---------- */
+  /* ---------- ditado ----------
+     v175: além do reconhecimento do navegador (que depende da internet), o áudio é gravado
+     no aparelho ao mesmo tempo (MyPlanRecGuard, salvo a cada ~2 s). Se a internet cair, o
+     ditado continua gravando; ao parar, o áudio vira texto pela IA — na hora, se houver
+     conexão, ou sozinho quando a internet voltar. Nada do que foi falado se perde. */
+  const RG = () => root.MyPlanRecGuard;
+  const offlineNow = () => root.navigator && root.navigator.onLine === false;
+  const netErr = e => offlineNow() || e?.name === "AbortError"
+    || /failed to fetch|networkerror|network error|load failed|timeout|tempo limite|offline/i.test(String(e?.message || e || ""));
+  const keyOf = f => { const o = f._fdOrigin || f; return o.id || (o.classList.contains("actlog-input") ? "actlog" : ""); };
+  const cardCtx = () => { try { return root.MyPlanAgendaHost?.context?.() || {}; } catch { return {}; } };
+  const stopTracks = a => { try { a.stream?.getTracks().forEach(t => t.stop()); } catch {} a.stream = null; };
+  const memPending = []; // reserva se o aparelho não tiver IndexedDB
+
+  async function openLocal(a) {
+    if (!canRecord()) return false;
+    try {
+      a.stream = await root.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      a.chunks = [];
+      const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find(m => root.MediaRecorder.isTypeSupported?.(m)) || "";
+      a.mr = RG()?.makeRecorder ? RG().makeRecorder(a.stream, mime) : (mime ? new MediaRecorder(a.stream, { mimeType: mime }) : new MediaRecorder(a.stream));
+      a.mr.ondataavailable = e => { if (e.data?.size) a.chunks.push(e.data); };
+      const c = cardCtx();
+      const f = a.field;
+      a.guard = RG()?.attach?.(a.mr, a.stream, {
+        source: "dictation", label: labelOf(f._fdOrigin || f),
+        meta: { field: keyOf(f), cardId: String(c.cardId || ""), tripId: String(c.tripId || ""), label: labelOf(f._fdOrigin || f) }
+      }) || null;
+      a.mr.start(1000);
+      return true;
+    } catch {
+      stopTracks(a);
+      a.mr = null;
+      return false;
+    }
+  }
+  function stopLocal(a) {
+    return new Promise(resolve => {
+      const mr = a.mr;
+      const done = () => { stopTracks(a); resolve(new Blob(a.chunks || [], { type: (mr?.mimeType || "audio/webm").split(";")[0] })); };
+      if (!mr || mr.state === "inactive") return done();
+      mr.addEventListener("stop", done, { once: true });
+      try { mr.stop(); } catch { done(); }
+    });
+  }
+
   async function start(f) {
     if (active) { const same = active.field === f; await stop(); if (same) return; }
     if (!canDictate()) return setStatus(f, T("noSupport", "Este navegador não permite ditado."), "err");
-    const a = { field: f, finals: "", stopping: false, ...beginSegment(f) };
-    const capIt = s => (!a.base || isMulti(f) ? cap(s) : s);
+    const a = { field: f, finals: "", interim: "", stopping: false, srDead: !SR, netLost: false, ...beginSegment(f) };
+    a.segIdx = a.base.length + a.sep.length;
+    a.capIt = s => (!a.base || isMulti(f) ? cap(s) : s);
     active = a;
     paint(f);
-    if (SR) {
-      const rec = new SR();
-      a.rec = rec;
-      rec.lang = root.MyPlanI18n?.getLang?.() || root.navigator.language || "pt-BR";
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.onresult = ev => {
-        let interim = "";
-        for (let i = ev.resultIndex; i < ev.results.length; i++) {
-          const r = ev.results[i];
-          if (r.isFinal) a.finals = (a.finals ? a.finals + " " : "") + r[0].transcript.trim();
-          else interim += r[0].transcript;
-        }
-        writeTail(f, a, capIt((a.finals + (interim ? " " + interim.trim() : "")).trim()));
-      };
-      rec.onerror = ev => {
-        if (ev.error === "no-speech" || ev.error === "aborted") return;
-        a.stopping = true;
-        setStatus(f, ev.error === "not-allowed" || ev.error === "service-not-allowed" ? T("denied", "Permita o uso do microfone para ditar.") : T("err", "O ditado parou. Toque no microfone para continuar."), "err");
-      };
-      rec.onend = () => {
-        // o navegador encerra sozinho depois de uma pausa: continua ouvindo até a pessoa parar
-        if (active === a && !a.stopping) { try { rec.start(); return; } catch {} }
-        if (active === a) finish(a);
-      };
-      try { rec.start(); setStatus(f, T("listening", "Ouvindo… fale à vontade. Toque de novo para parar."), "live"); }
-      catch { finish(a); setStatus(f, T("err", "O ditado parou. Toque no microfone para continuar."), "err"); }
-      return;
+    setStatus(f, T("listening", "Ouvindo… fale à vontade. Toque de novo para parar."), "live");
+    const local = await openLocal(a);
+    if (active !== a) { if (a.mr) { await stopLocal(a); a.guard?.done(); } return; }
+    if (!SR) {
+      if (!local) { finish(a); return setStatus(f, T("denied", "Permita o uso do microfone para ditar."), "err"); }
+      return setStatus(f, offlineNow() ? T("offlineRec", "Sem internet — continuo gravando no aparelho. Toque para parar quando terminar.") : T("recOnly", "Gravando… o texto aparece quando você parar."), "live");
     }
-    // sem reconhecimento no navegador: grava e transcreve com a IA
-    try {
-      a.stream = await root.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-      const chunks = [];
-      a.mr = new MediaRecorder(a.stream);
-      a.mr.ondataavailable = e => { if (e.data?.size) chunks.push(e.data); };
-      a.mr.onstop = async () => {
-        try { a.stream.getTracks().forEach(t => t.stop()); } catch {}
-        const blob = new Blob(chunks, { type: a.mr.mimeType || "audio/webm" });
-        finish(a);
-        if (!blob.size) return;
-        setStatus(f, T("transcribing", "Transcrevendo…"), "live");
-        try {
-          const dataBase64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(blob); });
-          const out = await root.FeriasApi.aiTranscribeAudio({ dataBase64, mimeType: blob.type });
-          const text = String(out?.text || out?.transcript || "").trim();
-          const seg = beginSegment(f);
-          writeTail(f, seg, !seg.base || isMulti(f) ? cap(text) : text);
-          setStatus(f, text ? "" : T("nothing", "Não entendi nada. Tente de novo."), text ? "" : "err");
-          paint(f);
-        } catch (err) { setStatus(f, String(err?.message || T("err", "O ditado parou. Toque no microfone para continuar.")), "err"); }
-      };
-      a.mr.start();
-      setStatus(f, T("listening", "Ouvindo… fale à vontade. Toque de novo para parar."), "live");
-    } catch {
-      finish(a);
-      setStatus(f, T("denied", "Permita o uso do microfone para ditar."), "err");
+    if (offlineNow()) {
+      if (local) { a.srDead = true; a.netLost = true; return setStatus(f, T("offlineRec", "Sem internet — continuo gravando no aparelho. Toque para parar quando terminar."), "live"); }
+    }
+    const rec = new SR();
+    a.rec = rec;
+    rec.lang = root.MyPlanI18n?.getLang?.() || root.navigator.language || "pt-BR";
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = ev => {
+      if (a.srDead) return;
+      let interim = "";
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const r = ev.results[i];
+        if (r.isFinal) a.finals = (a.finals ? a.finals + " " : "") + r[0].transcript.trim();
+        else interim += r[0].transcript;
+      }
+      a.interim = interim.trim();
+      writeTail(f, a, a.capIt((a.finals + (a.interim ? " " + a.interim : "")).trim()));
+    };
+    rec.onerror = ev => {
+      if (ev.error === "no-speech" || ev.error === "aborted") return;
+      if (ev.error === "network") return lostNet(a);
+      if (a.mr) { a.srDead = true; if (active === a) setStatus(f, T("recOnly", "Gravando… o texto aparece quando você parar."), "live"); return; }
+      a.stopping = true;
+      setStatus(f, ev.error === "not-allowed" || ev.error === "service-not-allowed" ? T("denied", "Permita o uso do microfone para ditar.") : T("err", "O ditado parou. Toque no microfone para continuar."), "err");
+    };
+    rec.onend = () => {
+      if (active !== a) return;
+      // o navegador encerra sozinho depois de uma pausa: continua ouvindo até a pessoa parar
+      if (!a.stopping && !a.srDead) { try { rec.start(); return; } catch {} }
+      if (a.mr && !a.stopping) { a.srDead = true; return; } // segue gravando no aparelho
+      if (!a.mr) finish(a);
+    };
+    try { rec.start(); }
+    catch {
+      if (a.mr) { a.srDead = true; setStatus(f, T("recOnly", "Gravando… o texto aparece quando você parar."), "live"); }
+      else { finish(a); setStatus(f, T("err", "O ditado parou. Toque no microfone para continuar."), "err"); }
     }
   }
+  function lostNet(a) {
+    if (a.netLost) return;
+    a.netLost = true;
+    a.srDead = true;
+    try { a.rec?.abort(); } catch {}
+    if (active !== a) return;
+    if (a.mr) setStatus(a.field, T("offlineRec", "Sem internet — continuo gravando no aparelho. Toque para parar quando terminar."), "live");
+    else { a.stopping = true; finish(a); setStatus(a.field, T("offlineNoRec", "A internet caiu e o ditado parou. O que já apareceu no campo continua lá."), "keep"); }
+  }
+  root.addEventListener("offline", () => { if (active && active.rec && !active.netLost) lostNet(active); });
+
   function finish(a) {
     if (active === a) active = null;
     const f = a.field;
@@ -164,10 +209,130 @@
     const a = active;
     if (!a) return;
     a.stopping = true;
-    if (a.rec) { try { a.rec.stop(); } catch { finish(a); } setTimeout(() => { if (active === a) finish(a); }, 1500); }
-    else if (a.mr && a.mr.state !== "inactive") { try { a.mr.stop(); } catch { finish(a); } }
-    else finish(a);
+    try { a.rec?.stop(); } catch {}
+    const blob = a.mr ? await stopLocal(a) : null;
+    finish(a);
+    if (!blob || !blob.size) { a.guard?.done(); return; }
+    const said = `${a.finals} ${a.interim}`.trim();
+    // o navegador escreveu tudo: a cópia de segurança do áudio não é mais necessária (sem custo)
+    if (!a.srDead && said) { a.guard?.done(); return; }
+    await transcribeLocal(a, blob);
   }
+
+  async function transcribeBlob(blob) {
+    const dataBase64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(blob); });
+    const out = await root.FeriasApi.aiTranscribeAudio({ dataBase64, mimeType: blob.type || "audio/webm" });
+    return String(out?.transcript || out?.text || "").trim();
+  }
+  const partialOf = a => { const v = String(a.field.value); return v.startsWith(a.base) ? v.slice(a.segIdx) : ""; };
+  async function transcribeLocal(a, blob) {
+    const f = a.field;
+    const partial = partialOf(a);
+    if (offlineNow()) return keepForLater(a, blob, partial);
+    setStatus(f, T("transcribing", "Transcrevendo…"), "live");
+    try {
+      const text = await transcribeBlob(blob);
+      a.guard?.done();
+      if (!text) return setStatus(f, partial ? "" : T("nothing", "Não entendi nada. Tente de novo."), partial ? "" : "err");
+      // troca o trecho que o navegador chegou a escrever (talvez incompleto) pela transcrição do áudio inteiro
+      if (String(f.value).startsWith(a.base)) writeTail(f, a, a.capIt(text));
+      else { const seg = beginSegment(f); writeTail(f, seg, !seg.base || isMulti(f) ? cap(text) : text); }
+      paint(f);
+      setStatus(f, a.netLost ? T("recovered", "Pronto: o áudio gravado sem internet virou texto.") : "", a.netLost ? "ok" : "");
+    } catch (err) {
+      if (netErr(err)) return keepForLater(a, blob, partial);
+      const m = String(err?.message || "");
+      if (a.guard) { a.guard.setMeta({ failed: true, partial }); a.guard.keep(); }
+      setStatus(f, (/402|cr[ée]dit/i.test(m) ? T("aiCredits", "Créditos de IA insuficientes para melhorar o texto.") : m) + " " + T("keptFail", "O áudio ficou salvo neste aparelho e pode ser transcrito depois."), "keep");
+    }
+  }
+  function keepForLater(a, blob, partial) {
+    if (a.guard) { a.guard.setMeta({ offline: true, partial }); a.guard.keep(); }
+    else memPending.push({ blob, meta: { field: keyOf(a.field), ...cardCtx(), label: labelOf(a.field._fdOrigin || a.field), partial }, at: Date.now() });
+    setStatus(a.field, T("offlineKept", "Sem internet: o áudio ficou guardado neste aparelho. O texto entra sozinho quando a internet voltar."), "keep");
+  }
+
+  /* entrega o texto de um ditado que ficou guardado: no campo, se o cartão ainda estiver aberto;
+     senão, nas observações do próprio cartão; sem cartão salvo, numa janela para copiar */
+  function liveField(meta) {
+    const f = meta.field === "actlog" ? doc.querySelector("dialog[open] .actlog-input") : (meta.field ? doc.getElementById(meta.field) : null);
+    if (!f || !f.closest("dialog")?.open) return null;
+    const c = cardCtx();
+    return String(c.cardId || "") === String(meta.cardId || "") ? f : null;
+  }
+  async function deliver(text, meta, when) {
+    const f = liveField(meta);
+    if (f) {
+      const v = String(f.value);
+      const partial = String(meta.partial || "");
+      if (partial && v.endsWith(partial)) { const pre = v.slice(0, v.length - partial.length); f.value = pre + (!pre.trim() || isMulti(f) ? cap(text) : text); }
+      else { const seg = beginSegment(f); writeTail(f, seg, !seg.base || isMulti(f) ? cap(text) : text); }
+      fire(f);
+      paint(f);
+      setStatus(f, T("recovered", "Pronto: o áudio gravado sem internet virou texto."), "ok");
+      return;
+    }
+    const H = root.MyPlanAgendaHost;
+    if (meta.cardId && meta.tripId && H) {
+      let tr = H.getProject?.(meta.tripId);
+      if (!tr) { try { tr = await H.loadProject?.(meta.tripId); } catch {} }
+      const card = tr?.data?.activities?.find?.(x => x && String(x.id) === String(meta.cardId));
+      if (card && tr.role !== "viewer") {
+        const notes = String(card.notes || "");
+        const partial = String(meta.partial || "");
+        if ((meta.field === "pc-notes" || meta.field === "f-notes") && partial && notes.endsWith(partial)) card.notes = notes.slice(0, notes.length - partial.length) + cap(text);
+        else {
+          const d = new Date(when || Date.now());
+          const head = T("recoveredHead", "Ditado recuperado ({f}, {d}):", { f: meta.label || "", d: d.toLocaleString(root.MyPlanI18n?.getLang?.() || "pt-BR", { dateStyle: "short", timeStyle: "short" }) });
+          card.notes = (notes.trim() ? notes.replace(/\s+$/, "") + "\n\n" : "") + `${head}\n${cap(text)}`;
+        }
+        card.updatedAt = new Date().toISOString();
+        H.save?.(tr, "");
+        RG()?.notice?.(T("recoveredCard", "O ditado que ficou guardado virou texto no cartão “{c}”.", { c: card.name || "" }), { ms: 9000 });
+        return;
+      }
+    }
+    showText(text, meta);
+  }
+  function showText(text, meta) {
+    let dlg = doc.getElementById("fdRecovered");
+    if (!dlg) { dlg = doc.createElement("dialog"); dlg.id = "fdRecovered"; dlg.className = "fd-full fd-rec"; doc.body.appendChild(dlg); }
+    dlg.innerHTML = `<form method="dialog" class="fd-full-in"><div class="fd-full-h"><b>${esc(T("recoveredTitle", "Ditado recuperado"))}${meta.label ? ` · ${esc(meta.label)}` : ""}</b><button type="button" class="fd-b" data-x aria-label="${esc(T("close", "Fechar"))}">${ICO.x}</button></div>
+      <textarea class="fd-full-ta" readonly></textarea><div></div>
+      <div class="fd-full-f"><button type="button" class="btn ghost" data-x>${esc(T("close", "Fechar"))}</button><button type="button" class="btn primary" data-copy>${esc(T("copy", "Copiar texto"))}</button></div></form>`;
+    dlg.querySelector("textarea").value = text;
+    dlg.querySelectorAll("[data-x]").forEach(b => { b.onclick = () => dlg.close(); });
+    dlg.querySelector("[data-copy]").onclick = async ev => {
+      try { await root.navigator.clipboard.writeText(text); ev.currentTarget.textContent = T("copied", "Copiado"); } catch { dlg.querySelector("textarea").select(); }
+    };
+    try { dlg.showModal(); } catch { dlg.setAttribute("open", ""); }
+  }
+  async function recoverSession(s, manual) {
+    if (offlineNow() || !RG()?.read) return false;
+    const blob = await RG().read(s);
+    if (!blob || !blob.size) { await RG().remove(s.id); return true; }
+    let text = "";
+    try { text = await transcribeBlob(blob); }
+    catch (err) { if (!netErr(err) && !manual) await RG().patchMeta?.(s.id, { failed: true }); return false; }
+    await RG().remove(s.id);
+    if (text) await deliver(text, s.meta || {}, s.startedAt);
+    return true;
+  }
+  let pendingBusy = false;
+  async function processPending() {
+    if (pendingBusy || offlineNow() || !root.FeriasApi?.getUser?.()) return;
+    pendingBusy = true;
+    try {
+      while (memPending.length && !offlineNow()) {
+        const p = memPending[0];
+        try { const text = await transcribeBlob(p.blob); memPending.shift(); if (text) await deliver(text, p.meta, p.at); }
+        catch (err) { if (netErr(err)) break; memPending.shift(); }
+      }
+      const list = RG()?.pending ? (await RG().pending()).filter(s => s.source === "dictation" && !s.meta?.failed) : [];
+      for (const s of list) { if (offlineNow()) break; await recoverSession(s, false); }
+    } catch {} finally { pendingBusy = false; }
+  }
+  root.addEventListener("online", () => setTimeout(processPending, 2000));
 
   /* ---------- melhorar o trecho ditado com IA ---------- */
   async function improve(f) {
@@ -212,6 +377,7 @@
       <div class="fd-full-f"><button type="button" class="btn ghost" data-fdfull="close">${esc(T("cancel", "Cancelar"))}</button><button type="button" class="btn primary" data-fdfull="done">${esc(T("done", "Concluir"))}</button></div>
     </form>`;
     const ta = dlg.querySelector("textarea");
+    ta._fdOrigin = f;
     ta.value = f.value;
     ta.maxLength = f.maxLength > 0 ? f.maxLength : 20000;
     const fs = st(f);
@@ -260,10 +426,109 @@
       else if (b.dataset.fd === "ai") improve(f);
       else if (b.dataset.fd === "expand") openFull(f);
     });
+    f.addEventListener("input", () => saveDraft(f));
     // se a pessoa apagar o trecho ditado à mão, a varinha some
     f.addEventListener("input", () => { if (active?.field !== f && st(f).segStart > String(f.value).length) st(f).segStart = -1; paint(f); });
     paint(f);
   }
+  /* ---------- rascunho automático (v175) ----------
+     Tudo o que é digitado ou ditado nos campos do cartão fica salvo neste aparelho. Se o cartão
+     for fechado sem salvar, o app recarregar ou a internet cair, ao abrir o cartão de novo o
+     campo oferece "Recuperar" o texto que não chegou a ser salvo. */
+  const DRAFT = "ziza-fd-draft:";
+  const DRAFT_DAYS = 7;
+  const DRAFT_FIELDS = new Set(["pc-name", "pc-notes", "pc-travelNotes", "f-name", "f-notes", "actlog"]);
+  function draftKey(f) {
+    const o = f._fdOrigin || f;
+    const k = keyOf(o);
+    if (!DRAFT_FIELDS.has(k)) return "";
+    const dlg = o.closest("dialog");
+    if (!dlg) return "";
+    const c = cardCtx();
+    if (!c.cardId && k === "actlog") return "";
+    return DRAFT + (c.cardId ? String(c.cardId) : "new-" + dlg.id) + ":" + k;
+  }
+  const lsGet = k => { try { return JSON.parse(root.localStorage.getItem(k) || "null"); } catch { return null; } };
+  const lsDel = k => { try { root.localStorage.removeItem(k); } catch {} };
+  function saveDraft(f) {
+    const o = f._fdOrigin || f;
+    if (o._fdRestore) return; // há um texto antigo esperando decisão: não sobrescreve
+    clearTimeout(f._fdDraftT);
+    f._fdDraftT = setTimeout(() => {
+      const k = draftKey(f);
+      if (!k) return;
+      try {
+        if (!String(f.value).trim()) root.localStorage.removeItem(k);
+        else root.localStorage.setItem(k, JSON.stringify({ v: String(f.value), at: Date.now() }));
+      } catch {}
+    }, 350);
+  }
+  function savedInProject(v) {
+    try {
+      const H = root.MyPlanAgendaHost;
+      const tr = H?.getProject?.(H?.activeId?.());
+      const acts = tr?.data?.activities;
+      return Array.isArray(acts) && JSON.stringify(acts).includes(JSON.stringify(v).slice(1, -1));
+    } catch { return false; }
+  }
+  function checkDrafts(dlg) {
+    // limpeza de rascunhos velhos
+    try {
+      for (let i = root.localStorage.length - 1; i >= 0; i--) {
+        const k = root.localStorage.key(i);
+        if (k && k.startsWith(DRAFT)) { const d = lsGet(k); if (!d || Date.now() - (d.at || 0) > DRAFT_DAYS * 864e5) lsDel(k); }
+      }
+    } catch {}
+    dlg.querySelectorAll(FIELDS).forEach(f => {
+      if (f.classList.contains("fd-full-ta")) return;
+      const k = draftKey(f);
+      if (!k) return;
+      const d = lsGet(k);
+      if (!d || typeof d.v !== "string") return;
+      const v = String(f.value || "");
+      const done = !d.v.trim() || d.v === v || (v && v.includes(d.v))
+        || (keyOf(f) === "actlog" && [...dlg.querySelectorAll(".actlog-text")].some(e => e.textContent.trim() === d.v.trim()))
+        || (k.includes(":new-") || keyOf(f) === "actlog" ? savedInProject(d.v) : false);
+      if (done) return lsDel(k);
+      showRestore(f, k, d);
+    });
+  }
+  function showRestore(f, k, d) {
+    clearRestore(f);
+    const box = doc.createElement("div");
+    box.className = "fd-restore";
+    const when = new Date(d.at).toLocaleString(root.MyPlanI18n?.getLang?.() || "pt-BR", { dateStyle: "short", timeStyle: "short" });
+    const prev = d.v.replace(/\s+/g, " ").trim();
+    box.innerHTML = `<span>${esc(T("draftFound", "Há texto deste campo que não foi salvo ({d}):", { d: when }))} <i>${esc(prev.length > 90 ? prev.slice(0, 90) + "…" : prev)}</i></span>
+      <span class="fd-restore-b"><button type="button" class="btn small primary" data-r="1">${esc(T("draftRestore", "Recuperar"))}</button><button type="button" class="btn small ghost" data-r="0">${esc(T("draftDiscard", "Descartar"))}</button></span>`;
+    f._fdRestore = box;
+    (f._fdBar || f).insertAdjacentElement("afterend", box);
+    box.addEventListener("click", ev => {
+      const b = ev.target.closest("[data-r]");
+      if (!b) return;
+      ev.preventDefault();
+      const typed = String(f.value || "");
+      clearRestore(f);
+      if (b.dataset.r === "1") {
+        // o texto recuperado volta; se a pessoa já tinha digitado algo novo, ele fica embaixo
+        f.value = typed.trim() && !d.v.includes(typed) ? d.v.replace(/\s+$/, "") + (isMulti(f) ? "\n" : " ") + typed : d.v;
+        fire(f);
+      } else { lsDel(k); saveDraft(f); }
+    });
+  }
+  function clearRestore(f) { if (f._fdRestore) { f._fdRestore.remove(); f._fdRestore = null; } }
+  function watchDialogs() {
+    ["proCardModal", "modal"].forEach(id => {
+      const dlg = doc.getElementById(id);
+      if (!dlg || dlg._fdWatch) return;
+      dlg._fdWatch = true;
+      new MutationObserver(() => {
+        if (dlg.open) { clearTimeout(dlg._fdT); dlg._fdT = setTimeout(() => { if (dlg.open) checkDrafts(dlg); }, 500); }
+        else dlg.querySelectorAll(FIELDS).forEach(clearRestore);
+      }).observe(dlg, { attributes: true, attributeFilter: ["open"] });
+    });
+  }
+
   function scan() {
     doc.querySelectorAll(FIELDS).forEach(decorate);
   }
@@ -272,6 +537,11 @@
   function init() {
     scan();
     new MutationObserver(queue).observe(doc.body, { childList: true, subtree: true });
+    watchDialogs();
+    // ao abrir o app: ditados que ficaram guardados viram texto (quando houver internet e login)
+    let tries = 0;
+    const boot = () => { if (root.FeriasApi?.getUser?.()) { processPending(); setTimeout(processPending, 30000); } else if (++tries < 40) setTimeout(boot, 3000); };
+    setTimeout(boot, 5000);
     // fechar o cartão para o ditado
     doc.addEventListener("close", ev => { if (active && ev.target?.contains?.(active.field)) stop(); }, true);
     root.addEventListener("myplan:langchange", () => {
@@ -281,5 +551,5 @@
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", init); else init();
 
-  root.MyPlanFieldDictation = { decorate, start, stop, improve, openFull, _state: () => ({ active }) };
+  root.MyPlanFieldDictation = { decorate, start, stop, improve, openFull, recoverSession, processPending, checkDrafts, _state: () => ({ active }) };
 })(window);

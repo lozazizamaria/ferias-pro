@@ -4082,7 +4082,8 @@
       "pendFail": "Não encontrei o cartão da reunião para criar as tarefas.",
       "pendDoneCheck": "{n} pendência(s) adicionada(s) ao checklist do cartão “{c}”.",
       "pendDoneEach": "{n} tarefa(s) criada(s) no projeto.",
-      "pendNote": "Pendência da reunião “{m}”."
+      "pendNote": "Pendência da reunião “{m}”.",
+      "offline": "Sem internet: a gravação de {dur} ficou guardada neste aparelho. A ata será gerada sozinha quando a internet voltar."
     },
     "look": "Aparência da agenda",
     "print": "Imprimir",
@@ -4316,7 +4317,12 @@
       "dictation": "Ditado",
       "report": "Diretrizes do relatório",
       "audio": "Gravação de áudio"
-    }
+    },
+    "subNet": "Estas gravações ficaram salvas neste aparelho e ainda não viraram texto.",
+    "transcribe": "Transcrever o ditado",
+    "transcribing": "Transcrevendo…",
+    "stillFail": "Ainda não deu certo. O áudio continua salvo; tente de novo mais tarde.",
+    "autoNet": "A internet voltou: gerando a ata da gravação que ficou guardada…"
   },
   "nb": {
     "a": {
@@ -4526,6 +4532,21 @@
     "aiDone": "Texto ditado melhorado com IA.",
     "aiErr": "A IA não conseguiu melhorar o texto.",
     "aiCredits": "Créditos de IA insuficientes para melhorar o texto.",
-    "aiOff": "A IA não está disponível agora."
-  }
+    "aiOff": "A IA não está disponível agora.",
+    "recOnly": "Gravando… o texto aparece quando você parar.",
+    "offlineRec": "Sem internet — continuo gravando no aparelho. Toque para parar quando terminar.",
+    "offlineNoRec": "A internet caiu e o ditado parou. O que já apareceu no campo continua lá.",
+    "offlineKept": "Sem internet: o áudio ficou guardado neste aparelho. O texto entra sozinho quando a internet voltar.",
+    "keptFail": "O áudio ficou salvo neste aparelho e pode ser transcrito depois.",
+    "recovered": "Pronto: o áudio gravado sem internet virou texto.",
+    "recoveredHead": "Ditado recuperado ({f}, {d}):",
+    "recoveredCard": "O ditado que ficou guardado virou texto no cartão “{c}”.",
+    "recoveredTitle": "Ditado recuperado",
+    "copy": "Copiar texto",
+    "copied": "Copiado",
+    "draftFound": "Há texto deste campo que não foi salvo ({d}):",
+    "draftRestore": "Recuperar",
+    "draftDiscard": "Descartar"
+  },
+  "minutes.offlineKept": "Sem internet: a gravação ficou guardada neste aparelho. A ata será gerada sozinha quando a internet voltar."
 }
