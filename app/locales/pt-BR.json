@@ -3862,7 +3862,9 @@
     "howInApp": "Abra este endereço no Chrome (menu > Abrir no navegador) para instalar o Ziza.",
     "howEdge": "No Edge, clique no ícone Instalar na barra de endereço ou abra o menu (três pontos) > Aplicativos > Instalar este site como aplicativo.",
     "howUnsupported": "Este navegador não instala aplicativos. Abra o Ziza no Chrome ou no Edge para instalar.",
-    "howDesktop": "No Chrome, clique no ícone Instalar na barra de endereço (à direita) ou abra o menu (três pontos) > Transmitir, salvar e compartilhar > Instalar página como app."
+    "howDesktop": "No Chrome, clique no ícone Instalar na barra de endereço (à direita) ou abra o menu (três pontos) > Transmitir, salvar e compartilhar > Instalar página como app.",
+    "miniTitle": "Baixar o app Ziza",
+    "get": "Baixar"
   },
   "mm": {
     "lbl": {
@@ -4466,5 +4468,6 @@
     "errRate": "Muitas mensagens seguidas. Aguarde alguns minutos.",
     "errNet": "Não foi possível falar com a Ziza. Verifique a conexão e tente de novo.",
     "errAi": "A IA não conseguiu responder agora. Tente de novo."
-  }
+  },
+  "minutes.cardNotesHead": "Resumo da reunião de {d}"
 }

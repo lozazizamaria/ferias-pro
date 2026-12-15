@@ -9172,7 +9172,8 @@ Regras:
 {
   "title": "Título executivo sugerido e conciso para a ata",
   "html": "HTML semântico limpo usando apenas <h2>, <h3>, <p>, <ul>, <ol>, <li>, <strong>, <em>, <blockquote>, <table>, <thead>, <tbody>, <tr>, <th>, <td> (NUNCA use <script>, <style> ou classes inventadas).",
-  "summary": "Resumo em 1 frase do conteúdo gerado."
+  "summary": "Resumo em 1 frase do conteúdo gerado.",
+  "details": "Resumo DETALHADO em texto simples (sem HTML nem markdown), para o campo Descrição / Escopo / Pauta do cartão. Use linhas curtas separadas por \\n: comece com o objetivo da reunião; depois uma linha 'Assuntos tratados:' e cada assunto em uma linha iniciada por '• ' com os pontos principais discutidos; depois 'Decisões:' com cada decisão em '• '; depois 'Próximos passos:' com cada ação em '• ' incluindo responsável e prazo quando citados. Não omita nenhum assunto relevante."
 }`;
       const ctxLines = [
         cardName ? `Cartão/Projeto: ${cardName}` : "",
@@ -9193,7 +9194,9 @@ Regras:
           ok: true,
           title: String(result?.title || "").trim(),
           html: htmlOut,
-          summary: String(result?.summary || "Ata Executiva gerada a partir do áudio!")
+          summary: String(result?.summary || "Ata Executiva gerada a partir do áudio!"),
+          // v169: resumo detalhado em texto para o campo Descrição / Escopo / Pauta do cartão
+          details: String(result?.details || "").replace(/<[^>]*>/g, "").trim().slice(0, 20000)
         });
       } catch (err) {
         return sendJson(res, 502, { ok: false, error: err.message || "Falha ao processar áudio com Gemini." });

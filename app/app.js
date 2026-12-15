@@ -9722,9 +9722,10 @@ async function importXlsx(file) {
 }
 
 /* ---------- PWA INSTALL POP-UP ---------- */
-/* v168: o botão principal nunca some. Sem o convite nativo do navegador ele vira
-   "Como instalar" -> mostra o passo a passo (celular ou computador) -> "Entendi".
-   Se o navegador liberar o convite depois, o botão volta a ser "Instalar". */
+/* v169: aviso direto — só aparece quando o navegador deixa instalar com um toque.
+   Um botão "Baixar" (abre a instalação do próprio navegador) e um X. Sem textos explicativos.
+   Onde o navegador não permite instalar direto (iPhone, Firefox…), o aviso não aparece;
+   o item "Instalar aplicativo Ziza" do menu mostra só uma dica curta. */
 function pwaEnv() {
   const ua = navigator.userAgent || "";
   const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -9748,70 +9749,31 @@ function pwaHowToText() {
   return tPwa("howDesktop", "No Chrome, clique no ícone Instalar na barra de endereço (à direita) ou abra o menu (três pontos) > Transmitir, salvar e compartilhar > Instalar página como app.");
 }
 
-/* Estado do botão principal: "install" (convite nativo disponível), "how" (abre o passo a passo), "ok" (fecha). */
-function setPwaPrimary(mode) {
-  const btn = $("#btnPwaInstall");
-  if (!btn) return;
-  btn.dataset.mode = mode;
-  btn.hidden = false;
-  btn.textContent = mode === "install" ? tPwa("install", "Instalar") : mode === "ok" ? tPwa("gotIt", "Entendi") : tPwa("howBtn", "Como instalar");
-}
-
-function showPwaHowTo() {
-  const el = $("#pwaHowTo");
-  const banner = $("#pwaInstallBanner");
-  if (!el || !banner) return;
-  el.textContent = pwaHowToText();
-  el.hidden = false;
-  banner.classList.add("is-howto");
-  setPwaPrimary(deferredInstallPrompt ? "install" : "ok");
-  banner.hidden = false;
+async function runPwaInstall() {
+  if (!deferredInstallPrompt) { toast(pwaHowToText()); return false; }
+  const promptEv = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  $("#pwaInstallBanner").hidden = true;
+  try { await promptEv.prompt(); } catch { return false; }
+  const res = await promptEv.userChoice.catch(() => ({ outcome: "dismissed" }));
+  return Boolean(res && res.outcome === "accepted");
 }
 
 function setupPwaInstall() {
   const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
   if (isStandalone) return;
-
-  const { isIOS } = pwaEnv();
-  const isMobile = pwaEnv().isMobile || window.innerWidth <= 900;
   const dismissedAt = Number(localStorage.getItem(PWA_DISMISS_KEY) || 0);
   const recentlyDismissed = Date.now() - dismissedAt < 3 * DAY;
 
   $("#btnMenuInstall").hidden = false;
-
   pwaPromptWaiters.push(() => {
     $("#btnMenuInstall").hidden = false;
-    const banner = $("#pwaInstallBanner");
-    if (banner && !banner.hidden) setPwaPrimary("install");
-    else if (!recentlyDismissed) showPwaBanner();
+    if (!recentlyDismissed) showPwaBanner();
   });
+  if (deferredInstallPrompt && !recentlyDismissed) showPwaBanner();
 
-  if (deferredInstallPrompt && !recentlyDismissed) {
-    showPwaBanner();
-  } else if (isMobile && !recentlyDismissed) {
-    setTimeout(() => showPwaBanner(), 700);
-  }
-
-  $("#btnPwaInstall").onclick = async () => {
-    const mode = $("#btnPwaInstall").dataset.mode;
-    if (deferredInstallPrompt) {
-      const promptEv = deferredInstallPrompt;
-      deferredInstallPrompt = null;
-      try { await promptEv.prompt(); } catch { showPwaHowTo(); return; }
-      const res = await promptEv.userChoice.catch(() => ({ outcome: "dismissed" }));
-      if (res && res.outcome === "accepted") $("#pwaInstallBanner").hidden = true;
-      else showPwaHowTo();
-    } else if (mode === "ok") {
-      $("#pwaInstallBanner").hidden = true;
-    } else {
-      showPwaHowTo();
-    }
-  };
-
-  $("#btnMenuInstall").onclick = () => {
-    if (deferredInstallPrompt) { showPwaBanner(); $("#btnPwaInstall").click(); }
-    else { showPwaBanner(); showPwaHowTo(); }
-  };
+  $("#btnPwaInstall").onclick = () => runPwaInstall();
+  $("#btnMenuInstall").onclick = () => runPwaInstall();
   $("#btnPwaDismiss").onclick = () => {
     localStorage.setItem(PWA_DISMISS_KEY, String(Date.now()));
     $("#pwaInstallBanner").hidden = true;
@@ -9824,15 +9786,7 @@ function tPwa(key, fallback) {
 
 function showPwaBanner() {
   const banner = $("#pwaInstallBanner");
-  if (!banner || $("#appShell").hidden) return;
-  const { isIOS, isMobile } = pwaEnv();
-  $("#pwaPromptDesc").textContent = isIOS
-    ? tPwa("descIos", "Adicione o Ziza à Tela de Início para abrir em tela cheia, como um aplicativo.")
-    : isMobile ? tPwa("desc", "Instale o Ziza no celular: ícone na tela inicial, abre em tela cheia e mais rápido.")
-    : tPwa("descDesktop", "Instale o Ziza no computador: abre em janela própria, com ícone na área de trabalho.");
-  setPwaPrimary(deferredInstallPrompt ? "install" : "how");
-  if ($("#pwaHowTo")) $("#pwaHowTo").hidden = true;
-  banner.classList.remove("is-howto");
+  if (!banner || $("#appShell").hidden || !deferredInstallPrompt) return;
   banner.hidden = false;
 }
 
@@ -16898,7 +16852,7 @@ function loadAgendaModule() {
     const link = document.createElement("link");
     link.id = "agendaCss";
     link.rel = "stylesheet";
-    link.href = "agenda.css?v=168";
+    link.href = "agenda.css?v=169";
     document.head.appendChild(link);
   }
   if (!U?.loadLazyModule) return Promise.resolve(null);

@@ -911,6 +911,44 @@
     } catch {}
   }
 
+
+  /* v169: a ata falada também preenche Descrição / Escopo / Pauta do cartão com o resumo detalhado */
+  function minuteHtmlToText(html) {
+    const box = document.createElement("div");
+    box.innerHTML = sanitizeMinuteHtml(String(html || ""));
+    const out = [];
+    const txt = el => String(el.textContent || "").replace(/\s+/g, " ").trim();
+    const walk = node => {
+      for (const el of node.children) {
+        const tag = el.tagName.toLowerCase();
+        if (/^h[1-6]$/.test(tag)) { const v = txt(el); if (v) out.push("", v.toUpperCase()); }
+        else if (tag === "li") { const v = txt(el); if (v) out.push("• " + v); }
+        else if (tag === "tr") { const cells = [...el.children].map(txt).filter(Boolean); if (cells.length && el.parentElement?.tagName.toLowerCase() !== "thead") out.push("• " + cells.join(" — ")); }
+        else if (tag === "p" || tag === "blockquote") { const v = txt(el); if (v) out.push(v); }
+        else walk(el);
+      }
+    };
+    walk(box);
+    return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  }
+  function mergeMeetingIntoCardNotes(card, text, when) {
+    const body = String(text || "").trim();
+    if (!card || !body) return false;
+    const head = t("minutes.cardNotesHead", "Resumo da reunião de {d}", { d: when || new Date().toLocaleString() });
+    const cur = String(card.notes || "").trim();
+    if (cur.includes(body.slice(0, 160))) return false;
+    card.notes = cur ? `${cur}\n\n${head}\n${body}` : `${head}\n${body}`;
+    // cartão aberto na tela: o campo do formulário recebe o mesmo texto, para o Salvar do cartão não apagar o resumo
+    const openId = String(window.MyPlanAgendaHost?.context?.()?.cardId || "");
+    if (openId && openId === String(card.id)) {
+      const pro = document.getElementById("proCardModal");
+      const per = document.getElementById("modal");
+      const ta = pro?.open ? document.getElementById("pc-notes") : per?.open ? document.getElementById("f-notes") : null;
+      if (ta) { ta.value = card.notes; ta.dispatchEvent(new Event("input", { bubbles: true })); }
+    }
+    return true;
+  }
+
   async function finishPmAudioAndGenerate() {
     // v162: se o celular interrompeu a gravação, o recorder já parou — o áudio captado ainda é aproveitado
     if (!pmAudioRecorder) return;
@@ -977,6 +1015,11 @@
           }
         }
         if (ctx?.minute) pushVersionSnapshot(ctx.minute, t("minutes.verAudio", "Ata gerada por Áudio (IA)"));
+        if (ctx?.card) {
+          const md = $("#pm-meetingDate")?.value || "";
+          const when = md ? new Date(md).toLocaleString(undefined, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+          mergeMeetingIntoCardNotes(ctx.card, String(res.details || "").trim() || minuteHtmlToText(res.html), when);
+        }
         audioUsed = true;
         updateWordCount();
         scheduleAutoSave(true);
@@ -1958,6 +2001,8 @@
   window.MyPlanMinutes = {
     init(h) { host = h; bindEvents(); },
     normalizeMinute,
+    minuteHtmlToText,
+    mergeMeetingIntoCardNotes,
     renderCardMinutesList,
     createNewMinuteForCard,
     openStandaloneNewMinute,

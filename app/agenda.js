@@ -1186,7 +1186,7 @@
     }
     const a = ctx.a;
     // 2) ata pela IA (áudio + anotações); se falhar, a ata guarda as anotações
-    let html = "", title = R.title.trim(), aiErr = "";
+    let html = "", details = "", title = R.title.trim(), aiErr = "";
     try {
       if (!blob.size) throw new Error(T("ag.r.empty", "Nenhum áudio foi captado."));
       const dataBase64 = await blobToDataUrl(blob);
@@ -1196,6 +1196,7 @@
         participants: K().assigneeNames(a), notes: R.notes
       });
       html = String(res?.html || "");
+      details = String(res?.details || "").trim();
       if (!title && res?.title) title = String(res.title);
     } catch (err) {
       aiErr = /402|créditos|credits/i.test(String(err?.message)) ? T("ag.r.noCredits", "Créditos de IA insuficientes — a ata ficou só com as suas anotações.")
@@ -1219,6 +1220,10 @@
     const min = root.MyPlanMinutes?.normalizeMinute ? root.MyPlanMinutes.normalizeMinute(rawMin, a.name) : { ...rawMin, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
     if (!Array.isArray(a.minutes)) a.minutes = [];
     a.minutes.unshift(min);
+    // v169: o resumo detalhado também vai para Descrição / Escopo / Pauta do cartão
+    if (html && root.MyPlanMinutes?.mergeMeetingIntoCardNotes) {
+      root.MyPlanMinutes.mergeMeetingIntoCardNotes(a, details || root.MyPlanMinutes.minuteHtmlToText(html), `${dayShort(day)} ${hhmm}`);
+    }
     // 3) áudio anexado ao cartão (até 10 MB)
     let audioMsg = "";
     if (blob.size && blob.size <= 10 * 1024 * 1024 && root.FeriasApi?.uploadAttachment) {

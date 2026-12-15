@@ -3862,7 +3862,9 @@
     "howInApp": "请在 Chrome 中打开此地址（菜单 > 在浏览器中打开）以安装 Ziza。",
     "howEdge": "在 Edge 中，点击地址栏中的“安装”图标，或打开菜单（三个点）> 应用 > 将此站点作为应用安装。",
     "howUnsupported": "此浏览器无法安装应用。请在 Chrome 或 Edge 中打开 Ziza 进行安装。",
-    "howDesktop": "在 Chrome 中，点击地址栏右侧的“安装”图标，或打开菜单（三个点）> 投放、保存和分享 > 将页面作为应用安装。"
+    "howDesktop": "在 Chrome 中，点击地址栏右侧的“安装”图标，或打开菜单（三个点）> 投放、保存和分享 > 将页面作为应用安装。",
+    "miniTitle": "下载 Ziza 应用",
+    "get": "下载"
   },
   "mm": {
     "lbl": {
@@ -4466,5 +4468,6 @@
     "errRate": "连续消息太多，请稍等几分钟。",
     "errNet": "无法连接 Ziza，请检查网络后重试。",
     "errAi": "AI 暂时无法回答，请重试。"
-  }
+  },
+  "minutes.cardNotesHead": "{d} 会议纪要摘要"
 }
