@@ -2491,6 +2491,8 @@ function serveStaticFile(req, res, reqPath) {
   if (cleanPath === "/sobre" || cleanPath === "/como-usar" || cleanPath === "/saiba-mais") {
     cleanPath = "/como-usar.html";
   }
+  if (cleanPath === "/privacy" || cleanPath === "/privacidade") cleanPath = "/privacy.html";
+  if (cleanPath === "/terms" || cleanPath === "/termos") cleanPath = "/terms.html";
   const baseStatic = path.resolve(STATIC_DIR);
   let resolved = path.resolve(STATIC_DIR, "." + cleanPath);
   if (resolved !== baseStatic && !resolved.startsWith(baseStatic + path.sep)) {
