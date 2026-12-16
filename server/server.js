@@ -6056,6 +6056,8 @@ function getWhatsApp() {
       getUserOwnGeminiKey: u => decryptSecret(u?.integrations?.geminiKeyEnc || u?.integrations?.geminiKey),
       resolveRequestLang, checkRateLimit, getClientIp, isSuperAdminEmail, getTripMode, uid, storeAttachmentBlob,
       safeFileName, pushNotificationToUser, getAllTripMemberIds, getAppBaseUrl,
+      // v188: arquivos da triagem ficam em DATA_DIR/wa-triage até a ação terminar (sobrevivem a reinícios)
+      dataDir: DATA_DIR,
       // v132: o Copiloto envia anexos do projeto pelo WhatsApp
       readAttachmentFile: meta => {
         const fp = attachmentFilePath(meta);

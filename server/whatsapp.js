@@ -15,6 +15,9 @@
      monetização v119 (texto 20, mídia 40 créditos no mínimo; v150: cobra pelo uso real — editáveis pelo Super Admin).
    ========================================================================== */
 const crypto = require("node:crypto");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const Phone = require("./utils/phone-e164");
 const Triage = require("./whatsapp-triage");
 const CardMerge = require("./card-merge");
@@ -219,7 +222,7 @@ function install(ctx) {
     const db = ctx.getDb();
     if (!db.whatsapp || typeof db.whatsapp !== "object") db.whatsapp = {};
     const w = db.whatsapp;
-    for (const k of ["instances", "links", "sessions", "log", "usage", "notices", "sent"]) {
+    for (const k of ["instances", "links", "sessions", "log", "usage", "notices", "sent", "triage"]) {
       if (!w[k] || typeof w[k] !== "object" || Array.isArray(w[k])) w[k] = {};
     }
     return w;
@@ -1564,7 +1567,8 @@ function install(ctx) {
     const action = media ? "whatsapp-media" : "whatsapp-text";
     const cost = billing().costOf(action);
     const free = !bal.exempt && !byok && usage.freeUsed < c.freeInteractions;
-    if (!bal.exempt && !byok && !free && bal.balance < cost) {
+    // v188: prepaid = a transcrição deste pedido já foi cobrada; a resposta não cobra de novo
+    if (!scope.prepaid && !bal.exempt && !byok && !free && bal.balance < cost) {
       return { reply: msg(lang, "paywall", { free: c.freeInteractions, cost, balance: bal.balance, url: `${c.appUrl}/?billing=1` }), status: "paywall" };
     }
     let out;
@@ -1576,7 +1580,8 @@ function install(ctx) {
     }
     usage.interactions = (usage.interactions || 0) + 1;
     let charged = 0;
-    if (free) usage.freeUsed += 1;
+    if (scope.prepaid) { /* já cobrado */ }
+    else if (free) usage.freeUsed += 1;
     else if (!bal.exempt && !byok) {
       const r = billing().chargeCredits(payer, action, cost, out.costUsd || 0);
       if (r.ok) { charged = r.charged || 0; usage.charged = (usage.charged || 0) + charged; }
@@ -1596,213 +1601,643 @@ function install(ctx) {
     }
   }
 
-  /* ---------- v186: triagem — cada mensagem vira um pacote pendente; nada é criado sem escolha numerada ---------- */
-  const triage = Triage.createTriageStore();
-  const TRIAGE_EXTRACT = {
-    audio: "Transcribe this audio faithfully, in the language spoken. Do not summarize. Do not create, change or save anything. Reply with the transcription only.",
-    file: "Extract the text and data of this file faithfully. Do not summarize. Do not create, change or save anything. Reply with the extracted content only."
-  };
-  const TRIAGE_HINT = {
-    ata: "Create meeting minutes (ata) from the content below. Save it on the most relevant card, or on a new card if none fits.",
-    create: "Create one new card with the content below (title and notes). Attach any file to it.",
-    split: "Split the content below into several separate cards, one per distinct subject. Attach files to the right card.",
-    summary: "Only organize and summarize the content below for me. Do NOT create, change or save any card or file."
-  };
-  function triageItemOf(parsed, data) {
-    return { kind: parsed.kind, text: parsed.text || "", quoted: parsed.quoted || "", parsed, data };
+  /* ---------- v188: triagem profissional ----------
+     Toda rajada de mensagens recebe UMA resposta (o que chegou + opções numeradas).
+     O pacote fica no banco (sobrevive a reinícios) e os arquivos no disco até a ação
+     terminar. Quem monta cartão, ata e resumo é o servidor: a IA só transcreve cada
+     arquivo (sem resumir) e organiza o conteúdo em JSON. As transcrições completas
+     sempre vão para o cartão, junto com todos os arquivos originais. */
+  const SPOOL_DIR = path.join(ctx.dataDir || path.join(os.tmpdir(), `ziza-wa-${process.pid}`), "wa-triage");
+  const spoolPath = id => path.join(SPOOL_DIR, String(id || "").replace(/[^\w.-]/g, ""));
+  function spoolWrite(id, b64) {
+    fs.mkdirSync(SPOOL_DIR, { recursive: true });
+    fs.writeFileSync(spoolPath(id), Buffer.from(b64, "base64"));
   }
-  function triageText(items) {
-    return items.map(it => (it.quoted ? `[Replying to: "${it.quoted}"]\n` : "") + (it.text || "")).filter(x => x.trim()).join("\n").slice(0, 8000);
+  function spoolRead(id) {
+    try { return fs.readFileSync(spoolPath(id)).toString("base64"); } catch { return ""; }
   }
-  function triageCardList(trips, onlyLinked) {
-    const out = [];
-    for (const trip of trips) {
-      for (const a of liveActs(trip)) {
-        if (onlyLinked && !(a.relatedCardIds || []).length) continue;
-        out.push({ tripId: trip.id, cardId: a.id, name: a.name || "", project: tripTitle(trip) });
-        if (out.length >= 30) return out;
+  function spoolDrop(id) {
+    if (!id) return;
+    try { fs.unlinkSync(spoolPath(id)); } catch {}
+  }
+  const triage = Triage.createTriageStore(() => store().triage, now, p => (p.items || []).forEach(i => spoolDrop(i && i.file)));
+  const TRIAGE_AUDIO_MAX_SEC = () => Math.max(cfg().audioMaxSec, 1800);
+
+  async function triageIntake(instanceName, parsed, data) {
+    const it = {
+      id: ctx.uid("wi_"), kind: parsed.kind, text: parsed.text || "", quoted: parsed.quoted || "", fileName: parsed.fileName || "",
+      seconds: parsed.seconds || 0, mime: parsed.mimeType || "", readable: parsed.readable !== false, file: "", size: 0,
+      transcript: "", read: "", at: now()
+    };
+    if (it.kind !== "text") {
+      try {
+        const media = await loadMedia(instanceName, data, parsed);
+        if (media) {
+          spoolWrite(it.id, media.base64);
+          it.file = it.id;
+          it.mime = media.mimeType;
+          it.size = Math.round(media.base64.length * 0.75);
+        } else it.read = "download_failed";
+      } catch (err) {
+        log("triagem download:", err.message);
+        it.read = "download_failed";
       }
     }
-    return out;
+    return it;
   }
-  async function triageAttach(instanceName, digits, trip, cardId, items) {
-    const card = cardOf(trip, cardId);
-    if (!card) return 0;
+  function itemMedia(it, lang, n) {
+    const b64 = it && it.file ? spoolRead(it.file) : "";
+    if (!b64) return null;
+    let fileName = it.fileName;
+    if (!fileName) {
+      const ext = (String(it.mime).split("/")[1] || "bin").split(";")[0].replace("jpeg", "jpg").replace("mpeg", "mp3");
+      const d = new Date(it.at || now());
+      const p2 = x => String(x).padStart(2, "0");
+      const label = Triage.tr(lang).blockLabels[it.kind] || "WhatsApp";
+      fileName = `${label} ${n || 1} - WhatsApp ${p2(d.getDate())}-${p2(d.getMonth() + 1)} ${p2(d.getHours())}h${p2(d.getMinutes())}.${ext}`;
+    }
+    return { base64: b64, mimeType: it.mime || "application/octet-stream", kind: it.kind, fileName, readable: it.readable };
+  }
+  /** Anexa todos os arquivos do pacote (ou só os de `only`) ao cartão. Retorna quantos entraram. */
+  function attachPackFiles(trip, cardId, items, lang, from, only = null) {
     let n = 0;
+    const count = {};
     for (const it of items) {
-      if (it.kind === "text") {
-        const t = it.text.trim();
-        if (t) { updateCard(trip, card, { append_notes: t }, digits); n++; }
-        continue;
-      }
-      const media = await loadMedia(instanceName, it.data, it.parsed);
-      if (media && attachMediaToCard(trip, card.id, media, digits).ok) n++;
+      if (it.kind === "text") continue;
+      count[it.kind] = (count[it.kind] || 0) + 1;
+      if (only && !only.has(it.id)) continue;
+      const media = itemMedia(it, lang, count[it.kind]);
+      if (media && attachMediaToCard(trip, cardId, media, from).ok) n++;
     }
     return n;
   }
-  async function triageLink(instanceName, digits, trip, cardId, items) {
-    const text = triageText(items);
-    const first = text.split(/\r?\n/)[0].trim();
-    const r = createCard(trip, { title: first.slice(0, 120) || "WhatsApp", notes: text.length > first.length ? text : "", from: digits });
-    for (const it of items.filter(i => i.kind !== "text")) {
-      const media = await loadMedia(instanceName, it.data, it.parsed);
-      if (media) attachMediaToCard(trip, r.card.id, media, digits);
+
+  /* --- IA com a mesma cobrança de créditos do Copiloto --- */
+  function aiGate(payer, lang, action) {
+    const creds = ctx.getEffectiveCredentials(payer);
+    const apiKey = String(creds.geminiKey || "").trim();
+    if (!apiKey) return { error: msg(lang, "noAi"), status: "no_ai" };
+    const bal = billing().balanceFor(payer) || { exempt: false, balance: 0, byok: false };
+    const ownKey = String(ctx.getUserOwnGeminiKey ? ctx.getUserOwnGeminiKey(payer) : "").trim();
+    const byok = Boolean(ownKey) && ownKey === apiKey && bal.byok;
+    const usage = usageOf(payer.id);
+    const c = cfg();
+    const cost = billing().costOf(action);
+    const free = !bal.exempt && !byok && usage.freeUsed < c.freeInteractions;
+    if (!bal.exempt && !byok && !free && bal.balance < cost) {
+      return { error: msg(lang, "paywall", { free: c.freeInteractions, cost, balance: bal.balance, url: `${c.appUrl}/?billing=1` }), status: "paywall" };
     }
-    const a = cardOf(trip, r.card.id);
-    const b = cardOf(trip, cardId);
-    if (a && b) {
-      a.relatedCardIds = [...new Set([...(a.relatedCardIds || []), b.id])];
-      b.relatedCardIds = [...new Set([...(b.relatedCardIds || []), a.id])];
-    }
-    trip.updatedAt = now();
-    trip.revision = (trip.revision || 1) + 1;
-    return r;
+    return { apiKey, bal, byok, usage, cost, free, action };
   }
-  /**
-   * Decide o que fazer com as mensagens recebidas. Retorna true quando a triagem tratou
-   * a mensagem (já respondeu); false só se não houver nada a tratar.
-   */
-  async function triageGate({ instanceName, digits, lang, incoming, scopeTrips, runAgent }) {
-    if (!incoming.length || !cfg().triage) return false;
-    const key = `${instanceName}:${digits}`;
-    const say = text => reply(instanceName, digits, text);
-    const L = Triage.tr(lang);
-    const single = incoming.length === 1 && incoming[0].kind === "text" ? incoming[0].text.trim() : "";
-    const numeric = /^\d{1,2}$/.test(single);
-    const optionsOf = pack => Triage.menuOptions(lang, {
-      hasLinks: scopeTrips.some(t => liveActs(t).some(a => (a.relatedCardIds || []).length)),
-      hasMedia: pack.items.some(i => i.kind !== "text"),
-      hasText: pack.items.some(i => i.kind === "text")
+  function aiSettle(payer, g, costUsd) {
+    g.usage.interactions = (g.usage.interactions || 0) + 1;
+    let charged = 0;
+    if (g.free) g.usage.freeUsed += 1;
+    else if (!g.bal.exempt && !g.byok) {
+      const r = billing().chargeCredits(payer, g.action, g.cost, costUsd || 0);
+      if (r.ok) { charged = r.charged || 0; g.usage.charged = (g.usage.charged || 0) + charged; }
+    }
+    return charged;
+  }
+  async function aiCall(payer, lang, action, payload) {
+    const g = aiGate(payer, lang, action);
+    if (g.error) throw Object.assign(new Error(g.status), { userMsg: g.error });
+    const meter = { usd: 0 };
+    let json;
+    try {
+      json = await geminiGenerate(g.apiKey, payload, meter);
+    } catch (err) {
+      if (err && err.code === "AI_GLOBAL_LIMIT") throw Object.assign(new Error("ai_limit"), { userMsg: msg(lang, "aiLimit") });
+      throw err;
+    }
+    aiSettle(payer, g, meter.usd);
+    const parts = json?.candidates?.[0]?.content?.parts || [];
+    return parts.filter(p => typeof p.text === "string" && !p.thought).map(p => p.text).join("").trim();
+  }
+  function parseJsonLoose(s) {
+    const t = String(s || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+    try { return JSON.parse(t); } catch {}
+    const a = t.indexOf("{");
+    const b = t.lastIndexOf("}");
+    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch {} }
+    return null;
+  }
+  async function aiJson(payer, lang, prompt, schema) {
+    const text = await aiCall(payer, lang, "whatsapp-text", {
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: { maxOutputTokens: 8192, temperature: 0.2, responseMimeType: "application/json", responseSchema: schema }
     });
-    const showMenu = async (pack, withAsk) => {
-      pack.options = optionsOf(pack);
-      triage.setState(pack, "menu");
-      await say(`${withAsk ? `*${L.ask}*\n\n` : ""}${Triage.renderMenu(lang, pack.options)}`);
-    };
-    /* v186.1: um pacote = UMA ação. Cada arquivo é só transcrito/extraído (sem criar nada);
-       depois uma única chamada recebe tudo e age uma vez. Os arquivos originais vão
-       para o primeiro cartão novo criado nessa chamada. */
-    const runPack = async (pack, instruction) => {
-      const medias = pack.items.filter(i => i.kind !== "text");
-      const parts = [];
-      pack.items.forEach(it => {
-        if (it.kind === "text" && it.text.trim()) parts.push((it.quoted ? `[Replying to: "${it.quoted}"]\n` : "") + it.text.trim());
-      });
-      const loaded = [];
-      let n = 0;
-      for (const it of medias) {
-        n++;
-        const label = it.kind === "audio" ? "Audio" : "File";
+    const obj = parseJsonLoose(text);
+    if (!obj || typeof obj !== "object") throw new Error("AI_JSON_INVALID");
+    return obj;
+  }
+
+  const EXTRACT_PROMPT = {
+    audio: "Transcribe this audio word for word, in the language spoken. Keep every detail: names, numbers, dates, acronyms, places. Do not summarize, translate, comment or add anything. Start a new paragraph when the subject or the speaker changes. Output only the transcription.",
+    image: "First transcribe ALL visible text exactly (documents, tickets, screenshots, whiteboards, tables as lines). Then, in one short paragraph, describe what the image shows. Keep names, numbers and dates exactly. Output only that, no comments.",
+    document: "Extract the complete text of this document faithfully, keeping its structure (headings, lists, tables as lines). Keep names, numbers and dates exactly. Do not summarize. Output only the content."
+  };
+  /** Lê cada arquivo do pacote uma única vez (até 3 ao mesmo tempo). A transcrição fica guardada no item. */
+  async function triageExtract(payer, lang, pack) {
+    const todo = pack.items.filter(i => i.kind !== "text" && i.file && i.readable !== false && i.read !== "ok");
+    let idx = 0;
+    let stop = null;
+    const worker = async () => {
+      while (idx < todo.length && !stop) {
+        const it = todo[idx++];
+        const media = itemMedia(it, lang, 1);
+        if (!media) { it.read = "failed"; continue; }
         try {
-          const media = await loadMedia(instanceName, it.data, it.parsed);
-          if (!media) { parts.push(`[${label} ${n}] (could not be read)`); continue; }
-          loaded.push(media);
-          const r = await runAgent(TRIAGE_EXTRACT[it.kind === "audio" ? "audio" : "file"], media, { extract: true });
-          parts.push(`[${label} ${n}]\n${String(r.reply || "").trim()}`);
+          const text = await aiCall(payer, lang, "whatsapp-media", {
+            contents: [{ role: "user", parts: [{ text: EXTRACT_PROMPT[it.kind] || EXTRACT_PROMPT.document }, { inlineData: { mimeType: media.mimeType, data: media.base64 } }] }],
+            generationConfig: { maxOutputTokens: 8192, temperature: 0 }
+          });
+          it.transcript = text.slice(0, 60000);
+          it.read = text ? "ok" : "failed";
         } catch (err) {
-          log("triagem extração:", err.message);
-          parts.push(`[${label} ${n}] (could not be read)`);
+          if (err.userMsg) { stop = err; return; }
+          log("triagem leitura:", err.message);
+          it.read = "failed";
         }
       }
-      const text = `${instruction}\n\nThis is ONE batch. Do everything below in a single action, creating at most what the instruction asks for.\n\n${parts.join("\n\n")}`.trim().slice(0, 12000);
-      const before = new Set();
-      scopeTrips.forEach(t => liveActs(t).forEach(a => before.add(`${t.id}:${a.id}`)));
-      const r = await runAgent(text, null, {});
-      await reply(instanceName, digits, r.reply);
-      await deliverFiles(instanceName, digits, r.files, lang);
-      // Anexa os arquivos originais ao primeiro cartão criado nesta ação
-      const created = [];
-      scopeTrips.forEach(t => liveActs(t).forEach(a => { if (!before.has(`${t.id}:${a.id}`)) created.push({ trip: t, cardId: a.id }); }));
-      if (created.length && loaded.length) {
-        const target = created[0];
-        for (const media of loaded) attachMediaToCard(target.trip, target.cardId, media, digits);
-        save();
-      }
     };
-    const execute = async (pack, act) => {
-      if (act === "wait") { triage.setState(pack, "waiting"); await say(L.waitAck); return; }
-      if (act === "cancel") { triage.close(key); await say(L.cancelled); return; }
-      if (act === "write") { triage.setState(pack, "write"); await say(L.writeAsk); return; }
-      if (act === "attach" || act === "link" || act === "unify") {
-        const cards = triageCardList(scopeTrips, act === "unify");
-        if (!cards.length) { await say(L.pickCardNone); return; }
-        triage.setState(pack, "pick_card", { pendingAction: act, cards });
-        await say(`${L.pickCard}\n${cards.map((c, i) => `*${i + 1}.* *${c.name}* (${c.project})`).join("\n")}`);
+    await Promise.all([worker(), worker(), worker()]);
+    save();
+    if (stop) throw stop;
+  }
+
+  const STR = { type: "string" };
+  const STR_LIST = { type: "array", items: { type: "string" } };
+  const CARD_SCHEMA = { type: "object", properties: { title: STR, summary: STR, checklist: STR_LIST, due_date: STR }, required: ["title", "summary", "checklist"] };
+  const SPLIT_SCHEMA = {
+    type: "object", required: ["cards"],
+    properties: { cards: { type: "array", items: { type: "object", required: ["title", "summary", "blocks"], properties: { title: STR, summary: STR, checklist: STR_LIST, due_date: STR, blocks: { type: "array", items: { type: "integer" } } } } } }
+  };
+  const ATA_SCHEMA = {
+    type: "object", required: ["title", "summary"],
+    properties: {
+      title: STR, summary: STR, participants: STR_LIST, decisions: STR_LIST, open_questions: STR_LIST,
+      topics: { type: "array", items: { type: "object", properties: { title: STR, points: STR_LIST } } },
+      actions: { type: "array", items: { type: "object", properties: { task: STR, owner: STR, due: STR } } }
+    }
+  };
+  function aiIntro(lang) {
+    const label = LANG_LABEL[normLang(lang) || "en-US"];
+    return [
+      `Write everything in ${label}. Today is ${todayIso()}.`,
+      "Use ALL the information below. Never drop a fact, name, number, date, place, decision, question or request, and never invent anything."
+    ].join("\n");
+  }
+  const SUMMARY_RULE = "summary: a well organized plain-text description. Put short section headings on their own line ending with a colon (for example Context:, Key points:, Decisions:, Next steps:, Open questions:, translated), with '- ' bullets under them. Skip empty sections. Be complete and concrete; this is the card description, not a teaser.";
+  function cardPrompt(lang, blocks, extra = "") {
+    return [
+      "You turn what a user sent on WhatsApp into ONE complete, professional card of a planner (Kanban board).",
+      aiIntro(lang),
+      "Return JSON with:",
+      "- title: specific and informative, at most 90 characters (the subject and what needs to happen).",
+      `- ${SUMMARY_RULE}`,
+      "- checklist: the concrete action items found in the content, imperative, at most 15 (empty list if none).",
+      "- due_date: YYYY-MM-DD only when a deadline is clearly stated, otherwise empty.",
+      extra,
+      "",
+      "CONTENT (numbered blocks, in the order received):",
+      Triage.blocksForAi(blocks)
+    ].filter(Boolean).join("\n").slice(0, 150000);
+  }
+  const cleanList = (v, max) => (Array.isArray(v) ? v : []).map(x => String(x || "").replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, max);
+  const isoDay = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "");
+  const stampOf = t => new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const fallbackTitle = blocks => (blocks.map(b => b.body).join(" ").replace(/\s+/g, " ").trim().slice(0, 80) || "WhatsApp");
+
+  /** Cria um cartão completo: resumo organizado + checklist + conteúdo integral + arquivos. */
+  function buildCard(trip, lang, { title, summary, checklist, due }, blocks, items, from) {
+    const r = createCard(trip, { title: String(title || "").trim() || fallbackTitle(blocks), notes: "", from });
+    const card = r.card;
+    const stamp = stampOf(now());
+    card.notes = [String(summary || "").trim(), Triage.contentSection(lang, blocks, stamp)].filter(Boolean).join("\n\n").slice(0, 120000);
+    card.subtasks = cleanList(checklist, 15).map(text => ({ id: ctx.uid("st_"), text: text.slice(0, 200), done: false }));
+    const d = isoDay(due);
+    if (d && d >= card.start) card.end = d;
+    attachPackFiles(trip, card.id, items, lang, from);
+    card.updatedAt = now();
+    return card;
+  }
+  function cardLines(L, trip, card) {
+    const lines = [`*${L.cardCreated}* ${card.name}`, `${L.project}: *${tripTitle(trip)}*`];
+    const meta = [];
+    if ((card.attachments || []).length) meta.push(`${L.files}: *${card.attachments.length}*`);
+    if ((card.subtasks || []).length) meta.push(`${L.checklist}: *${card.subtasks.length}*`);
+    if (meta.length) lines.push(meta.join(" · "));
+    lines.push(linkTo(trip, { card: card.id }));
+    return lines;
+  }
+  const escHtml = s => String(s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const paraHtml = s => String(s || "").trim().split(/\n{2,}/).map(p => `<p>${escHtml(p).replace(/\n/g, "<br>")}</p>`).join("");
+  function ataHtml(lang, ata, blocks) {
+    const H = Triage.tr(lang).ataHeads;
+    const out = [];
+    const list = arr => `<ul>${arr.map(x => `<li>${escHtml(x)}</li>`).join("")}</ul>`;
+    const participants = cleanList(ata.participants, 40);
+    if (participants.length) out.push(`<h2>${escHtml(H.participants)}</h2>${list(participants)}`);
+    if (ata.summary) out.push(`<h2>${escHtml(H.summary)}</h2>${paraHtml(ata.summary)}`);
+    const topics = (Array.isArray(ata.topics) ? ata.topics : []).filter(t => t && (t.title || (t.points || []).length)).slice(0, 30);
+    if (topics.length) out.push(`<h2>${escHtml(H.topics)}</h2>${topics.map(t => `<h3>${escHtml(t.title || "")}</h3>${list(cleanList(t.points, 30))}`).join("")}`);
+    const decisions = cleanList(ata.decisions, 40);
+    if (decisions.length) out.push(`<h2>${escHtml(H.decisions)}</h2>${list(decisions)}`);
+    const actions = (Array.isArray(ata.actions) ? ata.actions : []).filter(a => a && a.task).slice(0, 40);
+    if (actions.length) {
+      out.push(`<h2>${escHtml(H.actions)}</h2><ul>${actions.map(a => {
+        const extra = [a.owner ? `${H.owner}: ${a.owner}` : "", a.due ? `${H.due}: ${a.due}` : ""].filter(Boolean).join(" · ");
+        return `<li>${escHtml(a.task)}${extra ? ` <em>(${escHtml(extra)})</em>` : ""}</li>`;
+      }).join("")}</ul>`);
+    }
+    const questions = cleanList(ata.open_questions, 40);
+    if (questions.length) out.push(`<h2>${escHtml(H.questions)}</h2>${list(questions)}`);
+    if (blocks.length) out.push(`<h2>${escHtml(H.original)}</h2>${blocks.map(b => `<h3>${escHtml(b.label)}</h3>${paraHtml(b.body)}`).join("")}`);
+    return out.join("");
+  }
+  function noteSession(sessionKey, text) {
+    const w = store();
+    const s = w.sessions[sessionKey];
+    const history = s && now() - (s.updatedAt || 0) < SESSION_TTL_MS ? s.history || [] : [];
+    w.sessions[sessionKey] = { updatedAt: now(), history: [...history, { role: "model", text: String(text).slice(0, 900) }].slice(-HISTORY_MAX) };
+  }
+
+  /* v188: pergunta ou pedido é respondido na hora; só informação solta (sem pedido) abre o menu. */
+  const REQUEST_RE = /^\s*(?:me\s+(?:d[eê]|mostr\w*|mand\w*|envi\w*|pass\w*|lembr\w*|diga|fal\w*|traga|lista)|mostr[ea]\w*|liste\b|quais\s+s[aã]o|qual\s+(?:[eé]|a|o|meu|minha|meus|minhas)\b|o\s*que\s+(?:eu\s+)?(?:tenho|tem)|tenho\s+(?:algo|algum|alguma|compromiss|reuni)|what\s+(?:do|is|are|have)\b|show\s+me|give\s+me|list\s+my|qu[eé]\s+tengo|mu[eé]strame|dame|quest-ces+ques+jai|montre-moi|donne-moi|cosa\s+ho|mostrami|dammi|was\s+habe\s+ich|zeig\s+mir|gib\s+mir|我.{0,6}什么|给我)/i;
+  const INTENT_SCHEMA = { type: "object", properties: { intent: { type: "string", enum: ["request", "content"] } }, required: ["intent"] };
+  async function classifyIntent(payer, items) {
+    const text = items.map(i => (i.kind === "audio" ? i.transcript : i.text) || "").filter(Boolean).join("\n").trim();
+    if (!text) return "content";
+    const hasFiles = items.some(i => i.kind === "image" || i.kind === "document");
+    if (!hasFiles && text.length < 400 && (/\?\s*$/.test(text) || REQUEST_RE.test(text))) return "request";
+    try {
+      const apiKey = String(ctx.getEffectiveCredentials(payer).geminiKey || "").trim();
+      if (!apiKey) return "content";
+      const json = await geminiGenerate(apiKey, {
+        contents: [{ role: "user", parts: [{ text: [
+          "Classify what a user just sent on WhatsApp to their planner assistant (projects, cards, agenda).",
+          "request = asks a question or asks the assistant to do, show, find, create, change, send or remind something (e.g. what do I have today / this week, my agenda, next flight, create a card, attach this to card X, mark as done).",
+          "content = only shares information without asking anything (a note, a report of what happened, a forwarded message, a document or recording to be stored).",
+          hasFiles ? "Files were also sent; a caption asking to do something with them is a request." : "",
+          "Return JSON {\"intent\": \"request\" | \"content\"}.", "", "MESSAGE:", text.slice(0, 4000)
+        ].filter(Boolean).join("\n") }] }],
+        generationConfig: { maxOutputTokens: 200, temperature: 0, responseMimeType: "application/json", responseSchema: INTENT_SCHEMA }
+      }, { usd: 0 });
+      const parts = json?.candidates?.[0]?.content?.parts || [];
+      const obj = parseJsonLoose(parts.filter(p => typeof p.text === "string" && !p.thought).map(p => p.text).join(""));
+      if (obj && obj.intent === "request") return "request";
+    } catch (err) { log("triagem intenção:", err.message); }
+    return "content";
+  }
+
+  /**
+   * Uma rajada de mensagens da conversa. `incoming`: [{ parsed, data }].
+   * `payer` paga a IA; `agentScope` é o escopo do agente para "Escrever o que eu quero".
+   */
+  async function triageTurn({ instanceName, digits, lang, incoming, scopeTrips, payer, agentScope }) {
+    const key = `${instanceName}:${digits}`;
+    const L = Triage.tr(lang);
+    const say = text => reply(instanceName, digits, text);
+    const from = digits;
+    const texts = incoming.filter(x => x.parsed.kind === "text").map(x => String(x.parsed.text || "").trim());
+    const single = incoming.length === 1 && incoming[0].parsed.kind === "text" ? texts[0] : "";
+    const num = single ? Triage.pickNumber(single) : null;
+    const db = () => ctx.getDb();
+    const hasLinks = () => scopeTrips.some(t => liveActs(t).some(a => (a.relatedCardIds || []).length));
+    const cardRows = onlyLinked => {
+      const out = [];
+      for (const t of scopeTrips) {
+        for (const a of liveActs(t)) {
+          if (onlyLinked && !(a.relatedCardIds || []).length) continue;
+          out.push({ tripId: t.id, cardId: a.id, name: String(a.name || "").slice(0, 80) || "—", project: scopeTrips.length > 1 ? tripTitle(t) : "", notes: a.notes || "", updatedAt: a.updatedAt || a.createdAt || 0 });
+        }
+      }
+      return out;
+    };
+    const slim = rows => rows.map(r => ({ tripId: r.tripId, cardId: r.cardId || "", name: r.name, project: r.project || "" }));
+    const packText = p => p.items.map(i => [i.text, i.transcript, i.fileName].filter(Boolean).join(" ")).join(" ");
+
+    const showMenu = async (p, newItems) => {
+      triage.setState(p, "menu", { options: Triage.menuOptions(lang, { hasLinks: hasLinks() }), list: [], pendingAction: "", extraFirst: false });
+      save();
+      await say(Triage.renderStatus(lang, { newItems, allItems: p.items, options: p.options }));
+    };
+    const intake = async p => {
+      const added = [];
+      for (const x of incoming) {
+        const it = await triageIntake(instanceName, x.parsed, x.data);
+        triage.add(p, it);
+        added.push(it);
+      }
+      save();
+      const failed = added.filter(i => i.read === "download_failed").length;
+      if (failed) await say(Triage.fill(L.downloadFailed, { n: failed }));
+      return added;
+    };
+    /** Conteúdo novo: transcreve áudios, decide se é pedido (responde) ou informação (menu). */
+    const route = async p => {
+      const items = [];
+      for (const x of incoming) items.push(await triageIntake(instanceName, x.parsed, x.data));
+      const failed = items.filter(i => i.read === "download_failed").length;
+      if (failed) await say(Triage.fill(L.downloadFailed, { n: failed }));
+      const audios = items.filter(i => i.kind === "audio" && i.file);
+      let paidAudio = false;
+      if (audios.length) {
+        const stopTyping = startTyping(instanceName, digits, incoming[0] && incoming[0].data);
+        try { await triageExtract(payer, lang, { items: audios }); paidAudio = true; } finally { stopTyping(); }
+      }
+      if (await classifyIntent(payer, items) === "request") {
+        const media = items.filter(i => i.kind === "image" || i.kind === "document").map((i, n) => itemMedia(i, lang, n + 1)).find(Boolean) || null;
+        const text = items.map(i => {
+          const q = i.quoted ? `[Replying to: "${i.quoted}"]\n` : "";
+          return q + ((i.kind === "audio" ? i.transcript : i.text) || "");
+        }).filter(x => x.trim()).join("\n").slice(0, 8000);
+        const stopTyping = startTyping(instanceName, digits, incoming[0] && incoming[0].data);
+        let r;
+        try {
+          r = await chargedAgent(payer, media, { ...agentScope, allowCreate: true, autoCards: false, media, text, prepaid: paidAudio && !media });
+        } finally { stopTyping(); }
+        items.forEach(i => spoolDrop(i.file));
+        await say(r.reply);
+        await deliverFiles(instanceName, digits, r.files || [], lang);
+        if (p && p.items.length) await say(Triage.fill(L.stillPending, { what: Triage.describeItems(lang, p.items) }));
         return;
       }
-      triage.close(key);
-      await runPack(pack, TRIAGE_HINT[act] || TRIAGE_HINT.create);
+      if (!p) p = triage.open(key);
+      items.forEach(it => triage.add(p, it));
+      await showMenu(p, items);
     };
-    try {
-      let p = triage.get(key);
-      if (p && p.state === "pick_card") {
-        if (single && Triage.isCancel(single)) { triage.close(key); await say(L.cancelled); return true; }
-        const pick = numeric ? p.cards[Number(single) - 1] : null;
-        const trip = pick ? ctx.getDb().trips[pick.tripId] : null;
-        if (!pick || !trip) { await say(L.invalid); return true; }
-        if (p.pendingAction === "unify") {
-          const group = CardMerge.linkedGroup(trip.data?.activities || [], pick.cardId);
-          if (group.length < 2) { await say(L.invalid); return true; }
-          p.tripId = trip.id;
-          triage.setState(p, "pick_main", { cards: group.map(a => ({ tripId: trip.id, cardId: a.id, name: a.name || "" })) });
-          await say(`${L.pickMain}\n${p.cards.map((c, i) => `*${i + 1}.* *${c.name}*`).join("\n")}`);
-          return true;
+    const askProject = async (p, act) => {
+      if (scopeTrips.length === 1) return execute(p, act, { tripId: scopeTrips[0].id });
+      const rows = scopeTrips.slice().sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))
+        .map(t => ({ tripId: t.id, name: tripTitle(t) })).slice(0, Triage.LIST_MAX);
+      triage.setState(p, "pick_project", { pendingAction: act, list: rows, extraFirst: false });
+      save();
+      await say(Triage.renderPick(lang, L.pickProject, rows, { search: scopeTrips.length > Triage.LIST_MAX }));
+    };
+    const askCard = async (p, act) => {
+      const all = cardRows(act === "unify");
+      const rows = slim(Triage.rankCards(all, packText(p)));
+      if (act === "ata" && !rows.length) return askProject(p, "ata");
+      const extraFirst = act === "ata";
+      triage.setState(p, "pick_card", { pendingAction: act, list: rows, extraFirst });
+      save();
+      if (!rows.length) { await say(L.pickCardNone); return; }
+      await say(Triage.renderPick(lang, act === "ata" ? L.pickAta : L.pickCard, rows, { extraFirst: extraFirst ? L.newCard : "", search: true }));
+    };
+    const choose = async (p, act) => {
+      if (act === "wait") { triage.setState(p, "menu"); save(); await say(L.waitAck); return; }
+      if (act === "cancel") { triage.close(key); save(); await say(L.cancelled); return; }
+      if (act === "write") { triage.setState(p, "write"); save(); await say(L.writeAsk); return; }
+      if (act === "unify") return askCard(p, "unify");
+      // As demais ações usam o conteúdo: lê todos os arquivos primeiro, avisando uma vez.
+      if (p.items.some(i => i.kind !== "text" && i.file && i.readable !== false && i.read !== "ok")) {
+        await say(Triage.fill(L.processing, { what: Triage.describeItems(lang, p.items) }));
+        triage.setState(p, "busy");
+        save();
+        const stopTyping = startTyping(instanceName, digits, null);
+        try { await triageExtract(payer, lang, p); } finally { stopTyping(); }
+        triage.setState(p, "menu");
+        save();
+      }
+      if (act === "summary") return execute(p, "summary", {});
+      if (act === "attach" || act === "link" || act === "ata") return askCard(p, act);
+      return askProject(p, act);
+    };
+    const onPick = async (p, n) => {
+      if (p.state === "pick_project") {
+        const row = p.list[n - 1];
+        if (!row || !db().trips[row.tripId]) { await say(L.invalid); return; }
+        return execute(p, p.pendingAction, { tripId: row.tripId });
+      }
+      if (p.state === "pick_main") {
+        const principal = p.list[n - 1];
+        if (!principal) { await say(L.invalid); return; }
+        const trip = db().trips[p.tripId];
+        if (!db().attachments) db().attachments = {};
+        const absorbed = p.list.filter(c => c.cardId !== principal.cardId).map(c => c.cardId);
+        const r = trip ? CardMerge.mergeCards(trip, db().attachments, principal.cardId, absorbed) : { ok: false };
+        if (!r.ok) { await say(L.invalid); return; }
+        triage.close(key);
+        save();
+        await say(`*${L.unified}* ${principal.name}\n${L.unifyUndo}\n${linkTo(trip, { card: principal.cardId })}`);
+        return;
+      }
+      // pick_card
+      if (p.extraFirst && n === 1) return askProject(p, "ata");
+      const row = p.list[n - 1 - (p.extraFirst ? 1 : 0)];
+      const trip = row && db().trips[row.tripId];
+      if (!row || !trip || !cardOf(trip, row.cardId)) { await say(L.invalid); return; }
+      if (p.pendingAction === "unify") {
+        const group = CardMerge.linkedGroup(trip.data?.activities || [], row.cardId);
+        if (group.length < 2) { await say(L.invalid); return; }
+        triage.setState(p, "pick_main", { tripId: trip.id, list: group.map(a => ({ tripId: trip.id, cardId: a.id, name: a.name || "—", project: "" })), extraFirst: false });
+        save();
+        await say(Triage.renderPick(lang, L.pickMain, p.list));
+        return;
+      }
+      return execute(p, p.pendingAction, { tripId: trip.id, cardId: row.cardId });
+    };
+    const onSearch = async (p, query) => {
+      if (p.state === "pick_project") {
+        const q = normTxt(query);
+        const rows = scopeTrips.filter(t => normTxt(tripTitle(t)).includes(q)).map(t => ({ tripId: t.id, name: tripTitle(t) })).slice(0, Triage.LIST_MAX);
+        if (!rows.length) { await say(L.invalid); return; }
+        triage.setState(p, "pick_project", { list: rows });
+        save();
+        await say(Triage.renderPick(lang, L.pickProject, rows));
+        return;
+      }
+      const rows = slim(Triage.searchCards(cardRows(p.pendingAction === "unify"), query));
+      if (!rows.length) { await say(L.pickCardNone); return; }
+      triage.setState(p, "pick_card", { list: rows });
+      save();
+      await say(Triage.renderPick(lang, p.pendingAction === "ata" ? L.pickAta : L.pickCard, rows, { extraFirst: p.extraFirst ? L.newCard : "", search: true }));
+    };
+
+    /** Executa a ação escolhida. Só fecha o pacote (e apaga os arquivos temporários) quando tudo deu certo. */
+    const execute = async (p, act, { tripId = "", cardId = "", instruction = "" }) => {
+      const trip = tripId ? db().trips[tripId] : null;
+      const blocks = Triage.contentBlocks(lang, p.items);
+      const unread = p.items.filter(i => i.kind !== "text" && i.readable !== false && i.read !== "ok").length;
+      const unreadLine = unread ? [Triage.fill(L.unread, { n: unread })] : [];
+      triage.setState(p, "busy");
+      save();
+      const stopTyping = startTyping(instanceName, digits, null);
+      let out = "";
+      let memo = "";
+      try {
+        if (act === "summary") {
+          out = await aiCall(payer, lang, "whatsapp-text", {
+            contents: [{ role: "user", parts: [{ text: [
+              "Organize and summarize, for a WhatsApp reply, everything the user sent below.", aiIntro(lang),
+              "Format: short section headings in *bold* (single asterisks), '- ' bullets, no emojis, no tables. Be complete: keep every decision, date, number, name and request. Maximum about 3500 characters.",
+              "", "CONTENT:", Triage.blocksForAi(blocks)
+            ].join("\n").slice(0, 150000) }] }],
+            generationConfig: { maxOutputTokens: 4096, temperature: 0.2 }
+          });
+          if (!out) throw new Error("EMPTY_SUMMARY");
+          memo = `[Resumo enviado pelo WhatsApp]\n${out}`;
+        } else if (act === "create") {
+          const c = await aiJson(payer, lang, cardPrompt(lang, blocks), CARD_SCHEMA);
+          const card = buildCard(trip, lang, { title: c.title, summary: c.summary, checklist: c.checklist, due: c.due_date }, blocks, p.items, from);
+          out = [...cardLines(L, trip, card), ...unreadLine].join("\n");
+          memo = `Criei o cartão "${card.name}" (${card.id}) no projeto ${tripTitle(trip)} com o conteúdo enviado.`;
+        } else if (act === "split") {
+          const r = await aiJson(payer, lang, [
+            "You split what a user sent on WhatsApp into SEVERAL separate cards of a planner, one per distinct subject or task.",
+            aiIntro(lang),
+            "Return JSON { cards: [...] } (at most 12). Each card: title (specific, at most 90 characters), " + SUMMARY_RULE + " checklist (action items, at most 15), due_date (YYYY-MM-DD or empty), blocks (the numbers of the content blocks that belong to this card; every block must belong to at least one card).",
+            "", "CONTENT (numbered blocks, in the order received):", Triage.blocksForAi(blocks)
+          ].join("\n").slice(0, 150000), SPLIT_SCHEMA);
+          const specs = (Array.isArray(r.cards) ? r.cards : []).filter(x => x && x.title).slice(0, 12);
+          if (!specs.length) throw new Error("EMPTY_SPLIT");
+          const used = new Set();
+          const made = specs.map(spec => {
+            const own = blocks.filter(b => (spec.blocks || []).map(Number).includes(b.n));
+            own.forEach(b => used.add(b.n));
+            return { spec, own };
+          });
+          const orphans = blocks.filter(b => !used.has(b.n));
+          if (orphans.length) made[0].own.push(...orphans);
+          const cards = made.map(({ spec, own }) => {
+            const ids = new Set(own.map(b => b.item.id));
+            const r2 = createCard(trip, { title: String(spec.title).trim(), notes: "", from });
+            const card = r2.card;
+            card.notes = [String(spec.summary || "").trim(), Triage.contentSection(lang, own, stampOf(now()))].filter(Boolean).join("\n\n").slice(0, 120000);
+            card.subtasks = cleanList(spec.checklist, 15).map(text => ({ id: ctx.uid("st_"), text: text.slice(0, 200), done: false }));
+            const d = isoDay(spec.due_date);
+            if (d && d >= card.start) card.end = d;
+            attachPackFiles(trip, card.id, p.items, lang, from, ids);
+            return card;
+          });
+          out = [`*${L.cardsCreated}* ${cards.length}`, `${L.project}: *${tripTitle(trip)}*`, "",
+            ...cards.map((c, i) => `*${i + 1}.* ${c.name}\n${linkTo(trip, { card: c.id })}`), ...unreadLine].join("\n");
+          memo = `Criei ${cards.length} cartões no projeto ${tripTitle(trip)}: ${cards.map(c => `"${c.name}" (${c.id})`).join(", ")}.`;
+        } else if (act === "ata") {
+          const ata = await aiJson(payer, lang, [
+            "You write professional meeting minutes (ata) from what a user sent on WhatsApp (audios, notes, files).",
+            aiIntro(lang),
+            "Return JSON: title (at most 90 characters), summary (complete overview in plain text, paragraphs separated by a blank line), participants (names mentioned as present), topics [{title, points}], decisions, actions [{task, owner, due (YYYY-MM-DD or empty)}], open_questions. Skip what is not in the content.",
+            "", "CONTENT (numbered blocks, in the order received):", Triage.blocksForAi(blocks)
+          ].join("\n").slice(0, 150000), ATA_SCHEMA);
+          const d = new Date(now());
+          const p2 = x => String(x).padStart(2, "0");
+          const minute = {
+            id: ctx.uid("min_"), title: String(ata.title || "").trim() || fallbackTitle(blocks),
+            meetingDate: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`,
+            location: "", participants: cleanList(ata.participants, 40), html: ataHtml(lang, ata, blocks),
+            createdAt: new Date(now()).toISOString(), updatedAt: new Date(now()).toISOString()
+          };
+          let card = cardId ? cardOf(trip, cardId) : null;
+          if (card) {
+            if (!Array.isArray(card.minutes)) card.minutes = [];
+            card.minutes.unshift(minute);
+            attachPackFiles(trip, card.id, p.items, lang, from);
+            card.updatedAt = now();
+            trip.updatedAt = now();
+            trip.revision = (trip.revision || 1) + 1;
+          } else {
+            const actions = (Array.isArray(ata.actions) ? ata.actions : []).map(a => a && a.task).filter(Boolean);
+            card = buildCard(trip, lang, { title: minute.title, summary: ata.summary, checklist: actions, due: "" }, blocks, p.items, from);
+            card.minutes = [minute];
+          }
+          out = [`*${L.ataSaved}* ${card.name}`, `${L.project}: *${tripTitle(trip)}*`, ...unreadLine, linkTo(trip, { card: card.id })].join("\n");
+          memo = `Salvei a ata "${minute.title}" no cartão "${card.name}" (${card.id}).`;
+        } else if (act === "attach") {
+          const card = cardOf(trip, cardId);
+          if (!card) throw new Error("CARD_NOT_FOUND");
+          const section = Triage.contentSection(lang, blocks, stampOf(now()));
+          if (section) card.notes = [String(card.notes || "").trim(), section].filter(Boolean).join("\n\n").slice(0, 120000);
+          const nFiles = attachPackFiles(trip, card.id, p.items, lang, from);
+          card.updatedAt = now();
+          trip.updatedAt = now();
+          trip.revision = (trip.revision || 1) + 1;
+          out = [`*${L.attached}* ${card.name}`, `${L.project}: *${tripTitle(trip)}*`, ...(nFiles ? [`${L.files}: *${nFiles}*`] : []), ...unreadLine, linkTo(trip, { card: card.id })].join("\n");
+          memo = `Adicionei o conteúdo enviado ao cartão "${card.name}" (${card.id}).`;
+        } else if (act === "link") {
+          const target = cardOf(trip, cardId);
+          if (!target) throw new Error("CARD_NOT_FOUND");
+          const c = await aiJson(payer, lang, cardPrompt(lang, blocks, `This new card will be linked to the existing card "${target.name}". Do not repeat that card; describe only the new content.`), CARD_SCHEMA);
+          const card = buildCard(trip, lang, { title: c.title, summary: c.summary, checklist: c.checklist, due: c.due_date }, blocks, p.items, from);
+          card.relatedCardIds = [...new Set([...(card.relatedCardIds || []), target.id])];
+          target.relatedCardIds = [...new Set([...(target.relatedCardIds || []), card.id])];
+          target.updatedAt = now();
+          trip.revision = (trip.revision || 1) + 1;
+          out = [`*${L.linked}* ${target.name}`, ...cardLines(L, trip, card), ...unreadLine].join("\n");
+          memo = `Criei o cartão "${card.name}" (${card.id}) vinculado a "${target.name}".`;
+        } else if (act === "write") {
+          const before = new Set();
+          scopeTrips.forEach(t => liveActs(t).forEach(a => before.add(`${t.id}:${a.id}`)));
+          const text = `${instruction}\n\nThe user sent the content below on WhatsApp (complete, numbered, in the order received). Follow the instruction above using ALL of it. If you create a card, put every relevant detail in it.\n\n${Triage.blocksForAi(blocks)}`.slice(0, 60000);
+          const r = await chargedAgent(payer, null, { ...agentScope, allowCreate: true, autoCards: false, media: null, text });
+          if (r.status !== "replied") throw Object.assign(new Error(r.status || "agent"), { userMsg: r.reply });
+          const created = [];
+          scopeTrips.forEach(t => liveActs(t).forEach(a => { if (!before.has(`${t.id}:${a.id}`)) created.push({ trip: t, card: a }); }));
+          if (created.length) {
+            const first = created[0];
+            const section = Triage.contentSection(lang, blocks, stampOf(now()));
+            if (section && !String(first.card.notes || "").includes(Triage.tr(lang).contentTitle)) {
+              first.card.notes = [String(first.card.notes || "").trim(), section].filter(Boolean).join("\n\n").slice(0, 120000);
+            }
+            attachPackFiles(first.trip, first.card.id, p.items, lang, from);
+          }
+          out = r.reply;
+          await deliverFiles(instanceName, digits, r.files, lang);
+        } else {
+          throw new Error(`UNKNOWN_ACTION ${act}`);
         }
-        if (p.pendingAction === "attach") await triageAttach(instanceName, digits, trip, pick.cardId, p.items);
-        if (p.pendingAction === "link") await triageLink(instanceName, digits, trip, pick.cardId, p.items);
-        triage.close(key);
-        save();
-        await say(`${L.done} *${pick.name}*`);
-        return true;
+      } finally {
+        stopTyping();
       }
-      if (p && p.state === "pick_main") {
-        if (single && Triage.isCancel(single)) { triage.close(key); await say(L.cancelled); return true; }
-        const principal = numeric ? p.cards[Number(single) - 1] : null;
-        if (!principal) { await say(L.invalid); return true; }
-        const trip = ctx.getDb().trips[p.tripId];
-        if (!ctx.getDb().attachments) ctx.getDb().attachments = {};
-        const absorbed = p.cards.filter(c => c.cardId !== principal.cardId).map(c => c.cardId);
-        const r = trip ? CardMerge.mergeCards(trip, ctx.getDb().attachments, principal.cardId, absorbed) : { ok: false };
-        triage.close(key);
-        if (!r.ok) { await say(L.invalid); return true; }
-        save();
-        await say(`${L.done} *${principal.name}*`);
-        return true;
+      triage.close(key);
+      if (memo) noteSession(key, memo);
+      save();
+      await say(out);
+    };
+
+    let p = triage.get(key);
+    try {
+      if (!p) {
+        if (num !== null || Triage.isReady(single) || Triage.isCancel(single)) { await say(L.nothingPending); return; }
+        await route(null);
+        return;
       }
-      if (p && p.state === "write") {
-        if (single && Triage.isCancel(single)) { triage.close(key); await say(L.cancelled); return true; }
-        const instr = incoming.map(i => i.text).join("\n").trim();
-        if (!instr) { await say(L.writeAsk); return true; }
-        const pack = p;
-        triage.close(key);
-        await runPack(pack, instr);
-        return true;
+      if (p.state === "busy") triage.setState(p, "menu"); // reinício no meio de uma ação: volta às opções
+      if (p.state === "write") {
+        if (num === 0 || Triage.isCancel(single)) { await showMenu(p, []); return; }
+        const media = incoming.filter(x => x.parsed.kind !== "text");
+        for (const x of media) triage.add(p, await triageIntake(instanceName, x.parsed, x.data));
+        if (media.length) save();
+        const instr = texts.join("\n").trim();
+        if (!instr) { await say(L.writeAsk); return; }
+        await execute(p, "write", { instruction: instr });
+        return;
       }
-      if (p && p.state === "waiting") {
-        if (single && Triage.isReady(single)) { await showMenu(p, false); return true; }
-        if (single && Triage.isCancel(single)) { triage.close(key); await say(L.cancelled); return true; }
-        incoming.forEach(i => triage.add(p, i));
-        return true;
+      if (p.state === "pick_project" || p.state === "pick_card" || p.state === "pick_main") {
+        if (num === 0 || Triage.isCancel(single)) { await showMenu(p, []); return; }
+        if (num !== null) { await onPick(p, num); return; }
+        if (single && p.state !== "pick_main") { await onSearch(p, single); return; }
+        const added = await intake(p);
+        await showMenu(p, added);
+        return;
       }
-      if (p && p.state === "menu") {
-        const act = numeric ? Triage.pickAction(p.options || optionsOf(p), single) : null;
-        if (act) { await execute(p, act); return true; }
-        if (single && Triage.isCancel(single)) { triage.close(key); await say(L.cancelled); return true; }
-        if (single && Triage.isReady(single)) { await showMenu(p, false); return true; }
-        incoming.forEach(i => triage.add(p, i));
-        await showMenu(p, false);
-        return true;
+      // menu
+      if (num !== null) {
+        const act = Triage.pickAction(p.options && p.options.length ? p.options : Triage.menuOptions(lang, { hasLinks: hasLinks() }), single);
+        if (!act) { await say(L.invalid); return; }
+        await choose(p, act);
+        return;
       }
-      // Pacote novo (ou expirado)
-      p = triage.getOrOpen(key);
-      incoming.forEach(i => triage.add(p, i));
-      await showMenu(p, true);
-      return true;
+      if (Triage.isReady(single)) { await showMenu(p, []); return; }
+      if (Triage.isCancel(single)) { triage.close(key); save(); await say(L.cancelled); return; }
+      await route(p);
     } catch (err) {
       log("triagem:", err.message);
-      triage.close(key);
-      await say(msg(lang, "error"));
-      return true;
+      const cur = triage.get(key);
+      if (cur) { triage.setState(cur, "menu"); save(); }
+      await say(err.userMsg || L.aiFailed);
     }
   }
 
@@ -1819,10 +2254,10 @@ function install(ctx) {
     }
     return items.splice(0, Math.max(1, n));
   }
-  function enqueueTurn(key, item, runner) {
+  function enqueueTurn(key, item, runner, { all = false } = {}) {
     return new Promise(resolve => {
       let q = turnQueues.get(key);
-      if (!q) { q = { items: [], timer: null, running: false }; turnQueues.set(key, q); }
+      if (!q) { q = { items: [], timer: null, running: false, all }; turnQueues.set(key, q); }
       q.items.push({ ...item, resolve });
       scheduleTurn(key, q, runner);
     });
@@ -1839,7 +2274,7 @@ function install(ctx) {
     q.running = true;
     try {
       while (q.items.length) {
-        const batch = takeBatch(q.items);
+        const batch = q.all ? q.items.splice(0, q.items.length) : takeBatch(q.items);
         try { await runner(batch); } catch (err) { log("fila:", err.message); batch.forEach(it => { if (it.entry.status === "received") it.entry.status = "error"; }); }
         save();
         batch.forEach(it => it.resolve(it.entry));
@@ -1867,6 +2302,22 @@ function install(ctx) {
     entries.forEach(e => { e.userId = user.id; });
     const usable = batch.filter(it => it.parsed.kind !== "unsupported");
     if (!usable.length) { setAll("unsupported"); await reply(instanceName, digits, msg(lang, "unsupported")); return; }
+    // v188: triagem — uma resposta por rajada; nada é criado antes da escolha numerada
+    if (c.triage) {
+      const maxSec = TRIAGE_AUDIO_MAX_SEC();
+      const long = usable.filter(it => it.parsed.kind === "audio" && it.parsed.seconds > maxSec);
+      long.forEach(it => { it.entry.status = "audio_too_long"; });
+      if (long.length) await reply(instanceName, digits, msg(lang, "audioTooLong", { max: Math.round(maxSec / 60) }));
+      const incoming = usable.filter(it => !long.includes(it));
+      if (!incoming.length) return;
+      const scopeTrips = userTrips(user).filter(t => ["owner", "editor"].includes(ctx.getTripAccess(t, user)));
+      await triageTurn({
+        instanceName, digits, lang, incoming, scopeTrips, payer: user,
+        agentScope: { user, trips: scopeTrips, lang, from: digits, tz: notifyOf(link).tz, sessionKey: `${instanceName}:${digits}` }
+      });
+      entries.forEach(e => { if (e.status === "received" || e.status === "merged") e.status = "triage"; });
+      return;
+    }
     // Limite equilibrado por pessoa (conta conversas, não mensagens picadas).
     const r5 = ctx.checkRateLimit ? ctx.checkRateLimit(`wa_turn5:${user.id}`, c.turns5m, 5 * 60 * 1000) : { allowed: true };
     const rH = r5.allowed && ctx.checkRateLimit ? ctx.checkRateLimit(`wa_turnH:${user.id}`, c.turnsHour, 60 * 60 * 1000) : r5;
@@ -1880,19 +2331,6 @@ function install(ctx) {
       mediaItem.entry.status = "audio_too_long";
       await reply(instanceName, digits, msg(lang, "audioTooLong", { max: Math.round(c.audioMaxSec / 60) }));
       mediaItem = null;
-    }
-    // v186: triagem — nada é criado antes de o usuário escolher uma opção numerada
-    {
-      const incoming = usable.filter(it => !(it.parsed.kind === "audio" && it.parsed.seconds > c.audioMaxSec)).map(it => triageItemOf(it.parsed, it.data));
-      const scopeTrips = userTrips(user).filter(t => ["owner", "editor"].includes(ctx.getTripAccess(t, user)));
-      const handled = await triageGate({
-        instanceName, digits, lang, incoming, scopeTrips,
-        runAgent: (t, media, o = {}) => chargedAgent(user, media, {
-          user, trips: scopeTrips, allowCreate: !o.extract, autoCards: false, lang, media, from: digits,
-          tz: notifyOf(link).tz, sessionKey: `${instanceName}:${digits}`, text: t
-        })
-      });
-      if (handled) { entries.forEach(e => { if (e.status === "received" || e.status === "merged") e.status = "triage"; }); return; }
     }
     const text = usable.map(it => (it.parsed.quoted ? `[Replying to: "${it.parsed.quoted}"]\n` : "") + (it.parsed.text || "")).filter(x => x.trim()).join("\n").slice(0, 8000);
     if (!mediaItem && !text) { entries.forEach(e => { if (e.status === "received") e.status = "audio_too_long"; }); return; }
@@ -1934,7 +2372,7 @@ function install(ctx) {
     const entry = { id, instance: instanceName, phone: digits, ts: now(), kind: "", status: "received", userId: "", tripId: "", charged: 0 };
     logPut(entry);
     save();
-    const rl = ctx.checkRateLimit ? ctx.checkRateLimit(`wa_in:${digits}`, 30, 10 * 60 * 1000) : { allowed: true };
+    const rl = ctx.checkRateLimit ? ctx.checkRateLimit(`wa_in:${digits}`, 60, 10 * 60 * 1000) : { allowed: true };
     if (!rl.allowed) { entry.status = "rate_limited"; save(); return entry; }
 
     const parsed = parseIncoming(data);
@@ -1964,7 +2402,7 @@ function install(ctx) {
         await reply(instanceName, digits, msg(lang, "welcome"));
       }
       // v153: mensagens picadas em poucos segundos viram uma única conversa (fila por número).
-      return enqueueTurn(`${instanceName}:${digits}`, { entry, data, parsed }, batch => masterTurn(instanceName, digits, link, user, lang, batch));
+      return enqueueTurn(`${instanceName}:${digits}`, { entry, data, parsed }, batch => masterTurn(instanceName, digits, link, user, lang, batch), { all: c.triage });
     }
 
     /* Chip exclusivo do projeto */
@@ -1989,16 +2427,15 @@ function install(ctx) {
       if (st.aiReplies || st.autoCards) await reply(instanceName, digits, msg(lang, "unsupported"));
       entry.status = "unsupported"; save(); return entry;
     }
-    // v186: chip do projeto também passa pela triagem (sem criar cartão automático)
-    if (st.aiReplies || st.autoCards) {
-      const handled = await triageGate({
-        instanceName, digits, lang, incoming: [triageItemOf(parsed, data)], scopeTrips: [trip],
-        runAgent: (t, media, o = {}) => chargedAgent(owner, media, {
-          user: null, trips: [trip], allowCreate: !o.extract, autoCards: false, lang, media, from: digits,
-          tz: senderLink ? notifyOf(senderLink).tz : undefined, sessionKey: `${instanceName}:${digits}`, text: t
-        })
-      });
-      if (handled) { entry.status = "triage"; save(); return entry; }
+    // v188: chip do projeto também passa pela triagem (fila por conversa, uma resposta por rajada)
+    if ((st.aiReplies || st.autoCards) && cfg().triage) {
+      return enqueueTurn(`${instanceName}:${digits}`, { entry, data, parsed }, async batch => {
+        await triageTurn({
+          instanceName, digits, lang, incoming: batch, scopeTrips: [trip], payer: owner,
+          agentScope: { user: null, trips: [trip], lang, from: digits, tz: senderLink ? notifyOf(senderLink).tz : undefined, sessionKey: `${instanceName}:${digits}` }
+        });
+        batch.forEach(b => { if (b.entry.status === "received") b.entry.status = "triage"; });
+      }, { all: true });
     }
     try {
       const media = await loadMedia(instanceName, data, parsed);
