@@ -891,6 +891,12 @@
         }
       }) || null;
       if ($("#pm-audioBar")) $("#pm-audioBar").hidden = false;
+      // v181: tipo de ata lembrado neste aparelho (o mesmo da gravação pela Agenda)
+      const detSel = $("#pm-audioDetail");
+      if (detSel) {
+        try { const v = localStorage.getItem("myplan.minutesDetail"); if (["summary", "standard", "complete"].includes(v)) detSel.value = v; } catch {}
+        detSel.onchange = () => { try { localStorage.setItem("myplan.minutesDetail", detSel.value); } catch {} };
+      }
       if ($("#pm-audioStatus")) $("#pm-audioStatus").textContent = "Gravando áudio da reunião...";
       if ($("#pm-audioTimer")) $("#pm-audioTimer").textContent = "00:00";
       if ($("#btnPmRecordAudio")) $("#btnPmRecordAudio").disabled = true;
@@ -1009,13 +1015,19 @@
             rd.readAsDataURL(blob);
           }), mimeType: mime } };
       const ctx = getActiveContext();
+      const detail = $("#pm-audioDetail")?.value || "standard";
+      if (detail === "complete" && statusEl) statusEl.textContent = t("minutes.detail.completeWorking", "Ata super completa: a IA ouve a reunião inteira e escreve cada parte em detalhes… pode levar de 5 a 15 minutos. Pode continuar usando o app.");
       const res = await window.FeriasApi.aiAudioToMinutes({
         ...audioIn,
         cardName: ctx?.card?.name || "",
         title: $("#pm-title")?.value || ctx?.minute?.title || "",
         meetingDate: $("#pm-meetingDate")?.value || "",
-        participants: ctx?.minute?.participants || []
+        participants: ctx?.minute?.participants || [],
+        // v181: tipo de ata escolhido (reduzida, média ou super completa) e duração para dividir em trechos
+        detail,
+        durationSec: pmAudioElapsedSec || 0
       });
+      if (res?.partsFailed) toast(t("minutes.detail.partsFailed", "{n} trecho(s) da reunião não puderam ser detalhados; estão marcados na ata. Gere de novo para completar.", { n: res.partsFailed }));
 
       const ed = $("#pm-editor");
       if (res && res.html && ed) {

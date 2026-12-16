@@ -10,10 +10,11 @@ const read = p => fs.readFileSync(path.join(root, p), "utf8");
 
 test("v169: ata falada pede à IA o resumo detalhado para o cartão", () => {
   const srv = read("server/server.js");
+  // v181: os prompts da ata ficam em buildSimpleMinutes/buildCompleteMinutes (todos pedem details)
+  assert.ok(srv.includes('"details": "${MINUTES_DETAILS_RULE}"'), "prompt pede details");
+  assert.ok(srv.includes("details: cleanMinutesText(result?.details)") && srv.includes("details: cleanMinutesText(outline?.details)"), "resposta devolve details");
   const i = srv.indexOf('pathname === "/api/ai/audio-to-minutes"');
-  const block = srv.slice(i, i + 6000);
-  assert.ok(block.includes('"details":'), "prompt pede details");
-  assert.ok(block.includes("details: String(result?.details"), "resposta devolve details");
+  assert.ok(srv.slice(i, i + 6000).includes("details: out.details"), "rota devolve details");
 });
 
 test("v169: Agenda e aba Ata gravam o resumo em Descrição / Escopo / Pauta", () => {

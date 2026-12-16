@@ -110,7 +110,7 @@ test("chamadas ao Gemini: raciocínio controlado, teto de saída e chave fora da
   assert.ok(!/v1beta\/models\?key=/.test(src), "nem na listagem de modelos");
   assert.match(src, /"x-goog-api-key": apiKey/);
   assert.match(src, /function thinkingConfigFor\(model, level\)/);
-  assert.match(src, /maxOutputTokens = aiProfile\.maxOut/);
+  assert.match(src, /maxOutputTokens = (callOpts\?\.maxOut \|\| )?aiProfile\.maxOut/);
   assert.match(src, /analyze-activity", "analyze-tickets", "email-to-card"/);
   const wa = read("server/whatsapp.js");
   assert.match(wa, /thinkingLevel: "low"/);

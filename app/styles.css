@@ -10013,6 +10013,8 @@ body.dark .puf-panel {
   flex-wrap: wrap;
 }
 .pm-audio-right select {
+  max-width: 100%;
+  min-width: 0;
   background: var(--bg2);
   border: 1px solid var(--border);
   border-radius: 8px;

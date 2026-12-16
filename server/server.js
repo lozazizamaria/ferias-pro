@@ -7,6 +7,8 @@ const tls = require("node:tls");
 const zlib = require("node:zlib");
 const path = require("node:path");
 const crypto = require("node:crypto");
+/* v181: ajustes por chamada de IA (ex.: teto de saída maior para a ata super completa) */
+const AI_CALL_OPTS = new (require("node:async_hooks").AsyncLocalStorage)();
 const { execFile } = require("node:child_process");
 const { buildDocxBuffer, buildPptxBuffer } = require("./ooxml");
 const { buildReportDocx, extractAcronyms } = require("./docx-builder");
@@ -4982,6 +4984,150 @@ async function geminiMediaFromUpload(apiKey, up) {
     cleanup: async () => { try { await fetchWithTimeout(`${base}/v1beta/${file.name}`, { method: "DELETE", headers: { "x-goog-api-key": apiKey } }, 20000); } catch {} }
   };
 }
+/* v181: ata por áudio em três níveis de detalhe.
+   - summary  (reduzida): cabe em cerca de 1 página;
+   - standard (média): o formato de antes (4 seções);
+   - complete (super completa): sem limite de páginas — a IA monta primeiro o esqueleto (resumo,
+     pauta, decisões, ações) e depois detalha a reunião em trechos de 15 minutos, cada um com o
+     teto inteiro de resposta; no fim tudo vira uma ata só. */
+const MINUTES_HTML_RULE = "HTML semântico limpo usando apenas <h2>, <h3>, <p>, <ul>, <ol>, <li>, <strong>, <em>, <blockquote>, <table>, <thead>, <tbody>, <tr>, <th>, <td> (NUNCA use <script>, <style> ou classes inventadas).";
+const MINUTES_DETAILS_RULE = "Resumo DETALHADO em texto simples (sem HTML nem markdown), para o campo Descrição / Escopo / Pauta do cartão. Use linhas curtas separadas por \\n: comece com o objetivo da reunião; depois uma linha 'Assuntos tratados:' e cada assunto em uma linha iniciada por '• ' com os pontos principais discutidos; depois 'Decisões:' com cada decisão em '• '; depois 'Próximos passos:' com cada ação em '• ' incluindo responsável e prazo quando citados. Não omita nenhum assunto relevante.";
+const MINUTES_ACTIONS_TABLE = "tabela <table><thead><tr><th>Ação / Entrega</th><th>Responsável</th><th>Prazo</th></tr></thead><tbody>...</tbody></table> com responsáveis e prazos se mencionados, ou \"—\" caso não citados";
+const MINUTES_SEGMENT_MIN = 15;
+function minutesClock(min) {
+  const m = Math.max(0, Math.round(min));
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}:00`;
+}
+function cleanMinutesText(v, max = 20000) { return String(v || "").replace(/<[^>]*>/g, "").trim().slice(0, max); }
+/** Executa fn com ajustes só para as chamadas de IA feitas dentro dela. */
+function withAiCallOpts(opts, fn) { return AI_CALL_OPTS.run(opts, fn); }
+/** Resposta cortada no teto de saída: recupera o {"html": "..."} até onde chegou. */
+function salvageTruncatedHtmlJson(raw) {
+  const s = String(raw || "").replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trimEnd();
+  if (!/"html"\s*:\s*"/.test(s)) return null;
+  for (let k = 0; k < 40 && k < s.length; k++) {
+    const cut = s.slice(0, s.length - k).replace(/\\+$/, m => (m.length % 2 ? m.slice(1) : m));
+    for (const tail of ['"}', '}']) {
+      try { const o = JSON.parse(cut + tail); if (o && typeof o.html === "string") return o; } catch {}
+    }
+  }
+  return null;
+}
+async function buildSimpleMinutes({ apiKey, audioPart, ctxLines, lang, detail }) {
+  const shape = detail === "summary"
+    ? `Redija uma ATA REDUZIDA, objetiva, que caiba em cerca de UMA página: só o essencial, sem detalhar discussões.
+Estruture obrigatoriamente o HTML nas seções:
+- <h2>1. Resumo</h2> (2 a 4 frases)
+- <h2>2. Principais Assuntos</h2> (até 6 itens curtos em <ul><li>)
+- <h2>3. Decisões</h2> (lista curta em <ul><li>)
+- <h2>4. Próximos Passos</h2> (${MINUTES_ACTIONS_TABLE})`
+    : `Redija uma Ata Executiva completa, clara, fiel ao que foi dito e muito bem estruturada.
+Estruture obrigatoriamente o HTML nas seções:
+- <h2>1. Resumo Executivo / Objetivo</h2> (parágrafo objetivo)
+- <h2>2. Pauta e Assuntos Tratados</h2> (tópicos claros em <ul><li>)
+- <h2>3. Deliberações e Decisões Tomadas</h2> (lista objetiva em <ul><li>)
+- <h2>4. Próximos Passos e Encaminhamentos</h2> (${MINUTES_ACTIONS_TABLE})`;
+  const sysPrompt = `Você é um secretário executivo sênior. Ouça atentamente toda a gravação de áudio da reunião, transcreva internamente os pontos essenciais e redija a ata.
+${shape}
+Regras:
+- Retorne EXCLUSIVAMENTE um JSON válido no formato:
+{
+  "title": "Título executivo sugerido e conciso para a ata",
+  "html": "${MINUTES_HTML_RULE}",
+  "summary": "Resumo em 1 frase do conteúdo gerado.",
+  "details": "${MINUTES_DETAILS_RULE}"
+}`;
+  const result = await callGeminiJSON(apiKey, [
+    { text: `${ctxLines ? ctxLines + "\n\n" : ""}Transcreva e gere a ata a partir deste áudio gravado:` },
+    audioPart
+  ], withAiLanguageDirective(sysPrompt, lang));
+  return {
+    title: String(result?.title || "").trim(),
+    html: String(result?.html || "").trim(),
+    summary: String(result?.summary || ""),
+    details: cleanMinutesText(result?.details)
+  };
+}
+async function buildCompleteMinutes({ apiKey, audioPart, ctxLines, lang, durationMin }) {
+  const ctx = ctxLines ? ctxLines + "\n\n" : "";
+  // 1) esqueleto: identificação, resumo, pauta (com tempos), decisões, ações, pendências e números
+  const outlinePrompt = `Você é um secretário executivo sênior encarregado de uma ATA SUPER COMPLETA. Ouça a gravação INTEIRA, do primeiro ao último minuto.
+Nesta etapa produza as partes de abertura e de fechamento da ata (o desenvolvimento detalhado será escrito depois, em outra etapa).
+Retorne EXCLUSIVAMENTE um JSON válido no formato:
+{
+  "title": "Título executivo sugerido e conciso para a ata",
+  "summary": "Resumo em 1 frase do conteúdo gerado.",
+  "details": "${MINUTES_DETAILS_RULE}",
+  "durationMinutes": número com a duração total real do áudio em minutos,
+  "topics": [{ "title": "nome curto do assunto", "start": "hh:mm:ss em que o assunto começa no áudio" }],
+  "openingHtml": "seções <h2>1. Identificação da Reunião</h2> (data, duração, participantes identificados pelo nome e papel quando dito; quem não for identificado vira 'Participante 1', 'Participante 2'...), <h2>2. Resumo Executivo</h2> (vários parágrafos cobrindo objetivo, contexto e conclusões) e <h2>3. Pauta e Assuntos Tratados</h2> (<ol> com TODOS os assuntos na ordem em que aconteceram, cada um com o tempo aproximado e uma frase de descrição). ${MINUTES_HTML_RULE}",
+  "closingHtml": "seções <h2>5. Deliberações e Decisões Tomadas</h2> (cada decisão com o contexto e a justificativa dada), <h2>6. Próximos Passos e Encaminhamentos</h2> (${MINUTES_ACTIONS_TABLE}), <h2>7. Pendências, Dúvidas e Riscos Levantados</h2> e <h2>8. Números, Datas, Valores e Nomes Citados</h2> (tabela com Item, Valor/Data e Contexto). ${MINUTES_HTML_RULE}"
+}
+Liste em "topics" TODOS os assuntos, inclusive os rápidos, em ordem cronológica. Não invente nada que não foi dito.`;
+  const outline = await withAiCallOpts({ maxOut: 32768 }, () => callGeminiJSON(apiKey, [
+    { text: `${ctx}Ouça a gravação inteira e produza o esqueleto da ata super completa:` },
+    audioPart
+  ], withAiLanguageDirective(outlinePrompt, lang)));
+
+  const topics = (Array.isArray(outline?.topics) ? outline.topics : [])
+    .map(t => `- [${String(t?.start || "").slice(0, 12)}] ${String(t?.title || "").slice(0, 200)}`)
+    .filter(l => l.length > 6).slice(0, 200).join("\n");
+  let total = durationMin || Math.round(Number(outline?.durationMinutes) || 0);
+  if (!(total > 0)) total = MINUTES_SEGMENT_MIN;
+  total = Math.min(total, 24 * 60);
+  const windows = [];
+  for (let a = 0; a < total; a += MINUTES_SEGMENT_MIN) windows.push([a, Math.min(total, a + MINUTES_SEGMENT_MIN)]);
+  if (windows.length > 1 && windows[windows.length - 1][1] - windows[windows.length - 1][0] < 4) {
+    const last = windows.pop(); windows[windows.length - 1][1] = last[1]; // sobra curta junta com o trecho anterior
+  }
+  const isLast = i => i === windows.length - 1;
+
+  // 2) desenvolvimento detalhado, trecho a trecho (até 3 ao mesmo tempo)
+  const segmentPrompt = (a, b, last) => `Você é um secretário executivo sênior escrevendo o DESENVOLVIMENTO DETALHADO de uma ATA SUPER COMPLETA, que será juntado com os demais trechos.
+Escreva SOMENTE sobre o trecho do áudio que vai de ${minutesClock(a)} até ${last ? "o FINAL da gravação" : minutesClock(b)}. Não escreva sobre o que acontece fora desse trecho.
+Registre TUDO o que foi dito nesse trecho, sem resumir: cada assunto, cada fala relevante e quem a disse (pelo nome; se não souber, 'Participante 1', 'Participante 2'...), explicações, argumentos, exemplos, números, valores, datas, prazos, nomes de pessoas, empresas, sistemas e documentos, perguntas e respostas, dúvidas, discordâncias, combinados e conclusões parciais. Escreva de forma corrida, em ordem cronológica, com parágrafos completos — prefira ficar longo a deixar algo de fora.
+Formato: um <h3> para cada assunto com o tempo aproximado no início (ex.: <h3>[00:12:40] Orçamento do 2º semestre</h3>), seguido de <p> e, quando ajudar, <ul><li>. Use <blockquote> para frases marcantes ditas literalmente. Não escreva resumo executivo, lista final de decisões nem tabela de próximos passos (já existem em outra parte da ata). Não invente nada.
+Se o trecho estiver em silêncio ou não existir no áudio, retorne "html" vazio.
+Retorne EXCLUSIVAMENTE um JSON válido no formato: { "html": "${MINUTES_HTML_RULE}" }`;
+  const runSegment = async (i) => {
+    const [a, b] = windows[i];
+    const parts = [
+      { text: `${ctx}${topics ? `Assuntos da reunião inteira (para manter os mesmos nomes):\n${topics}\n\n` : ""}Escreva o desenvolvimento detalhado do trecho ${minutesClock(a)} – ${isLast(i) ? "final" : minutesClock(b)} deste áudio:` },
+      audioPart
+    ];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const r = await withAiCallOpts({ maxOut: 65536, salvage: true }, () => callGeminiJSON(apiKey, parts, withAiLanguageDirective(segmentPrompt(a, b, isLast(i)), lang)));
+        return { ok: true, html: String(r?.html || "").trim() };
+      } catch (err) {
+        if (attempt === 1 || err?.code === "AI_GLOBAL_LIMIT" || err?.code === "AI_KEY_UNAVAILABLE") return { ok: false, error: String(err?.message || err) };
+      }
+    }
+    return { ok: false };
+  };
+  const results = new Array(windows.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(3, windows.length) }, async () => {
+    while (next < windows.length) { const i = next++; results[i] = await runSegment(i); }
+  }));
+  const partsFailed = results.filter(r => !r?.ok).length;
+  const body = results.map((r, i) => r?.ok
+    ? r.html
+    : `<p><em>[${minutesClock(windows[i][0])} – ${isLast(i) ? "final" : minutesClock(windows[i][1])}] Este trecho não pôde ser detalhado pela IA. Gere a ata de novo para completá-lo.</em></p>`
+  ).filter(Boolean).join("\n");
+  const html = [
+    String(outline?.openingHtml || "").trim(),
+    body ? `<h2>4. Desenvolvimento Detalhado da Reunião</h2>\n${body}` : "",
+    String(outline?.closingHtml || "").trim()
+  ].filter(Boolean).join("\n");
+  return {
+    title: String(outline?.title || "").trim(),
+    html,
+    summary: String(outline?.summary || ""),
+    details: cleanMinutesText(outline?.details),
+    partsFailed
+  };
+}
 function aiCostProfile(action) {
   const a = String(action || "");
   const level = AI_COST_PROFILES.minimal.includes(a) ? "minimal" : AI_COST_PROFILES.medium.includes(a) ? "medium" : "low";
@@ -5137,7 +5283,8 @@ async function callGeminiJSONOnce(apiKey, parts, systemInstruction) {
   };
   // v150: controle de custo — nível de raciocínio e teto de saída por ação
   const aiProfile = aiCostProfile(getBilling().currentAction ? getBilling().currentAction() : "");
-  payload.generationConfig.maxOutputTokens = aiProfile.maxOut;
+  const callOpts = AI_CALL_OPTS.getStore();
+  payload.generationConfig.maxOutputTokens = callOpts?.maxOut || aiProfile.maxOut;
   let thinkingOff = false;
   if (systemInstruction) {
     payload.systemInstruction = { parts: [{ text: systemInstruction }] };
@@ -5198,7 +5345,12 @@ async function callGeminiJSONOnce(apiKey, parts, systemInstruction) {
       return JSON.parse(rawTxt);
     } catch {
       const cleaned = rawTxt.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-      return JSON.parse(cleaned);
+      try { return JSON.parse(cleaned); } catch (parseErr) {
+        // v181: trecho da ata super completa cortado no teto de saída — aproveita o que veio
+        const saved = callOpts?.salvage ? salvageTruncatedHtmlJson(rawTxt) : null;
+        if (saved) return saved;
+        throw parseErr;
+      }
     }
   }
 
@@ -9299,25 +9451,15 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato:
       // v156: anotações feitas na Agenda durante a gravação (guiam prioridades e nomes)
       const userNotes = String(body.notes || "").trim().slice(0, 6000);
 
-      const sysPrompt = `Você é um secretário executivo sênior. Ouça atentamente toda a gravação de áudio da reunião em português do Brasil, transcreva internamente os pontos essenciais e redija uma Ata Executiva completa, clara, fiel ao que foi dito e muito bem estruturada.
-Estruture obrigatoriamente o HTML nas seções:
-- <h2>1. Resumo Executivo / Objetivo</h2> (parágrafo objetivo)
-- <h2>2. Pauta e Assuntos Tratados</h2> (tópicos claros em <ul><li>)
-- <h2>3. Deliberações e Decisões Tomadas</h2> (lista objetiva em <ul><li>)
-- <h2>4. Próximos Passos e Encaminhamentos</h2> (tabela <table><thead><tr><th>Ação / Entrega</th><th>Responsável</th><th>Prazo</th></tr></thead><tbody>...</tbody></table> com responsáveis e prazos se mencionados, ou "—" caso não citados)
-Regras:
-- Retorne EXCLUSIVAMENTE um JSON válido no formato:
-{
-  "title": "Título executivo sugerido e conciso para a ata",
-  "html": "HTML semântico limpo usando apenas <h2>, <h3>, <p>, <ul>, <ol>, <li>, <strong>, <em>, <blockquote>, <table>, <thead>, <tbody>, <tr>, <th>, <td> (NUNCA use <script>, <style> ou classes inventadas).",
-  "summary": "Resumo em 1 frase do conteúdo gerado.",
-  "details": "Resumo DETALHADO em texto simples (sem HTML nem markdown), para o campo Descrição / Escopo / Pauta do cartão. Use linhas curtas separadas por \\n: comece com o objetivo da reunião; depois uma linha 'Assuntos tratados:' e cada assunto em uma linha iniciada por '• ' com os pontos principais discutidos; depois 'Decisões:' com cada decisão em '• '; depois 'Próximos passos:' com cada ação em '• ' incluindo responsável e prazo quando citados. Não omita nenhum assunto relevante."
-}`;
+      // v181: nível de detalhe da ata — reduzida, média (o padrão de antes) ou super completa
+      const detail = ["summary", "standard", "complete"].includes(body.detail) ? body.detail : "standard";
+      const durationMin = Math.max(0, Math.min(24 * 60, Math.round((Number(body.durationSec) || 0) / 60)));
       const ctxLines = [
         cardName ? `Cartão/Projeto: ${cardName}` : "",
         curTitle ? `Título atual: ${curTitle}` : "",
         meetingDate ? `Data/Hora: ${meetingDate}` : "",
         participants ? `Participantes: ${participants}` : "",
+        durationMin ? `Duração aproximada da gravação: ${durationMin} minutos` : "",
         userNotes ? `Anotações feitas pelo usuário durante a reunião (com marcações de tempo [mm:ss]; use-as para priorizar assuntos, decisões e nomes, sem copiá-las literalmente):\n${userNotes}` : ""
       ].filter(Boolean).join("\n");
 
@@ -9326,19 +9468,19 @@ Regras:
         let media = null;
         try {
           if (mediaUp) { media = await geminiMediaFromUpload(creds.geminiKey, mediaUp); audioPart = media.part; }
-          const result = await callGeminiJSON(creds.geminiKey, [
-            { text: `${ctxLines ? ctxLines + "\n\n" : ""}Transcreva e gere a Ata Executiva completa a partir deste áudio gravado:` },
-            audioPart
-          ], withAiLanguageDirective(sysPrompt, lang));
-          const htmlOut = String(result?.html || "").trim();
-          if (!htmlOut) return { status: 502, data: { ok: false, error: "A IA não retornou conteúdo para a ata." } };
+          const out = detail === "complete"
+            ? await buildCompleteMinutes({ apiKey: creds.geminiKey, audioPart, ctxLines, lang, durationMin })
+            : await buildSimpleMinutes({ apiKey: creds.geminiKey, audioPart, ctxLines, lang, detail });
+          if (!out.html) return { status: 502, data: { ok: false, error: "A IA não retornou conteúdo para a ata." } };
           return { status: 200, data: {
             ok: true,
-            title: String(result?.title || "").trim(),
-            html: htmlOut,
-            summary: String(result?.summary || "Ata Executiva gerada a partir do áudio!"),
+            detail,
+            title: out.title,
+            html: out.html,
+            summary: out.summary || "Ata Executiva gerada a partir do áudio!",
             // v169: resumo detalhado em texto para o campo Descrição / Escopo / Pauta do cartão
-            details: String(result?.details || "").replace(/<[^>]*>/g, "").trim().slice(0, 20000)
+            details: out.details,
+            partsFailed: out.partsFailed || 0
           } };
         } catch (err) {
           return { status: 502, data: { ok: false, error: err.message || "Falha ao processar áudio com Gemini." } };

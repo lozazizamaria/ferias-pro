@@ -1010,6 +1010,7 @@
         </select></label>
         ${editable.length > 1 ? `<label class="ag-pop-f" data-r-projwrap><span>${esc(T("ag.r.project", "Projeto do novo cartão"))}</span><select data-r-proj>${editable.map(p => `<option value="${esc(p.id)}" ${p.id === (R.newProj || prefs().newProject || H().activeId?.()) ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : ""}
         <label class="ag-pop-f"><span>${esc(T("ag.r.title", "Assunto"))}</span><input type="text" data-r-title maxlength="140" value="${esc(R.title)}" placeholder="${esc(T("ag.r.titlePh", "Ex.: Alinhamento semanal"))}"></label>
+        ${detailPickerHtml()}
         ${AS()?.pickerHtml(R.srcMode) || ""}
         <label class="ag-pop-chk ag-dock-chk"><input type="checkbox" data-r-nbfull ${prefs().nbFull !== false ? "checked" : ""}> ${esc(T("nb.openFull", "Abrir o caderno em tela cheia ao começar"))}</label>
         <p class="ag-dock-hint">${esc(T("ag.r.hint", "Grave enquanto anota. Você pode folhear a agenda, minimizar este painel e continuar escrevendo. Ao concluir, a IA escreve a ata no cartão e o áudio fica anexado. Usa créditos de IA."))}</p>
@@ -1028,6 +1029,7 @@
           <button type="button" class="btn ghost small" data-r="mark">${ico("flag", 14)} ${esc(T("ag.r.mark", "Marcar momento"))}</button>
           <button type="button" class="btn ghost small" data-r="${R.state === "rec" ? "pause" : "resume"}">${ico(R.state === "rec" ? "pause" : "play", 14)} ${esc(R.state === "rec" ? T("ag.r.pause", "Pausar") : T("ag.r.resume", "Continuar"))}</button>
         </div>
+        ${detailPickerHtml()}
         <div class="ag-dock-foot"><button type="button" class="btn ghost small danger-text" data-r="discard">${esc(T("ag.r.discard", "Descartar"))}</button><button type="button" class="btn primary" data-r="finish">${ico("stop", 14)} ${esc(T("ag.r.finish", "Concluir e gerar ata"))}</button></div>`;
     } else if (R.state === "busy") {
       body = `<div class="ag-dock-busy"><span class="mm-spin ag-spin"></span><p>${esc(R.busyMsg || T("ag.r.working", "A IA está escrevendo a ata…"))}</p><small>${esc(T("ag.r.workingHint", "Pode continuar usando a agenda."))}</small></div>`;
@@ -1058,6 +1060,8 @@
     const fin = d.querySelector("[data-r-file]");
     if (fin) fin.onchange = () => { const f = fin.files && fin.files[0]; fin.value = ""; if (f) minutesFromFile(f, d); };
     AS()?.bindPicker(d, m => { R.srcMode = m; });
+    const dt = d.querySelector("[data-r-detail]");
+    if (dt) dt.onchange = () => setMinutesDetail(dt.value);
     const nf = d.querySelector("[data-r-nbfull]");
     if (nf) nf.onchange = () => { prefs().nbFull = nf.checked; savePref(); };
     const ql = d.querySelector("[data-r-line]");
@@ -1070,6 +1074,20 @@
     const ti = d.querySelector("[data-r-title]");
     if (ti) ti.oninput = () => { R.title = ti.value; R.guard?.setMeta({ title: R.title }); };
 
+  }
+  /* v181: tipo de ata (reduzida, média ou super completa) — lembrado neste aparelho */
+  function minutesDetail() {
+    try { const v = localStorage.getItem("myplan.minutesDetail"); return ["summary", "standard", "complete"].includes(v) ? v : "standard"; } catch { return "standard"; }
+  }
+  function setMinutesDetail(v) { try { localStorage.setItem("myplan.minutesDetail", v); } catch {} }
+  function detailPickerHtml() {
+    const cur = minutesDetail();
+    const opt = (v, k, fb) => `<option value="${v}" ${cur === v ? "selected" : ""}>${esc(T(k, fb))}</option>`;
+    return `<label class="ag-pop-f"><span>${esc(T("minutes.detail.label", "Tipo de ata"))}</span><select data-r-detail>
+        ${opt("summary", "minutes.detail.summary", "Reduzida — cerca de 1 página")}
+        ${opt("standard", "minutes.detail.standard", "Média — resumo, assuntos, decisões e ações")}
+        ${opt("complete", "minutes.detail.complete", "Super completa — tudo o que foi dito, sem limite de páginas")}
+      </select></label>`;
   }
   function refreshBar() {
     const b = S.root?.querySelector(".ag-rec-btn");
@@ -1297,7 +1315,9 @@
     const busy = m => { R.busyMsg = m; renderDock(); };
     try {
       if (!blob.size) throw new Error(T("ag.r.empty", "Nenhum áudio foi captado."));
-      const meta = { cardName: a.name || "", title, meetingDate: `${day} ${hhmm}`, participants: K().assigneeNames(a), notes: R.notes };
+      const meta = { cardName: a.name || "", title, meetingDate: `${day} ${hhmm}`, participants: K().assigneeNames(a), notes: R.notes, detail: minutesDetail(), durationSec: Math.round((durMs || 0) / 1000) };
+      const workingMsg = meta.detail === "complete" ? T("minutes.detail.completeWorking", "Ata super completa: a IA ouve a reunião inteira e escreve cada parte em detalhes… pode levar de 5 a 15 minutos. Pode continuar usando o app.") : "";
+      if (workingMsg) busy(workingMsg);
       let res;
       if (blob.size > BIG && root.FeriasApi.uploadMedia) {
         let lastPct = -1;
@@ -1307,12 +1327,13 @@
           const att = await root.FeriasApi.attachUpload(uploadId, ctx.trip.id, a.id, audioName, { keep: true });
           if (att) { if (!Array.isArray(a.attachments)) a.attachments = []; a.attachments.push(att); attOk = true; H().save?.(ctx.trip); }
         } catch (err) { audioMsg = String(err?.message || ""); }
-        busy(T("ag.r.workingLong", "A IA está ouvindo a reunião e escrevendo a ata… em reuniões longas pode levar alguns minutos."));
+        busy(workingMsg || T("ag.r.workingLong", "A IA está ouvindo a reunião e escrevendo a ata… em reuniões longas pode levar alguns minutos."));
         res = await root.FeriasApi.aiAudioToMinutes({ uploadId, ...meta });
       } else {
         const dataBase64 = await blobToDataUrl(blob);
         res = await root.FeriasApi.aiAudioToMinutes({ audio: { dataBase64, mimeType: R.mime || "audio/webm" }, ...meta });
       }
+      if (res?.partsFailed) aiErr = T("minutes.detail.partsFailed", "{n} trecho(s) da reunião não puderam ser detalhados; estão marcados na ata. Gere de novo para completar.", { n: res.partsFailed });
       html = String(res?.html || "");
       details = String(res?.details || "").trim();
       if (!title && res?.title) title = String(res.title);
