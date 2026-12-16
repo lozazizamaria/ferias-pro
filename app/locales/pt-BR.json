@@ -4108,7 +4108,8 @@
       "attachFile": "Anexar arquivo",
       "filesQueued": "{n} arquivo(s) entram no cartão ao concluir a reunião.",
       "filesSkipped": "Alguns arquivos não couberam: máximo de {max} arquivos de até 20 MB.",
-      "filesFailed": "Não foi possível anexar: {f}"
+      "filesFailed": "Não foi possível anexar: {f}",
+      "dropHint": "Arraste arquivos para este painel ou cole com Ctrl+V."
     },
     "look": "Aparência da agenda",
     "print": "Imprimir",

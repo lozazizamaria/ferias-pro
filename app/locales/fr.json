@@ -4108,7 +4108,8 @@
       "attachFile": "Joindre un fichier",
       "filesQueued": "{n} fichier(s) iront sur la carte à la fin de la réunion.",
       "filesSkipped": "Certains fichiers n'ont pas été ajoutés : {max} fichiers de 20 Mo au maximum.",
-      "filesFailed": "Impossible de joindre : {f}"
+      "filesFailed": "Impossible de joindre : {f}",
+      "dropHint": "Glissez des fichiers sur ce panneau ou collez avec Ctrl+V."
     },
     "look": "Apparence de l'agenda",
     "print": "Imprimer",

@@ -1598,6 +1598,10 @@ function install(ctx) {
 
   /* ---------- v186: triagem — cada mensagem vira um pacote pendente; nada é criado sem escolha numerada ---------- */
   const triage = Triage.createTriageStore();
+  const TRIAGE_EXTRACT = {
+    audio: "Transcribe this audio faithfully, in the language spoken. Do not summarize. Do not create, change or save anything. Reply with the transcription only.",
+    file: "Extract the text and data of this file faithfully. Do not summarize. Do not create, change or save anything. Reply with the extracted content only."
+  };
   const TRIAGE_HINT = {
     ata: "Create meeting minutes (ata) from the content below. Save it on the most relevant card, or on a new card if none fits.",
     create: "Create one new card with the content below (title and notes). Attach any file to it.",
@@ -1673,19 +1677,46 @@ function install(ctx) {
     const showMenu = async (pack, withAsk) => {
       pack.options = optionsOf(pack);
       triage.setState(pack, "menu");
-      await say(`${withAsk ? `${L.ask}\n\n` : ""}${Triage.renderMenu(lang, pack.options)}`);
+      await say(`${withAsk ? `*${L.ask}*\n\n` : ""}${Triage.renderMenu(lang, pack.options)}`);
     };
-    // Roda o agente uma vez por arquivo (ele lê uma mídia por vez); o texto vai na primeira chamada.
+    /* v186.1: um pacote = UMA ação. Cada arquivo é só transcrito/extraído (sem criar nada);
+       depois uma única chamada recebe tudo e age uma vez. Os arquivos originais vão
+       para o primeiro cartão novo criado nessa chamada. */
     const runPack = async (pack, instruction) => {
-      const text = `${instruction}\n\n${triageText(pack.items)}`.trim();
       const medias = pack.items.filter(i => i.kind !== "text");
-      const calls = medias.length ? medias : [null];
-      for (let i = 0; i < calls.length; i++) {
-        const it = calls[i];
-        const media = it ? await loadMedia(instanceName, it.data, it.parsed) : null;
-        const r = await runAgent(i === 0 ? text : `${instruction}\n(next file of the same batch)`, media);
-        await reply(instanceName, digits, r.reply);
-        await deliverFiles(instanceName, digits, r.files, lang);
+      const parts = [];
+      pack.items.forEach(it => {
+        if (it.kind === "text" && it.text.trim()) parts.push((it.quoted ? `[Replying to: "${it.quoted}"]\n` : "") + it.text.trim());
+      });
+      const loaded = [];
+      let n = 0;
+      for (const it of medias) {
+        n++;
+        const label = it.kind === "audio" ? "Audio" : "File";
+        try {
+          const media = await loadMedia(instanceName, it.data, it.parsed);
+          if (!media) { parts.push(`[${label} ${n}] (could not be read)`); continue; }
+          loaded.push(media);
+          const r = await runAgent(TRIAGE_EXTRACT[it.kind === "audio" ? "audio" : "file"], media, { extract: true });
+          parts.push(`[${label} ${n}]\n${String(r.reply || "").trim()}`);
+        } catch (err) {
+          log("triagem extração:", err.message);
+          parts.push(`[${label} ${n}] (could not be read)`);
+        }
+      }
+      const text = `${instruction}\n\nThis is ONE batch. Do everything below in a single action, creating at most what the instruction asks for.\n\n${parts.join("\n\n")}`.trim().slice(0, 12000);
+      const before = new Set();
+      scopeTrips.forEach(t => liveActs(t).forEach(a => before.add(`${t.id}:${a.id}`)));
+      const r = await runAgent(text, null, {});
+      await reply(instanceName, digits, r.reply);
+      await deliverFiles(instanceName, digits, r.files, lang);
+      // Anexa os arquivos originais ao primeiro cartão criado nesta ação
+      const created = [];
+      scopeTrips.forEach(t => liveActs(t).forEach(a => { if (!before.has(`${t.id}:${a.id}`)) created.push({ trip: t, cardId: a.id }); }));
+      if (created.length && loaded.length) {
+        const target = created[0];
+        for (const media of loaded) attachMediaToCard(target.trip, target.cardId, media, digits);
+        save();
       }
     };
     const execute = async (pack, act) => {
@@ -1696,7 +1727,7 @@ function install(ctx) {
         const cards = triageCardList(scopeTrips, act === "unify");
         if (!cards.length) { await say(L.pickCardNone); return; }
         triage.setState(pack, "pick_card", { pendingAction: act, cards });
-        await say(`${L.pickCard}\n${cards.map((c, i) => `${i + 1}. ${c.name} (${c.project})`).join("\n")}`);
+        await say(`${L.pickCard}\n${cards.map((c, i) => `*${i + 1}.* *${c.name}* (${c.project})`).join("\n")}`);
         return;
       }
       triage.close(key);
@@ -1714,14 +1745,14 @@ function install(ctx) {
           if (group.length < 2) { await say(L.invalid); return true; }
           p.tripId = trip.id;
           triage.setState(p, "pick_main", { cards: group.map(a => ({ tripId: trip.id, cardId: a.id, name: a.name || "" })) });
-          await say(`${L.pickMain}\n${p.cards.map((c, i) => `${i + 1}. ${c.name}`).join("\n")}`);
+          await say(`${L.pickMain}\n${p.cards.map((c, i) => `*${i + 1}.* *${c.name}*`).join("\n")}`);
           return true;
         }
         if (p.pendingAction === "attach") await triageAttach(instanceName, digits, trip, pick.cardId, p.items);
         if (p.pendingAction === "link") await triageLink(instanceName, digits, trip, pick.cardId, p.items);
         triage.close(key);
         save();
-        await say(`${L.done} ${pick.name}`);
+        await say(`${L.done} *${pick.name}*`);
         return true;
       }
       if (p && p.state === "pick_main") {
@@ -1735,7 +1766,7 @@ function install(ctx) {
         triage.close(key);
         if (!r.ok) { await say(L.invalid); return true; }
         save();
-        await say(`${L.done} ${principal.name}`);
+        await say(`${L.done} *${principal.name}*`);
         return true;
       }
       if (p && p.state === "write") {
@@ -1856,8 +1887,8 @@ function install(ctx) {
       const scopeTrips = userTrips(user).filter(t => ["owner", "editor"].includes(ctx.getTripAccess(t, user)));
       const handled = await triageGate({
         instanceName, digits, lang, incoming, scopeTrips,
-        runAgent: (t, media) => chargedAgent(user, media, {
-          user, trips: scopeTrips, allowCreate: true, autoCards: false, lang, media, from: digits,
+        runAgent: (t, media, o = {}) => chargedAgent(user, media, {
+          user, trips: scopeTrips, allowCreate: !o.extract, autoCards: false, lang, media, from: digits,
           tz: notifyOf(link).tz, sessionKey: `${instanceName}:${digits}`, text: t
         })
       });
@@ -1962,8 +1993,8 @@ function install(ctx) {
     if (st.aiReplies || st.autoCards) {
       const handled = await triageGate({
         instanceName, digits, lang, incoming: [triageItemOf(parsed, data)], scopeTrips: [trip],
-        runAgent: (t, media) => chargedAgent(owner, media, {
-          user: null, trips: [trip], allowCreate: true, autoCards: false, lang, media, from: digits,
+        runAgent: (t, media, o = {}) => chargedAgent(owner, media, {
+          user: null, trips: [trip], allowCreate: !o.extract, autoCards: false, lang, media, from: digits,
           tz: senderLink ? notifyOf(senderLink).tz : undefined, sessionKey: `${instanceName}:${digits}`, text: t
         })
       });

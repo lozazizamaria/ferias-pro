@@ -4108,7 +4108,8 @@
       "attachFile": "附加文件",
       "filesQueued": "{n} 个文件将在会议结束时附加到卡片。",
       "filesSkipped": "部分文件未添加：最多 {max} 个，每个不超过 20 MB。",
-      "filesFailed": "无法附加：{f}"
+      "filesFailed": "无法附加：{f}",
+      "dropHint": "将文件拖到此面板，或按 Ctrl+V 粘贴。"
     },
     "look": "日程本外观",
     "print": "打印",

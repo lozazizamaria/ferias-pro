@@ -4108,7 +4108,8 @@
       "attachFile": "Datei anhängen",
       "filesQueued": "{n} Datei(en) werden nach dem Ende des Meetings an die Karte angehängt.",
       "filesSkipped": "Einige Dateien wurden nicht übernommen: maximal {max} Dateien mit je 20 MB.",
-      "filesFailed": "Konnte nicht angehängt werden: {f}"
+      "filesFailed": "Konnte nicht angehängt werden: {f}",
+      "dropHint": "Dateien auf dieses Fenster ziehen oder mit Strg+V einfügen."
     },
     "look": "Aussehen des Kalenders",
     "print": "Drucken",

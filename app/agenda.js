@@ -1003,6 +1003,30 @@
   /* v186: arquivos (imagens, PDF, Word...) enviados durante a reunião vão para o cartão ao concluir */
   const EXTRA_MAX_FILES = 20;
   const EXTRA_MAX_BYTES = 20 * 1024 * 1024;
+  const EXTRA_ACCEPT = "image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv,.rtf";
+  // Um único <input> fixo no body (fora do painel, que é redesenhado): no celular o seletor
+  // não perde a escolha quando o painel muda de estado.
+  let extraInput = null;
+  function extraPicker() {
+    if (!extraInput) {
+      extraInput = doc.createElement("input");
+      extraInput.type = "file";
+      extraInput.multiple = true;
+      extraInput.accept = EXTRA_ACCEPT;
+      extraInput.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0";
+      extraInput.onchange = () => { const list = [...(extraInput.files || [])]; extraInput.value = ""; addExtraFiles(list); };
+      doc.body.appendChild(extraInput);
+    }
+    return extraInput;
+  }
+  // Ctrl+V (print da tela, imagem copiada, arquivo copiado) enquanto a gravação está aberta
+  doc.addEventListener("paste", ev => {
+    if (!R.dock || !["setup", "rec", "paused"].includes(R.state)) return;
+    const files = [...(ev.clipboardData?.files || [])];
+    if (!files.length) return;
+    ev.preventDefault();
+    addExtraFiles(files.map((f, i) => (f.name ? f : new File([f], `colado-${Date.now()}-${i + 1}.${(f.type.split("/")[1] || "png").replace("jpeg", "jpg")}`, { type: f.type }))));
+  });
   function addExtraFiles(files) {
     R.extraFiles = Array.isArray(R.extraFiles) ? R.extraFiles : [];
     let added = 0, skipped = 0;
@@ -1062,7 +1086,7 @@
         ${R.srcUsed && R.srcUsed !== "mic" || AS()?.canSystem() ? `<div class="ag-rec-src">${esc(AS()?.label(R.srcUsed || "mic") || "")}</div>` : ""}
         <div class="ag-dock-lines" data-r-lines></div>
         ${R.extraFiles?.length ? `<div class="ag-rec-files">${R.extraFiles.map(f => `<span>${ico("paperclip", 12)} ${esc(f.name)}</span>`).join("")}</div>` : ""}
-        <input type="file" hidden multiple data-r-extra accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv,.rtf">
+        <small class="ag-dock-hint">${esc(T("ag.r.dropHint", "Arraste arquivos para este painel ou cole com Ctrl+V."))}</small>
 
         <input type="text" class="ag-rec-line" data-r-line maxlength="2000" placeholder="${esc(T("nb.dockPh", "Escreva uma linha e tecle Enter…"))}">
         <button type="button" class="btn ghost small ag-dock-nb" data-r="notebook">${ico("expand", 14)} ${esc(T("nb.openBtn", "Caderno em tela cheia"))}</button>
@@ -1092,7 +1116,7 @@
       else if (a === "pause") pauseRec();
       else if (a === "resume") resumeRec();
       else if (a === "mark") markMoment();
-      else if (a === "attachfile") d.querySelector("[data-r-extra]")?.click();
+      else if (a === "attachfile") extraPicker().click();
       else if (a === "discard") discardRec();
       else if (a === "finish") finishRec();
       else if (a === "openMin") openMinute();
@@ -1100,8 +1124,16 @@
       else if (a === "openDec") openDecisions();
       else if (a === "pendCreate") createPending(d);
     };
-    const fx = d.querySelector("[data-r-extra]");
-    if (fx) fx.onchange = () => { const list = [...(fx.files || [])]; fx.value = ""; addExtraFiles(list); };
+    // Arrastar arquivos para o painel (computador)
+    d.ondragover = ev => { if (ev.dataTransfer && [...ev.dataTransfer.types].includes("Files")) { ev.preventDefault(); d.classList.add("is-drop"); } };
+    d.ondragleave = () => d.classList.remove("is-drop");
+    d.ondrop = ev => {
+      d.classList.remove("is-drop");
+      const list = [...(ev.dataTransfer?.files || [])];
+      if (!list.length) return;
+      ev.preventDefault();
+      addExtraFiles(list);
+    };
     const fin = d.querySelector("[data-r-file]");
     if (fin) fin.onchange = () => { const f = fin.files && fin.files[0]; fin.value = ""; if (f) minutesFromFile(f, d); };
     AS()?.bindPicker(d, m => { R.srcMode = m; });

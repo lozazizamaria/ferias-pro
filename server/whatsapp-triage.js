@@ -236,7 +236,7 @@ function menuOptions(lang, ctx = {}) {
 
 function renderMenu(lang, options) {
   const t = tr(lang);
-  return `${t.menuTitle}\n${options.map(o => `${o.n}. ${o.label}`).join("\n")}`;
+  return `*${t.menuTitle}*\n${options.map(o => `*${o.n}.* ${o.label}`).join("\n")}`;
 }
 
 /** Ação escolhida pelo número. Retorna a chave (ex.: "ata") ou null se o número não existir. */

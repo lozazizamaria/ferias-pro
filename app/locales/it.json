@@ -4108,7 +4108,8 @@
       "attachFile": "Allega file",
       "filesQueued": "{n} file andranno sulla scheda a fine riunione.",
       "filesSkipped": "Alcuni file non sono stati aggiunti: massimo {max} file da 20 MB.",
-      "filesFailed": "Impossibile allegare: {f}"
+      "filesFailed": "Impossibile allegare: {f}",
+      "dropHint": "Trascina i file su questo pannello o incollali con Ctrl+V."
     },
     "look": "Aspetto dell'agenda",
     "print": "Stampa",

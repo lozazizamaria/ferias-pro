@@ -4108,7 +4108,8 @@
       "attachFile": "Attach file",
       "filesQueued": "{n} file(s) will go to the card when the meeting ends.",
       "filesSkipped": "Some files were skipped: up to {max} files of 20 MB each.",
-      "filesFailed": "Could not attach: {f}"
+      "filesFailed": "Could not attach: {f}",
+      "dropHint": "Drag files onto this panel or paste with Ctrl+V."
     },
     "look": "Planner appearance",
     "print": "Print",

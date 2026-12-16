@@ -4108,7 +4108,8 @@
       "attachFile": "Adjuntar archivo",
       "filesQueued": "{n} archivo(s) pasarán a la tarjeta al terminar la reunión.",
       "filesSkipped": "Algunos archivos no se añadieron: máximo {max} archivos de 20 MB.",
-      "filesFailed": "No se pudo adjuntar: {f}"
+      "filesFailed": "No se pudo adjuntar: {f}",
+      "dropHint": "Arrastra archivos a este panel o pégalos con Ctrl+V."
     },
     "look": "Apariencia de la agenda",
     "print": "Imprimir",
