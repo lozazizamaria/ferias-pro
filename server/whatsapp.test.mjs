@@ -63,7 +63,9 @@ test("E.164: variantes BR 9º dígito, MX 52/521, AR 54/549 e JIDs", () => {
 });
 
 /* ---------- Contexto falso ---------- */
-function makeEnv({ freeInteractions = "2", superEmail = "boss@example.test", aiGuard = null, debounceMs = "0", extraEnv = {}, rateLimit = null } = {}) {
+function makeEnv({ freeInteractions = "2", superEmail = "boss@example.test", aiGuard = null, debounceMs = "0", extraEnv: extra = {}, rateLimit = null } = {}) {
+  // v186: os testes legados cobrem o fluxo antigo (sem triagem); a triagem tem testes próprios.
+  const extraEnv = { WHATSAPP_TRIAGE: "0", ...extra };
   const db = { users: {}, trips: {}, shares: [], attachments: {}, whatsapp: {} };
   let clock = Date.parse("2026-12-11T12:00:00Z");
   let authUser = null;
@@ -926,4 +928,70 @@ test("v153: código de verificação exige 60 s entre reenvios e créditos acaba
   r = await env.wa.processEvent(upsert("p1", "5561995885522", "resumo"));
   assert.equal(r.results[0].status, "paywall");
   assert.match(env.sent.at(-1).text, /assinar um plano ou comprar um pacote[\s\S]*própria chave do Gemini/);
+});
+
+/* ---------- v186: triagem numerada no Copiloto ---------- */
+test("v186 triagem: menu numerado, Aguardar junta tudo, 'pronto' reabre o menu e o número executa", async () => {
+  const env = makeEnv({ extraEnv: { WHATSAPP_TRIAGE: "1" } });
+  await env.call("POST", "/api/webhooks/evolution", { event: "connection.update", instance: "myplan_copilot_master", data: { state: "open", wuid: "5511900000000@s.whatsapp.net" } }, { apikey: "glob-key" });
+  await env.wa.whenIdle();
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  mkTrip(env.db, "t1", "u1");
+  await linkUser(env, u, "+46736371788", "pt-BR");
+  const geminiBefore = env.geminiCalls.length;
+
+  let r = await env.wa.processEvent(upsert("v1", "46736371788", "Reunião com a Ana amanhã às 10h"));
+  assert.equal(r.results[0].status, "triage");
+  assert.match(env.sent.at(-1).text, /Recebi essas informações/);
+  assert.match(env.sent.at(-1).text, /1\. Aguardar, ainda vou enviar mais/);
+  assert.match(env.sent.at(-1).text, /9\. Descartar tudo/);
+  assert.equal(env.geminiCalls.length, geminiBefore, "nada é executado antes da escolha");
+
+  await env.wa.processEvent(upsert("v2", "46736371788", "1"));
+  assert.match(env.sent.at(-1).text, /estou aguardando/);
+
+  const sentWhileWaiting = env.sent.length;
+  await env.wa.processEvent(upsert("v3", "46736371788", "Ela pediu o orçamento até sexta"));
+  assert.equal(env.sent.length, sentWhileWaiting, "sem resposta durante a espera");
+
+  await env.wa.processEvent(upsert("v4", "46736371788", "pronto"));
+  assert.match(env.sent.at(-1).text, /Escolha uma opção/);
+
+  env.geminiQueue.push({ text: "Cartão criado: Reunião com a Ana." });
+  await env.wa.processEvent(upsert("v5", "46736371788", "3"));
+  assert.match(env.sent.at(-1).text, /Cartão criado/);
+  const prompt = JSON.stringify(env.geminiCalls.at(-1).contents);
+  assert.match(prompt, /Reunião com a Ana amanhã/);
+  assert.match(prompt, /orçamento até sexta/);
+  assert.match(prompt, /Create one new card/);
+});
+
+test("v186 triagem: unificar pelo WhatsApp lista o grupo, pede o principal e arquiva os absorvidos", async () => {
+  const env = makeEnv({ extraEnv: { WHATSAPP_TRIAGE: "1" } });
+  await env.call("POST", "/api/webhooks/evolution", { event: "connection.update", instance: "myplan_copilot_master", data: { state: "open", wuid: "5511900000000@s.whatsapp.net" } }, { apikey: "glob-key" });
+  await env.wa.whenIdle();
+  const u = mkUser(env.db, "u1", "ana@example.test");
+  mkTrip(env.db, "t1", "u1");
+  env.db.trips.t1.data = { activities: [
+    { id: "c1", name: "Alpha", notes: "a", subtasks: [], minutes: [], tags: [], attachments: [], relatedCardIds: ["c2"] },
+    { id: "c2", name: "Beta", notes: "b", subtasks: [], minutes: [], tags: [], attachments: [], relatedCardIds: ["c1"] },
+  ] };
+  await linkUser(env, u, "+46736371788", "pt-BR");
+
+  await env.wa.processEvent(upsert("u1m", "46736371788", "junta os cartões"));
+  assert.match(env.sent.at(-1).text, /8\. Unificar cartões vinculados/);
+  await env.wa.processEvent(upsert("u2m", "46736371788", "8"));
+  assert.match(env.sent.at(-1).text, /Em qual cartão/);
+  await env.wa.processEvent(upsert("u3m", "46736371788", "1"));
+  assert.match(env.sent.at(-1).text, /principal/);
+  await env.wa.processEvent(upsert("u4m", "46736371788", "1"));
+  assert.match(env.sent.at(-1).text, /Pronto\. Alpha/);
+
+  const acts = env.db.trips.t1.data.activities;
+  const beta = acts.find(a => a.id === "c2");
+  const alpha = acts.find(a => a.id === "c1");
+  assert.equal(beta.archived, true, "absorvido fica arquivado, não apagado");
+  assert.equal(beta.mergedInto, "c1");
+  assert.equal(alpha.merges.length, 1, "fusão registrada para desfazer");
+  assert.match(alpha.notes, /## Beta\nb/);
 });

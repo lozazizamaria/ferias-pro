@@ -8656,6 +8656,17 @@ window.openModal = function (idOrOpts) {
     window._personalCardRelCtrl = window.MyPlanCardRelations.createController({
       hostId: "f-relatedCardsHost",
       getCurrentCardId: () => editing || modalDraftId || "",
+      // v186: unificar cartões vinculados (diálogo compartilhado com o Modo Profissional)
+      onMerge: (cardId) => {
+        window.MyPlanCardMerge?.open({
+          cardId,
+          trips: typeof getSelectedTrips === "function" ? getSelectedTrips() : [],
+          onDone: (tripId) => {
+            document.getElementById("modal")?.close?.();
+            if (typeof refreshTripsAndLoad === "function") refreshTripsAndLoad(tripId);
+          }
+        });
+      },
       getCandidateCards: () => {
         const cols = ensurePersonalBoardColumns();
         const colMap = new Map(cols.map(c => [c.id, c.title]));

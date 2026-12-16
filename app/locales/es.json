@@ -4104,7 +4104,11 @@
       "audioSavedLocal": "El audio no cupo en la tarjeta ({e}); se descargó una copia en este dispositivo.",
       "fromFile": "Generar acta desde un archivo de audio",
       "fileHint": "Usa un audio ya grabado (por ejemplo, el que descargaste): la IA genera el acta y el audio queda adjunto a la tarjeta.",
-      "fileOffline": "Sin internet ahora. Envía el archivo cuando vuelva la conexión."
+      "fileOffline": "Sin internet ahora. Envía el archivo cuando vuelva la conexión.",
+      "attachFile": "Adjuntar archivo",
+      "filesQueued": "{n} archivo(s) pasarán a la tarjeta al terminar la reunión.",
+      "filesSkipped": "Algunos archivos no se añadieron: máximo {max} archivos de 20 MB.",
+      "filesFailed": "No se pudo adjuntar: {f}"
     },
     "look": "Apariencia de la agenda",
     "print": "Imprimir",
@@ -4662,5 +4666,21 @@
   "presd.edit_btn": "Editar diapositiva",
   "presd.edit_lost": "Generar de nuevo reemplaza las ediciones que hiciste en las diapositivas. ¿Continuar?",
   "presd.reordered": "Orden de las diapositivas actualizado; el guion sigue el nuevo orden.",
-  "presd.drag_hint": "Arrastra para cambiar el orden (o Alt + flechas)"
+  "presd.drag_hint": "Arrastra para cambiar el orden (o Alt + flechas)",
+  "merge": {
+    "title": "Unir tarjetas vinculadas",
+    "intro": "Elige la tarjeta que se quedará. Las demás se archivarán y todo su contenido (notas, actas, lista de tareas, adjuntos y etiquetas) pasará a ella. Puedes deshacerlo después.",
+    "principal": "Tarjeta principal",
+    "untitled": "Sin título",
+    "cancel": "Cancelar",
+    "confirm": "Unir",
+    "undoTitle": "Deshacer unión",
+    "undoLabel": "Deshacer unión de {n} tarjeta(s) — {d}",
+    "undoThis": "Deshacer: esta tarjeta se unió a otra",
+    "needTwo": "Esta tarjeta no tiene otras tarjetas vinculadas. Vincula una antes de unir.",
+    "done": "Tarjetas unidas. Las demás quedaron archivadas y se pueden deshacer.",
+    "undone": "Unión deshecha. Las tarjetas volvieron a su estado anterior.",
+    "err": "No se pudo unir ahora.",
+    "noTrip": "No encontré el proyecto de esta tarjeta."
+  }
 }

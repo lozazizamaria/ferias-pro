@@ -4104,7 +4104,11 @@
       "audioSavedLocal": "Das Audio passte nicht in die Karte ({e}); eine Kopie wurde auf dieses Gerät heruntergeladen.",
       "fromFile": "Protokoll aus einer Audiodatei erstellen",
       "fileHint": "Nutze eine bereits aufgenommene Audiodatei (z. B. die heruntergeladene): Die KI schreibt das Protokoll und das Audio wird an die Karte angehängt.",
-      "fileOffline": "Gerade kein Internet. Sende die Datei, wenn die Verbindung zurück ist."
+      "fileOffline": "Gerade kein Internet. Sende die Datei, wenn die Verbindung zurück ist.",
+      "attachFile": "Datei anhängen",
+      "filesQueued": "{n} Datei(en) werden nach dem Ende des Meetings an die Karte angehängt.",
+      "filesSkipped": "Einige Dateien wurden nicht übernommen: maximal {max} Dateien mit je 20 MB.",
+      "filesFailed": "Konnte nicht angehängt werden: {f}"
     },
     "look": "Aussehen des Kalenders",
     "print": "Drucken",
@@ -4662,5 +4666,21 @@
   "presd.edit_btn": "Folie bearbeiten",
   "presd.edit_lost": "Neu erstellen ersetzt deine Änderungen an den Folien. Fortfahren?",
   "presd.reordered": "Folienreihenfolge aktualisiert; die Gliederung folgt der neuen Reihenfolge.",
-  "presd.drag_hint": "Ziehen, um die Reihenfolge zu ändern (oder Alt + Pfeiltasten)"
+  "presd.drag_hint": "Ziehen, um die Reihenfolge zu ändern (oder Alt + Pfeiltasten)",
+  "merge": {
+    "title": "Verknüpfte Karten zusammenführen",
+    "intro": "Wähle die Karte, die bleibt. Die anderen werden archiviert, und ihr gesamter Inhalt (Notizen, Protokolle, Checkliste, Anhänge und Tags) wandert in diese. Du kannst das später rückgängig machen.",
+    "principal": "Hauptkarte",
+    "untitled": "Ohne Titel",
+    "cancel": "Abbrechen",
+    "confirm": "Zusammenführen",
+    "undoTitle": "Zusammenführung rückgängig",
+    "undoLabel": "Zusammenführung von {n} Karte(n) rückgängig — {d}",
+    "undoThis": "Rückgängig: diese Karte wurde in eine andere zusammengeführt",
+    "needTwo": "Diese Karte hat keine anderen verknüpften Karten. Verknüpfe zuerst eine Karte.",
+    "done": "Karten zusammengeführt. Die anderen sind archiviert und können wiederhergestellt werden.",
+    "undone": "Zusammenführung rückgängig gemacht. Die Karten sind wieder im vorherigen Zustand.",
+    "err": "Zusammenführen ist gerade nicht möglich.",
+    "noTrip": "Projekt dieser Karte nicht gefunden."
+  }
 }

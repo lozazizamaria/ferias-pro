@@ -4104,7 +4104,11 @@
       "audioSavedLocal": "L'audio non è entrato nella scheda ({e}); una copia è stata scaricata su questo dispositivo.",
       "fromFile": "Genera verbale da un file audio",
       "fileHint": "Usa un audio già registrato (ad esempio quello scaricato): l'IA scrive il verbale e l'audio resta allegato alla scheda.",
-      "fileOffline": "Nessuna connessione ora. Invia il file quando torna la connessione."
+      "fileOffline": "Nessuna connessione ora. Invia il file quando torna la connessione.",
+      "attachFile": "Allega file",
+      "filesQueued": "{n} file andranno sulla scheda a fine riunione.",
+      "filesSkipped": "Alcuni file non sono stati aggiunti: massimo {max} file da 20 MB.",
+      "filesFailed": "Impossibile allegare: {f}"
     },
     "look": "Aspetto dell'agenda",
     "print": "Stampa",
@@ -4662,5 +4666,21 @@
   "presd.edit_btn": "Modifica slide",
   "presd.edit_lost": "Generare di nuovo sostituisce le modifiche fatte alle slide. Continuare?",
   "presd.reordered": "Ordine delle slide aggiornato; la scaletta segue il nuovo ordine.",
-  "presd.drag_hint": "Trascina per cambiare l'ordine (o Alt + frecce)"
+  "presd.drag_hint": "Trascina per cambiare l'ordine (o Alt + frecce)",
+  "merge": {
+    "title": "Unisci schede collegate",
+    "intro": "Scegli la scheda da mantenere. Le altre verranno archiviate e tutti i loro contenuti (note, verbali, checklist, allegati ed etichette) passeranno a quella. Potrai annullare dopo.",
+    "principal": "Scheda principale",
+    "untitled": "Senza titolo",
+    "cancel": "Annulla",
+    "confirm": "Unisci",
+    "undoTitle": "Annulla unione",
+    "undoLabel": "Annulla unione di {n} scheda/e — {d}",
+    "undoThis": "Annulla: questa scheda è stata unita a un'altra",
+    "needTwo": "Questa scheda non ha altre schede collegate. Collega una scheda prima di unire.",
+    "done": "Schede unite. Le altre sono archiviate e si possono ripristinare.",
+    "undone": "Unione annullata. Le schede sono tornate allo stato precedente.",
+    "err": "Impossibile unire ora.",
+    "noTrip": "Progetto di questa scheda non trovato."
+  }
 }

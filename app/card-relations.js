@@ -224,7 +224,7 @@
   }
 
   /* ---------- Controlador de UI dentro dos Modais ---------- */
-  function createController({ hostId, getCurrentCardId, getCandidateCards, onOpenCard, onChange }) {
+  function createController({ hostId, getCurrentCardId, getCandidateCards, onOpenCard, onChange, onMerge }) {
     let relatedIds = [];
     let query = "";
     let dropdownOpen = false;
@@ -343,6 +343,7 @@
         <div class="crel-head">
           <span class="pro-side-title" style="margin:0">${ico("link", 14)} Cartões Relacionados</span>
           <span class="pill crel-count-pill">${linked.length}</span>
+          ${typeof onMerge === "function" ? `<button type="button" class="btn ghost small crel-merge-btn" data-crel-merge title="Unificar cartões vinculados (ou desfazer uma unificação)">Unificar</button>` : ""}
         </div>
         <div class="crel-search-wrap">
           <span class="crel-search-ico" aria-hidden="true">${ico("search", 13)}</span>
@@ -368,6 +369,11 @@
             : `<div class="muted small crel-hint">Nenhum cartão atrelado. Pesquise acima para vincular um ou mais cartões.</div>`}
         </div>
       `;
+
+      host.querySelector("[data-crel-merge]")?.addEventListener("click", () => {
+        const id = getCurrentCardId();
+        if (id && typeof onMerge === "function") onMerge(String(id));
+      });
 
       const inp = host.querySelector(".crel-search-input");
       if (inp) {

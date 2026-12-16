@@ -4104,7 +4104,11 @@
       "audioSavedLocal": "The audio didn't fit in the card ({e}); a copy was downloaded to this device.",
       "fromFile": "Generate minutes from an audio file",
       "fileHint": "Use audio you already recorded (for example, the one you downloaded): AI writes the minutes and the audio is attached to the card.",
-      "fileOffline": "No internet right now. Send the file when the connection is back."
+      "fileOffline": "No internet right now. Send the file when the connection is back.",
+      "attachFile": "Attach file",
+      "filesQueued": "{n} file(s) will go to the card when the meeting ends.",
+      "filesSkipped": "Some files were skipped: up to {max} files of 20 MB each.",
+      "filesFailed": "Could not attach: {f}"
     },
     "look": "Planner appearance",
     "print": "Print",
@@ -4662,5 +4666,21 @@
   "presd.edit_btn": "Edit slide",
   "presd.edit_lost": "Generating again replaces the edits you made to the slides. Continue?",
   "presd.reordered": "Slide order updated; the outline follows the new order.",
-  "presd.drag_hint": "Drag to change the order (or Alt + arrows)"
+  "presd.drag_hint": "Drag to change the order (or Alt + arrows)",
+  "merge": {
+    "title": "Merge linked cards",
+    "intro": "Choose the card to keep. The others will be archived and all their content (notes, minutes, checklist, attachments and tags) moves to it. You can undo this later.",
+    "principal": "Main card",
+    "untitled": "Untitled",
+    "cancel": "Cancel",
+    "confirm": "Merge",
+    "undoTitle": "Undo merge",
+    "undoLabel": "Undo merge of {n} card(s) — {d}",
+    "undoThis": "Undo: this card was merged into another",
+    "needTwo": "This card has no other linked cards. Link a card before merging.",
+    "done": "Cards merged. The others are archived and can be restored.",
+    "undone": "Merge undone. The cards are back to their previous state.",
+    "err": "Could not merge right now.",
+    "noTrip": "Could not find this card's project."
+  }
 }

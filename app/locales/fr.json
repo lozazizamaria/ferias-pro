@@ -4104,7 +4104,11 @@
       "audioSavedLocal": "L'audio n'a pas pu être joint à la carte ({e}) ; une copie a été téléchargée sur cet appareil.",
       "fromFile": "Générer le compte rendu depuis un fichier audio",
       "fileHint": "Utilisez un audio déjà enregistré (par exemple celui que vous avez téléchargé) : l'IA rédige le compte rendu et l'audio est joint à la carte.",
-      "fileOffline": "Pas d'internet pour le moment. Envoyez le fichier quand la connexion reviendra."
+      "fileOffline": "Pas d'internet pour le moment. Envoyez le fichier quand la connexion reviendra.",
+      "attachFile": "Joindre un fichier",
+      "filesQueued": "{n} fichier(s) iront sur la carte à la fin de la réunion.",
+      "filesSkipped": "Certains fichiers n'ont pas été ajoutés : {max} fichiers de 20 Mo au maximum.",
+      "filesFailed": "Impossible de joindre : {f}"
     },
     "look": "Apparence de l'agenda",
     "print": "Imprimer",
@@ -4662,5 +4666,21 @@
   "presd.edit_btn": "Modifier la diapositive",
   "presd.edit_lost": "Générer à nouveau remplace vos modifications des diapositives. Continuer ?",
   "presd.reordered": "Ordre des diapositives mis à jour ; le plan suit le nouvel ordre.",
-  "presd.drag_hint": "Faites glisser pour changer l'ordre (ou Alt + flèches)"
+  "presd.drag_hint": "Faites glisser pour changer l'ordre (ou Alt + flèches)",
+  "merge": {
+    "title": "Fusionner les cartes liées",
+    "intro": "Choisissez la carte à conserver. Les autres seront archivées et tout leur contenu (notes, procès-verbaux, liste, pièces jointes et étiquettes) passera dans celle-ci. Vous pourrez annuler ensuite.",
+    "principal": "Carte principale",
+    "untitled": "Sans titre",
+    "cancel": "Annuler",
+    "confirm": "Fusionner",
+    "undoTitle": "Annuler la fusion",
+    "undoLabel": "Annuler la fusion de {n} carte(s) — {d}",
+    "undoThis": "Annuler : cette carte a été fusionnée dans une autre",
+    "needTwo": "Cette carte n'a pas d'autres cartes liées. Liez une carte avant de fusionner.",
+    "done": "Cartes fusionnées. Les autres sont archivées et peuvent être restaurées.",
+    "undone": "Fusion annulée. Les cartes sont revenues à leur état précédent.",
+    "err": "Impossible de fusionner pour le moment.",
+    "noTrip": "Projet de cette carte introuvable."
+  }
 }

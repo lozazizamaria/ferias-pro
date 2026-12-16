@@ -24,6 +24,7 @@ const GcalSync = require("./gcal-sync");
 const CalendarImport = require("./calendar-import");
 const Identity = require("./identity");
 const AssocUndo = require("./association-undo");
+const CardMerge = require("./card-merge");
 const BrandIcon = require("./brand-icon");
 let APP_VERSION = "58.0.0";
 try { APP_VERSION = String(require("../package.json").version || APP_VERSION); } catch {}
@@ -8586,6 +8587,38 @@ const server = http.createServer(async (req, res) => {
     }
 
     /* ---------- DOCUMENTOS / ANEXOS ---------- */
+    // v186: unificação de cartões vinculados (arquivados, reversível)
+    const linkGroupMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/cards\/([a-zA-Z0-9_]+)\/link-group$/);
+    const mergeCardsMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/cards\/merge$/);
+    const unmergeCardsMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/cards\/([a-zA-Z0-9_]+)\/unmerge$/);
+    if ((linkGroupMatch && req.method === "GET") || (mergeCardsMatch && req.method === "POST") || (unmergeCardsMatch && req.method === "POST")) {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const tripId = (linkGroupMatch || mergeCardsMatch || unmergeCardsMatch)[1];
+      const trip = db.trips[tripId];
+      if (!trip) return sendJson(res, 404, { ok: false, error: "Viagem não encontrada." });
+      const access = getTripAccess(trip, auth.user);
+      if (linkGroupMatch) {
+        if (!access) return sendJson(res, 403, { ok: false, error: "Sem acesso a este projeto." });
+        const group = CardMerge.linkedGroup(trip.data?.activities || [], linkGroupMatch[2]);
+        return sendJson(res, 200, { ok: true, cards: group.map(a => ({ id: a.id, name: a.name || "", type: a.type || "", start: a.start || "" })) });
+      }
+      if (access !== "owner" && access !== "editor") {
+        return sendJson(res, 403, { ok: false, error: "Sem permissão para unificar cartões." });
+      }
+      const body = await readBody(req);
+      if (mergeCardsMatch) {
+        const r = CardMerge.mergeCards(trip, db.attachments, body.principalId, body.absorbedIds);
+        if (!r.ok) return sendJson(res, 400, { ok: false, error: r.error });
+        saveDb();
+        return sendJson(res, 200, { ok: true, mergeId: r.mergeId, absorbed: r.absorbed, revision: trip.revision });
+      }
+      const r = CardMerge.unmergeCards(trip, db.attachments, unmergeCardsMatch[2], String(body.mergeId || ""));
+      if (!r.ok) return sendJson(res, 400, { ok: false, error: r.error });
+      saveDb();
+      return sendJson(res, 200, { ok: true, restored: r.restored, revision: trip.revision });
+    }
+
     const attUploadMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/attachments$/);
     if (attUploadMatch && req.method === "POST") {
       const auth = getAuthUser(req);

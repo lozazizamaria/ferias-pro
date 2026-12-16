@@ -20161,3 +20161,21 @@ body.pro-card-dragging, body.pro-card-dragging * { cursor: grabbing !important; 
 @keyframes pwaSpin { to { transform: rotate(360deg); } }
 @keyframes pwaPulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent2, #4f46e5) 55%, transparent); } 50% { box-shadow: 0 0 0 7px transparent; } }
 @media (prefers-reduced-motion: reduce) { #btnPwaInstall.is-wait::before, #btnPwaInstall.is-ready { animation: none; } }
+
+/* ===== v186: unificar cartões vinculados + anexos durante a gravação ===== */
+.cm-dialog { border: 1px solid var(--border, #d8dde6); border-radius: 14px; padding: 0; max-width: min(92vw, 480px); width: 100%; background: var(--surface, #fff); color: var(--text, #1d2330); box-shadow: 0 18px 48px rgba(0, 0, 0, .25); }
+.cm-dialog::backdrop { background: rgba(10, 14, 22, .45); }
+.cm-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 18px; min-width: 0; }
+.cm-form h3 { margin: 0; font-size: 1.05rem; }
+.cm-form h4 { margin: 0 0 6px; font-size: .9rem; }
+.cm-intro { margin: 0; font-size: .9rem; line-height: 1.45; opacity: .9; }
+.cm-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-height: 260px; overflow-y: auto; min-width: 0; }
+.cm-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--border, #d8dde6); border-radius: 10px; cursor: pointer; min-width: 0; }
+.cm-item span { min-width: 0; overflow-wrap: anywhere; }
+.cm-item small { display: block; opacity: .7; }
+.cm-undo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.cm-undo .btn { justify-self: start; max-width: 100%; white-space: normal; text-align: left; }
+.cm-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.crel-merge-btn { margin-left: auto; }
+.ag-rec-files { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; min-width: 0; }
+.ag-rec-files span { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 8px; border-radius: 999px; font-size: .78rem; background: var(--surface-2, rgba(0, 0, 0, .06)); overflow-wrap: anywhere; }

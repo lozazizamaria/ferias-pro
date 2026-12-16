@@ -270,6 +270,17 @@
         hostId: "pc-relatedCardsHost",
         getCurrentCardId: () => editingProCardId || proModalDraftId || "",
         getCandidateCards: () => getProAllActivitiesForRelations(),
+        onMerge: (cardId) => {
+          window.MyPlanCardMerge?.open({
+            cardId,
+            trips: typeof core.getSelectedTrips === "function" ? core.getSelectedTrips() : [],
+            onDone: (tripId) => {
+              proModalForceClose = true;
+              $("#proCardModal")?.close();
+              if (typeof refreshTripsAndLoad === "function") refreshTripsAndLoad(tripId);
+            }
+          });
+        },
         onOpenCard: (targetId) => {
           if (!targetId) return;
           const dirty = !proModalSaved && !proModalForceClose && (JSON.stringify(readProCardForm()) !== proModalInitialSnapshot || Boolean(window.MyPlanDeps?.hasSuccessorEdits?.()));

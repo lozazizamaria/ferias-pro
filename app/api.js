@@ -503,6 +503,32 @@
     return r.data;
   }
 
+  // v186: unificação de cartões vinculados (o servidor arquiva os absorvidos; desfazer é possível)
+  async function linkedCardGroup(tripId, cardId) {
+    if (!serverAvailable) throw new Error("Servidor indisponível.");
+    const r = await req(`/api/trips/${encodeURIComponent(tripId)}/cards/${encodeURIComponent(cardId)}/link-group`);
+    if (!r.ok) throw new Error(r.data?.error || "Erro ao listar cartões vinculados.");
+    return Array.isArray(r.data?.cards) ? r.data.cards : [];
+  }
+  async function mergeLinkedCards(tripId, principalId, absorbedIds) {
+    if (!serverAvailable) throw new Error("Servidor indisponível.");
+    const r = await req(`/api/trips/${encodeURIComponent(tripId)}/cards/merge`, {
+      method: "POST",
+      body: JSON.stringify({ principalId, absorbedIds })
+    });
+    if (!r.ok) throw new Error(r.data?.error || "Erro ao unificar cartões.");
+    return r.data;
+  }
+  async function unmergeLinkedCards(tripId, principalId, mergeId) {
+    if (!serverAvailable) throw new Error("Servidor indisponível.");
+    const r = await req(`/api/trips/${encodeURIComponent(tripId)}/cards/${encodeURIComponent(principalId)}/unmerge`, {
+      method: "POST",
+      body: JSON.stringify({ mergeId })
+    });
+    if (!r.ok) throw new Error(r.data?.error || "Erro ao desfazer a unificação.");
+    return r.data;
+  }
+
   async function requestTripDeletion(tripId) {
     if (!serverAvailable) throw new Error("Servidor indisponível.");
     const r = await req(`/api/trips/${encodeURIComponent(tripId)}/deletion-request`, {
@@ -1403,6 +1429,9 @@
     removeShare,
     respondShare,
     uploadAttachment,
+    linkedCardGroup,
+    mergeLinkedCards,
+    unmergeLinkedCards,
     renameAttachment,
     deleteAttachment,
     copyAttachment,

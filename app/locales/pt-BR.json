@@ -4104,7 +4104,11 @@
       "audioSavedLocal": "O áudio não coube no cartão ({e}); uma cópia foi baixada neste aparelho.",
       "fromFile": "Gerar ata de um arquivo de áudio",
       "fileHint": "Use um áudio já gravado (por exemplo, o que você baixou): a IA gera a ata e o áudio fica anexado ao cartão.",
-      "fileOffline": "Sem internet agora. Envie o arquivo quando a conexão voltar."
+      "fileOffline": "Sem internet agora. Envie o arquivo quando a conexão voltar.",
+      "attachFile": "Anexar arquivo",
+      "filesQueued": "{n} arquivo(s) entram no cartão ao concluir a reunião.",
+      "filesSkipped": "Alguns arquivos não couberam: máximo de {max} arquivos de até 20 MB.",
+      "filesFailed": "Não foi possível anexar: {f}"
     },
     "look": "Aparência da agenda",
     "print": "Imprimir",
@@ -4662,5 +4666,21 @@
   "presd.edit_btn": "Editar slide",
   "presd.edit_lost": "Gerar de novo substitui as edições que você fez nos slides. Continuar?",
   "presd.reordered": "Ordem dos slides atualizada; o roteiro acompanha a nova ordem.",
-  "presd.drag_hint": "Arraste para mudar a ordem (ou Alt + setas)"
+  "presd.drag_hint": "Arraste para mudar a ordem (ou Alt + setas)",
+  "merge": {
+    "title": "Unificar cartões vinculados",
+    "intro": "Escolha o cartão que vai ficar. Os outros serão arquivados, e todo o conteúdo (notas, atas, checklist, anexos e etiquetas) passa para ele. Você pode desfazer depois.",
+    "principal": "Cartão principal",
+    "untitled": "Sem título",
+    "cancel": "Cancelar",
+    "confirm": "Unificar",
+    "undoTitle": "Desfazer unificação",
+    "undoLabel": "Desfazer unificação de {n} cartão(ões) — {d}",
+    "undoThis": "Desfazer: este cartão foi unificado em outro",
+    "needTwo": "Este cartão não tem outros cartões vinculados. Vincule um cartão antes de unificar.",
+    "done": "Cartões unificados. Os outros ficaram arquivados e podem ser desfeitos.",
+    "undone": "Unificação desfeita. Os cartões voltaram ao estado anterior.",
+    "err": "Não foi possível unificar agora.",
+    "noTrip": "Não encontrei o projeto deste cartão."
+  }
 }

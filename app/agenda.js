@@ -996,8 +996,23 @@
   function openRecorder() {
     nbLoad(false);
     if (R.state === "rec" || R.state === "paused") { if (prefs().nbFull !== false) return openNotebook(); }
-    if (R.state === "idle" || R.state === "done") { R.state = "setup"; R.result = null; R.err = ""; R.notes = ""; R.title = ""; R.min = false; R.srcMode = AS()?.pref() || "mic"; }
+    if (R.state === "idle" || R.state === "done") { R.state = "setup"; R.result = null; R.err = ""; R.notes = ""; R.title = ""; R.min = false; R.extraFiles = []; R.srcMode = AS()?.pref() || "mic"; }
     else R.min = false;
+    renderDock();
+  }
+  /* v186: arquivos (imagens, PDF, Word...) enviados durante a reunião vão para o cartão ao concluir */
+  const EXTRA_MAX_FILES = 20;
+  const EXTRA_MAX_BYTES = 20 * 1024 * 1024;
+  function addExtraFiles(files) {
+    R.extraFiles = Array.isArray(R.extraFiles) ? R.extraFiles : [];
+    let added = 0, skipped = 0;
+    for (const f of files) {
+      if (!f || f.size > EXTRA_MAX_BYTES || R.extraFiles.length >= EXTRA_MAX_FILES) { skipped++; continue; }
+      R.extraFiles.push(f);
+      added++;
+    }
+    if (added) toast(T("ag.r.filesQueued", "{n} arquivo(s) entram no cartão ao concluir a reunião.", { n: added }));
+    if (skipped) toast(T("ag.r.filesSkipped", "Alguns arquivos não couberam: máximo de {max} arquivos de até 20 MB.", { max: EXTRA_MAX_FILES }));
     renderDock();
   }
   function renderDock() {
@@ -1046,10 +1061,14 @@
       body = `<div class="ag-rec-top"><i class="ag-rec-dot ${R.state === "rec" ? "on" : ""}"></i><span class="ag-rec-time" data-r-time>${mmss(elapsed())}</span><span class="ag-meter"><i data-r-meter></i></span></div>
         ${R.srcUsed && R.srcUsed !== "mic" || AS()?.canSystem() ? `<div class="ag-rec-src">${esc(AS()?.label(R.srcUsed || "mic") || "")}</div>` : ""}
         <div class="ag-dock-lines" data-r-lines></div>
+        ${R.extraFiles?.length ? `<div class="ag-rec-files">${R.extraFiles.map(f => `<span>${ico("paperclip", 12)} ${esc(f.name)}</span>`).join("")}</div>` : ""}
+        <input type="file" hidden multiple data-r-extra accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv,.rtf">
+
         <input type="text" class="ag-rec-line" data-r-line maxlength="2000" placeholder="${esc(T("nb.dockPh", "Escreva uma linha e tecle Enter…"))}">
         <button type="button" class="btn ghost small ag-dock-nb" data-r="notebook">${ico("expand", 14)} ${esc(T("nb.openBtn", "Caderno em tela cheia"))}</button>
         <div class="ag-dock-row">
           <button type="button" class="btn ghost small" data-r="mark">${ico("flag", 14)} ${esc(T("ag.r.mark", "Marcar momento"))}</button>
+          <button type="button" class="btn ghost small" data-r="attachfile">${ico("paperclip", 14)} ${esc(T("ag.r.attachFile", "Anexar arquivo"))}</button>
           <button type="button" class="btn ghost small" data-r="${R.state === "rec" ? "pause" : "resume"}">${ico(R.state === "rec" ? "pause" : "play", 14)} ${esc(R.state === "rec" ? T("ag.r.pause", "Pausar") : T("ag.r.resume", "Continuar"))}</button>
         </div>
         ${detailPickerHtml()}
@@ -1073,6 +1092,7 @@
       else if (a === "pause") pauseRec();
       else if (a === "resume") resumeRec();
       else if (a === "mark") markMoment();
+      else if (a === "attachfile") d.querySelector("[data-r-extra]")?.click();
       else if (a === "discard") discardRec();
       else if (a === "finish") finishRec();
       else if (a === "openMin") openMinute();
@@ -1080,6 +1100,8 @@
       else if (a === "openDec") openDecisions();
       else if (a === "pendCreate") createPending(d);
     };
+    const fx = d.querySelector("[data-r-extra]");
+    if (fx) fx.onchange = () => { const list = [...(fx.files || [])]; fx.value = ""; addExtraFiles(list); };
     const fin = d.querySelector("[data-r-file]");
     if (fin) fin.onchange = () => { const f = fin.files && fin.files[0]; fin.value = ""; if (f) minutesFromFile(f, d); };
     AS()?.bindPicker(d, m => { R.srcMode = m; });
@@ -1270,6 +1292,7 @@
     R.chunks = [];
     R.lines = [];
     R.notes = "";
+    R.extraFiles = [];
     root.MyPlanNotebook?.close?.();
     R.state = "idle";
     renderDock();
@@ -1398,6 +1421,19 @@
         const att = await root.FeriasApi.uploadAttachment(ctx.trip.id, a.id, file);
         if (att) { if (!Array.isArray(a.attachments)) a.attachments = []; a.attachments.push(att); attOk = true; }
       } catch (err) { audioMsg = String(err?.message || ""); }
+    }
+    // v186: arquivos enviados durante a reunião (imagens, PDF, Word...) vão para o mesmo cartão
+    if (R.extraFiles?.length && root.FeriasApi?.uploadAttachment) {
+      const failedFiles = [];
+      for (const f of R.extraFiles) {
+        try {
+          const att = await root.FeriasApi.uploadAttachment(ctx.trip.id, a.id, f);
+          if (att) { if (!Array.isArray(a.attachments)) a.attachments = []; a.attachments.push(att); }
+          else failedFiles.push(f.name);
+        } catch { failedFiles.push(f.name); }
+      }
+      R.extraFiles = [];
+      if (failedFiles.length) audioMsg = [audioMsg, T("ag.r.filesFailed", "Não foi possível anexar: {f}", { f: failedFiles.join(", ") })].filter(Boolean).join(" ");
     }
     // sem lugar no cartão (ex.: espaço do plano cheio): baixa uma cópia no aparelho antes de liberar a gravação
     if (!attOk && blob.size && html) {
