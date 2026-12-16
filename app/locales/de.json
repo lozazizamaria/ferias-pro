@@ -4053,6 +4053,8 @@
       "paused": "Pausiert",
       "minimize": "Minimieren",
       "linkTo": "Das Protokoll kommt in",
+      "cardSearch": "Karte suchen…",
+      "noCard": "Keine Karte an diesen Tagen gefunden",
       "newCard": "Neue Besprechungskarte ({d})",
       "project": "Projekt der neuen Karte",
       "title": "Thema",

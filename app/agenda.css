@@ -529,3 +529,6 @@ body.mb-shell .ag-dock { bottom: calc(84px + env(safe-area-inset-bottom)); right
 .ag-note-edit textarea:focus { outline: 2px solid color-mix(in srgb, var(--ag-ink) 35%, transparent); outline-offset: 1px; }
 .ag-note-btns { display: flex; gap: 6px; justify-content: flex-end; }
 #agPrintSheet .ag-note-acts { display: none !important; }
+
+/* v182: busca de cartão no "A ata vai para" da gravação */
+.ag-rec-cardq { width: 100%; margin-bottom: 6px; min-width: 0; }

@@ -4053,6 +4053,8 @@
       "paused": "In pausa",
       "minimize": "Riduci",
       "linkTo": "Il verbale va in",
+      "cardSearch": "Cerca scheda…",
+      "noCard": "Nessuna scheda trovata in questi giorni",
       "newCard": "Nuova scheda riunione ({d})",
       "project": "Progetto della nuova scheda",
       "title": "Oggetto",

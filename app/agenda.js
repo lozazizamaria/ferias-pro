@@ -964,11 +964,34 @@
   const elapsed = () => R.acc + (R.state === "rec" ? Date.now() - R.segStart : 0);
   const mmss = ms => { const s = Math.floor(ms / 1000); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const x = s % 60; return (h ? `${h}:` : "") + `${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}`; };
 
+  // v182: cartões de todos os dias visíveis na agenda (não só o dia selecionado)
   function dayCardsForRec() {
-    const iso = S.date;
+    const { from, to } = range();
     const projs = projects().filter(p => p.canEdit);
-    const list = K().buildEntries(projs, { from: iso, to: iso, showItems: false, showSpans: false }).filter(e => e.kind === "card");
-    return K().sortDay(list);
+    const list = K().buildEntries(projs, { from, to, showItems: false, showSpans: false }).filter(e => e.kind === "card");
+    return list.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : (a.time || "") < (b.time || "") ? -1 : (a.time || "") > (b.time || "") ? 1 : 0));
+  }
+  // lista do "A ata vai para", agrupada por dia, filtrada pela busca digitada
+  function recCardOptions(cards, q) {
+    const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    const term = norm(q).trim();
+    const shown = term ? cards.filter(e => norm(e.title + " " + (e.projectName || "") + " " + (e.time || "") + " " + dayShort(e.day)).includes(term)) : cards;
+    let html = `<option value="">${esc(T("ag.r.newCard", "Novo cartão de reunião ({d})", { d: dayShort(S.date) }))}</option>`;
+    if (!shown.length) return html + `<option value="" disabled>${esc(T("ag.r.noCard", "Nenhum cartão encontrado nestes dias"))}</option>`;
+    let curDay = null;
+    shown.forEach(e => {
+      if (e.day !== curDay) {
+        if (curDay !== null) html += "</optgroup>";
+        curDay = e.day;
+        html += `<optgroup label="${esc(dayShort(e.day))}">`;
+      }
+      html += `<option value="${esc(e.key)}" ${R.cardKey === e.key ? "selected" : ""}>${esc((e.time ? e.time + " · " : "") + e.title)}</option>`;
+    });
+    return html + "</optgroup>";
+  }
+  // o cartão escolhido pode estar fora do filtro da agenda (ex.: outro dia visível): busca na mesma lista
+  function findCardForRec(key) {
+    return findEntry(key) || dayCardsForRec().find(e => e.key === key) || null;
   }
   function openRecorder() {
     nbLoad(false);
@@ -1004,10 +1027,10 @@
     if (R.state === "setup") {
       const cards = dayCardsForRec();
       const editable = projects().filter(p => p.canEdit);
-      body = `<label class="ag-pop-f"><span>${esc(T("ag.r.linkTo", "A ata vai para"))}</span><select data-r-card>
-          <option value="">${esc(T("ag.r.newCard", "Novo cartão de reunião ({d})", { d: dayShort(S.date) }))}</option>
-          ${cards.map(e => `<option value="${esc(e.key)}" ${R.cardKey === e.key ? "selected" : ""}>${esc((e.time ? e.time + " · " : "") + e.title)}</option>`).join("")}
-        </select></label>
+      body = `<label class="ag-pop-f"><span>${esc(T("ag.r.linkTo", "A ata vai para"))}</span>
+          <input type="search" class="ag-rec-cardq" data-r-cardq value="${esc(R.cardQ || "")}" placeholder="${esc(T("ag.r.cardSearch", "Buscar cartão…"))}" autocomplete="off">
+          <select data-r-card>${recCardOptions(cards, R.cardQ || "")}</select>
+        </label>
         ${editable.length > 1 ? `<label class="ag-pop-f" data-r-projwrap><span>${esc(T("ag.r.project", "Projeto do novo cartão"))}</span><select data-r-proj>${editable.map(p => `<option value="${esc(p.id)}" ${p.id === (R.newProj || prefs().newProject || H().activeId?.()) ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : ""}
         <label class="ag-pop-f"><span>${esc(T("ag.r.title", "Assunto"))}</span><input type="text" data-r-title maxlength="140" value="${esc(R.title)}" placeholder="${esc(T("ag.r.titlePh", "Ex.: Alinhamento semanal"))}"></label>
         ${detailPickerHtml()}
@@ -1069,6 +1092,8 @@
     if (d.querySelector("[data-r-lines]")) paintDockLines();
     const sc = d.querySelector("[data-r-card]");
     if (sc) sc.onchange = () => { R.cardKey = sc.value; const w = d.querySelector("[data-r-projwrap]"); if (w) w.hidden = Boolean(sc.value); };
+    const sq = d.querySelector("[data-r-cardq]");
+    if (sq && sc) sq.oninput = () => { R.cardQ = sq.value; sc.innerHTML = recCardOptions(dayCardsForRec(), R.cardQ); };
     const sp = d.querySelector("[data-r-proj]");
     if (sp) sp.onchange = () => { R.newProj = sp.value; };
     const ti = d.querySelector("[data-r-title]");
@@ -1123,7 +1148,7 @@
     }
     R.mime = (R.rec.mimeType || R.mime || "audio/webm").split(";")[0];
     // o cartão escolhido é guardado agora: folhear a agenda durante a gravação não muda o destino
-    const picked = R.cardKey ? findEntry(R.cardKey) : null;
+    const picked = R.cardKey ? findCardForRec(R.cardKey) : null;
     R.target = picked ? { tripId: picked.tripId, cardId: picked.cardId } : (R.presetTarget || null);
     R.presetTarget = null;
     R.lines = [];
@@ -1545,8 +1570,8 @@
   async function minutesFromFile(file, d) {
     if (!file || !file.size) return;
     if (offlineNow()) { toast(T("ag.r.fileOffline", "Sem internet agora. Envie o arquivo quando a conexão voltar.")); return; }
-    const picked = R.cardKey ? findEntry(R.cardKey) : null;
-    const title = String(d?.querySelector("[data-r-title]")?.value || R.title || "").trim();
+    const picked = R.cardKey ? findCardForRec(R.cardKey) : null;
+    const title =String(d?.querySelector("[data-r-title]")?.value || R.title || "").trim();
     const newProj = String(d?.querySelector("[data-r-proj]")?.value || R.newProj || prefs().newProject || "");
     const durMs = await audioDurationMs(file);
     R.fileName = file.name;

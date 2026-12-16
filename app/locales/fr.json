@@ -4053,6 +4053,8 @@
       "paused": "En pause",
       "minimize": "Réduire",
       "linkTo": "Le compte rendu va dans",
+      "cardSearch": "Rechercher une carte…",
+      "noCard": "Aucune carte trouvée pour ces jours",
       "newCard": "Nouvelle carte de réunion ({d})",
       "project": "Projet de la nouvelle carte",
       "title": "Sujet",

@@ -4053,6 +4053,8 @@
       "paused": "Paused",
       "minimize": "Minimize",
       "linkTo": "The minutes go to",
+      "cardSearch": "Search card…",
+      "noCard": "No card found on these days",
       "newCard": "New meeting card ({d})",
       "project": "Project for the new card",
       "title": "Subject",

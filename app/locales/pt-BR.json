@@ -4053,6 +4053,8 @@
       "paused": "Pausado",
       "minimize": "Minimizar",
       "linkTo": "A ata vai para",
+      "cardSearch": "Buscar cartão…",
+      "noCard": "Nenhum cartão encontrado nestes dias",
       "newCard": "Novo cartão de reunião ({d})",
       "project": "Projeto do novo cartão",
       "title": "Assunto",

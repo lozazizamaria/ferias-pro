@@ -4053,6 +4053,8 @@
       "paused": "En pausa",
       "minimize": "Minimizar",
       "linkTo": "El acta va a",
+      "cardSearch": "Buscar tarjeta…",
+      "noCard": "No se encontró ninguna tarjeta en estos días",
       "newCard": "Nueva tarjeta de reunión ({d})",
       "project": "Proyecto de la nueva tarjeta",
       "title": "Asunto",

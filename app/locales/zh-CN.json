@@ -4053,6 +4053,8 @@
       "paused": "已暂停",
       "minimize": "最小化",
       "linkTo": "会议纪要保存到",
+      "cardSearch": "搜索卡片…",
+      "noCard": "这些日期内没有找到卡片",
       "newCard": "新的会议卡片（{d}）",
       "project": "新卡片所属项目",
       "title": "主题",
