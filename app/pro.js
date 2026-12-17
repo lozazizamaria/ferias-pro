@@ -1758,6 +1758,7 @@
       };
       pend = null;
       document.body.classList.add("pro-card-dragging");
+      document.addEventListener("touchmove", holdPageScroll, { passive: false });
       if (e.pointerType !== "mouse") { try { navigator.vibrate?.(12); } catch {} }
       move(e);
       drag.raf = setInterval(tick, 16);
@@ -1775,6 +1776,7 @@
       document.removeEventListener("keydown", onKey, true);
       clearTimeout(pend?.timer);
       pend = null;
+      document.removeEventListener("touchmove", holdPageScroll);
       if (!drag) return;
       clearInterval(drag.raf);
       drag.ghost.remove();
@@ -1818,13 +1820,13 @@
       const touch = e.pointerType !== "mouse";
       pend = { card, x: e.clientX, y: e.clientY, touch, timer: 0 };
       if (touch) pend.timer = setTimeout(() => { if (pend) begin({ clientX: pend.x, clientY: pend.y, pointerType: "touch" }); }, 260);
-      document.addEventListener("pointermove", onMove, { passive: false });
+      document.addEventListener("pointermove", onMove, { passive: true });
       document.addEventListener("pointerup", onUp);
       document.addEventListener("pointercancel", onCancel);
       document.addEventListener("keydown", onKey, true);
     });
-    // segura a rolagem da página enquanto o cartão está sendo arrastado pelo dedo
-    document.addEventListener("touchmove", e => { if (drag) e.preventDefault(); }, { passive: false });
+    // v196: segura a rolagem só enquanto o cartão está sendo arrastado (antes ficava um touchmove bloqueante o tempo todo)
+    const holdPageScroll = e => { if (drag) e.preventDefault(); };
     board.addEventListener("click", e => { if (Date.now() < suppressClickUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
     board.addEventListener("contextmenu", e => { if (drag || pend?.touch) e.preventDefault(); });
   }

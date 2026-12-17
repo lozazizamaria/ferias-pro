@@ -1,6 +1,6 @@
 ﻿/* ===== Service Worker PWA — Ziza (Network-First Shell + Leituras Offline) ===== */
-const CACHE = "my-plan-v195";
-const DATA_CACHE = "my-plan-data-v195";
+const CACHE = "my-plan-v196";
+const DATA_CACHE = "my-plan-data-v196";
 const SHELL = [
   "/",
   "/index.html",

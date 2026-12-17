@@ -1115,10 +1115,12 @@
           const midX = ((t0.clientX + t1.clientX) / 2) - rect.left;
           const totalW = Math.max(1, scrollEl.scrollWidth);
           pinchFocalRatio = (scrollEl.scrollLeft + midX) / totalW;
+          // v196: touchmove bloqueante só durante a pinça
+          scrollEl.addEventListener("touchmove", onPinchMove, { passive: false });
         }
       }, { passive: true });
 
-      scrollEl.addEventListener("touchmove", e => {
+      const onPinchMove = e => {
         if (!pinchActive || e.touches.length !== 2) return;
         e.preventDefault();
         const t0 = e.touches[0], t1 = e.touches[1];
@@ -1134,11 +1136,12 @@
         const pct = Math.round(nextScale * 100);
         const granularity = (prefs.showDays || nextScale >= 1.65) ? "Dias" : (nextScale < 0.9 ? "Meses" : "Semanas");
         showAnnualPinchBadge(scrollEl, `${pct}% · ${granularity}`);
-      }, { passive: false });
+      };
 
       const finishPinch = () => {
         if (!pinchActive) return;
         pinchActive = false;
+        scrollEl.removeEventListener("touchmove", onPinchMove);
         lastPinchEndTs = Date.now();
         const scVal = zoomScaleByScope[sc];
         const prevScrollLeft = scrollEl.scrollLeft;

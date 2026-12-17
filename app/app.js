@@ -13166,10 +13166,12 @@ function attachGanttPinchZoom(wrapEl, { getZoom, setZoom, getNameW, onRender }) 
       const midX = Math.max(0, ((t0.clientX + t1.clientX) / 2) - rect.left - nameW);
       focalUnits = Math.max(0, (wrapEl.scrollLeft + midX) / Math.max(1, unitWidthOf(startZoom)));
       wrapEl.dataset.pinchActive = "1";
+      // v196: o touchmove "bloqueante" só existe durante a pinça (antes ficava ativo o tempo todo e travava a rolagem)
+      wrapEl.addEventListener("touchmove", onPinchMove, { passive: false });
     }
   }, { passive: true });
 
-  wrapEl.addEventListener("touchmove", e => {
+  const onPinchMove = e => {
     if (!pinchActive || e.touches.length !== 2) return;
     e.preventDefault();
     const t0 = e.touches[0], t1 = e.touches[1];
@@ -13196,11 +13198,12 @@ function attachGanttPinchZoom(wrapEl, { getZoom, setZoom, getNameW, onRender }) 
         showGanttPinchBadge(wrapEl, `${pct}% · ${scaleLbl}`);
       });
     }
-  }, { passive: false });
+  };
 
   const endPinch = () => {
     if (!pinchActive) return;
     pinchActive = false;
+    wrapEl.removeEventListener("touchmove", onPinchMove);
     delete wrapEl.dataset.pinchActive;
     wrapEl.dataset.lastPinchEndTs = String(Date.now());
   };
