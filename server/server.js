@@ -7911,6 +7911,8 @@ const server = http.createServer(async (req, res) => {
           });
           trip.data = body.data;
           canonicalizeTrip(trip);
+          // v199: itens de checklist vinculados ↔ cartões arquivados (unidos em checklist)
+          try { CardMerge.releaseOrphans(trip, true); CardMerge.syncLinked(trip.data.activities); } catch {}
         }
         if (typeof body.gmapsKey === "string") trip.gmapsKey = body.gmapsKey;
         trip.revision = (trip.revision || 1) + 1;
@@ -8717,7 +8719,9 @@ const server = http.createServer(async (req, res) => {
       }
       const body = await readBody(req);
       if (mergeCardsMatch) {
-        const r = CardMerge.mergeCards(trip, db.attachments, body.principalId, body.absorbedIds);
+        const r = body.mode === "checklist"
+          ? CardMerge.mergeAsChecklist(trip, db.attachments, body.principalId, body.absorbedIds, { fitDates: body.fitDates !== false })
+          : CardMerge.mergeCards(trip, db.attachments, body.principalId, body.absorbedIds);
         if (!r.ok) return sendJson(res, 400, { ok: false, error: r.error });
         saveDb();
         return sendJson(res, 200, { ok: true, mergeId: r.mergeId, absorbed: r.absorbed, revision: trip.revision });

@@ -120,6 +120,12 @@ html[data-theme="light"] .wa-badge.ok { color: #15803d; }
 .wa-nf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; max-height: 180px; overflow: auto; }
 .wa-nf-proj { display: flex; gap: 6px; align-items: center; font-size: 0.82rem; min-width: 0; }
 .wa-nf-proj span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* v199: filtro de responsáveis */
+.wa-nf-people { display: grid; gap: 8px; min-width: 0; }
+.wa-nf-radios { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.wa-nf-radio { display: inline-flex; gap: 6px; align-items: center; font-size: 0.85rem; cursor: pointer; }
+.wa-nf-ppane { display: grid; gap: 6px; min-width: 0; }
+.wa-nf-ppane[hidden], .wa-nf-proj[hidden] { display: none; }
 
 /* v136: sincronização automática com o Google Agenda */
 .gcal-auto { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }

@@ -518,11 +518,12 @@
     if (!r.ok) throw new Error(r.data?.error || "Erro ao listar cartões vinculados.");
     return Array.isArray(r.data?.cards) ? r.data.cards : [];
   }
-  async function mergeLinkedCards(tripId, principalId, absorbedIds) {
+  /** opts (v199): { mode: "checklist", fitDates: true } — une os cartões como itens vinculados do principal. */
+  async function mergeLinkedCards(tripId, principalId, absorbedIds, opts = {}) {
     if (!serverAvailable) throw new Error("Servidor indisponível.");
     const r = await req(`/api/trips/${encodeURIComponent(tripId)}/cards/merge`, {
       method: "POST",
-      body: JSON.stringify({ principalId, absorbedIds })
+      body: JSON.stringify({ principalId, absorbedIds, ...(opts && typeof opts === "object" ? opts : {}) })
     });
     if (!r.ok) throw new Error(r.data?.error || "Erro ao unificar cartões.");
     return r.data;

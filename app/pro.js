@@ -121,6 +121,7 @@
   let proModalInitialSnapshot = "";
   let proModalForceClose = false;
   let proModalSubtasks = [];
+  let proModalLinkedRelease = []; // v199: itens vinculados removidos no modal → o que fazer com o cartão
   let proPendingPromoteSubtask = null;
   let proModalLabels = [];
   let proModalCoverColor = "";
@@ -674,17 +675,25 @@
         ? a.minutes.map(m => (window.MyPlanMinutes?.normalizeMinute ? window.MyPlanMinutes.normalizeMinute(m, a.name) : m))
         : [];
       a.subtasks = Array.isArray(a.subtasks)
-        ? a.subtasks.map(st => ({
-            id: st?.id || core.uid(),
-            text: String(st?.text || "").trim(),
-            done: Boolean(st?.done),
-            prio: ["Alta", "Média", "Baixa"].includes(st?.prio) ? st.prio : "Média",
-            ...(st?.dueDate ? { dueDate: String(st.dueDate).slice(0, 10) } : {}),
-            ...(st?.dueDate && st?.startDate && /^\d{4}-\d{2}-\d{2}$/.test(String(st.startDate).slice(0, 10)) && String(st.startDate).slice(0, 10) < String(st.dueDate).slice(0, 10) ? { startDate: String(st.startDate).slice(0, 10) } : {}),
-            ...(Number.isFinite(Number(st?.globalOrder)) ? { globalOrder: Number(st.globalOrder) } : {}),
-            ...(st?.bizagiNodeId ? { bizagiNodeId: String(st.bizagiNodeId).slice(0, 80) } : {}),
-            ...(st?.assignee ? { assignee: String(st.assignee).slice(0, 160) } : {})
-          })).filter(st => st.text)
+        ? a.subtasks.map(st => {
+            // v199: preserva os demais campos do item (etiquetas, tags, anexos, dependências,
+            // observações e o vínculo com o cartão de origem) — antes eram descartados ao carregar.
+            const out = (st && typeof st === "object") ? { ...st } : {};
+            delete out.dueDate; delete out.startDate; delete out.globalOrder; delete out.bizagiNodeId; delete out.assignee;
+            Object.assign(out, {
+              id: st?.id || core.uid(),
+              text: String(st?.text || "").trim(),
+              done: Boolean(st?.done),
+              prio: ["Alta", "Média", "Baixa"].includes(st?.prio) ? st.prio : "Média",
+              ...(st?.dueDate ? { dueDate: String(st.dueDate).slice(0, 10) } : {}),
+              ...(st?.dueDate && st?.startDate && /^\d{4}-\d{2}-\d{2}$/.test(String(st.startDate).slice(0, 10)) && String(st.startDate).slice(0, 10) < String(st.dueDate).slice(0, 10) ? { startDate: String(st.startDate).slice(0, 10) } : {}),
+              ...(Number.isFinite(Number(st?.globalOrder)) ? { globalOrder: Number(st.globalOrder) } : {}),
+              ...(st?.bizagiNodeId ? { bizagiNodeId: String(st.bizagiNodeId).slice(0, 80) } : {}),
+              ...(st?.assignee ? { assignee: String(st.assignee).slice(0, 160) } : {})
+            });
+            if (out.notes != null) out.notes = String(out.notes).slice(0, 4000);
+            return out;
+          }).filter(st => st.text)
         : [];
       const tInfo = getProTypeInfo(a.type, merged);
       if (!["income", "expense", "none"].includes(a.finDirection)) {
@@ -2177,6 +2186,7 @@
   let proOrgTab = "outside";
   let proOrgSel = new Set();
   let proOrgQuery = "";
+  const orgNormName = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   function proOrgCards() {
     const out = [];
     const cols = getMergedColumns();
@@ -2188,6 +2198,10 @@
         out.push({ a, trip: tr, outside: !a.columnId || !colIds.has(a.columnId), triage: (a.tags || []).some(t => ORG_TRIAGE_RE.test(String(t))) });
       }
     }
+    // v199: prováveis duplicados (mesmo título, ignorando acentos, maiúsculas e pontuação)
+    const cnt = new Map();
+    out.forEach(x => { const k = orgNormName(x.a.name); if (k) cnt.set(k, (cnt.get(k) || 0) + 1); });
+    out.forEach(x => { x.dup = (cnt.get(orgNormName(x.a.name)) || 0) > 1; });
     return out;
   }
   function proOrgCounts() {
@@ -2280,7 +2294,44 @@
   }
 
   /* v160: filtros completos e edição em massa de qualquer campo */
-  const ORG_EMPTY_FILTERS = () => ({ list: "", type: "", assignee: "", priority: "", tag: "", status: "", project: "", from: "", to: "" });
+  const ORG_EMPTY_FILTERS = () => ({ list: "", type: "", assignee: "", priority: "", tag: "", status: "", project: "", from: "", to: "", content: "", updated: "", loc: "", amtMin: "", amtMax: "" });
+  /* v199: agrupar, ordenar, visões salvas e desfazer */
+  let proOrgGroupBy = "";
+  let proOrgSort = { key: "date", dir: 1 };
+  let proOrgUndo = null;
+  let proOrgBusy = false;
+  const ORG_VIEWS_KEY = "myplan.orgViews";
+  const proOrgViews = () => { try { const v = JSON.parse(localStorage.getItem(ORG_VIEWS_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+  const proOrgSaveViews = list => { try { localStorage.setItem(ORG_VIEWS_KEY, JSON.stringify(list.slice(0, 40))); } catch {} };
+  const ORG_PRIO_RANK = { "Crítica": 0, "Alta": 1, "Média": 2, "Baixa": 3 };
+  /** Guarda o estado dos projetos antes de uma ação em massa (para "Desfazer"). */
+  function proOrgSnapshot(trips, label) {
+    proOrgUndo = { kind: "local", label, trips: [...new Map(trips.filter(Boolean).map(t => [t.id, t])).values()].map(t => ({ trip: t, data: core.clone(t.data) })) };
+  }
+  async function proOrgRunUndo() {
+    const u = proOrgUndo;
+    if (!u || proOrgBusy) return;
+    proOrgUndo = null;
+    if (u.kind === "merge") {
+      proOrgBusy = true;
+      try {
+        for (const m of [...u.merges].reverse()) await window.FeriasApi.unmergeLinkedCards(m.tripId, m.principalId, m.mergeId);
+        if (typeof refreshTripsAndLoad === "function") await refreshTripsAndLoad(u.merges[0]?.tripId);
+        core.toast(orgT("undone", "Ação desfeita."));
+      } catch (err) { core.toast(err.message || orgT("undoErr", "Não foi possível desfazer.")); }
+      proOrgBusy = false;
+    } else {
+      u.trips.forEach(({ trip, data }, i) => {
+        // restaura no MESMO objeto (o projeto ativo usa a mesma referência do estado do app)
+        Object.keys(trip.data).forEach(k => { delete trip.data[k]; });
+        Object.assign(trip.data, data);
+        core.saveTripRecord(trip, i === u.trips.length - 1 ? orgT("undone", "Ação desfeita.") : "", i < u.trips.length - 1);
+      });
+      renderProBoard();
+    }
+    proOrgSel = new Set();
+    if (proOrgEnsureDialog().open) renderProOrganizer();
+  }
   let proOrgFilters = ORG_EMPTY_FILTERS();
   let proOrgFiltersOpen = false;
   let proOrgEdits = [{ field: "", value: "" }];
@@ -2309,7 +2360,54 @@
     const s = a.start || "", e = a.end || a.start || "";
     if (f.from && (!e || e < f.from)) return false;
     if (f.to && (!s || s > f.to)) return false;
+    // v199: conteúdo, atualização, local e valor
+    if (f.content) {
+      const subs = Array.isArray(a.subtasks) ? a.subtasks : [];
+      if (f.content === "chk" && !subs.length) return false;
+      if (f.content === "nochk" && subs.length) return false;
+      if (f.content === "att" && !(a.attachments || []).length) return false;
+      if (f.content === "noatt" && (a.attachments || []).length) return false;
+      if (f.content === "linked" && !(a.relatedCardIds || []).length) return false;
+      if (f.content === "merged" && !subs.some(st => st && st.linkedCardId)) return false;
+      if (f.content === "notype" && a.type) return false;
+      if (f.content === "dup" && !x.dup) return false;
+    }
+    if (f.updated) {
+      const ts = Date.parse(a.updatedAt || a.createdAt || "") || 0;
+      const days = ts ? (Date.now() - ts) / 864e5 : Infinity;
+      if (f.updated.startsWith("stale") ? days < Number(f.updated.slice(5)) : days > Number(f.updated)) return false;
+    }
+    if (f.loc && !String(a.location || "").toLowerCase().includes(String(f.loc).toLowerCase())) return false;
+    const amt = Number(a.amount) || 0;
+    if (f.amtMin !== "" && f.amtMin != null && amt < Number(f.amtMin)) return false;
+    if (f.amtMax !== "" && f.amtMax != null && amt > Number(f.amtMax)) return false;
     return true;
+  }
+  function proOrgGroupKey(x, by, colName) {
+    const a = x.a;
+    switch (by) {
+      case "type": return [a.type || "", a.type || orgT("noTypeGrp", "Sem tipo")];
+      case "list": return x.outside ? ["__out__", orgT("outsideShort", "Fora do Quadro")] : [colName(x), colName(x) || "—"];
+      case "assignee": { const n = getCardAssigneesList(a).map(p => p.name)[0] || ""; return [n.toLowerCase(), n || orgT("noAssignee", "Sem responsável")]; }
+      case "priority": return [String(ORG_PRIO_RANK[a.priority] ?? 9), a.priority ? orgPrioLabel(a.priority) : orgT("noPriority", "Sem prioridade")];
+      case "tag": { const t = (a.tags || [])[0] || ""; return [String(t).toLowerCase(), t || orgT("noTag", "Sem etiqueta")]; }
+      case "project": return [x.trip.id, x.trip.name || x.trip.data?.title || ""];
+      case "month": { const m = String(a.start || "").slice(0, 7); return [m || "9999", m ? `${m.slice(5, 7)}/${m.slice(0, 4)}` : orgT("stNoDate", "Sem data")]; }
+      default: return ["", ""];
+    }
+  }
+  function proOrgSortRows(rows, colName) {
+    const k = proOrgSort.key, d = proOrgSort.dir;
+    const val = x => {
+      const a = x.a;
+      if (k === "title") return orgNormName(a.name);
+      if (k === "type") return String(a.type || "~").toLowerCase();
+      if (k === "list") return x.outside ? "~" : String(colName(x)).toLowerCase();
+      if (k === "assignee") return String(a.assignee || "~").toLowerCase();
+      if (k === "priority") return String(ORG_PRIO_RANK[a.priority] ?? 9);
+      return String(a.start || "9999");
+    };
+    return rows.sort((x, y) => val(x).localeCompare(val(y)) * d || String(x.a.start || "9999").localeCompare(String(y.a.start || "9999")));
   }
   function proOrgActiveFilterCount() { return Object.values(proOrgFilters).filter(Boolean).length; }
   function proOrgAllTags(list) {
@@ -2321,7 +2419,9 @@
     ["col", "fCol", "Lista"], ["status", "fStatus", "Situação"], ["assignee", "fAssignee", "Responsável (trocar)"], ["addAssignee", "fAddAssignee", "Responsável (incluir)"],
     ["priority", "fPriority", "Prioridade"], ["type", "fType", "Tipo"], ["addTag", "fAddTag", "Adicionar etiqueta"], ["removeTag", "fRemoveTag", "Remover etiqueta"],
     ["start", "fStart", "Data de início"], ["end", "fEnd", "Data de fim"], ["shift", "fShift", "Adiantar ou adiar (dias)"], ["progress", "fProgress", "Progresso (%)"],
-    ["location", "fLocation", "Local"], ["appendNote", "fAppendNote", "Acrescentar observação"], ["archive", "fArchive", "Arquivar"]
+    ["location", "fLocation", "Local"], ["appendNote", "fAppendNote", "Acrescentar observação"],
+    ["addChk", "fAddChk", "Adicionar item de checklist"], ["prefix", "fPrefix", "Prefixo no título"], ["replace", "fReplace", "Substituir no título"],
+    ["archive", "fArchive", "Arquivar"]
   ];
   function proOrgValueControl(field, value, ctx) {
     const esc = core.esc;
@@ -2341,6 +2441,9 @@
       case "progress": return `<input type="number" data-org-ev step="5" min="0" max="100" value="${esc(value)}" placeholder="0–100">`;
       case "location": return `<input type="text" data-org-ev maxlength="160" value="${esc(value)}">`;
       case "appendNote": return `<input type="text" data-org-ev maxlength="400" value="${esc(value)}">`;
+      case "addChk": return `<input type="text" data-org-ev maxlength="200" value="${esc(value)}" placeholder="${esc(orgT("addChkPh", "Texto do item"))}">`;
+      case "prefix": return `<input type="text" data-org-ev maxlength="60" value="${esc(value)}" placeholder="${esc(orgT("prefixPh", "ex.: [Cliente X] "))}">`;
+      case "replace": { let pr = ["", ""]; try { pr = JSON.parse(value || "[\"\",\"\"]"); } catch {} return `<span class="pro-org-replace"><input type="text" data-org-ev-a maxlength="80" value="${esc(pr[0] || "")}" placeholder="${esc(orgT("replaceFrom", "Trocar"))}"><input type="text" data-org-ev-b maxlength="80" value="${esc(pr[1] || "")}" placeholder="${esc(orgT("replaceTo", "por"))}"></span>`; }
       case "archive": return `<span class="muted small">${esc(orgT("archiveHint", "Os cartões saem do Quadro e do Cronograma (podem ser restaurados)."))}</span>`;
       default: return `<span class="muted small">${esc(orgT("pickField", "Escolha o campo"))}</span>`;
     }
@@ -2354,24 +2457,72 @@
     const c = { outside: all.filter(x => x.outside).length, triage: all.filter(x => x.triage).length, all: all.length };
     const q = proOrgQuery.trim().toLowerCase();
     const cols = getMergedColumns();
-    const rows = all.filter(x => (proOrgTab === "outside" ? x.outside : proOrgTab === "triage" ? x.triage : true))
-      .filter(x => proOrgMatches(x, proOrgFilters, cols, q))
-      .sort((x, y) => String(x.a.start || "9999").localeCompare(String(y.a.start || "9999")));
     const colName = x => ((x.trip.data.columns || []).find(cc => cc.id === x.a.columnId) || cols.find(cc => cc.id === x.a.columnId) || {}).title || "";
+    const rows = proOrgSortRows(all.filter(x => (proOrgTab === "outside" ? x.outside : proOrgTab === "triage" ? x.triage : true))
+      .filter(x => proOrgMatches(x, proOrgFilters, cols, q)), colName);
     const types = Object.keys(getAllProTypes() || {});
     const people = getAllProAssignees();
     const tags = proOrgAllTags(all);
     const trips = core.getSelectedTrips().filter(t => t && t.role !== "viewer");
-    const ctx = { cols, people, types, tags: proOrgAllTags(all.filter(x => proOrgSel.has(x.a.id))).length ? proOrgAllTags(all.filter(x => proOrgSel.has(x.a.id))) : tags };
+    const selTags = proOrgAllTags(all.filter(x => proOrgSel.has(x.a.id)));
+    const ctx = { cols, people, types, tags: selTags.length ? selTags : tags };
     const opt = (v, l, cur) => `<option value="${esc(v)}" ${String(cur) === String(v) ? "selected" : ""}>${esc(l)}</option>`;
     const allSel = rows.length && rows.every(x => proOrgSel.has(x.a.id));
     const fmt = iso => (iso ? iso.split("-").reverse().join("/") : "—");
     const f = proOrgFilters;
     const nF = proOrgActiveFilterCount();
     const stLabel = { open: orgT("stOpen", "Em aberto"), overdue: orgT("stOverdue", "Atrasado"), done: orgT("stDone", "Concluído") };
-    const closeX = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
-    const filterIco = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>';
+    const svg = d => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const closeX = svg('<path d="M18 6 6 18M6 6l12 12"/>');
+    const filterIco = svg('<path d="M3 5h18l-7 8v6l-4-2v-4z"/>');
+    const undoIco = svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>');
+    const linkIco = svg('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>');
     const usedFields = new Set(proOrgEdits.map(e => e.field).filter(Boolean));
+    const views = proOrgViews();
+    const selRows = all.filter(x => proOrgSel.has(x.a.id));
+    const selTrips = new Set(selRows.map(x => x.trip.id));
+    // Agrupamento: grupos na ordem das linhas já ordenadas
+    const groups = [];
+    if (proOrgGroupBy) {
+      const m = new Map();
+      rows.forEach(x => {
+        const [k, label] = proOrgGroupKey(x, proOrgGroupBy, colName);
+        if (!m.has(k)) { m.set(k, { key: k, label, rows: [] }); groups.push(m.get(k)); }
+        m.get(k).rows.push(x);
+      });
+      if (["priority", "month"].includes(proOrgGroupBy)) groups.sort((g1, g2) => g1.key.localeCompare(g2.key));
+    }
+    const sortTh = (key, label) => `<th><button type="button" class="pro-org-sort ${proOrgSort.key === key ? "on" : ""}" data-org-sort="${key}">${esc(label)}${proOrgSort.key === key ? (proOrgSort.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
+    const rowHtml = x => {
+      const st = proOrgStatusOf(x, cols);
+      const merged = (x.a.subtasks || []).filter(s => s && s.linkedCardId).length;
+      return `<tr class="${proOrgSel.has(x.a.id) ? "is-sel" : ""}">
+          <td><input type="checkbox" data-org-id="${esc(x.a.id)}" ${proOrgSel.has(x.a.id) ? "checked" : ""} aria-label="${esc(x.a.name || "")}"></td>
+          <td data-l="${esc(orgT("colTitle", "Cartão"))}"><button type="button" class="link-btn" data-org-open="${esc(x.a.id)}">${esc(x.a.name || "—")}</button>${x.triage ? ` <span class="pill">${esc(orgT("tabTriage", "Triagem"))}</span>` : ""}${st !== "open" ? ` <span class="pill ${st === "overdue" ? "warn" : ""}">${esc(stLabel[st])}</span>` : ""}${x.dup ? ` <span class="pill">${esc(orgT("dupPill", "Duplicado?"))}</span>` : ""}${merged ? ` <span class="pill pro-org-merged" title="${esc(orgT("mergedHint", "Itens vinculados a cartões unidos"))}">${linkIco} ${merged}</span>` : ""}${(x.a.tags || []).length ? `<div class="pro-org-tags">${(x.a.tags || []).slice(0, 4).map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""}${trips.length > 1 ? `<div class="muted small">${esc(x.trip.name || "")}</div>` : ""}</td>
+          <td data-l="${esc(orgT("colType", "Tipo"))}">${esc(x.a.type || "")}</td>
+          <td data-l="${esc(orgT("colList", "Lista"))}">${x.outside ? `<span class="muted">${esc(orgT("outsideShort", "Fora do Quadro"))}</span>` : esc(colName(x))}</td>
+          <td data-l="${esc(orgT("colAssignee", "Responsável"))}">${esc(x.a.assignee || "—")}</td>
+          <td data-l="${esc(orgT("fPriority", "Prioridade"))}">${esc(x.a.priority ? orgPrioLabel(x.a.priority) : "—")}</td>
+          <td data-l="${esc(orgT("colDate", "Data"))}">${esc(fmt(x.a.start))}${x.a.end && x.a.end !== x.a.start ? " – " + esc(fmt(x.a.end)) : ""}</td></tr>`;
+    };
+    const body = !rows.length
+      ? `<tr><td colspan="7" class="muted">${esc(orgT("empty", "Nenhum cartão aqui."))}</td></tr>`
+      : (proOrgGroupBy
+        ? groups.map((g, gi) => {
+          const gAll = g.rows.every(x => proOrgSel.has(x.a.id));
+          return `<tr class="pro-org-group"><td><input type="checkbox" data-org-grp="${gi}" ${gAll ? "checked" : ""} aria-label="${esc(orgT("selGroup", "Selecionar o grupo"))}"></td><td colspan="6"><b>${esc(g.label)}</b> <span class="muted small">(${g.rows.length})</span></td></tr>${g.rows.map(rowHtml).join("")}`;
+        }).join("")
+        : rows.map(rowHtml).join(""));
+    const moreOpts = [
+      ["merge", orgT("aMerge", "Unir em checklist...")],
+      ...(proOrgGroupBy ? [["mergeGroups", orgT("aMergeGroups", "Unir cada grupo em checklist...")]] : []),
+      ["split", orgT("aSplit", "Dividir checklist em cartões")],
+      ["relate", orgT("aRelate", "Vincular os selecionados entre si")],
+      ["dup", orgT("aDup", "Duplicar")],
+      ...(trips.length > 1 ? [["move", orgT("aMove", "Mover para outro projeto...")]] : []),
+      ["csv", orgT("aCsv", "Exportar CSV")],
+      ["trash", orgT("aTrash", "Enviar para a Lixeira")]
+    ];
     dlg.innerHTML = `
       <div class="modal-head"><h2>${esc(orgT("title", "Organizar cartões"))}</h2>
         <button type="button" class="btn ghost small" data-org="close" aria-label="${esc(orgT("close", "Fechar"))}">${closeX}</button></div>
@@ -2385,6 +2536,12 @@
       <div class="pro-org-searchrow">
         <input type="search" class="pro-org-search" data-org="q" value="${esc(proOrgQuery)}" placeholder="${esc(orgT("search", "Buscar por título, tipo, responsável ou etiqueta..."))}">
         <button type="button" class="btn ghost small pro-org-ftoggle ${nF ? "has" : ""}" data-org="ftoggle" aria-expanded="${proOrgFiltersOpen}">${filterIco} ${esc(orgT("filters", "Filtros"))}${nF ? ` <b>${nF}</b>` : ""}</button>
+        <label class="pro-org-inline">${esc(orgT("groupBy", "Agrupar"))}<select data-org="group">
+          ${opt("", orgT("gNone", "Sem agrupar"), proOrgGroupBy)}${opt("type", orgT("colType", "Tipo"), proOrgGroupBy)}${opt("list", orgT("colList", "Lista"), proOrgGroupBy)}${opt("assignee", orgT("colAssignee", "Responsável"), proOrgGroupBy)}${opt("priority", orgT("fPriority", "Prioridade"), proOrgGroupBy)}${opt("tag", orgT("fTag", "Etiqueta"), proOrgGroupBy)}${opt("month", orgT("gMonth", "Mês"), proOrgGroupBy)}${trips.length > 1 ? opt("project", orgT("fProject", "Projeto"), proOrgGroupBy) : ""}
+        </select></label>
+        <label class="pro-org-inline">${esc(orgT("views", "Visões"))}<select data-org="view"><option value="">${esc(orgT("viewPick", "Visões salvas..."))}</option>${views.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join("")}</select></label>
+        <button type="button" class="btn ghost small" data-org="saveView">${esc(orgT("saveView", "Salvar visão"))}</button>
+        ${views.length ? `<button type="button" class="btn ghost small" data-org="delView">${esc(orgT("delView", "Excluir visão"))}</button>` : ""}
       </div>
       <div class="pro-org-filters" ${proOrgFiltersOpen ? "" : "hidden"}>
         <label>${esc(orgT("colList", "Lista"))}<select data-org-flt="list"><option value="">${esc(orgT("any", "Todas"))}</option>${cols.map(cc => opt(cc.id, cc.title, f.list)).join("")}${opt("__out__", orgT("outsideShort", "Fora do Quadro"), f.list)}</select></label>
@@ -2394,6 +2551,11 @@
         <label>${esc(orgT("colType", "Tipo"))}<select data-org-flt="type"><option value="">${esc(orgT("any", "Todas"))}</option>${types.map(t => opt(t, t, f.type)).join("")}</select></label>
         <label>${esc(orgT("fTag", "Etiqueta"))}<select data-org-flt="tag"><option value="">${esc(orgT("any", "Todas"))}</option>${tags.map(t => opt(t, t, f.tag)).join("")}</select></label>
         ${trips.length > 1 ? `<label>${esc(orgT("fProject", "Projeto"))}<select data-org-flt="project"><option value="">${esc(orgT("any", "Todas"))}</option>${trips.map(t => opt(t.id, t.name || t.data?.title || t.id, f.project)).join("")}</select></label>` : ""}
+        <label>${esc(orgT("fContent", "Conteúdo"))}<select data-org-flt="content"><option value="">${esc(orgT("any", "Todas"))}</option>${opt("chk", orgT("cChk", "Com checklist"), f.content)}${opt("nochk", orgT("cNoChk", "Sem checklist"), f.content)}${opt("att", orgT("cAtt", "Com anexo"), f.content)}${opt("noatt", orgT("cNoAtt", "Sem anexo"), f.content)}${opt("linked", orgT("cLinked", "Com cartões vinculados"), f.content)}${opt("merged", orgT("cMerged", "Com cartões unidos em checklist"), f.content)}${opt("notype", orgT("cNoType", "Sem tipo"), f.content)}${opt("dup", orgT("cDup", "Prováveis duplicados"), f.content)}</select></label>
+        <label>${esc(orgT("fUpdated", "Atualização"))}<select data-org-flt="updated"><option value="">${esc(orgT("any", "Todas"))}</option>${opt("7", orgT("u7", "Nos últimos 7 dias"), f.updated)}${opt("30", orgT("u30", "Nos últimos 30 dias"), f.updated)}${opt("stale30", orgT("uStale30", "Parados há 30+ dias"), f.updated)}${opt("stale90", orgT("uStale90", "Parados há 90+ dias"), f.updated)}</select></label>
+        <label>${esc(orgT("fLocation", "Local"))}<input type="text" data-org-flt="loc" value="${esc(f.loc)}" maxlength="80"></label>
+        <label>${esc(orgT("fAmtMin", "Valor mín."))}<input type="number" data-org-flt="amtMin" value="${esc(f.amtMin)}" step="any"></label>
+        <label>${esc(orgT("fAmtMax", "Valor máx."))}<input type="number" data-org-flt="amtMax" value="${esc(f.amtMax)}" step="any"></label>
         <label>${esc(orgT("fFrom", "De"))}<input type="date" data-org-flt="from" value="${esc(f.from)}"></label>
         <label>${esc(orgT("fTo", "Até"))}<input type="date" data-org-flt="to" value="${esc(f.to)}"></label>
         <button type="button" class="btn ghost small" data-org="fclear" ${nF ? "" : "disabled"}>${esc(orgT("clearFilters", "Limpar filtros"))}</button>
@@ -2412,18 +2574,16 @@
           <button type="button" class="btn ghost small" data-org="addEdit" ${proOrgEdits.length >= ORG_FIELDS.length ? "disabled" : ""}>${esc(orgT("addChange", "+ outro campo"))}</button>
           <button type="button" class="btn primary small" data-org="apply" ${proOrgSel.size ? "" : "disabled"}>${esc(orgT("apply", "Aplicar aos selecionados"))}</button>
           ${proOrgTab === "triage" ? `<button type="button" class="btn ghost small" data-org="triageDone" ${proOrgSel.size ? "" : "disabled"}>${esc(orgT("triageDone", "Concluir triagem"))}</button>` : ""}
+          <select class="pro-org-more" data-org="more" ${proOrgSel.size || proOrgGroupBy ? "" : "disabled"} aria-label="${esc(orgT("moreActions", "Mais ações"))}">
+            <option value="">${esc(orgT("moreActions", "Mais ações"))}</option>${moreOpts.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}
+          </select>
+          ${proOrgUndo ? `<button type="button" class="btn ghost small pro-org-undo" data-org="undo" title="${esc(proOrgUndo.label || "")}">${undoIco} ${esc(orgT("undo", "Desfazer"))}</button>` : ""}
         </div>
+        ${selTrips.size > 1 ? `<p class="muted small pro-org-note">${esc(orgT("multiTripNote", "A seleção tem cartões de projetos diferentes: para unir em checklist, selecione cartões de um mesmo projeto."))}</p>` : ""}
       </div>
       <div class="table-wrap pro-org-table-wrap"><table class="pro-org-table">
-        <thead><tr><th></th><th>${esc(orgT("colTitle", "Cartão"))}</th><th>${esc(orgT("colType", "Tipo"))}</th><th>${esc(orgT("colList", "Lista"))}</th><th>${esc(orgT("colAssignee", "Responsável"))}</th><th>${esc(orgT("fPriority", "Prioridade"))}</th><th>${esc(orgT("colDate", "Data"))}</th></tr></thead>
-        <tbody>${rows.length ? rows.map(x => { const st = proOrgStatusOf(x, cols); return `<tr class="${proOrgSel.has(x.a.id) ? "is-sel" : ""}">
-          <td><input type="checkbox" data-org-id="${esc(x.a.id)}" ${proOrgSel.has(x.a.id) ? "checked" : ""} aria-label="${esc(x.a.name || "")}"></td>
-          <td data-l="${esc(orgT("colTitle", "Cartão"))}"><button type="button" class="link-btn" data-org-open="${esc(x.a.id)}">${esc(x.a.name || "—")}</button>${x.triage ? ` <span class="pill">${esc(orgT("tabTriage", "Triagem"))}</span>` : ""}${st !== "open" ? ` <span class="pill ${st === "overdue" ? "warn" : ""}">${esc(stLabel[st])}</span>` : ""}${(x.a.tags || []).length ? `<div class="pro-org-tags">${(x.a.tags || []).slice(0, 4).map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""}${trips.length > 1 ? `<div class="muted small">${esc(x.trip.name || "")}</div>` : ""}</td>
-          <td data-l="${esc(orgT("colType", "Tipo"))}">${esc(x.a.type || "")}</td>
-          <td data-l="${esc(orgT("colList", "Lista"))}">${x.outside ? `<span class="muted">${esc(orgT("outsideShort", "Fora do Quadro"))}</span>` : esc(colName(x))}</td>
-          <td data-l="${esc(orgT("colAssignee", "Responsável"))}">${esc(x.a.assignee || "—")}</td>
-          <td data-l="${esc(orgT("fPriority", "Prioridade"))}">${esc(x.a.priority ? orgPrioLabel(x.a.priority) : "—")}</td>
-          <td data-l="${esc(orgT("colDate", "Data"))}">${esc(fmt(x.a.start))}${x.a.end && x.a.end !== x.a.start ? " – " + esc(fmt(x.a.end)) : ""}</td></tr>`; }).join("") : `<tr><td colspan="7" class="muted">${esc(orgT("empty", "Nenhum cartão aqui."))}</td></tr>`}</tbody>
+        <thead><tr><th></th>${sortTh("title", orgT("colTitle", "Cartão"))}${sortTh("type", orgT("colType", "Tipo"))}${sortTh("list", orgT("colList", "Lista"))}${sortTh("assignee", orgT("colAssignee", "Responsável"))}${sortTh("priority", orgT("fPriority", "Prioridade"))}${sortTh("date", orgT("colDate", "Data"))}</tr></thead>
+        <tbody>${body}</tbody>
       </table></div>`;
     dlg.querySelector('[data-org="close"]').onclick = () => dlg.close();
     dlg.querySelectorAll("[data-org-tab]").forEach(b => { b.onclick = () => { proOrgTab = b.dataset.orgTab; proOrgSel = new Set(); renderProOrganizer(); }; });
@@ -2432,7 +2592,39 @@
     dlg.querySelector('[data-org="ftoggle"]').onclick = () => { proOrgFiltersOpen = !proOrgFiltersOpen; renderProOrganizer(); };
     dlg.querySelectorAll("[data-org-flt]").forEach(el => { el.onchange = () => { proOrgFilters[el.dataset.orgFlt] = el.value; renderProOrganizer(); }; });
     dlg.querySelector('[data-org="fclear"]').onclick = () => { proOrgFilters = ORG_EMPTY_FILTERS(); renderProOrganizer(); };
+    dlg.querySelector('[data-org="group"]').onchange = e => { proOrgGroupBy = e.target.value; renderProOrganizer(); };
+    dlg.querySelectorAll("[data-org-sort]").forEach(b => { b.onclick = () => { const k = b.dataset.orgSort; proOrgSort = { key: k, dir: proOrgSort.key === k ? -proOrgSort.dir : 1 }; renderProOrganizer(); }; });
+    dlg.querySelector('[data-org="view"]').onchange = e => {
+      const v = proOrgViews()[Number(e.target.value)];
+      if (!v) return;
+      proOrgFilters = { ...ORG_EMPTY_FILTERS(), ...(v.filters || {}) };
+      proOrgQuery = v.query || "";
+      proOrgGroupBy = v.groupBy || "";
+      proOrgSort = v.sort && v.sort.key ? v.sort : { key: "date", dir: 1 };
+      if (v.tab && v.tab !== "load") proOrgTab = v.tab;
+      proOrgSel = new Set();
+      renderProOrganizer();
+    };
+    dlg.querySelector('[data-org="saveView"]').onclick = () => {
+      const name = String(window.prompt(orgT("viewName", "Nome da visão:"), "") || "").trim().slice(0, 60);
+      if (!name) return;
+      const list = proOrgViews().filter(v => v.name !== name);
+      list.push({ name, filters: { ...proOrgFilters }, query: proOrgQuery, groupBy: proOrgGroupBy, sort: { ...proOrgSort }, tab: proOrgTab });
+      proOrgSaveViews(list);
+      core.toast(orgT("viewSaved", "Visão salva."));
+      renderProOrganizer();
+    };
+    const dv = dlg.querySelector('[data-org="delView"]');
+    if (dv) dv.onclick = async () => {
+      const list = proOrgViews();
+      const pick = await proChooseDialog({ title: orgT("delView", "Excluir visão"), text: orgT("delViewText", "Qual visão excluir?"), options: list.map((v, i) => ({ value: String(i), label: v.name })) });
+      if (pick === "") return;
+      list.splice(Number(pick), 1);
+      proOrgSaveViews(list);
+      renderProOrganizer();
+    };
     dlg.querySelector('[data-org="all"]').onchange = e => { rows.forEach(x => (e.target.checked ? proOrgSel.add(x.a.id) : proOrgSel.delete(x.a.id))); renderProOrganizer(); };
+    dlg.querySelectorAll("[data-org-grp]").forEach(cb => { cb.onchange = () => { const g = groups[Number(cb.dataset.orgGrp)]; (g?.rows || []).forEach(x => (cb.checked ? proOrgSel.add(x.a.id) : proOrgSel.delete(x.a.id))); renderProOrganizer(); }; });
     dlg.querySelectorAll("[data-org-id]").forEach(cb => { cb.onchange = () => { cb.checked ? proOrgSel.add(cb.dataset.orgId) : proOrgSel.delete(cb.dataset.orgId); renderProOrganizer(); }; });
     dlg.querySelectorAll("[data-org-open]").forEach(b => { b.onclick = () => { dlg.close(); openProCardModal(b.dataset.orgOpen); }; });
     dlg.querySelectorAll("[data-org-edit]").forEach(row => {
@@ -2440,16 +2632,26 @@
       row.querySelector("[data-org-ef]").onchange = e => { proOrgEdits[i] = { field: e.target.value, value: "" }; renderProOrganizer(); };
       const ev = row.querySelector("[data-org-ev]");
       if (ev) ev.oninput = ev.onchange = () => { proOrgEdits[i].value = ev.value; };
+      const ea = row.querySelector("[data-org-ev-a]"), eb = row.querySelector("[data-org-ev-b]");
+      if (ea && eb) ea.oninput = eb.oninput = () => { proOrgEdits[i].value = JSON.stringify([ea.value, eb.value]); };
     });
     dlg.querySelectorAll("[data-org-edel]").forEach(b => { b.onclick = () => { proOrgEdits.splice(Number(b.dataset.orgEdel), 1); renderProOrganizer(); }; });
     dlg.querySelector('[data-org="addEdit"]').onclick = () => { proOrgEdits.push({ field: "", value: "" }); renderProOrganizer(); };
     dlg.querySelector('[data-org="apply"]').onclick = () => {
       const ch = {};
-      for (const e of proOrgEdits) if (e.field && (e.field === "archive" || String(e.value).trim() !== "")) ch[e.field] = e.field === "archive" ? true : String(e.value).trim();
+      for (const e of proOrgEdits) {
+        if (!e.field) continue;
+        if (e.field === "archive") { ch.archive = true; continue; }
+        if (e.field === "replace") { let pr = ["", ""]; try { pr = JSON.parse(e.value || "[]"); } catch {} if (String(pr[0] || "").length) ch.replace = [String(pr[0]), String(pr[1] || "")]; continue; }
+        if (String(e.value).trim() !== "") ch[e.field] = e.field === "prefix" ? String(e.value) : String(e.value).trim();
+      }
       proOrgApply(ch);
     };
     const td = dlg.querySelector('[data-org="triageDone"]');
     if (td) td.onclick = () => proOrgApply({ triageDone: true });
+    dlg.querySelector('[data-org="more"]').onchange = e => { const v = e.target.value; e.target.value = ""; if (v) proOrgMore(v, { rows, groups, colName }); };
+    const ub = dlg.querySelector('[data-org="undo"]');
+    if (ub) ub.onclick = () => proOrgRunUndo();
   }
   function renderProOrganizerLoad(dlg) {
     const c = proOrgCounts();
@@ -2472,6 +2674,7 @@
     if (!proOrgSel.size) return;
     if (!Object.keys(ch).length) { core.toast(orgT("nothing", "Escolha o que alterar.")); return; }
     if (ch.archive && !window.confirm(orgT("archiveConfirm", "Arquivar {n} cartão(ões)?", { n: proOrgSel.size }))) return;
+    proOrgSnapshot(proOrgCards().filter(x => proOrgSel.has(x.a.id)).map(x => x.trip), orgT("undoEdit", "Desfazer a alteração em massa"));
     const touched = new Map();
     const cols = getMergedColumns();
     const shiftIso = (iso, d) => { if (!iso) return iso; const [y, m, dd] = iso.split("-").map(Number); return core.fmtISO(new Date(y, m - 1, dd + d)); };
@@ -2512,6 +2715,9 @@
       if (ch.progress !== undefined && ch.progress !== "") { const p = Math.max(0, Math.min(100, Number(ch.progress) || 0)); a.progress = p; if (p >= 100) a.completed = true; else if (a.completed) a.completed = false; }
       if (ch.location) a.location = ch.location;
       if (ch.appendNote) { const stamp = new Date().toLocaleDateString(); a.notes = [String(a.notes || "").trim(), `${stamp}: ${ch.appendNote}`].filter(Boolean).join("\n"); }
+      if (ch.addChk) { a.subtasks = Array.isArray(a.subtasks) ? a.subtasks : []; a.subtasks.push({ id: core.uid(), text: ch.addChk.slice(0, 200), done: false, prio: "Média" }); }
+      if (ch.prefix && !String(a.name || "").startsWith(ch.prefix)) a.name = `${ch.prefix}${a.name || ""}`.slice(0, 300);
+      if (ch.replace && ch.replace[0]) a.name = String(a.name || "").split(ch.replace[0]).join(ch.replace[1]).trim() || a.name;
       if (ch.archive) { a.archived = true; a.archivedAt = new Date().toISOString(); }
       if (ch.triageDone) {
         a.tags = (a.tags || []).filter(t => !ORG_TRIAGE_RE.test(String(t)));
@@ -2527,6 +2733,241 @@
     proOrgEdits = [{ field: "", value: "" }];
     renderProOrganizer();
     renderProBoard();
+  }
+
+  /* ---------- v199: mais ações do Organizar ---------- */
+  function proOrgSelected() { return proOrgCards().filter(x => proOrgSel.has(x.a.id)); }
+  /** Sugere o principal: o cartão com mais conteúdo; empate → o mais antigo. */
+  function proOrgSuggestPrincipal(list) {
+    const score = a => (a.subtasks || []).length * 3 + (a.attachments || []).length * 2 + (a.minutes || []).length * 2 + Math.min(10, String(a.notes || "").length / 80);
+    return list.slice().sort((x, y) => score(y.a) - score(x.a) || String(x.a.start || "9999").localeCompare(String(y.a.start || "9999")))[0];
+  }
+  async function proOrgFlushSaves() {
+    // dá tempo para o salvamento automático (450 ms) chegar ao servidor antes da união
+    await new Promise(r => setTimeout(r, 800));
+  }
+  async function proOrgMore(action, ctx) {
+    if (proOrgBusy) return;
+    const sel = proOrgSelected();
+    const need = n => { if (sel.length < n) { core.toast(orgT("needSel", "Selecione pelo menos {n} cartão(ões).", { n })); return false; } return true; };
+    if (action === "merge") { if (need(2)) proOrgMergeDialog(sel); return; }
+    if (action === "mergeGroups") return proOrgMergeGroups(ctx.groups);
+    if (action === "csv") return proOrgCsv(sel.length ? sel : ctx.rows, ctx.colName);
+    if (!need(1)) return;
+    if (action === "split") return proOrgSplit(sel);
+    if (action === "relate") {
+      if (!need(2)) return;
+      proOrgSnapshot(sel.map(x => x.trip), orgT("aRelate", "Vincular os selecionados entre si"));
+      const byTrip = new Map();
+      sel.forEach(x => { if (!byTrip.has(x.trip.id)) byTrip.set(x.trip.id, []); byTrip.get(x.trip.id).push(x); });
+      let n = 0;
+      byTrip.forEach(list => list.forEach(x => {
+        const ids = new Set((x.a.relatedCardIds || []).map(String));
+        list.forEach(y => { if (y !== x) ids.add(String(y.a.id)); });
+        x.a.relatedCardIds = [...ids];
+        n++;
+      }));
+      [...new Map(sel.map(x => [x.trip.id, x.trip])).values()].forEach((tr, i, arr) => core.saveTripRecord(tr, i === arr.length - 1 ? orgT("relDone", "{n} cartão(ões) vinculados entre si.", { n }) : "", i < arr.length - 1));
+      return renderProOrganizer();
+    }
+    if (action === "dup") {
+      proOrgSnapshot(sel.map(x => x.trip), orgT("aDup", "Duplicar"));
+      proOrgBusy = true;
+      try {
+        for (const x of sel) {
+          const copy = await cloneProCardIndependent(x.a, x.trip);
+          copy.name = `${x.a.name || ""}${tPro("card.copySuffix", null, " (cópia)")}`;
+          x.trip.data.activities.push(copy);
+        }
+        [...new Map(sel.map(x => [x.trip.id, x.trip])).values()].forEach((tr, i, arr) => core.saveTripRecord(tr, i === arr.length - 1 ? orgT("dupDone", "{n} cartão(ões) duplicado(s).", { n: sel.length }) : "", i < arr.length - 1));
+      } catch (err) { core.toast(String(err?.message || err)); }
+      proOrgBusy = false;
+      proOrgSel = new Set();
+      return renderProOrganizer();
+    }
+    if (action === "move") {
+      const trips = core.getSelectedTrips().filter(t => t && t.role !== "viewer");
+      const pick = await proChooseDialog({ title: orgT("aMove", "Mover para outro projeto..."), text: orgT("moveText", "Para qual projeto mover {n} cartão(ões)?", { n: sel.length }), options: trips.map(t => ({ value: t.id, label: t.name || t.data?.title || t.id })) });
+      const target = trips.find(t => t.id === pick);
+      if (!target) return;
+      const moving = sel.filter(x => x.trip.id !== target.id);
+      if (!moving.length) return core.toast(orgT("moveSame", "Os cartões já estão nesse projeto."));
+      proOrgSnapshot([target, ...moving.map(x => x.trip)], orgT("aMove", "Mover para outro projeto..."));
+      const tcols = target.data.columns || [];
+      moving.forEach(x => {
+        x.trip.data.activities = x.trip.data.activities.filter(a => a !== x.a);
+        cleanupRemovedProCardRelations(x.a.id, x.trip);
+        const srcCol = (x.trip.data.columns || []).find(cc => cc.id === x.a.columnId);
+        const sameCol = srcCol ? tcols.find(cc => cc.id === srcCol.id || cc.title === srcCol.title) : null;
+        x.a.columnId = sameCol ? sameCol.id : (x.a.columnId ? (tcols[0]?.id || "") : "");
+        x.a.relatedCardIds = [];
+        target.data.activities.push(x.a);
+      });
+      const touched = [...new Map([...moving.map(x => [x.trip.id, x.trip]), [target.id, target]]).values()];
+      touched.forEach((tr, i) => core.saveTripRecord(tr, i === touched.length - 1 ? orgT("moveDone", "{n} cartão(ões) movido(s) para \"{p}\".", { n: moving.length, p: target.name || "" }) : "", i < touched.length - 1));
+      proOrgSel = new Set();
+      renderProBoard();
+      return renderProOrganizer();
+    }
+    if (action === "trash") {
+      if (!window.confirm(orgT("trashConfirm", "Enviar {n} cartão(ões) para a Lixeira? Eles podem ser restaurados por 30 dias.", { n: sel.length }))) return;
+      proOrgSnapshot(sel.map(x => x.trip), orgT("aTrash", "Enviar para a Lixeira"));
+      const actor = window.FeriasApi?.getUser?.()?.name || "";
+      sel.forEach(x => {
+        const entry = window.MyPlanUtils?.moveCardToTrash ? window.MyPlanUtils.moveCardToTrash(x.trip.data, x.a.id, actor) : null;
+        if (!entry) x.trip.data.activities = (x.trip.data.activities || []).filter(a => a.id !== x.a.id);
+        cleanupRemovedProCardRelations(x.a.id, x.trip);
+      });
+      const touched = [...new Map(sel.map(x => [x.trip.id, x.trip])).values()];
+      touched.forEach((tr, i) => core.saveTripRecord(tr, i === touched.length - 1 ? orgT("trashDone", "{n} cartão(ões) na Lixeira.", { n: sel.length }) : "", i < touched.length - 1));
+      proOrgSel = new Set();
+      renderProBoard();
+      return renderProOrganizer();
+    }
+  }
+
+  /** Itens de checklist viram cartões (itens vinculados devolvem o cartão original). */
+  function proOrgSplit(sel) {
+    const withItems = sel.filter(x => (x.a.subtasks || []).length);
+    if (!withItems.length) return core.toast(orgT("splitNone", "Os cartões selecionados não têm itens de checklist."));
+    const total = withItems.reduce((s, x) => s + x.a.subtasks.length, 0);
+    if (!window.confirm(orgT("splitConfirm", "Transformar {n} item(ns) de checklist em cartões? Os itens saem do checklist; os que vieram de cartões unidos devolvem o cartão original.", { n: total }))) return;
+    proOrgSnapshot(withItems.map(x => x.trip), orgT("aSplit", "Dividir checklist em cartões"));
+    let created = 0;
+    withItems.forEach(x => {
+      const acts = x.trip.data.activities;
+      const orderBase = acts.filter(z => z.columnId === x.a.columnId).map(z => Number(z.order)).filter(Number.isFinite);
+      let ord = orderBase.length ? Math.max(...orderBase) + 1 : 0;
+      x.a.subtasks.forEach(st => {
+        if (!st || !String(st.text || "").trim()) return;
+        const linked = st.linkedCardId ? acts.find(z => String(z.id) === String(st.linkedCardId) && String(z.mergedInto || "") === String(x.a.id)) : null;
+        if (linked) {
+          window.MyPlanLinkedItems?.syncLinked?.(acts);
+          linked.archived = false;
+          delete linked.mergedInto; delete linked.mergeId; delete linked.mergeMode; delete linked.linkedItemId;
+          linked.updatedAt = new Date().toISOString();
+          created++;
+          return;
+        }
+        const due = String(st.dueDate || "").slice(0, 10);
+        const start = String(st.startDate || "").slice(0, 10) || due;
+        acts.push({
+          id: core.uid(), createdAt: new Date().toISOString(), name: String(st.text).trim(), type: x.a.type || "Tarefa", columnId: x.a.columnId || "",
+          order: ord++, start, end: due, priority: st.prio === "Alta" ? "Alta" : st.prio === "Baixa" ? "Baixa" : "Média",
+          assignee: st.assignee || x.a.assignee || "", notes: st.notes || "", tags: [...(x.a.tags || [])], completed: Boolean(st.done), progress: st.done ? 100 : 0,
+          relatedCardIds: [String(x.a.id)], subtasks: [], attachments: [], minutes: []
+        });
+        created++;
+      });
+      x.a.subtasks = [];
+      x.a.updatedAt = new Date().toISOString();
+    });
+    const touched = [...new Map(withItems.map(x => [x.trip.id, x.trip])).values()];
+    touched.forEach((tr, i) => core.saveTripRecord(tr, i === touched.length - 1 ? orgT("splitDone", "{n} cartão(ões) criado(s) a partir do checklist.", { n: created }) : "", i < touched.length - 1));
+    proOrgSel = new Set();
+    renderProBoard();
+    renderProOrganizer();
+  }
+
+  function proOrgCsv(list, colName) {
+    const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const head = [orgT("colTitle", "Cartão"), orgT("colType", "Tipo"), orgT("colList", "Lista"), orgT("colAssignee", "Responsável"), orgT("fPriority", "Prioridade"), orgT("fStart", "Data de início"), orgT("fEnd", "Data de fim"), orgT("fStatus", "Situação"), orgT("fTag", "Etiqueta"), orgT("fProject", "Projeto"), orgT("csvItems", "Itens do checklist")];
+    const cols = getMergedColumns();
+    const lines = list.map(x => [x.a.name, x.a.type, x.outside ? orgT("outsideShort", "Fora do Quadro") : colName(x), x.a.assignee, x.a.priority, x.a.start, x.a.end, proOrgStatusOf(x, cols), (x.a.tags || []).join(", "), x.trip.name || "", (x.a.subtasks || []).length].map(q).join(";"));
+    const blob = new Blob(["﻿" + [head.map(q).join(";"), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `ziza-cartoes-${core.fmtISO(new Date())}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  /** Diálogo "Unir em checklist": escolher o principal, ver a prévia e confirmar. */
+  function proOrgMergeDialog(sel) {
+    const tripIds = new Set(sel.map(x => x.trip.id));
+    if (tripIds.size > 1) return core.toast(orgT("multiTripNote", "A seleção tem cartões de projetos diferentes: para unir em checklist, selecione cartões de um mesmo projeto."));
+    const esc = core.esc;
+    const trip = sel[0].trip;
+    let principal = proOrgSuggestPrincipal(sel).a.id;
+    const fmt = iso => (iso ? iso.split("-").reverse().join("/") : "");
+    const range = a => { const s = a.start || "", e = a.end || a.start || ""; return s && e && s !== e ? `${fmt(s)} – ${fmt(e)}` : fmt(e || s); };
+    const host = proOrgEnsureDialog();
+    const dlg = document.createElement("dialog");
+    dlg.className = "modal pro-org-merge";
+    host.appendChild(dlg);
+    const draw = () => {
+      const others = sel.filter(x => x.a.id !== principal);
+      const subCount = others.reduce((s, x) => s + (x.a.subtasks || []).length, 0);
+      dlg.innerHTML = `<div class="modal-head"><h2>${esc(orgT("mergeTitle", "Unir em checklist"))}</h2></div>
+        <p class="muted small">${esc(orgT("mergeLead", "Escolha o cartão principal. Os outros viram itens do checklist dele, com as mesmas datas, responsável e observação, e ficam arquivados e vinculados: concluir ou mudar o item também muda o cartão. Dá para desfazer."))}</p>
+        <div class="pro-org-merge-list" role="radiogroup" aria-label="${esc(orgT("mergePrincipal", "Cartão principal"))}">
+          ${sel.map(x => `<label class="pro-org-merge-row ${x.a.id === principal ? "is-principal" : ""}"><input type="radio" name="orgPrincipal" value="${esc(x.a.id)}" ${x.a.id === principal ? "checked" : ""}>
+            <span class="pro-org-merge-name">${esc(x.a.name || "—")}</span>
+            <span class="muted small">${esc(range(x.a))}${x.a.assignee ? ` · ${esc(x.a.assignee)}` : ""}${(x.a.subtasks || []).length ? ` · ${esc(orgT("mergeSubs", "{n} item(ns) próprios", { n: x.a.subtasks.length }))}` : ""}</span>
+            <span class="pill">${esc(x.a.id === principal ? orgT("mergeIsPrincipal", "Principal") : orgT("mergeIsItem", "Vira item"))}</span></label>`).join("")}
+        </div>
+        <p class="small">${esc(orgT("mergeSummary", "{n} item(ns) vinculado(s) + {s} item(ns) dos checklists desses cartões.", { n: others.length, s: subCount }))}</p>
+        <label class="pro-org-chk"><input type="checkbox" data-merge-fit checked> <span>${esc(orgT("mergeFit", "Ajustar as datas do principal para cobrir todos os itens (dá para mudar depois, por exemplo para um marco de um dia)"))}</span></label>
+        <div class="pro-choose-actions">
+          <button type="button" class="btn ghost small" data-merge-cancel>${esc(orgT("cancel", "Cancelar"))}</button>
+          <button type="button" class="btn primary small" data-merge-go>${esc(orgT("mergeGo", "Unir {n} cartão(ões)", { n: others.length }))}</button>
+        </div>`;
+      dlg.querySelectorAll('input[name="orgPrincipal"]').forEach(r => { r.onchange = () => { principal = r.value; const fit = dlg.querySelector("[data-merge-fit]").checked; draw(); dlg.querySelector("[data-merge-fit]").checked = fit; }; });
+      dlg.querySelector("[data-merge-cancel]").onclick = () => { dlg.close(); dlg.remove(); };
+      dlg.querySelector("[data-merge-go]").onclick = async ev => {
+        ev.target.disabled = true;
+        const fitDates = dlg.querySelector("[data-merge-fit]").checked;
+        const ok = await proOrgDoMerge([{ trip, principalId: principal, absorbedIds: others.map(x => x.a.id) }], fitDates);
+        dlg.close(); dlg.remove();
+        if (ok) { proOrgSel = new Set(); renderProOrganizer(); }
+      };
+    };
+    draw();
+    dlg.addEventListener("cancel", () => dlg.remove());
+    dlg.showModal();
+  }
+  async function proOrgDoMerge(jobs, fitDates) {
+    if (proOrgBusy) return false;
+    proOrgBusy = true;
+    const done = [];
+    let items = 0;
+    try {
+      await proOrgFlushSaves();
+      for (const j of jobs) {
+        const r = await window.FeriasApi.mergeLinkedCards(j.trip.id, j.principalId, j.absorbedIds, { mode: "checklist", fitDates });
+        done.push({ tripId: j.trip.id, principalId: j.principalId, mergeId: r.mergeId });
+        items += j.absorbedIds.length;
+      }
+    } catch (err) {
+      core.toast(err.message || orgT("mergeErr", "Não foi possível unir agora."));
+    }
+    proOrgBusy = false;
+    if (done.length) {
+      proOrgUndo = { kind: "merge", label: orgT("undoMerge", "Desfazer a união em checklist"), merges: done };
+      if (typeof refreshTripsAndLoad === "function") await refreshTripsAndLoad(done[0].tripId);
+      core.toast(orgT("mergeDone", "{n} cartão(ões) unido(s) em checklist. Eles ficaram arquivados e vinculados aos itens.", { n: items }));
+    }
+    return done.length > 0;
+  }
+  async function proOrgMergeGroups(groups) {
+    const jobs = [];
+    (groups || []).forEach(g => {
+      const byTrip = new Map();
+      g.rows.filter(x => !proOrgSel.size || proOrgSel.has(x.a.id)).forEach(x => { if (!byTrip.has(x.trip.id)) byTrip.set(x.trip.id, []); byTrip.get(x.trip.id).push(x); });
+      byTrip.forEach(list => {
+        if (list.length < 2) return;
+        const p = proOrgSuggestPrincipal(list);
+        jobs.push({ trip: p.trip, principalId: p.a.id, absorbedIds: list.filter(x => x !== p).map(x => x.a.id), label: g.label, name: p.a.name });
+      });
+    });
+    if (!jobs.length) return core.toast(orgT("groupsNone", "Nenhum grupo com 2 ou mais cartões do mesmo projeto."));
+    const preview = jobs.slice(0, 12).map(j => `• ${j.label}: "${j.name}" + ${j.absorbedIds.length}`).join("\n");
+    if (!window.confirm(`${orgT("groupsConfirm", "Unir {n} grupo(s) em checklist? Em cada grupo, o cartão com mais conteúdo vira o principal.", { n: jobs.length })}\n\n${preview}${jobs.length > 12 ? "\n..." : ""}`)) return;
+    const ok = await proOrgDoMerge(jobs, true);
+    if (ok) { proOrgSel = new Set(); renderProOrganizer(); }
   }
 
   /* ---------- 2. GANTT PROFISSIONAL, LINHA DO TEMPO & FILTROS UNIFICADOS ---------- */
@@ -3356,10 +3797,37 @@
       s.forEach(a => renderItems.push({ kind: "card", a }));
     }
 
+    // v199: "Itens como linhas" — cada item do checklist com data ganha uma linha com o nome, abaixo do cartão
+    const chkRows = Boolean(core.isChecklistRowsOn?.() && core.getChecklistDeadlines);
+    if (chkRows) {
+      const expanded = [];
+      renderItems.forEach(e => {
+        expanded.push(e);
+        if (e.kind === "card") core.getChecklistDeadlines(e.a).forEach(it => expanded.push({ kind: "item", a: e.a, it }));
+      });
+      renderItems.length = 0;
+      renderItems.push(...expanded);
+    }
     const baseRow = scale.isWeekOnly ? 3 : 4;
     h += core.buildGanttColumnLayer(scale, n, baseRow, renderItems.length, iso => `Clique para criar cartão em ${core.fmtBR(iso)}`);
     renderItems.forEach((entry, rowIdx) => {
       const row = rowIdx + baseRow;
+      if (entry.kind === "item") {
+        const { a, it } = entry;
+        const late = !it.done && it.end < todayISO;
+        const linked = (a.subtasks || []).some(st => st && String(st.id) === it.id && st.linkedCardId);
+        const lbl = `${it.text}`;
+        h += `<div class="g-name g-item-name${it.done ? " is-done" : ""}" style="grid-column:1;grid-row:${row}" data-chk-open="${core.esc(a.id)}" title="${core.esc(`${it.text} — ${a.name || ""}`)}">
+          <span class="g-item-ico" aria-hidden="true">${linked ? '<svg class="mp-ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>' : '<svg class="mp-ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3L22 4"/></svg>'}</span>
+          <div class="g-name-txt"><div class="g-name-title">${core.esc(lbl)}</div></div>
+        </div>`;
+        h += core.buildGanttRowBand(n, row, "is-item-row");
+        const pos = scale.locateBar({ start: it.start, end: it.end });
+        if (pos && pos.off >= 0 && pos.off < n) {
+          h += `<div class="g-barcell" style="grid-column:${pos.off + 2};grid-row:${row}"><div class="g-event-wrap" style="left:3px"><button type="button" class="g-bar g-item-bar${it.isRange ? "" : " single-day"}${it.done ? " is-done" : ""}${late ? " is-overdue" : ""}" data-chk-open="${core.esc(a.id)}" data-umode="professional" style="width:${Math.max(10, pos.barW)}px" title="${core.esc(`${it.text} — ${a.name || ""}`)}"><span class="g-bar-txt">${pos.barW >= 60 ? core.esc(lbl) : ""}</span></button></div></div>`;
+        }
+        return;
+      }
       if (entry.kind === "group") {
         const isCollapsed = collapsedGanttGroups.has(entry.gid);
         const reorderBtns = (entry.typeId && entry.totalTypeGroups > 1)
@@ -3433,7 +3901,7 @@
           h += `<div class="g-barcell" style="grid-column:${i + 2};grid-row:${row}">${inner}</div>`;
         }
       }
-      h += core.buildChecklistMarksHTML ? core.buildChecklistMarksHTML(a, scale, n, row, umode) : "";
+      if (!chkRows) h += core.buildChecklistMarksHTML ? core.buildChecklistMarksHTML(a, scale, n, row, umode) : "";
     });
 
     g.innerHTML = h;
@@ -3490,7 +3958,7 @@
         openTarget(el);
       };
     });
-    g.querySelectorAll(".g-bar").forEach(bindProGanttDrag);
+    g.querySelectorAll(".g-bar[data-id]").forEach(bindProGanttDrag);
     g.querySelectorAll(".g-resize").forEach(bindProGanttResize);
     decorateProGanttDeps(g, s);
   }
@@ -10653,10 +11121,30 @@
         });
       };
     });
+    listEl.querySelectorAll("[data-sub-open-linked]").forEach(btn => {
+      btn.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); openProLinkedCard(btn.dataset.subOpenLinked); };
+    });
     listEl.querySelectorAll("[data-sub-del]").forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const idx = parseInt(btn.dataset.subDel, 10);
         const sub = proModalSubtasks[idx];
+        if (sub?.linkedCardId) {
+          // v199: item vinculado — o que fazer com o cartão de origem
+          const choice = await proChooseDialog({
+            title: orgT("linkDelTitle", "Remover item vinculado"),
+            text: orgT("linkDelText", "\"{name}\" veio de um cartão unido em checklist. O que fazer com o cartão?", { name: sub.text || "" }),
+            options: [
+              { value: "restore", label: orgT("linkDelRestore", "Devolver o cartão ao Quadro"), primary: true },
+              { value: "unlink", label: orgT("linkDelUnlink", "Só desvincular (fica arquivado)") },
+              { value: "trash", label: orgT("linkDelTrash", "Enviar o cartão para a Lixeira") }
+            ]
+          });
+          if (!choice) return;
+          proModalLinkedRelease.push({ cardId: String(sub.linkedCardId), mode: choice });
+          proModalSubtasks.splice(idx, 1);
+          renderProModalSubtasks();
+          return;
+        }
         if (!confirm(`Excluir a subtarefa "${sub?.text || ""}"?`)) return;
         proModalSubtasks.splice(idx, 1);
         renderProModalSubtasks();
@@ -12112,6 +12600,8 @@
     toggleProFinFields();
 
     proModalSubtasks = a ? core.clone(a.subtasks || []) : [];
+    proModalLinkedRelease = [];
+    renderProLinkedBanner(a);
     proModalAttachments = a ? core.clone(a.attachments || []) : [];
     proModalLabels = a ? [...(a.labels || [])] : [];
     proModalCoverColor = a ? (a.coverColor || "") : "";
@@ -12207,6 +12697,66 @@
         });
       }
     }
+  }
+
+  /* v199: itens vinculados (cartões unidos em checklist) */
+  function openProLinkedCard(cardId) {
+    if (!cardId || !findProCardContext(cardId)) return core.toast(orgT("linkMissing", "O cartão vinculado não está mais disponível."));
+    if (!confirmProModalLeave()) return;
+    setTimeout(() => openProCardModal(cardId), 30);
+  }
+  function applyProLinkedReleases(data) {
+    const list = proModalLinkedRelease;
+    proModalLinkedRelease = [];
+    const actor = window.FeriasApi?.getUser?.()?.name || "";
+    for (const r of list) {
+      const c = (data?.activities || []).find(x => x && String(x.id) === r.cardId);
+      if (!c) continue;
+      delete c.mergedInto; delete c.mergeId; delete c.mergeMode; delete c.linkedItemId;
+      c.updatedAt = new Date().toISOString();
+      if (r.mode === "restore") c.archived = false;
+      else if (r.mode === "trash") {
+        const entry = window.MyPlanUtils?.moveCardToTrash ? window.MyPlanUtils.moveCardToTrash(data, c.id, actor) : null;
+        if (!entry) data.activities = data.activities.filter(x => x !== c);
+      }
+    }
+  }
+  /** Banner no cartão arquivado que virou item de checklist de outro cartão. */
+  function renderProLinkedBanner(a) {
+    const head = $("#proCardModalTitle");
+    if (!head) return;
+    let el = $("#pc-linkedBanner");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "pc-linkedBanner";
+      el.className = "pc-linked-banner";
+      (head.closest(".modal-head") || head).insertAdjacentElement("afterend", el);
+    }
+    const p = a?.mergedInto && a.mergeMode === "checklist" ? findProCardContext(a.mergedInto)?.activity : null;
+    el.hidden = !p;
+    if (!p) { el.innerHTML = ""; return; }
+    el.innerHTML = `<svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      <span>${core.esc(orgT("linkBanner", "Este cartão está no checklist de \"{name}\". O que você mudar aqui também muda no item, e vice-versa.", { name: p.name || "" }))}</span>
+      <button type="button" class="btn ghost small" data-open-principal="${core.esc(p.id)}">${core.esc(orgT("linkOpenPrincipal", "Abrir cartão principal"))}</button>`;
+    el.querySelector("[data-open-principal]").onclick = () => openProLinkedCard(p.id);
+  }
+  /** Diálogo simples de escolha; resolve com o value escolhido ou "" se cancelar. */
+  function proChooseDialog({ title, text, options }) {
+    return new Promise(resolve => {
+      const host = document.querySelector("dialog[open]") || document.body;
+      const dlg = document.createElement("dialog");
+      dlg.className = "modal pro-choose-dialog";
+      dlg.innerHTML = `<div class="modal-head"><h2>${core.esc(title || "")}</h2></div>
+        <p>${core.esc(text || "")}</p>
+        <div class="pro-choose-actions">${(options || []).map((o, i) => `<button type="button" class="btn ${o.primary ? "primary" : "ghost"} small" data-choose="${i}">${core.esc(o.label)}</button>`).join("")}
+          <button type="button" class="btn ghost small" data-choose="-1">${core.esc(orgT("cancel", "Cancelar"))}</button></div>`;
+      host.appendChild(dlg);
+      let done = false;
+      const finish = v => { if (done) return; done = true; try { dlg.close(); } catch {} dlg.remove(); resolve(v); };
+      dlg.querySelectorAll("[data-choose]").forEach(b => { b.onclick = () => { const i = Number(b.dataset.choose); finish(i >= 0 ? options[i].value : ""); }; });
+      dlg.addEventListener("cancel", ev => { ev.preventDefault(); finish(""); });
+      dlg.showModal();
+    });
   }
 
   function confirmProModalLeave() {
@@ -14384,6 +14934,7 @@
           tgtData.activities.push(savedCardObj);
         }
         if (savedCardObj) window.MyPlanDeps?.applySuccessorEdits?.(tgtData.activities, savedCardObj.id);
+        applyProLinkedReleases(tgtData);
         syncSavedProCardRelations(savedCardObj, prevRelatedIds, [targetTrip]);
         const promoted = completePromoteProSubtask(targetTrip);
         const nextOpenId = proPendingOpenAfterSave;

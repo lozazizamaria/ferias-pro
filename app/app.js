@@ -452,6 +452,8 @@ function saveTripRecord(targetTrip, msg, skipRender = false) {
     const mode = getTripMode(tr);
     tr.mode = mode;
     if (tr.data && typeof tr.data === "object") tr.data.mode = mode;
+    // v199: itens de checklist vinculados ↔ cartões unidos (o servidor repete a mesma regra)
+    try { window.MyPlanLinkedItems?.syncLinked?.(tr.data.activities); } catch (err) { console.warn(err); }
     // v102: automações e autoagendamento por dependências rodam antes do envio
     try { window.MyPlanUtils?.runSaveHooks?.(tr); } catch (err) { console.warn(err); }
     const payloadFn = () => ({
@@ -10521,6 +10523,8 @@ async function boot() {
       buildGanttRowBand,
       buildChecklistMarksHTML,
       buildChecklistTimelineHTML,
+      getChecklistDeadlines,
+      isChecklistRowsOn,
       refreshTripsAndLoad,
       expandChecklistForAnnual,
       bindChecklistMarks,
@@ -13340,6 +13344,23 @@ function buildGanttRowBand(n, row, altCls) {
 
 /* ===== v192: Prazos e períodos do checklist no Gantt, Linha do Tempo e Calendário Anual ===== */
 const CHK_MARKS_KEY = "myplan.ganttChecklistMarks";
+/* v199: itens do checklist com data como linhas próprias no Gantt Pro (com o nome de cada item) */
+const CHK_ROWS_KEY = "myplan.ganttChecklistRows";
+function isChecklistRowsOn() {
+  try { return localStorage.getItem(CHK_ROWS_KEY) === "1"; } catch { return false; }
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest && ev.target.closest("[data-chk-rows-toggle]");
+  if (!b) return;
+  const next = !isChecklistRowsOn();
+  try { localStorage.setItem(CHK_ROWS_KEY, next ? "1" : "0"); } catch {}
+  document.querySelectorAll("[data-chk-rows-toggle]").forEach(x => { x.setAttribute("aria-pressed", String(next)); x.classList.toggle("is-active", next); });
+  if (window.MyPlanPro?.renderProGantt) window.MyPlanPro.renderProGantt();
+});
+setTimeout(() => {
+  const on = isChecklistRowsOn();
+  document.querySelectorAll("[data-chk-rows-toggle]").forEach(x => { x.setAttribute("aria-pressed", String(on)); x.classList.toggle("is-active", on); });
+}, 0);
 function isChecklistMarksOn() {
   try { return localStorage.getItem(CHK_MARKS_KEY) !== "0"; } catch { return true; }
 }

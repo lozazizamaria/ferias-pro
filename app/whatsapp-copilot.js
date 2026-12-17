@@ -248,6 +248,7 @@
         </div>`;
     }
     body.innerHTML = html;
+    if (doc.getElementById("waNfPeople")) refreshPeopleVisibility();
     if (doc.getElementById("waCpHost")) {
       prof.picker = countryPicker(doc.getElementById("waCpHost"));
       const profDial = doc.getElementById("prof-waCountry")?.value;
@@ -302,9 +303,63 @@
             ${toggle("waNfAll", !sel.size, T("wa.nf.allProjects", "Todos os meus projetos"), "")}
             <div class="wa-nf-list" ${sel.size ? "" : "hidden"}>${projects.map(p => `<label class="wa-nf-proj"><input type="checkbox" data-nf-proj="${esc(p.id)}" ${sel.has(p.id) ? "checked" : ""}><span>${esc(p.title)}</span></label>`).join("")}</div>
           </div>
+          ${peopleHtml(st, n, toggle)}
         </fieldset>
         <div class="wa-row wa-end"><button type="button" class="btn primary small" data-wa="nf-save">${SVG(ICO.check, 14)} ${esc(T("wa.nf.save", "Salvar notificações"))}</button></div>
       </div>`;
+  }
+  /* v199: filtro de responsáveis do resumo diário (todos / só eu / escolher) */
+  const normName = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+  function peopleIndex(st) {
+    const map = new Map();
+    (Array.isArray(st.projects) ? st.projects : []).forEach(p => (Array.isArray(p.people) ? p.people : []).forEach(name => {
+      const k = normName(name);
+      if (!k) return;
+      if (!map.has(k)) map.set(k, { name, projects: new Set() });
+      map.get(k).projects.add(p.id);
+    }));
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+  function peopleHtml(st, n, toggle) {
+    const mode = ["me", "custom"].includes(n.people) ? n.people : "all";
+    const people = peopleIndex(st);
+    const me = new Set([...(st.meTokens || []), ...(n.meNames || []).map(normName)]);
+    const chosen = new Set((n.peopleNames || []).map(normName));
+    const extra = (n.peopleNames || []).filter(x => !people.some(p => normName(p.name) === normName(x)));
+    const radio = (v, label) => `<label class="wa-nf-radio"><input type="radio" name="waNfPeople" value="${v}" ${mode === v ? "checked" : ""}><span>${esc(label)}</span></label>`;
+    const row = (name, attr, on, projs, gone) => `<label class="wa-nf-proj" data-nf-pprojs="${esc([...(projs || [])].join(" "))}"><input type="checkbox" ${attr}="${esc(name)}" ${on ? "checked" : ""}><span>${esc(name)}${gone ? ` <small class="muted">${esc(T("wa.nf.pGone", "sem cartões no momento"))}</small>` : ""}</span></label>`;
+    return `<div class="wa-nf-people" id="waNfPeople">
+        <span class="wa-nf-lbl">${esc(T("wa.nf.people", "Responsáveis"))}</span>
+        <div class="wa-nf-radios">${radio("all", T("wa.nf.pAll", "Todos os responsáveis"))}${radio("me", T("wa.nf.pMe", "Só eu"))}${radio("custom", T("wa.nf.pCustom", "Escolher"))}</div>
+        <div class="wa-nf-ppane" data-nf-pane="me" ${mode === "me" ? "" : "hidden"}>
+          <small class="muted">${esc(T("wa.nf.pMeHint", "Marque os nomes que são você nos cartões (seu nome, apelido e e-mail já contam)."))}</small>
+          <div class="wa-nf-list">${people.map(p => row(p.name, "data-nf-me", me.has(normName(p.name)), p.projects)).join("") || `<small class="muted">${esc(T("wa.nf.pNone", "Nenhum responsável nos cartões destes projetos."))}</small>`}</div>
+        </div>
+        <div class="wa-nf-ppane" data-nf-pane="custom" ${mode === "custom" ? "" : "hidden"}>
+          <div class="wa-row"><button type="button" class="btn ghost small" data-wa="nf-pall">${esc(T("wa.nf.pSelAll", "Selecionar todos"))}</button><button type="button" class="btn ghost small" data-wa="nf-pnone">${esc(T("wa.nf.pClear", "Limpar"))}</button></div>
+          <div class="wa-nf-list">${people.map(p => row(p.name, "data-nf-person", chosen.has(normName(p.name)), p.projects)).join("")}${extra.map(x => row(x, "data-nf-person", true, null, true)).join("")}${!people.length && !extra.length ? `<small class="muted">${esc(T("wa.nf.pNone", "Nenhum responsável nos cartões destes projetos."))}</small>` : ""}</div>
+        </div>
+        <div class="wa-nf-ppane" data-nf-pane="opts" ${mode === "all" ? "hidden" : ""}>
+          ${toggle("waNfUnassigned", n.unassigned !== false, T("wa.nf.pUnassigned", "Incluir cartões sem responsável"), "")}
+          ${toggle("waNfPeopleRem", n.peopleReminders !== false, T("wa.nf.pReminders", "Aplicar também aos lembretes de eventos"), "")}
+        </div>
+      </div>`;
+  }
+  /** Mostra só as pessoas dos projetos marcados (quando não é "Todos os meus projetos"). */
+  function refreshPeopleVisibility() {
+    const all = doc.getElementById("waNfAll")?.checked;
+    const sel = new Set([...doc.querySelectorAll("#waNotify [data-nf-proj]:checked")].map(el => el.dataset.nfProj));
+    doc.querySelectorAll("#waNfPeople [data-nf-pprojs]").forEach(l => {
+      const ps = l.dataset.nfPprojs.split(" ").filter(Boolean);
+      l.hidden = !all && ps.length > 0 && !ps.some(id => sel.has(id));
+    });
+  }
+  function refreshPeopleMode() {
+    const mode = doc.querySelector('#waNfPeople input[name="waNfPeople"]:checked')?.value || "all";
+    doc.querySelectorAll("#waNfPeople [data-nf-pane]").forEach(p => {
+      const k = p.dataset.nfPane;
+      p.hidden = k === "opts" ? mode === "all" : k !== mode;
+    });
   }
   async function saveNotify(btn) {
     const v = id => doc.getElementById(id);
@@ -313,8 +368,13 @@
       enabled: Boolean(v("waNfOn")?.checked), dailyOn: Boolean(v("waNfDaily")?.checked), dailyTime: v("waNfTime")?.value || "08:00",
       dueDays: Number(v("waNfDue")?.value) || 0, overdueOn: Boolean(v("waNfOverdue")?.checked), eventsOn: Boolean(v("waNfEvents")?.checked),
       eventMinutes: Number(v("waNfMin")?.value) || 30, eventFiles: Boolean(v("waNfFiles")?.checked), tz: v("waNfTz")?.value || "",
-      projects: all ? [] : [...doc.querySelectorAll("#waNotify [data-nf-proj]:checked")].map(el => el.dataset.nfProj)
+      projects: all ? [] : [...doc.querySelectorAll("#waNotify [data-nf-proj]:checked")].map(el => el.dataset.nfProj),
+      people: doc.querySelector('#waNfPeople input[name="waNfPeople"]:checked')?.value || "all",
+      peopleNames: [...doc.querySelectorAll("#waNfPeople [data-nf-person]:checked")].map(el => el.dataset.nfPerson),
+      meNames: [...doc.querySelectorAll("#waNfPeople [data-nf-me]:checked")].map(el => el.dataset.nfMe),
+      unassigned: Boolean(v("waNfUnassigned")?.checked), peopleReminders: Boolean(v("waNfPeopleRem")?.checked)
     };
+    if (body.people === "custom" && !body.peopleNames.length) return showProfErr(T("wa.nf.pPick", "Escolha pelo menos um responsável ou volte para Todos."));
     btn.disabled = true;
     const r = await call("/api/whatsapp/notify", { method: "PUT", body });
     btn.disabled = false;
@@ -374,6 +434,8 @@
       renderProfile();
     } else if (action === "master") {
       openChipModal({ master: true });
+    } else if (action === "nf-pall" || action === "nf-pnone") {
+      doc.querySelectorAll("#waNfPeople [data-nf-person]").forEach(cb => { if (!cb.closest("label")?.hidden) cb.checked = action === "nf-pall"; });
     } else if (action === "nf-save") {
       saveNotify(btn);
     }
@@ -605,7 +667,9 @@
     doc.addEventListener("change", e => {
       const id = e.target && e.target.id;
       if (id === "waNfOn") { const fs = doc.querySelector("#waNotify .wa-nf-body"); if (fs) fs.disabled = !e.target.checked; }
-      if (id === "waNfAll") { const l = doc.querySelector("#waNotify .wa-nf-list"); if (l) l.hidden = e.target.checked; }
+      if (id === "waNfAll") { const l = doc.querySelector("#waNotify .wa-nf-list"); if (l) l.hidden = e.target.checked; refreshPeopleVisibility(); }
+      if (e.target?.dataset?.nfProj) refreshPeopleVisibility();
+      if (e.target?.name === "waNfPeople") refreshPeopleMode();
     });
     doc.addEventListener("keydown", e => {
       if (e.key === "Enter" && e.target && e.target.id === "waOtpInput") { e.preventDefault(); doc.querySelector('#waProfBody [data-wa="verify"]')?.click(); }

@@ -155,7 +155,9 @@ const NOTIFY = {
   de: { empty: "Heute nichts geplant, keine Fristen oder Überfälliges. Einen schönen Tag!", title: "Ziza - Ihr Tag {date}", today: "Heute", due: "Fällig in {n} Tag(en)", overdue: "Überfällig", tomorrow: "Morgen", more: "...und {n} weitere", soon: "Ziza - Erinnerung: *{title}* beginnt um {time}.", project: "Projekt", place: "Ort / Link", files: "Anhänge der Karte folgen." },
   "zh-CN": { empty: "今天没有安排，也没有到期或逾期事项。祝您愉快！", title: "Ziza - 您的日程 {date}", today: "今天", due: "{n} 天后到期", overdue: "已逾期", tomorrow: "明天", more: "……还有 {n} 项", soon: "Ziza 提醒：*{title}* 将于 {time} 开始。", project: "项目", place: "地点 / 链接", files: "卡片附件如下。" }
 };
-const NOTIFY_DEFAULTS = { enabled: false, dailyOn: true, dailyTime: "08:00", dueDays: 1, overdueOn: true, eventsOn: true, eventMinutes: 30, eventFiles: true, tz: "America/Sao_Paulo", projects: [] };
+const NOTIFY_DEFAULTS = { enabled: false, dailyOn: true, dailyTime: "08:00", dueDays: 1, overdueOn: true, eventsOn: true, eventMinutes: 30, eventFiles: true, tz: "America/Sao_Paulo", projects: [], people: "all", peopleNames: [], meNames: [], unassigned: true, peopleReminders: true };
+const NOTIFY_FILTER = { "pt-BR": "Filtro", "en-US": "Filter", es: "Filtro", fr: "Filtre", it: "Filtro", de: "Filter", "zh-CN": "筛选" };
+const NOTIFY_ME = { "pt-BR": "só você", "en-US": "only you", es: "solo tú", fr: "vous seulement", it: "solo tu", de: "nur Sie", "zh-CN": "仅自己" };
 
 function normLang(l) {
   const s = String(l || "").trim();
@@ -990,14 +992,16 @@ function install(ctx) {
     },
     notification_settings: {
       name: "notification_settings",
-      description: "Show or change the user's proactive WhatsApp notifications (sent by Ziza without the user asking): daily summary at daily_time (today, deadlines, overdue, tomorrow, with links), deadline alerts due_days before, reminders event_minutes before timed events/meetings/boardings with the card link, meeting link and attachments. action 'show' or 'update'. projects = list of project_ids (empty = all).",
+      description: "Show or change the user's proactive WhatsApp notifications (sent by Ziza without the user asking): daily summary at daily_time (today, deadlines, overdue, tomorrow, with links), deadline alerts due_days before, reminders event_minutes before timed events/meetings/boardings with the card link, meeting link and attachments. action 'show' or 'update'. projects = list of project_ids (empty = all). people filters cards by assignee: 'all', 'me' (only the user's cards; me_names = extra names that mean the user) or 'custom' (people_names); include_unassigned keeps cards without assignee; people_reminders applies the filter to event reminders too.",
       parameters: {
         type: "object",
         properties: {
           action: { type: "string", description: "show or update" }, enabled: { type: "boolean" }, daily: { type: "boolean" }, daily_time: { type: "string", description: "HH:MM" },
           due_days: { type: "number", description: "0-30, 0 turns deadline alerts off" }, overdue: { type: "boolean" }, events: { type: "boolean" },
           event_minutes: { type: "number", description: "5-1440" }, event_files: { type: "boolean" }, timezone: { type: "string", description: "IANA zone, e.g. America/Sao_Paulo" },
-          projects: { type: "array", items: { type: "string" } }
+          projects: { type: "array", items: { type: "string" } },
+          people: { type: "string", description: "all, me or custom" }, people_names: { type: "array", items: { type: "string" } },
+          me_names: { type: "array", items: { type: "string" } }, include_unassigned: { type: "boolean" }, people_reminders: { type: "boolean" }
         },
         required: ["action"]
       }
@@ -1362,6 +1366,14 @@ function install(ctx) {
     const tz = String(input.tz ?? input.timezone ?? "").trim();
     if (tz && validTz(tz)) n.tz = tz;
     if (Array.isArray(input.projects)) n.projects = input.projects.map(String).filter(Boolean).slice(0, 100);
+    // v199: filtro de responsáveis (todos / só eu / escolher)
+    const pm = String(input.people ?? "").trim();
+    if (["all", "me", "custom"].includes(pm)) n.people = pm;
+    const nameList = v => (Array.isArray(v) ? v : []).map(x => String(x || "").trim().slice(0, 120)).filter(Boolean).slice(0, 200);
+    if (Array.isArray(input.peopleNames ?? input.people_names)) n.peopleNames = nameList(input.peopleNames ?? input.people_names);
+    if (Array.isArray(input.meNames ?? input.me_names)) n.meNames = nameList(input.meNames ?? input.me_names);
+    b("unassigned", input.unassigned ?? input.include_unassigned);
+    b("peopleReminders", input.peopleReminders ?? input.people_reminders);
     link.notify = n;
     return n;
   }
@@ -1377,8 +1389,37 @@ function install(ctx) {
     return {
       enabled: n.enabled, daily: n.dailyOn, daily_time: n.dailyTime, due_days: n.dueDays, overdue: n.overdueOn,
       events: n.eventsOn, event_minutes: n.eventMinutes, event_files: n.eventFiles, timezone: n.tz,
-      projects: n.projects.length ? n.projects.map(id => titles.get(id) || id) : "all"
+      projects: n.projects.length ? n.projects.map(id => titles.get(id) || id) : "all",
+      people: n.people || "all", people_names: n.peopleNames || [], me_names: n.meNames || [],
+      include_unassigned: n.unassigned !== false, people_reminders: n.peopleReminders !== false
     };
+  }
+  /* v199: filtro de responsáveis do resumo diário e dos lembretes */
+  const splitNames = v => String(v || "").split(/[,;]/).map(x => x.trim()).filter(Boolean);
+  function meTokens(user, n) {
+    const set = new Set();
+    const add = v => { const t = normTxt(String(v || "").trim()); if (t) set.add(t); };
+    add(user?.name); add(user?.nickname);
+    const em = String(user?.email || "");
+    if (em) { add(em); add(em.split("@")[0]); }
+    (n.meNames || []).forEach(add);
+    return set;
+  }
+  /** Retorna null (sem filtro) ou uma função (responsável em texto) → incluir? */
+  function peopleFilter(user, n) {
+    if (n.people !== "me" && n.people !== "custom") return null;
+    const want = n.people === "me" ? meTokens(user, n) : new Set((n.peopleNames || []).map(x => normTxt(x)).filter(Boolean));
+    return assignee => {
+      const names = splitNames(assignee);
+      if (!names.length) return n.unassigned !== false;
+      return names.some(x => want.has(normTxt(x)));
+    };
+  }
+  function peopleFilterLabel(n, lang) {
+    const k = normLang(lang) || "en-US";
+    if (n.people === "me") return `${NOTIFY_FILTER[k] || NOTIFY_FILTER["en-US"]}: ${NOTIFY_ME[k] || NOTIFY_ME["en-US"]}`;
+    if (n.people === "custom") return `${NOTIFY_FILTER[k] || NOTIFY_FILTER["en-US"]}: ${(n.peopleNames || []).slice(0, 6).join(", ")}${(n.peopleNames || []).length > 6 ? "..." : ""}`;
+    return "";
   }
   function notifySettingsTool(user, args, trips) {
     const link = linkOf(user.id);
@@ -1421,19 +1462,32 @@ function install(ctx) {
     const t = withTime && /^\d{2}:\d{2}/.test(String(a.startTime || "")) ? `${String(a.startTime).slice(0, 5)} ` : "";
     return `- ${t}${a.name || "-"} (${tripTitle(trip)})\n  ${linkTo(trip, { card: a.id })}`;
   }
-  function buildDigest(trips, n, today, lang) {
+  function buildDigest(trips, n, today, lang, who) {
     const L = NOTIFY[normLang(lang) || "en-US"] || NOTIFY["en-US"];
     const tomorrow = addDaysIso(today, 1);
     const dueDay = n.dueDays > 0 ? addDaysIso(today, n.dueDays) : "";
     const sec = { today: [], due: [], overdue: [], tomorrow: [] };
+    const place = (trip, a) => {
+      const end = a.end || a.start || "";
+      if (a.start && a.start <= today && end >= today) sec.today.push([trip, a]);
+      else if (a.start === tomorrow) sec.tomorrow.push([trip, a]);
+      // itens com só o prazo também avisam com antecedência (exceto quando o prazo é amanhã: já estão em "Amanhã")
+      if (dueDay && a.end && a.end === dueDay && (a.end !== a.start || (a.isItem && dueDay !== tomorrow))) sec.due.push([trip, a]);
+      if (n.overdueOn && a.end && a.end < today) sec.overdue.push([trip, a]);
+    };
+    const isoOk = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ""));
     for (const trip of trips) {
       for (const a of liveActs(trip)) {
         if (isDone(a)) continue;
-        const end = a.end || a.start || "";
-        if (a.start && a.start <= today && end >= today) sec.today.push([trip, a]);
-        else if (a.start === tomorrow) sec.tomorrow.push([trip, a]);
-        if (dueDay && a.end && a.end === dueDay && a.end !== a.start) sec.due.push([trip, a]);
-        if (n.overdueOn && a.end && a.end < today) sec.overdue.push([trip, a]);
+        if (!who || who(a.assignee)) place(trip, a);
+        // v199: itens de checklist com data (inclui cartões unidos em checklist) entram no resumo
+        for (const st of (Array.isArray(a.subtasks) ? a.subtasks : [])) {
+          const due = String(st?.dueDate || "").slice(0, 10);
+          if (!st || st.done || !isoOk(due) || !String(st.text || "").trim()) continue;
+          if (who && !who(st.assignee || a.assignee)) continue;
+          const s0 = String(st.startDate || "").slice(0, 10);
+          place(trip, { id: a.id, name: `${String(st.text).trim()} › ${a.name || "-"}`, start: isoOk(s0) && s0 < due ? s0 : due, end: due, startTime: "", isItem: true });
+        }
       }
     }
     const byTime = (x, y) => String(x[1].startTime || "99").localeCompare(String(y[1].startTime || "99"));
@@ -1449,8 +1503,10 @@ function install(ctx) {
       block(L.overdue, sec.overdue.sort((x, y) => String(x[1].end).localeCompare(String(y[1].end))), 5, false),
       block(L.tomorrow, sec.tomorrow.sort(byTime), 6)
     ].filter(Boolean);
-    if (!parts.length) return `${L.title.replace("{date}", today.split("-").reverse().join("/"))}\n\n${L.empty}`;
-    return `${L.title.replace("{date}", today.split("-").reverse().join("/"))}\n\n${parts.join("\n\n")}`.slice(0, 3900);
+    const fl = who ? peopleFilterLabel(n, lang) : "";
+    const head = `${L.title.replace("{date}", today.split("-").reverse().join("/"))}${fl ? `\n_${fl}_` : ""}`;
+    if (!parts.length) return `${head}\n\n${L.empty}`;
+    return `${head}\n\n${parts.join("\n\n")}`.slice(0, 3900);
   }
   function cardFiles(trip, a) {
     const metas = Object.values(ctx.getDb().attachments || {}).filter(m => m && m.tripId === trip.id && m.activityId === a.id && (Number(m.size) || 0) <= SEND_MAX_BYTES);
@@ -1503,6 +1559,7 @@ function install(ctx) {
         const lang = link.lang || Phone.langForPhone(link.digits);
         let trips = userTrips(user);
         if (n.projects.length) trips = trips.filter(t => n.projects.includes(t.id));
+        const who = peopleFilter(user, n);
         const tz = validTz(n.tz) ? n.tz : "America/Sao_Paulo";
         const lp = localParts(now(), tz);
         const target = Number(n.dailyTime.slice(0, 2)) * 60 + Number(n.dailyTime.slice(3));
@@ -1510,7 +1567,7 @@ function install(ctx) {
         // (sem disparo "atrasado" ao ligar tarde) e só marca como enviado se a Evolution aceitar.
         const dKey = `d:${link.userId}:${lp.date}:${n.dailyTime}`;
         if (n.dailyOn && lp.mins >= target && lp.mins < target + 180 && !store().sent[dKey] && retryOk(dKey)) {
-          const text = buildDigest(trips, n, lp.date, lang);
+          const text = buildDigest(trips, n, lp.date, lang, who);
           await pace();
           if (await trySend(cfg().master, link.digits, text)) { store().sent[dKey] = now(); sent.push(`daily:${link.userId}`); }
           else markFail(dKey);
@@ -1521,6 +1578,7 @@ function install(ctx) {
             for (const a of liveActs(trip)) {
               const st = String(a.startTime || "").slice(0, 5);
               if (!a.start || !/^\d{2}:\d{2}$/.test(st) || isDone(a)) continue;
+              if (who && n.peopleReminders !== false && !who(a.assignee)) continue;
               if (a.start < addDaysIso(lp.date, -1) || a.start > addDaysIso(lp.date, 2)) continue;
               const at = zonedEpoch(a.start, st, tz);
               const lead = n.eventMinutes * 60000;
@@ -2540,7 +2598,8 @@ function install(ctx) {
       masterNumber: master && master.status === "open" && master.phone ? `+${master.phone}` : "",
       link: link && link.verified ? { e164: `+${link.digits}`, verified: true, verifiedAt: link.verifiedAt || null, lang: link.lang || "" } : null,
       notify: link && link.verified ? notifyOf(link) : null,
-      projects: link && link.verified ? userTrips(user).slice(0, 200).map(t => ({ id: t.id, title: tripTitle(t), mode: tripMode(t) })) : [],
+      projects: link && link.verified ? userTrips(user).slice(0, 200).map(t => ({ id: t.id, title: tripTitle(t), mode: tripMode(t), people: projectPeople(t) })) : [],
+      meTokens: link && link.verified ? [...meTokens(user, notifyOf(link))] : [],
       pending: link && link.otp && link.otp.expiresAt > now() ? { e164: `+${link.otp.digits}`, expiresAt: link.otp.expiresAt } : null,
       free: { limit: c.freeInteractions, used: Math.min(usage.freeUsed || 0, c.freeInteractions) },
       interactions: usage.interactions || 0,
@@ -2834,7 +2893,7 @@ function install(ctx) {
   }
 
   return {
-    handle, processEvent, handleIncoming, statusView, createCard, projectSummary, searchCards, notifyTick, exportFile, buildDigest, adminNotify, nextBoarding,
+    handle, processEvent, handleIncoming, statusView, createCard, projectSummary, searchCards, notifyTick, exportFile, buildDigest, peopleFilter, adminNotify, nextBoarding,
     whenIdle: () => Promise.all([...pending]), store, msg, webhookAuthorized
   };
 }

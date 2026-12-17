@@ -740,6 +740,7 @@
   const tChk = (k, fb) => (window.MyPlanI18n?.t ? window.MyPlanI18n.t(`chkOpt.${k}`, null, fb) : fb);
   const SUB_OPTS_ICO = `<svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`;
   const SUB_PERSON_ICO = `<svg class="mp-ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6"/></svg>`;
+  const SUB_LINK_ICO = `<svg class="mp-ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`;
   const SUB_CLIP_ICO = `<svg class="mp-ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>`;
 
   /* ctx = { labels?: [{id,name,color}], assignees?: [name], tags: [name], attachments: [{id,fileName}], onAttach?: fn } */
@@ -759,11 +760,15 @@
       const a = (ctx.attachments || []).find(x => x.id === id);
       if (a) chips.push(`<span class="chk-sub-chip is-attach" title="${esc(a.fileName)}">${SUB_CLIP_ICO} ${esc(a.fileName)}</span>`);
     });
-    return chips.length ? `<div class="chk-sub-meta">${chips.join("")}</div>` : "";
+    // v199: item que veio de um cartão unido em checklist (vínculo nos dois sentidos)
+    if (st.linkedCardId) chips.push(`<button type="button" class="chk-sub-chip is-linked" data-sub-open-linked="${esc(st.linkedCardId)}" title="${esc(tChk("linkedHint", "Item vinculado a um cartão arquivado: concluir, mudar a data ou a observação aqui atualiza o cartão também."))}">${SUB_LINK_ICO} ${esc(tChk("linked", "Cartão vinculado"))}</button>`);
+    const notes = String(st.notes || "").trim();
+    const meta = chips.length ? `<div class="chk-sub-meta">${chips.join("")}</div>` : "";
+    return meta + (notes ? `<div class="chk-sub-notes muted small" title="${esc(notes)}">${esc(notes.length > 160 ? notes.slice(0, 159) + "…" : notes)}</div>` : "");
   }
 
   function subOptsBtnHtml(idx, attr, st) {
-    const has = Boolean((st.labels || []).length || st.assignee || (st.tags || []).length || (st.attachIds || []).length || (st.dependsOn || []).length);
+    const has = Boolean((st.labels || []).length || st.assignee || (st.tags || []).length || (st.attachIds || []).length || (st.dependsOn || []).length || String(st.notes || "").trim());
     return `<button type="button" class="icon-btn subtask-opts-btn ${has ? "has-opts" : ""}" ${attr}="${idx}" title="${esc(tChk("btn", "Opções do item"))}" aria-label="${esc(tChk("btn", "Opções do item"))}">${SUB_OPTS_ICO}</button>`;
   }
 
@@ -790,7 +795,7 @@
 
     const sec = (title, body) => `<div class="chk-sub-sec"><div class="chk-sub-h">${esc(title)}</div>${body}</div>`;
     const draw = () => {
-      let html = "";
+      let html = sec(tChk("notes", "Observação"), `<textarea class="chk-sub-notes-input" data-som-notes rows="3" maxlength="4000" placeholder="${esc(tChk("notesPh", "Anotações deste item..."))}">${esc(st.notes || "")}</textarea>`);
       if (ctx.labels) {
         html += sec(tChk("label", "Etiqueta"), ctx.labels.length
           ? `<div class="chk-sub-opts">${ctx.labels.map((l, i) => `<button type="button" class="chk-sub-opt ${(st.labels || []).includes(l.id) ? "on" : ""}" data-som-label="${i}"><i style="--lc:${esc(l.color || "#64748b")}"></i>${esc(l.name)}</button>`).join("")}</div>`
@@ -823,6 +828,11 @@
       st[key] = arr;
     };
     const bind = () => {
+      const notesEl = el.querySelector("[data-som-notes]");
+      if (notesEl) {
+        notesEl.oninput = () => { const v = notesEl.value; if (v.trim()) st.notes = v; else delete st.notes; };
+        notesEl.onchange = () => onChange?.();
+      }
       el.querySelectorAll("[data-som-label]").forEach(b => b.onclick = () => { toggleIn("labels", ctx.labels[+b.dataset.somLabel].id); commit(); });
       el.querySelectorAll("[data-som-asg]").forEach(b => b.onclick = () => {
         const name = ctx.assignees[+b.dataset.somAsg];

@@ -758,6 +758,43 @@ test("v136: exporta calendário anual/relatório/planilha, notificações proati
   assert.equal(r.data.notify.dailyTime, "08:00", "horário inválido ignorado");
   assert.equal(r.data.notify.dueDays, 3);
 
+  // v199: filtro de responsáveis e itens de checklist com data no resumo
+  {
+    const tday = "2026-12-10";
+    const ptrip = { id: "tp", name: "Equipe", data: { title: "Equipe", activities: [
+      { id: "p1", name: "Da Ana", start: tday, end: tday, assignee: "Ana" },
+      { id: "p2", name: "Do Rod", start: tday, end: tday, assignee: "Rodrigo, Bia" },
+      { id: "p3", name: "Sem dono", start: tday, end: tday, assignee: "" },
+      { id: "p4", name: "Principal", start: "2026-12-01", end: "2026-12-01", assignee: "Ana", completed: false,
+        subtasks: [{ id: "s1", text: "Item do Rod", dueDate: tday, assignee: "Rodrigo", done: false }, { id: "s2", text: "Item feito", dueDate: tday, done: true }] }
+    ] } };
+    const base = { dueDays: 0, overdueOn: false };
+    const allTxt = env.wa.buildDigest([ptrip], base, tday, "pt-BR");
+    assert.match(allTxt, /Da Ana[\s\S]*Do Rod[\s\S]*Sem dono/);
+    assert.match(allTxt, /Item do Rod › Principal/, "item com data entra no resumo");
+    assert.doesNotMatch(allTxt, /Item feito/);
+    const me = { ...base, people: "me", meNames: ["Rodrigo"], unassigned: false };
+    const who = env.wa.peopleFilter({ name: "Rod Teste", email: "rod@example.test" }, me);
+    const meTxt = env.wa.buildDigest([ptrip], me, tday, "pt-BR", who);
+    assert.match(meTxt, /Filtro: só você/);
+    assert.match(meTxt, /Do Rod/);
+    assert.match(meTxt, /Item do Rod/);
+    assert.doesNotMatch(meTxt, /Da Ana|Sem dono/);
+    const cu = { ...base, people: "custom", peopleNames: ["ana"], unassigned: true };
+    const cuTxt = env.wa.buildDigest([ptrip], cu, tday, "pt-BR", env.wa.peopleFilter({}, cu));
+    assert.match(cuTxt, /Da Ana[\s\S]*Sem dono/);
+    assert.doesNotMatch(cuTxt, /Do Rod|Item do Rod/);
+    assert.equal(env.wa.peopleFilter({}, { people: "all" }), null, "Todos = sem filtro");
+    r = await env.call("PUT", "/api/whatsapp/notify", { people: "custom", peopleNames: ["Ana", " "], unassigned: false, peopleReminders: false });
+    assert.equal(r.data.notify.people, "custom");
+    assert.deepEqual(r.data.notify.peopleNames, ["Ana"]);
+    assert.equal(r.data.notify.unassigned, false);
+    assert.equal(r.data.notify.peopleReminders, false);
+    r = await env.call("PUT", "/api/whatsapp/notify", { people: "xx" });
+    assert.equal(r.data.notify.people, "custom", "modo inválido ignorado");
+    r = await env.call("PUT", "/api/whatsapp/notify", { people: "all" });
+  }
+
   // Boas-vindas única para quem já estava vinculado antes da v136
   delete env.db.whatsapp.links.u1.welcomedAt;
   env.geminiQueue.push({ text: "Oi!" });
