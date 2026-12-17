@@ -11810,6 +11810,10 @@ async function loadAndRenderAdminVault() {
               <label>RESEND_API_KEY (alternativa ao SMTP)
                 <input type="password" id="vlt-resendApiKey" value="${s.vaultHasResend ? "••••••••" : ""}" placeholder="${s.hasResendApiKey ? "Ativo" : "re_..."}">
               </label>
+              <label style="display:flex;align-items:center;gap:8px;flex-direction:row">
+                <input type="checkbox" id="vlt-welcomeEmailEnabled" ${s.welcomeEmailEnabled !== false ? "checked" : ""} style="width:auto">
+                <span>Enviar e-mail de boas-vindas às contas novas (Google: ao criar; e-mail e senha: ao confirmar)</span>
+              </label>
             </div>
           </div>
 
@@ -11844,7 +11848,7 @@ async function loadAndRenderAdminVault() {
 
         <div class="inline-actions">
           <button type="submit" class="btn primary small"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z'/><polyline points='17 21 17 13 7 13 7 21'/><polyline points='7 3 7 8 15 8'/></svg> Salvar Credenciais Criptografadas</button>
-          <button type="button" class="btn ghost small" id="btnAdminTestSmtp">Testar Envio de E-mail</button>
+          <button type="button" class="btn ghost small" id="btnAdminTestSmtp">Enviar e-mail de boas-vindas de teste</button>
         </div>
       </form>
 
@@ -11891,6 +11895,7 @@ async function loadAndRenderAdminVault() {
           smtpPass: $("#vlt-smtpPass").value.trim(),
           smtpFrom: $("#vlt-smtpFrom").value.trim(),
           resendApiKey: $("#vlt-resendApiKey").value.trim(),
+          ...($("#vlt-welcomeEmailEnabled") ? { welcomeEmailEnabled: $("#vlt-welcomeEmailEnabled").checked } : {}),
           walletIssuerId: $("#vlt-walletIssuerId").value.trim(),
           walletSaJson: $("#vlt-walletSaJson").value.trim(),
           stripeSecretKey: $("#vlt-stripeSecretKey").value.trim(),
@@ -11940,8 +11945,8 @@ async function loadAndRenderAdminVault() {
     if ($("#btnAdminTestSmtp")) {
       $("#btnAdminTestSmtp").onclick = async () => {
         const dest = await window.myplanPromptDialog?.({
-          title: "Testar Envio de E-mail (SMTP / Resend)",
-          label: "E-mail de destino",
+          title: "Enviar e-mail de boas-vindas de teste",
+          label: "E-mail de destino (chega igual ao de uma conta nova, marcado como teste)",
           value: window.FeriasApi.getUser()?.email || "",
           inputType: "email",
           submitLabel: "Enviar Teste"
@@ -11949,7 +11954,8 @@ async function loadAndRenderAdminVault() {
         if (!dest) return;
         try {
           const r = await window.FeriasApi.adminTestSmtp(dest.trim());
-          toast(`E-mail de teste enviado via ${r.transport} para ${r.to}!`);
+          const via = r.transport === "resend" ? "Resend" : r.transport === "direct-mx-fallback" ? "envio direto pela VPS (o Resend falhou)" : r.transport;
+          toast(`Boas-vindas de teste enviadas via ${via} para ${r.to}.${r.primaryError ? ` Motivo: ${String(r.primaryError).slice(0, 160)}` : ""}`);
         } catch (err) { toast("" + (err.message || err)); }
       };
     }

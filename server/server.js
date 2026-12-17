@@ -16,6 +16,7 @@ const { createStorage } = require("./storage");
 const IdentityResolver = require("../app/user-identity-resolver.js");
 const Enterprise = require("./enterprise");
 const Bizagi = require("./bizagi");
+const WelcomeEmail = require("./welcome-email");
 const Mindmap = require("./mindmap");
 const DiagramShare = require("./diagram-share");
 const Billing = require("./billing");
@@ -3461,7 +3462,7 @@ async function sendTransactionalEmail({ to, subject, text, html, replyTo = "" })
       const mxFrom = primaryError ? "" : sys.smtpFrom;
       const mxRes = await sendDirectMxEmail({ from: mxFrom, replyTo, to, subject, text, html });
       writeMailAuditFile({ to, subject, transport: `direct-mx (${mxRes.mxHost})${primaryError ? " fallback" : ""}`, status: "sent" });
-      return { transport: primaryError ? "direct-mx-fallback" : "direct-mx" };
+      return { transport: primaryError ? "direct-mx-fallback" : "direct-mx", ...(primaryError ? { primaryError: String(primaryError.message || primaryError).slice(0, 300) } : {}) };
     } catch (err) {
       writeMailAuditFile({ to, subject, transport: "direct-mx", status: "failed", error: err.message });
       throw primaryError ? new Error(`${primaryError.message} | contingência: ${err.message}`) : err;
@@ -4681,6 +4682,53 @@ async function sendEmailVerification(req, user) {
   try { credits = Number(getBilling().account(user.id).welcomePending) || 0; } catch {}
   await sendTransactionalEmail({ to: user.email, ...buildVerifyEmailContent(user.name, verifyUrl, credits) });
 }
+/* v193: e-mail de boas-vindas — uma vez por conta nova (Google: ao criar; e-mail e senha: ao confirmar). */
+function welcomeEmailEnabled() {
+  return !(db.systemSettings && db.systemSettings.welcomeEmailDisabled) && process.env.WELCOME_EMAIL !== "0";
+}
+function welcomeLangFor(req, user, body) {
+  return normalizeServerLocale(body?.lang)
+    || normalizeServerLocale(req?.headers?.["x-myplan-lang"])
+    || normalizeServerLocale(user?.i18n?.lang)
+    || normalizeServerLocale(user?.signupLang)
+    || WelcomeEmail.langFromAcceptLanguage(req?.headers?.["accept-language"])
+    || "pt-BR";
+}
+function buildWelcomeFor(req, user, { lang, test = false, credits } = {}) {
+  let n = credits;
+  if (n === undefined) {
+    try {
+      const acc = getBilling().account(user.id);
+      n = acc && acc.welcomeGranted ? Number(getBilling().publicPricing().welcomeCredits) || 0 : 0;
+    } catch { n = 0; }
+  }
+  return WelcomeEmail.buildWelcomeEmail({ name: user.name, lang: lang || welcomeLangFor(req, user), baseUrl: getAppBaseUrl(req), credits: n, test });
+}
+/** Durante `node --test` nada sai para a internet: só registra no log de e-mail. */
+async function deliverWelcomeEmail(to, content) {
+  if (process.env.NODE_TEST_CONTEXT || process.env.WELCOME_EMAIL_DRY_RUN === "1") {
+    writeMailAuditFile({ to, subject: content.subject, transport: `dry-run:${content.lang}`, status: "skipped" });
+    return { transport: "dry-run" };
+  }
+  return sendTransactionalEmail({ to, subject: content.subject, text: content.text, html: content.html });
+}
+/** Envia (em segundo plano) se a conta ainda está marcada como pendente. Nunca envia duas vezes. */
+function maybeSendWelcomeEmail(req, user, body) {
+  if (!user || !user.welcomeEmailPending || user.welcomeEmailSentAt) return;
+  if (!welcomeEmailEnabled() || !isEmailTransportConfigured()) return;
+  delete user.welcomeEmailPending;
+  user.welcomeEmailSentAt = Date.now();
+  saveDb();
+  const content = buildWelcomeFor(req, user, { lang: welcomeLangFor(req, user, body) });
+  deliverWelcomeEmail(user.email, content)
+    .then(r => auditLog("auth.welcome_email", { userId: user.id, detail: `Boas-vindas enviadas via ${r.transport} (${content.lang})` }))
+    .catch(err => {
+      console.error("[welcome-email] falha no envio:", err?.message || err);
+      auditLog("auth.welcome_email_failed", { userId: user.id, detail: String(err?.message || err).slice(0, 200) });
+    })
+    .finally(() => { try { saveDb(); } catch {} });
+}
+
 function markEmailVerified(user) {
   if (!user) return 0;
   user.emailVerified = true;
@@ -6269,6 +6317,8 @@ const server = http.createServer(async (req, res) => {
         passwordHash: hashPassword(password),
         emailVerified: false,
         ...(holdWelcome ? { welcomeHold: true } : {}),
+        welcomeEmailPending: true,
+        signupLang: welcomeLangFor(req, null, body),
         createdAt: now,
         lastLoginAt: now
       };
@@ -6278,6 +6328,9 @@ const server = http.createServer(async (req, res) => {
       auditLog("auth.register", { userId, email, ip, detail: "Cadastro com e-mail e senha" });
       if (holdWelcome) {
         sendEmailVerification(req, db.users[userId]).catch(err => console.error("[verify-email] falha no envio:", err?.message || err));
+      } else {
+        // v193: sem confirmação obrigatória, as boas-vindas saem já no cadastro.
+        maybeSendWelcomeEmail(req, db.users[userId], body);
       }
       const token = createSession(userId, req);
       setSessionCookie(req, res, token);
@@ -6297,6 +6350,7 @@ const server = http.createServer(async (req, res) => {
       if (user && Number(user.emailVerifyExpiresAt) > Date.now()) {
         const released = markEmailVerified(user);
         auditLog("auth.email_verified", { userId: user.id, email: user.email, ip: getClientIp(req), detail: released ? `${released} créditos liberados` : "" });
+        maybeSendWelcomeEmail(req, user);
         status = "ok";
       } else if (user) {
         status = "expired";
@@ -6388,6 +6442,8 @@ const server = http.createServer(async (req, res) => {
           email,
           googleSub: info.sub,
           avatar: info.picture || "",
+          welcomeEmailPending: true,
+          signupLang: welcomeLangFor(req, null, body),
           createdAt: now,
           lastLoginAt: now
         };
@@ -6400,6 +6456,8 @@ const server = http.createServer(async (req, res) => {
       }
       // v153: e-mail validado pelo Google libera os créditos de boas-vindas retidos.
       if (info.email_verified !== false && String(info.email_verified) !== "false" && (user.welcomeHold || user.emailVerified === false)) markEmailVerified(user);
+      // v193: boas-vindas para conta nova do Google (ou cadastro por senha confirmado agora pelo Google).
+      if (!user.welcomeHold && user.emailVerified !== false) maybeSendWelcomeEmail(req, user, body);
       linkSharesForUser(user);
       if (isSuperAdminEmail(user.email)) ensureAdminSeedDemoData(user);
       auditLog("auth.google", { userId: user.id, email: user.email, ip, detail: "Login OAuth Google validado" });
@@ -7275,6 +7333,7 @@ const server = http.createServer(async (req, res) => {
           hasResendApiKey: Boolean(sys.resendApiKey),
           resendHint: sys.resendApiKey ? maskKeyHint(sys.resendApiKey) : "",
           appBaseUrl: sys.appBaseUrl || "",
+          welcomeEmailEnabled: !raw.welcomeEmailDisabled,
           vaultHasGoogleClientSecret: Boolean(raw.googleClientSecretEnc),
           vaultHasGemini: Boolean(raw.geminiKeyEnc),
           vaultHasMaps: Boolean(raw.gmapsKeyEnc),
@@ -7348,6 +7407,10 @@ const server = http.createServer(async (req, res) => {
       setPlain("smtpSecure", 16);
       setPlain("smtpUser", 180);
       setPlain("smtpFrom", 180);
+      if (typeof body.welcomeEmailEnabled === "boolean") {
+        if (body.welcomeEmailEnabled) delete sys.welcomeEmailDisabled;
+        else sys.welcomeEmailDisabled = true;
+      }
       if (typeof body.appBaseUrl === "string") {
         sys.appBaseUrl = body.appBaseUrl.trim().replace(/\/+$/, "").slice(0, 240);
       }
@@ -7413,15 +7476,16 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 503, { ok: false, error: "Nenhum transporte de e-mail (SMTP, Resend ou sendmail) configurado." });
       }
       try {
-        const result = await sendTransactionalEmail({
-          to,
-          subject: "Ziza — Teste de E-mail / SMTP",
-          text: `Teste de envio concluído com sucesso em ${new Date().toLocaleString("pt-BR")}.`,
-          html: `<p>Teste de envio do <b>Ziza</b> concluído com sucesso em ${new Date().toLocaleString("pt-BR")}.</p>`
+        // v193: o teste envia o próprio e-mail de boas-vindas (como uma conta nova recebe), marcado como teste.
+        const content = buildWelcomeFor(req, auth.user, {
+          lang: welcomeLangFor(req, auth.user, body),
+          test: true,
+          credits: Number(getBilling().publicPricing().welcomeCredits) || 0
         });
-        auditLog("admin.test_smtp", { userId: auth.user.id, email: auth.user.email, ip: getClientIp(req), detail: `Enviado via ${result.transport} para ${maskEmail(to)}` });
+        const result = await deliverWelcomeEmail(to, content);
+        auditLog("admin.test_smtp", { userId: auth.user.id, email: auth.user.email, ip: getClientIp(req), detail: `Boas-vindas (teste) via ${result.transport} para ${maskEmail(to)}` });
         saveDb();
-        return sendJson(res, 200, { ok: true, transport: result.transport, to });
+        return sendJson(res, 200, { ok: true, transport: result.transport, to, kind: "welcome", lang: content.lang, welcomeEnabled: welcomeEmailEnabled(), ...(result.primaryError ? { primaryError: result.primaryError } : {}) });
       } catch (err) {
         return sendJson(res, 500, { ok: false, error: err.message || "Falha ao enviar e-mail de teste." });
       }
