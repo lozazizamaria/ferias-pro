@@ -784,7 +784,9 @@
     el.className = "chk-sub-menu";
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-label", tChk("btn", "Opções do item"));
-    document.body.appendChild(el);
+    // Dentro de <dialog> aberto (top layer), o menu precisa ficar no mesmo host; senão fica atrás do modal.
+    const host = (anchor.closest && anchor.closest("dialog[open]")) || document.body;
+    host.appendChild(el);
 
     const sec = (title, body) => `<div class="chk-sub-sec"><div class="chk-sub-h">${esc(title)}</div>${body}</div>`;
     const draw = () => {
