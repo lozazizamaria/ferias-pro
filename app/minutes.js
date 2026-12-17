@@ -111,6 +111,59 @@
     };
   }
 
+  /* v189: anexar imagem, print, PDF ou documento durante a gravação da ata (vai direto para o cartão) */
+  let pmAttachInput = null;
+  const PM_ATTACH_ACCEPT = "image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv,.rtf";
+  const tt = (k, fb, v) => (window.MyPlanI18n?.t ? window.MyPlanI18n.t(k, v, fb) : String(fb).replace(/\{(\w+)\}/g, (m, x) => (v && v[x] !== undefined ? v[x] : m)));
+  async function uploadPmFiles(files) {
+    const list = [...(files || [])].filter(Boolean);
+    if (!list.length) return;
+    const gctx = getActiveContext();
+    if (!gctx?.card || !gctx?.trip?.id) { toast(tt("minutes.attachNeedCard", "Escolha o cartão da ata para anexar arquivos.")); return; }
+    if (!window.FeriasApi?.uploadAttachment) return;
+    toast(tt("minutes.attaching", "Anexando {n} arquivo(s) ao cartão...", { n: list.length }));
+    let ok = 0;
+    const failed = [];
+    for (let i = 0; i < list.length; i++) {
+      let file = list[i];
+      if (!file.name) file = new File([file], `colado-${Date.now()}-${i + 1}.${(String(file.type).split("/")[1] || "png").replace("jpeg", "jpg")}`, { type: file.type });
+      try {
+        const att = await window.FeriasApi.uploadAttachment(gctx.trip.id, gctx.card.id, file);
+        if (att) {
+          if (!Array.isArray(gctx.card.attachments)) gctx.card.attachments = [];
+          gctx.card.attachments.push(att);
+          ok++;
+        } else failed.push(file.name);
+      } catch { failed.push(file.name); }
+    }
+    if (ok) { try { await host.core.saveTripRecord(gctx.trip, ""); } catch {} }
+    toast(failed.length
+      ? tt("ag.r.filesFailed", "Não foi possível anexar: {f}", { f: failed.join(", ") })
+      : tt("minutes.attached", "{n} arquivo(s) anexado(s) ao cartão.", { n: ok }));
+  }
+  function pickPmFiles() {
+    if (!pmAttachInput) {
+      pmAttachInput = document.createElement("input");
+      pmAttachInput.type = "file";
+      pmAttachInput.multiple = true;
+      pmAttachInput.accept = PM_ATTACH_ACCEPT;
+      pmAttachInput.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0";
+      pmAttachInput.onchange = () => { const l = [...(pmAttachInput.files || [])]; pmAttachInput.value = ""; uploadPmFiles(l); };
+    }
+    const bar = document.getElementById("pm-audioBar");
+    const parent = bar?.closest("dialog") || document.querySelector("dialog[open]") || document.body;
+    if (pmAttachInput.parentNode !== parent) parent.appendChild(pmAttachInput);
+    pmAttachInput.click();
+  }
+  document.addEventListener("paste", ev => {
+    const bar = document.getElementById("pm-audioBar");
+    if (!bar || bar.hidden || !pmAudioRecorder) return;
+    const files = [...(ev.clipboardData?.files || [])];
+    if (!files.length) return;
+    ev.preventDefault();
+    uploadPmFiles(files);
+  });
+
   function getActiveContext() {
     if (!host) return null;
     if (!activeCardId) {
@@ -1971,6 +2024,14 @@
       $("#btnPmNotebook").onclick = () => startNotebookMeeting();
     }
     if ($("#btnPmAudioPause")) $("#btnPmAudioPause").onclick = () => togglePausePmAudio();
+    if ($("#btnPmAudioAttach")) $("#btnPmAudioAttach").onclick = () => pickPmFiles();
+    const pmBar = $("#pm-audioBar");
+    if (pmBar && !pmBar.dataset.dropWired) {
+      pmBar.dataset.dropWired = "1";
+      pmBar.addEventListener("dragover", ev => { if ([...(ev.dataTransfer?.types || [])].includes("Files")) { ev.preventDefault(); pmBar.classList.add("is-drop"); } });
+      pmBar.addEventListener("dragleave", () => pmBar.classList.remove("is-drop"));
+      pmBar.addEventListener("drop", ev => { const fl = [...(ev.dataTransfer?.files || [])]; pmBar.classList.remove("is-drop"); if (!fl.length) return; ev.preventDefault(); uploadPmFiles(fl); });
+    }
     if ($("#btnPmAudioCancel")) $("#btnPmAudioCancel").onclick = () => cancelPmAudioRecording(false);
     if ($("#btnPmAudioFinish")) $("#btnPmAudioFinish").onclick = () => finishPmAudioAndGenerate();
     $("#proMinuteEditorModal")?.addEventListener("close", () => cancelPmAudioRecording(true));

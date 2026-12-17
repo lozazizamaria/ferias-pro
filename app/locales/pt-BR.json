@@ -4480,7 +4480,10 @@
       "note": "Observação",
       "delete": "Apagar",
       "more": "Mais"
-    }
+    },
+    "attachTip": "Anexar imagem, print, PDF ou documento. Também dá para arrastar ou colar (Ctrl+V).",
+    "filesTitle": "Anexos desta reunião",
+    "removeFile": "Remover"
   },
   "aiChat": {
     "name": "Ziza",
@@ -4683,5 +4686,10 @@
     "undone": "Unificação desfeita. Os cartões voltaram ao estado anterior.",
     "err": "Não foi possível unificar agora.",
     "noTrip": "Não encontrei o projeto deste cartão."
+  },
+  "minutes": {
+    "attachNeedCard": "Escolha o cartão da ata para anexar arquivos.",
+    "attaching": "Anexando {n} arquivo(s) ao cartão...",
+    "attached": "{n} arquivo(s) anexado(s) ao cartão."
   }
 }

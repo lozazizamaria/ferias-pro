@@ -4480,7 +4480,10 @@
       "note": "Note",
       "delete": "Delete",
       "more": "More"
-    }
+    },
+    "attachTip": "Attach an image, screenshot, PDF or document. You can also drag or paste (Ctrl+V).",
+    "filesTitle": "Attachments of this meeting",
+    "removeFile": "Remove"
   },
   "aiChat": {
     "name": "Ziza",
@@ -4683,5 +4686,10 @@
     "undone": "Merge undone. The cards are back to their previous state.",
     "err": "Could not merge right now.",
     "noTrip": "Could not find this card's project."
+  },
+  "minutes": {
+    "attachNeedCard": "Choose the card of these minutes to attach files.",
+    "attaching": "Attaching {n} file(s) to the card...",
+    "attached": "{n} file(s) attached to the card."
   }
 }

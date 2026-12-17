@@ -4480,7 +4480,10 @@
       "note": "Observación",
       "delete": "Borrar",
       "more": "Más"
-    }
+    },
+    "attachTip": "Adjunta una imagen, captura, PDF o documento. También puedes arrastrar o pegar (Ctrl+V).",
+    "filesTitle": "Adjuntos de esta reunión",
+    "removeFile": "Quitar"
   },
   "aiChat": {
     "name": "Ziza",
@@ -4683,5 +4686,10 @@
     "undone": "Unión deshecha. Las tarjetas volvieron a su estado anterior.",
     "err": "No se pudo unir ahora.",
     "noTrip": "No encontré el proyecto de esta tarjeta."
+  },
+  "minutes": {
+    "attachNeedCard": "Elige la tarjeta del acta para adjuntar archivos.",
+    "attaching": "Adjuntando {n} archivo(s) a la tarjeta...",
+    "attached": "{n} archivo(s) adjuntado(s) a la tarjeta."
   }
 }

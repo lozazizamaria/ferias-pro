@@ -4480,7 +4480,10 @@
       "note": "Nota",
       "delete": "Elimina",
       "more": "Altro"
-    }
+    },
+    "attachTip": "Allega un'immagine, uno screenshot, un PDF o un documento. Puoi anche trascinare o incollare (Ctrl+V).",
+    "filesTitle": "Allegati di questa riunione",
+    "removeFile": "Rimuovi"
   },
   "aiChat": {
     "name": "Ziza",
@@ -4683,5 +4686,10 @@
     "undone": "Unione annullata. Le schede sono tornate allo stato precedente.",
     "err": "Impossibile unire ora.",
     "noTrip": "Progetto di questa scheda non trovato."
+  },
+  "minutes": {
+    "attachNeedCard": "Scegli la scheda del verbale per allegare file.",
+    "attaching": "Allego {n} file alla scheda...",
+    "attached": "{n} file allegati alla scheda."
   }
 }

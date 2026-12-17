@@ -957,7 +957,12 @@
       save: trip => H().save?.(trip, ""),
       appendNote: (a, text) => K().appendNote(a, text, { day: today(), by: userName() }),
       openCard: (cardId, tripId) => { if (S.max) exitMax(); H().openCard?.(cardId, tripId); },
-      onMinimize: () => { R.min = true; renderDock(); }
+      onMinimize: () => { R.min = true; renderDock(); },
+      // v189: anexos durante a gravação também no Caderno (botão, arrastar e colar)
+      files: () => R.extraFiles || [],
+      attach: host => extraPicker(host).click(),
+      addFiles: list => addExtraFiles(list),
+      removeFile: i => { if (Array.isArray(R.extraFiles) && i >= 0) { R.extraFiles.splice(i, 1); renderDock(); } }
     });
   }
   const MAX_REC_MS = 2 * 3600 * 1000;
@@ -1007,7 +1012,7 @@
   // Um único <input> fixo no body (fora do painel, que é redesenhado): no celular o seletor
   // não perde a escolha quando o painel muda de estado.
   let extraInput = null;
-  function extraPicker() {
+  function extraPicker(host) {
     if (!extraInput) {
       extraInput = doc.createElement("input");
       extraInput.type = "file";
@@ -1015,8 +1020,10 @@
       extraInput.accept = EXTRA_ACCEPT;
       extraInput.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0";
       extraInput.onchange = () => { const list = [...(extraInput.files || [])]; extraInput.value = ""; addExtraFiles(list); };
-      doc.body.appendChild(extraInput);
     }
+    // v189: dentro da janela aberta (o Caderno é modal; no celular um seletor fora dela não abre)
+    const parent = host || doc.querySelector("dialog[open]") || doc.body;
+    if (extraInput.parentNode !== parent) parent.appendChild(extraInput);
     return extraInput;
   }
   // Ctrl+V (print da tela, imagem copiada, arquivo copiado) enquanto a gravação está aberta
@@ -1038,6 +1045,7 @@
     if (added) toast(T("ag.r.filesQueued", "{n} arquivo(s) entram no cartão ao concluir a reunião.", { n: added }));
     if (skipped) toast(T("ag.r.filesSkipped", "Alguns arquivos não couberam: máximo de {max} arquivos de até 20 MB.", { max: EXTRA_MAX_FILES }));
     renderDock();
+    root.MyPlanNotebook?.refresh?.();
   }
   function renderDock() {
     if (!R.dock) {

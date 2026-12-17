@@ -4480,7 +4480,10 @@
       "note": "Notiz",
       "delete": "Löschen",
       "more": "Mehr"
-    }
+    },
+    "attachTip": "Bild, Screenshot, PDF oder Dokument anhängen. Du kannst auch ziehen oder einfügen (Strg+V).",
+    "filesTitle": "Anhänge dieser Besprechung",
+    "removeFile": "Entfernen"
   },
   "aiChat": {
     "name": "Ziza",
@@ -4683,5 +4686,10 @@
     "undone": "Zusammenführung rückgängig gemacht. Die Karten sind wieder im vorherigen Zustand.",
     "err": "Zusammenführen ist gerade nicht möglich.",
     "noTrip": "Projekt dieser Karte nicht gefunden."
+  },
+  "minutes": {
+    "attachNeedCard": "Wähle die Karte des Protokolls, um Dateien anzuhängen.",
+    "attaching": "Hänge {n} Datei(en) an die Karte an...",
+    "attached": "{n} Datei(en) an die Karte angehängt."
   }
 }

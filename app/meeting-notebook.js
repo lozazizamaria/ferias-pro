@@ -27,6 +27,7 @@
     stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
     flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>',
     minus: '<path d="M5 12h14"/>',
+    clip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
     more: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
     card: '<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/>',
@@ -108,6 +109,9 @@
       N.dlg = doc.createElement("dialog");
       N.dlg.className = "nb-dlg";
       N.dlg.setAttribute("aria-label", T("nb.title", "Caderno da reunião"));
+      N.dlg.addEventListener("dragover", ev => { if (N.ctl?.addFiles && [...(ev.dataTransfer?.types || [])].includes("Files")) { ev.preventDefault(); N.dlg.classList.add("is-drop"); } });
+      N.dlg.addEventListener("dragleave", ev => { if (ev.target === N.dlg) N.dlg.classList.remove("is-drop"); });
+      N.dlg.addEventListener("drop", ev => { const files = [...(ev.dataTransfer?.files || [])]; N.dlg.classList.remove("is-drop"); if (!files.length || !N.ctl?.addFiles) return; ev.preventDefault(); N.ctl.addFiles(files); });
       N.dlg.addEventListener("cancel", ev => { ev.preventDefault(); if (N.modal) closeModal(); else if (N.selMode) exitSel(); else minimize(); });
       doc.body.appendChild(N.dlg);
     }
@@ -182,12 +186,14 @@
     <div class="nb-top-acts">
       <button type="button" class="nb-btn" data-nb="${st === "rec" ? "pause" : "resume"}" title="${esc(st === "rec" ? T("ag.r.pause", "Pausar") : T("ag.r.resume", "Continuar"))}">${ico(st === "rec" ? "pause" : "play", 16)}<span>${esc(st === "rec" ? T("ag.r.pause", "Pausar") : T("ag.r.resume", "Continuar"))}</span></button>
       <button type="button" class="nb-btn" data-nb="mark" title="${esc(T("nb.markTip", "Nova linha marcada com o momento da gravação"))}">${ico("flag", 16)}<span>${esc(T("ag.r.mark", "Marcar momento"))}</span></button>
+      ${N.ctl.attach ? `<button type="button" class="nb-btn nb-attach" data-nb="attach" title="${esc(T("nb.attachTip", "Anexar imagem, print, PDF ou documento. Também dá para arrastar ou colar (Ctrl+V)."))}">${ico("clip", 16)}<span>${esc(T("ag.r.attachFile", "Anexar arquivo"))}${(N.ctl.files?.() || []).length ? ` (${N.ctl.files().length})` : ""}</span></button>` : ""}
       <button type="button" class="nb-btn nb-ico-only" data-nb="sys-full" title="${esc(T("ag.full", "Tela cheia"))}" aria-label="${esc(T("ag.full", "Tela cheia"))}">${ico("expand", 16)}</button>
       <button type="button" class="nb-btn" data-nb="min" title="${esc(T("nb.minTip", "Minimizar: a gravação e as anotações continuam. Volte pelo botão flutuante."))}">${ico("minus", 16)}<span>${esc(T("ag.r.minimize", "Minimizar"))}</span></button>
       <button type="button" class="nb-btn nb-primary" data-nb="finish">${ico("stop", 15)}<span>${esc(T("ag.r.finish", "Concluir e gerar ata"))}</span></button>
       <button type="button" class="nb-btn nb-ico-only" data-nb="more" aria-label="${esc(T("nb.more", "Mais opções"))}" title="${esc(T("nb.more", "Mais opções"))}">${ico("more", 16)}</button>
     </div>
   </header>
+  ${(N.ctl.files?.() || []).length ? `<div class="nb-files" aria-live="polite"><b>${esc(T("nb.filesTitle", "Anexos desta reunião"))}:</b>${N.ctl.files().map((f, i) => `<span class="nb-file">${ico("clip", 13)}${esc(f.name)}<button type="button" data-nb="rmfile" data-i="${i}" aria-label="${esc(T("nb.removeFile", "Remover"))}">${ico("x", 12)}</button></span>`).join("")}</div>` : ""}
   ${N.selMode ? selHead(sel) : ""}
   <div class="nb-fmt" ${N.selMode ? "hidden" : ""} role="toolbar" aria-label="${esc(T("nb.format", "Formatação"))}">
     <label class="nb-f"><span>${esc(T("ag.lk.font", "Letra"))}</span><select data-cfg="font">${opt("font", N.cfg.font)}</select></label>
@@ -417,6 +423,8 @@
   }
 
   function onPaste(ev, el) {
+    // v189: imagem ou arquivo colado vira anexo da reunião (tratado pela Agenda)
+    if ((ev.clipboardData?.files || []).length && N.ctl?.addFiles) return;
     const text = ev.clipboardData?.getData("text/plain");
     if (text == null) return;
     ev.preventDefault();
@@ -473,6 +481,8 @@
   function topAction(a, btn) {
     if (a === "pause") { N.ctl.pause(); render(true); }
     else if (a === "resume") { N.ctl.resume(); render(true); }
+    else if (a === "attach") { N.ctl.attach?.(N.dlg); }
+    else if (a === "rmfile") { N.ctl.removeFile?.(Number(btn?.dataset.i)); render(true); }
     else if (a === "mark") {
       const L = lines();
       const last = L[L.length - 1];

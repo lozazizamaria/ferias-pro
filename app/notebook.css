@@ -206,3 +206,11 @@ body.nb-open .ag-dock { display: none; }
   .is-selmode .nb-hd { justify-content: center; padding: 0; }
   .is-selmode .nb-box { width: 22px; height: 22px; }
 }
+
+/* v189: anexos durante a gravação */
+.nb-attach { border-color: var(--accent, #6366f1); }
+.nb-files { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 14px; font-size: .82rem; border-bottom: 1px solid var(--border-strong, rgba(255,255,255,.18)); min-width: 0; }
+.nb-file { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 4px 2px 8px; border-radius: 999px; border: 1px solid var(--border-strong, rgba(255,255,255,.22)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nb-file button { border: 0; background: transparent; color: inherit; cursor: pointer; padding: 2px; display: inline-flex; }
+.nb-dlg.is-drop .nb-root { outline: 3px dashed var(--accent, #6366f1); outline-offset: -8px; }
+.nb-root.is-mobile .nb-btn.nb-attach span { display: inline; }

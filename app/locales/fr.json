@@ -4480,7 +4480,10 @@
       "note": "Note",
       "delete": "Supprimer",
       "more": "Plus"
-    }
+    },
+    "attachTip": "Joignez une image, une capture, un PDF ou un document. Vous pouvez aussi glisser ou coller (Ctrl+V).",
+    "filesTitle": "Pièces jointes de cette réunion",
+    "removeFile": "Retirer"
   },
   "aiChat": {
     "name": "Ziza",
@@ -4683,5 +4686,10 @@
     "undone": "Fusion annulée. Les cartes sont revenues à leur état précédent.",
     "err": "Impossible de fusionner pour le moment.",
     "noTrip": "Projet de cette carte introuvable."
+  },
+  "minutes": {
+    "attachNeedCard": "Choisissez la carte du procès-verbal pour joindre des fichiers.",
+    "attaching": "Ajout de {n} fichier(s) à la carte...",
+    "attached": "{n} fichier(s) joint(s) à la carte."
   }
 }
