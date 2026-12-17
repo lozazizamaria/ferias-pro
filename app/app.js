@@ -11504,6 +11504,7 @@ function renderAdminSubView(precomputedOv) {
           ${u.sharedWithUserCount ? `<span class="pill">${u.sharedWithUserCount} compart.</span>` : ""}
           <span class="pill">${u.totalActivitiesCount} ativ.</span>
           <span class="muted small">Acesso: ${fmtDateTimeBR(u.lastLoginAt)}</span>
+          ${adminCache?.isSuperAdmin && !u.isSuperAdmin ? `<button type="button" class="btn danger-ghost small" data-adm-del="${esc(u.id)}" title="Excluir usuário" aria-label="Excluir usuário"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg> Excluir</button>` : ""}
           ${adminCache?.isSuperAdmin ? `<button type="button" class="btn ghost small" data-adm-edit="${esc(u.id)}" title="${esc(window.MyPlanI18n?.t?.("ape.editProfile") || "")}" aria-label="${esc(window.MyPlanI18n?.t?.("ape.editProfile") || "")}">${window.MyPlanAdminProfile?.ICON?.edit || ""}</button>` : ""}
           ${adminCache?.isSuperAdmin && !u.isSuperAdmin ? `<button type="button" class="btn ghost small" data-adm-imp="${esc(u.id)}" title="${esc(window.MyPlanI18n?.t?.("ape.impersonate") || "")}" aria-label="${esc(window.MyPlanI18n?.t?.("ape.impersonate") || "")}">${window.MyPlanAdminProfile?.ICON?.login || ""}</button>` : ""}
           <span class="btn ghost small"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z'/><circle cx='12' cy='12' r='3'/></svg> Abrir</span>
@@ -11516,6 +11517,19 @@ function renderAdminSubView(precomputedOv) {
     });
     box.querySelectorAll("[data-adm-imp]").forEach(b => {
       b.onclick = e => { e.stopPropagation(); const usr = adminCache.users.find(x => x.id === b.dataset.admImp); window.MyPlanAdminProfile?.impersonate(usr); };
+    });
+    box.querySelectorAll("[data-adm-del]").forEach(b => {
+      b.onclick = async e => {
+        e.stopPropagation();
+        const usr = adminCache.users.find(x => x.id === b.dataset.admDel);
+        if (!usr) return;
+        if (!confirm(`Excluir permanentemente a conta de "${usr.name}" (${usr.email}) e todas as suas viagens/anexos? Não há como desfazer.`)) return;
+        try {
+          await window.FeriasApi.adminDeleteUser(usr.id);
+          toast("Usuário excluído.");
+          await loadAndRenderAdmin();
+        } catch (err) { toast("" + (err.message || err)); }
+      };
     });
     box.querySelectorAll("[data-adm-uid]").forEach(row => {
       row.onclick = () => openAdminUserModal(row.dataset.admUid);
@@ -15624,6 +15638,17 @@ if ($("#btnRevokeOtherSessions")) {
 if ($("#btnOpenProfile")) $("#btnOpenProfile").onclick = openProfileModal;
 $("#btnMenuProfile").onclick = $("#btnParamProfile").onclick = openProfileModal;
 $("#btnProfileLogout").onclick = () => { $("#profileModal")?.close?.(); $("#btnLogout").click(); };
+/* v194: exclusão da própria conta (Meu Perfil) */
+$("#btnProfileDeleteAccount")?.addEventListener("click", async () => {
+  const tAcct = (k, fb) => (window.MyPlanI18n?.t ? window.MyPlanI18n.t(`acctDel.${k}`, null, fb) : fb);
+  if (!confirm(tAcct("sure", "Excluir sua conta permanentemente? Suas viagens e anexos serão apagados e não há como desfazer."))) return;
+  try {
+    await window.FeriasApi.deleteOwnAccount({ password: $("#profDelPassword")?.value || "", confirm: $("#profDelConfirm")?.value || "" });
+    $("#profileModal")?.close?.();
+    toast(tAcct("done", "Conta excluída."));
+    $("#btnLogout")?.click();
+  } catch (err) { toast("" + (err.message || err)); }
+});
 if ($("#btnSavePerNickname")) {
   $("#btnSavePerNickname").onclick = () => saveNicknameFromSettings($("#perCfgNickname")?.value || "");
 }
@@ -16313,6 +16338,13 @@ function renderPersonalModalSubtasks() {
     const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
     return m ? `${m[3]}/${m[2]}` : "";
   };
+  /* v194: contexto das opções do item no modal Pessoal (sem etiquetas/responsáveis próprios) */
+  const psubOptsCtx = () => ({
+    tags: typeof getAllAvailableTags === "function" ? getAllAvailableTags() : [],
+    attachments: modalAttachments.filter(a => a && a.id).map(a => ({ id: a.id, fileName: a.fileName || "Anexo" })),
+    siblings: modalSubtasks,
+    onAttach: () => document.getElementById("f-attachInput")?.click()
+  });
   listEl.innerHTML = modalSubtasks.map((st, idx) => {
     const due = String(st.dueDate || "").slice(0, 10);
     const DR = window.MyPlanDateRange;
@@ -16323,7 +16355,10 @@ function renderPersonalModalSubtasks() {
     <div class="pro-subtask-row ${st.done ? "done" : ""} ${due ? "has-due" : ""}" data-psub-row="${idx}">
       <span class="drag-handle subtask-drag-handle" title="Arraste para reordenar">⋮⋮</span>
       <input type="checkbox" data-psub-chk="${idx}" ${st.done ? "checked" : ""}>
-      <textarea rows="1" class="pro-subtask-txt pm-checklist-autogrow" data-psub-txt="${idx}" aria-label="Item do checklist">${esc(st.text || "")}</textarea>
+      <div class="subtask-main">
+        <textarea rows="1" class="pro-subtask-txt pm-checklist-autogrow" data-psub-txt="${idx}" aria-label="Item do checklist">${esc(st.text || "")}</textarea>
+        ${window.MyPlanChecklists?.subMetaHtml ? window.MyPlanChecklists.subMetaHtml(st, psubOptsCtx()) : ""}
+      </div>
       <span class="subtask-due-wrap ${due ? "has-date" : ""} ${isRange ? "has-range" : ""}">
         <button type="button" class="subtask-due-btn" data-psub-due-trigger="${idx}" title="${esc(dueTitle)}">
           <span class="subtask-due-ico" aria-hidden="true"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg></span>${dueLabel ? `<span class="subtask-due-lbl">${esc(dueLabel)}</span>` : ""}
@@ -16331,6 +16366,7 @@ function renderPersonalModalSubtasks() {
         ${due ? `<button type="button" class="subtask-due-clear" data-psub-due-clear="${idx}" title="Remover prazo" aria-label="Remover prazo"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>` : ""}
         <input type="date" class="subtask-due-input" data-psub-due="${idx}" value="${esc(due)}" aria-label="Prazo do item">
       </span>
+      ${window.MyPlanChecklists?.subOptsBtnHtml ? window.MyPlanChecklists.subOptsBtnHtml(idx, "data-psub-opts", st) : ""}
       <button type="button" class="icon-btn subtask-promote-btn" data-psub-promote="${idx}" title="Transformar em cartão" aria-label="Transformar em cartão"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='7' y1='17' x2='17' y2='7'/><polyline points='7 7 17 7 17 17'/></svg></button>
       <button type="button" class="icon-btn" data-psub-del="${idx}" title="Remover item"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>`;
@@ -16391,6 +16427,15 @@ function renderPersonalModalSubtasks() {
         delete modalSubtasks[i].startDate;
         renderPersonalModalSubtasks();
       }
+    };
+  });
+  listEl.querySelectorAll("[data-psub-opts]").forEach(btn => {
+    btn.onclick = ev => {
+      ev.stopPropagation();
+      const i = parseInt(btn.dataset.psubOpts, 10);
+      const st = modalSubtasks[i];
+      if (!st || !window.MyPlanChecklists?.openSubMenu) return;
+      window.MyPlanChecklists.openSubMenu({ anchor: btn, st, ctx: psubOptsCtx(), onChange: () => renderPersonalModalSubtasks() });
     };
   });
   listEl.querySelectorAll("[data-psub-promote]").forEach(btn => {

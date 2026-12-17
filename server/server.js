@@ -785,6 +785,33 @@ function resolveSafeAttachmentServing(rawMime) {
   return { inline: false, contentType: "application/octet-stream" };
 }
 
+/* v194: remoção definitiva de uma conta (viagens próprias, compartilhamentos, sessões, reset e assinatura).
+   Usada pelo Super Admin (painel) e pelo próprio usuário (Meu Perfil). */
+function purgeUserAccount(target, actor, ip) {
+  const ownedTrips = Object.values(db.trips).filter(t => t.ownerId === target.id);
+  for (const tr of ownedTrips) {
+    // C4: anexos usados por cartões movidos para projetos de outros usuários são preservados
+    deleteTripAttachmentsSafely(tr.id);
+    db.shares = db.shares.filter(s => s.tripId !== tr.id);
+    delete db.trips[tr.id];
+  }
+  db.shares = db.shares.filter(s => s.targetUserId !== target.id && s.targetEmail !== target.email);
+  for (const [sid, s] of Object.entries(db.sessions || {})) {
+    if (s.userId === target.id) delete db.sessions[sid];
+  }
+  for (const [rk, r] of Object.entries(db.passwordResets || {})) {
+    if (r.userId === target.id) delete db.passwordResets[rk];
+  }
+  db.admins = (db.admins || []).filter(e => e !== target.email);
+  auditLog(actor.self ? "user.account_delete" : "admin.user_delete", {
+    userId: actor.id, email: actor.email, ip,
+    detail: actor.self ? "Excluiu a própria conta" : `Excluiu ${target.email}`
+  });
+  delete db.users[target.id];
+  if (db.billing?.accounts) delete db.billing.accounts[target.id];
+  saveDb();
+}
+
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString("hex");
   const derived = crypto.scryptSync(password, salt, 64).toString("hex");
@@ -7191,25 +7218,28 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { ok: false, error: "Não é permitido excluir o Super Admin principal." });
       }
 
-      const ownedTrips = Object.values(db.trips).filter(t => t.ownerId === target.id);
-      for (const tr of ownedTrips) {
-        // C4: anexos usados por cartões movidos para projetos de outros usuários são preservados
-        deleteTripAttachmentsSafely(tr.id);
-        db.shares = db.shares.filter(s => s.tripId !== tr.id);
-        delete db.trips[tr.id];
+      purgeUserAccount(target, { self: false, id: auth.user.id, email: auth.user.email }, getClientIp(req));
+      return sendJson(res, 200, { ok: true });
+    }
+
+    /* v194: o próprio usuário exclui a conta (exige senha; contas só-Google confirmam digitando EXCLUIR) */
+    if (pathname === "/api/me/account" && req.method === "DELETE") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const me = db.users[auth.user.id];
+      if (!me) return sendJson(res, 404, { ok: false, error: "Usuário não encontrado." });
+      if (isSuperAdminEmail(me.email)) {
+        return sendJson(res, 400, { ok: false, error: "A conta do Super Admin principal não pode ser excluída por aqui." });
       }
-      db.shares = db.shares.filter(s => s.targetUserId !== target.id && s.targetEmail !== target.email);
-      for (const [sid, s] of Object.entries(db.sessions || {})) {
-        if (s.userId === target.id) delete db.sessions[sid];
+      const body = await readBody(req);
+      if (me.passwordHash) {
+        if (!verifyPassword(String(body.password || ""), me.passwordHash)) {
+          return sendJson(res, 403, { ok: false, error: "Senha incorreta." });
+        }
+      } else if (String(body.confirm || "") !== "EXCLUIR") {
+        return sendJson(res, 400, { ok: false, error: "Digite EXCLUIR para confirmar." });
       }
-      for (const [rk, r] of Object.entries(db.passwordResets || {})) {
-        if (r.userId === target.id) delete db.passwordResets[rk];
-      }
-      db.admins = (db.admins || []).filter(e => e !== target.email);
-      auditLog("admin.user_delete", { userId: auth.user.id, email: auth.user.email, ip: getClientIp(req), detail: `Excluiu ${target.email}` });
-      delete db.users[target.id];
-      if (db.billing?.accounts) delete db.billing.accounts[target.id];
-      saveDb();
+      purgeUserAccount(me, { self: true, id: me.id, email: me.email }, getClientIp(req));
       return sendJson(res, 200, { ok: true });
     }
 

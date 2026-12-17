@@ -4762,5 +4762,26 @@
     "declined": "Sending declined.",
     "imported": "Copy imported into this project!"
   },
-  "notif.act_diagram_received": "{actor} sent you a copy of {entity}. Open it to import into your project."
+  "notif.act_diagram_received": "{actor} sent you a copy of {entity}. Open it to import into your project.",
+  "chkOpt": {
+    "btn": "Item options",
+    "label": "Label",
+    "assignee": "Assignee",
+    "tags": "Tags",
+    "attachments": "Attachments",
+    "attachNew": "Attach file to card",
+    "noLabels": "No labels created",
+    "noAssignees": "No assignees on this card",
+    "noTags": "No tags created",
+    "noAttach": "No attachments on this card"
+  },
+  "acctDel": {
+    "summary": "Delete my account",
+    "hint": "Deletes your account, your trips and attachments. This cannot be undone.",
+    "password": "Current password",
+    "confirm": "Type DELETE (if the account has no password)",
+    "button": "Delete my account",
+    "sure": "Permanently delete your account? Your trips and attachments will be erased and this cannot be undone.",
+    "done": "Account deleted."
+  }
 }

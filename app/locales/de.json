@@ -4762,5 +4762,26 @@
     "declined": "Sendung abgelehnt.",
     "imported": "Kopie in dieses Projekt importiert!"
   },
-  "notif.act_diagram_received": "{actor} hat dir eine Kopie von {entity} gesendet. Öffne sie, um sie in dein Projekt zu importieren."
+  "notif.act_diagram_received": "{actor} hat dir eine Kopie von {entity} gesendet. Öffne sie, um sie in dein Projekt zu importieren.",
+  "chkOpt": {
+    "btn": "Element-Optionen",
+    "label": "Etikett",
+    "assignee": "Verantwortlich",
+    "tags": "Tags",
+    "attachments": "Anhänge",
+    "attachNew": "Datei an die Karte anhängen",
+    "noLabels": "Noch keine Etiketten",
+    "noAssignees": "Kein Verantwortlicher auf dieser Karte",
+    "noTags": "Noch keine Tags",
+    "noAttach": "Keine Anhänge auf dieser Karte"
+  },
+  "acctDel": {
+    "summary": "Mein Konto löschen",
+    "hint": "Löscht dein Konto, deine Reisen und Anhänge. Nicht rückgängig zu machen.",
+    "password": "Aktuelles Passwort",
+    "confirm": "LÖSCHEN eingeben (wenn das Konto kein Passwort hat)",
+    "button": "Mein Konto löschen",
+    "sure": "Konto endgültig löschen? Reisen und Anhänge werden entfernt und das ist nicht rückgängig zu machen.",
+    "done": "Konto gelöscht."
+  }
 }

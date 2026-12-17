@@ -1,4 +1,4 @@
-/* Ziza — Seletor de datas com semana do ano e período (v192)
+﻿/* Ziza — Seletor de datas com semana do ano e período (v192)
  * Regras do checklist:
  *  - só uma data preenchida (início OU fim) → vira o PRAZO (dueDate, um dia só);
  *  - as duas preenchidas → PERÍODO (startDate → dueDate), sempre em ordem;
@@ -231,6 +231,45 @@
     render();
     try { el.querySelector(".mdr-day.is-end, .mdr-day.is-today, .mdr-day")?.focus({ preventScroll: true }); } catch {}
   }
+
+  /* v194: todo <input type="date"> do app abre este mesmo seletor (com semana do ano).
+     Em campos de data simples o valor gravado é o prazo (fim) da escolha. Delegação global. */
+  function isNativeDate(el) {
+    return !!el && el.tagName === "INPUT" && el.type === "date" && !el.disabled && !el.readOnly && !el.hasAttribute("data-mdr-native");
+  }
+  function openForNativeDate(inp) {
+    inp.blur();
+    open({
+      anchor: inp,
+      start: "",
+      end: inp.value,
+      onApply: (startDate, dueDate) => {
+        const v = dueDate || startDate || "";
+        inp.value = v;
+        inp.dispatchEvent(new Event("input", { bubbles: true }));
+        inp.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+  }
+  function bindNativeDateInputs() {
+    if (root.__mdrNativeBound) return;
+    root.__mdrNativeBound = true;
+    document.addEventListener("mousedown", ev => {
+      if (ev.button !== 0) return;
+      const inp = ev.target && ev.target.closest ? ev.target.closest("input[type=date]") : null;
+      if (!isNativeDate(inp)) return;
+      ev.preventDefault();
+      openForNativeDate(inp);
+    }, true);
+    document.addEventListener("keydown", ev => {
+      if (ev.key !== "Enter" && ev.key !== " ") return;
+      const inp = document.activeElement;
+      if (!isNativeDate(inp) || (cur && cur.el)) return;
+      ev.preventDefault();
+      openForNativeDate(inp);
+    }, true);
+  }
+  bindNativeDateInputs();
 
   root.MyPlanDateRange = { normalize, label, title, isoWeek, open, close };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -4762,5 +4762,26 @@
     "declined": "已拒绝。",
     "imported": "副本已导入此项目！"
   },
-  "notif.act_diagram_received": "{actor} 向你发送了 {entity} 的副本。打开即可导入你的项目。"
+  "notif.act_diagram_received": "{actor} 向你发送了 {entity} 的副本。打开即可导入你的项目。",
+  "chkOpt": {
+    "btn": "项目选项",
+    "label": "标签",
+    "assignee": "负责人",
+    "tags": "关键词",
+    "attachments": "附件",
+    "attachNew": "为卡片添加附件",
+    "noLabels": "暂无标签",
+    "noAssignees": "此卡片暂无负责人",
+    "noTags": "暂无关键词",
+    "noAttach": "此卡片暂无附件"
+  },
+  "acctDel": {
+    "summary": "删除我的账户",
+    "hint": "将删除您的账户、行程和附件，且无法恢复。",
+    "password": "当前密码",
+    "confirm": "输入 EXCLUIR（如果账户没有密码）",
+    "button": "删除我的账户",
+    "sure": "永久删除您的账户？行程和附件将被清除，且无法撤销。",
+    "done": "账户已删除。"
+  }
 }

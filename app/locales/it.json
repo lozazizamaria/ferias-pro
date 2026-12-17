@@ -4762,5 +4762,26 @@
     "declined": "Invio rifiutato.",
     "imported": "Copia importata in questo progetto!"
   },
-  "notif.act_diagram_received": "{actor} ti ha inviato una copia di {entity}. Apri per importarla nel tuo progetto."
+  "notif.act_diagram_received": "{actor} ti ha inviato una copia di {entity}. Apri per importarla nel tuo progetto.",
+  "chkOpt": {
+    "btn": "Opzioni elemento",
+    "label": "Etichetta",
+    "assignee": "Responsabile",
+    "tags": "Tag",
+    "attachments": "Allegati",
+    "attachNew": "Allega file alla scheda",
+    "noLabels": "Nessuna etichetta creata",
+    "noAssignees": "Nessun responsabile sulla scheda",
+    "noTags": "Nessun tag creato",
+    "noAttach": "Nessun allegato sulla scheda"
+  },
+  "acctDel": {
+    "summary": "Elimina il mio account",
+    "hint": "Elimina il tuo account, i tuoi viaggi e gli allegati. Non si può annullare.",
+    "password": "Password attuale",
+    "confirm": "Scrivi ELIMINA (se l’account non ha password)",
+    "button": "Elimina il mio account",
+    "sure": "Eliminare definitivamente il tuo account? Viaggi e allegati verranno cancellati e non si può annullare.",
+    "done": "Account eliminato."
+  }
 }

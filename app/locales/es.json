@@ -4762,5 +4762,26 @@
     "declined": "Envío rechazado.",
     "imported": "¡Copia importada en este proyecto!"
   },
-  "notif.act_diagram_received": "{actor} te envió una copia de {entity}. Ábrela para importarla en tu proyecto."
+  "notif.act_diagram_received": "{actor} te envió una copia de {entity}. Ábrela para importarla en tu proyecto.",
+  "chkOpt": {
+    "btn": "Opciones del ítem",
+    "label": "Etiqueta",
+    "assignee": "Responsable",
+    "tags": "Tags",
+    "attachments": "Adjuntos",
+    "attachNew": "Adjuntar archivo a la tarjeta",
+    "noLabels": "No hay etiquetas creadas",
+    "noAssignees": "Ningún responsable en la tarjeta",
+    "noTags": "No hay tags creadas",
+    "noAttach": "Ningún adjunto en la tarjeta"
+  },
+  "acctDel": {
+    "summary": "Eliminar mi cuenta",
+    "hint": "Elimina tu cuenta, tus viajes y adjuntos. No se puede deshacer.",
+    "password": "Contraseña actual",
+    "confirm": "Escribe ELIMINAR (si la cuenta no tiene contraseña)",
+    "button": "Eliminar mi cuenta",
+    "sure": "¿Eliminar tu cuenta permanentemente? Tus viajes y adjuntos se borrarán y no se puede deshacer.",
+    "done": "Cuenta eliminada."
+  }
 }

@@ -4762,5 +4762,26 @@
     "declined": "Envio recusado.",
     "imported": "Cópia importada para este projeto!"
   },
-  "notif.act_diagram_received": "{actor} enviou para você uma cópia de {entity}. Abra para importar no seu projeto."
+  "notif.act_diagram_received": "{actor} enviou para você uma cópia de {entity}. Abra para importar no seu projeto.",
+  "chkOpt": {
+    "btn": "Opções do item",
+    "label": "Etiqueta",
+    "assignee": "Responsável",
+    "tags": "Tags",
+    "attachments": "Anexos",
+    "attachNew": "Anexar arquivo ao cartão",
+    "noLabels": "Nenhuma etiqueta criada",
+    "noAssignees": "Nenhum responsável no cartão",
+    "noTags": "Nenhuma tag criada",
+    "noAttach": "Nenhum anexo no cartão"
+  },
+  "acctDel": {
+    "summary": "Excluir minha conta",
+    "hint": "Apaga sua conta, suas viagens e anexos. Não há como desfazer.",
+    "password": "Senha atual",
+    "confirm": "Digite EXCLUIR (se a conta não tem senha)",
+    "button": "Excluir minha conta",
+    "sure": "Excluir sua conta permanentemente? Suas viagens e anexos serão apagados e não há como desfazer.",
+    "done": "Conta excluída."
+  }
 }

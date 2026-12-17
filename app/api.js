@@ -187,6 +187,14 @@
     return r.data;
   }
 
+  /* v194: o próprio usuário exclui a conta (senha, ou "EXCLUIR" em contas só-Google) */
+  async function deleteOwnAccount({ password = "", confirm = "" } = {}) {
+    if (!serverAvailable) throw new Error("Servidor offline.");
+    const r = await req("/api/me/account", { method: "DELETE", body: JSON.stringify({ password, confirm }) });
+    if (!r.ok) throw new Error(r.data?.error || "Não foi possível excluir a conta.");
+    return r.data;
+  }
+
   async function adminDeleteUser(userId) {
     if (!serverAvailable) throw new Error("Servidor offline.");
     const r = await req(`/api/admin/users/${encodeURIComponent(userId)}`, { method: "DELETE" });
@@ -1391,6 +1399,7 @@
     adminOverview,
     adminGetUser,
     adminDeleteUser,
+    deleteOwnAccount,
     adminSetDelegate,
     adminSeedDemo,
     listSessions,

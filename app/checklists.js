@@ -734,8 +734,131 @@
     rootEl._lastRenderCb = () => renderGlobalChecklist(opts);
   }
 
+  /* ---------- v194: OPÇÕES POR ITEM DO CHECKLIST DO CARTÃO ----------
+     Cada item pode receber etiqueta (labels), responsável (assignee), tags (tags)
+     e vincular anexos do próprio cartão (attachIds). Usado pelo modal Pro e Pessoal. */
+  const tChk = (k, fb) => (window.MyPlanI18n?.t ? window.MyPlanI18n.t(`chkOpt.${k}`, null, fb) : fb);
+  const SUB_OPTS_ICO = `<svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`;
+  const SUB_PERSON_ICO = `<svg class="mp-ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.8 3.6-6 8-6s8 2.2 8 6"/></svg>`;
+  const SUB_CLIP_ICO = `<svg class="mp-ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>`;
+
+  /* ctx = { labels?: [{id,name,color}], assignees?: [name], tags: [name], attachments: [{id,fileName}], onAttach?: fn } */
+  function subMetaHtml(st, ctx) {
+    const chips = [];
+    (st.labels || []).forEach(id => {
+      const l = (ctx.labels || []).find(x => x.id === id);
+      if (l) chips.push(`<span class="chk-sub-chip" title="${esc(l.name)}" style="--lc:${esc(l.color || "#64748b")}"><i></i>${esc(l.name)}</span>`);
+    });
+    if (st.assignee) chips.push(`<span class="chk-sub-chip">${SUB_PERSON_ICO} ${esc(st.assignee)}</span>`);
+    (st.tags || []).forEach(t => chips.push(`<span class="chk-sub-chip is-tag">#${esc(t)}</span>`));
+    (st.dependsOn || []).forEach(id => {
+      const d = (ctx.siblings || []).find(x => x && x.id === id);
+      if (d) chips.push(`<span class="chk-sub-chip is-dep ${d.done ? "is-met" : "is-pending"}" title="${esc(d.text || "")}">⛓ ${esc(d.text || "")}</span>`);
+    });
+    (st.attachIds || []).forEach(id => {
+      const a = (ctx.attachments || []).find(x => x.id === id);
+      if (a) chips.push(`<span class="chk-sub-chip is-attach" title="${esc(a.fileName)}">${SUB_CLIP_ICO} ${esc(a.fileName)}</span>`);
+    });
+    return chips.length ? `<div class="chk-sub-meta">${chips.join("")}</div>` : "";
+  }
+
+  function subOptsBtnHtml(idx, attr, st) {
+    const has = Boolean((st.labels || []).length || st.assignee || (st.tags || []).length || (st.attachIds || []).length || (st.dependsOn || []).length);
+    return `<button type="button" class="icon-btn subtask-opts-btn ${has ? "has-opts" : ""}" ${attr}="${idx}" title="${esc(tChk("btn", "Opções do item"))}" aria-label="${esc(tChk("btn", "Opções do item"))}">${SUB_OPTS_ICO}</button>`;
+  }
+
+  let openSubMenuState = null;
+  function closeSubMenu() {
+    if (!openSubMenuState) return;
+    const s = openSubMenuState;
+    openSubMenuState = null;
+    s.el.remove();
+    document.removeEventListener("mousedown", s.outside, true);
+    document.removeEventListener("keydown", s.onKey, true);
+  }
+
+  function openSubMenu({ anchor, st, ctx, onChange }) {
+    if (openSubMenuState && openSubMenuState.st === st) { closeSubMenu(); return; }
+    closeSubMenu();
+    const el = document.createElement("div");
+    el.className = "chk-sub-menu";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-label", tChk("btn", "Opções do item"));
+    document.body.appendChild(el);
+
+    const sec = (title, body) => `<div class="chk-sub-sec"><div class="chk-sub-h">${esc(title)}</div>${body}</div>`;
+    const draw = () => {
+      let html = "";
+      if (ctx.labels) {
+        html += sec(tChk("label", "Etiqueta"), ctx.labels.length
+          ? `<div class="chk-sub-opts">${ctx.labels.map((l, i) => `<button type="button" class="chk-sub-opt ${(st.labels || []).includes(l.id) ? "on" : ""}" data-som-label="${i}"><i style="--lc:${esc(l.color || "#64748b")}"></i>${esc(l.name)}</button>`).join("")}</div>`
+          : `<div class="chk-sub-empty">${esc(tChk("noLabels", "Nenhuma etiqueta criada"))}</div>`);
+      }
+      if (ctx.assignees) {
+        html += sec(tChk("assignee", "Responsável"), ctx.assignees.length
+          ? `<div class="chk-sub-opts">${ctx.assignees.map((a, i) => `<button type="button" class="chk-sub-opt ${st.assignee === a ? "on" : ""}" data-som-asg="${i}">${SUB_PERSON_ICO} ${esc(a)}</button>`).join("")}</div>`
+          : `<div class="chk-sub-empty">${esc(tChk("noAssignees", "Nenhum responsável no cartão"))}</div>`);
+      }
+      html += sec(tChk("tags", "Tags"), ctx.tags.length
+        ? `<div class="chk-sub-opts">${ctx.tags.map((t, i) => `<button type="button" class="chk-sub-opt ${(st.tags || []).includes(t) ? "on" : ""}" data-som-tag="${i}">#${esc(t)}</button>`).join("")}</div>`
+        : `<div class="chk-sub-empty">${esc(tChk("noTags", "Nenhuma tag criada"))}</div>`);
+      html += sec(tChk("attachments", "Anexos"), ctx.attachments.length
+        ? ctx.attachments.map((a, i) => `<label class="chk-sub-att"><input type="checkbox" data-som-att="${i}" ${(st.attachIds || []).includes(a.id) ? "checked" : ""}><span>${esc(a.fileName)}</span></label>`).join("")
+        : `<div class="chk-sub-empty">${esc(tChk("noAttach", "Nenhum anexo no cartão"))}</div>`);
+      const others = (ctx.siblings || []).filter(x => x && x !== st && x.id);
+      html += sec(tChk("dependsOn", "Depende de"), others.length
+        ? `<div class="chk-sub-opts">${others.map((x, i) => `<button type="button" class="chk-sub-opt ${(st.dependsOn || []).includes(x.id) ? "on" : ""}" data-som-dep="${i}">${x.done ? "✓ " : ""}${esc(x.text || "")}</button>`).join("")}</div>`
+        : `<div class="chk-sub-empty">${esc(tChk("noDeps", "Nenhum outro item neste cartão"))}</div>`);
+      if (ctx.onAttach) html += `<button type="button" class="btn ghost small chk-sub-new" data-som-new="1">${esc(tChk("attachNew", "Anexar arquivo ao cartão"))}</button>`;
+      el.innerHTML = html;
+      bind();
+    };
+    const commit = () => { draw(); onChange?.(); };
+    const toggleIn = (key, val) => {
+      const arr = Array.isArray(st[key]) ? st[key].slice() : [];
+      const i = arr.indexOf(val);
+      if (i >= 0) arr.splice(i, 1); else arr.push(val);
+      st[key] = arr;
+    };
+    const bind = () => {
+      el.querySelectorAll("[data-som-label]").forEach(b => b.onclick = () => { toggleIn("labels", ctx.labels[+b.dataset.somLabel].id); commit(); });
+      el.querySelectorAll("[data-som-asg]").forEach(b => b.onclick = () => {
+        const name = ctx.assignees[+b.dataset.somAsg];
+        st.assignee = st.assignee === name ? "" : name;
+        commit();
+      });
+      el.querySelectorAll("[data-som-tag]").forEach(b => b.onclick = () => { toggleIn("tags", ctx.tags[+b.dataset.somTag]); commit(); });
+      el.querySelectorAll("[data-som-att]").forEach(cb => cb.onchange = () => { toggleIn("attachIds", ctx.attachments[+cb.dataset.somAtt].id); commit(); });
+      const others = (ctx.siblings || []).filter(x => x && x !== st && x.id);
+      el.querySelectorAll("[data-som-dep]").forEach(b => b.onclick = () => { toggleIn("dependsOn", others[+b.dataset.somDep].id); commit(); });
+      el.querySelector("[data-som-new]")?.addEventListener("click", () => { closeSubMenu(); ctx.onAttach?.(); });
+    };
+    // ids estáveis para poder depender de outro item (itens antigos podem não ter id)
+    const newId = () => `sub_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+    if (!st.id) st.id = newId();
+    (ctx.siblings || []).forEach(x => { if (x && !x.id) x.id = newId(); });
+    draw();
+
+    const r = anchor.getBoundingClientRect();
+    const W = Math.min(300, window.innerWidth - 16);
+    el.style.width = `${W}px`;
+    el.style.left = `${Math.min(Math.max(8, r.right - W), window.innerWidth - W - 8)}px`;
+    const h = el.offsetHeight;
+    el.style.top = `${(r.bottom + 6 + h > window.innerHeight - 8) ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`;
+
+    const outside = ev => { if (!el.contains(ev.target)) closeSubMenu(); };
+    const onKey = ev => { if (ev.key === "Escape") closeSubMenu(); };
+    document.addEventListener("mousedown", outside, true);
+    document.addEventListener("keydown", onKey, true);
+    openSubMenuState = { el, st, outside, onKey };
+  }
+
   window.MyPlanChecklists = {
     bindDragReorder,
+    subMetaHtml,
+    subOptsBtnHtml,
+    openSubMenu,
+    closeSubMenu,
     renderGlobalChecklist,
     getScopeState: scope => stateByScope[normScope(scope)],
     setExternalFilters: (scope, partial = {}) => {

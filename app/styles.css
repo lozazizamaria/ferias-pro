@@ -20272,3 +20272,66 @@ body.pro-card-dragging, body.pro-card-dragging * { cursor: grabbing !important; 
 .ex-offer-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 /* v192: com o seletor de datas aberto, botões flutuantes não cobrem a folha */
 body:has(.mdr-pop) .fab, body:has(.mdr-pop) .mb-fab, body:has(.mdr-pop) #fabAdd { visibility: hidden; }
+
+/* v194: checklist do cartão — colunas fixas (datas não extrapolam, itens alinhados) */
+.pro-subtask-row > .drag-handle,
+.pro-subtask-row > input[type="checkbox"],
+.pro-subtask-row > .subtask-due-wrap,
+.pro-subtask-row > .icon-btn,
+.pro-subtask-row > .subtask-bizagi-tag,
+.pro-subtask-row > .subtask-opts-btn { flex: 0 0 auto; }
+.pro-subtask-row > .subtask-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pro-subtask-row > .subtask-main > .pro-subtask-txt { width: 100%; box-sizing: border-box; }
+.pro-subtask-row .subtask-due-btn span { flex: 0 0 auto; }
+.pro-subtask-row .subtask-due-btn { max-width: 100%; }
+.pro-subtask-row { align-items: flex-start; }
+.pro-subtask-row > input[type="checkbox"] { margin-top: 10px; }
+.pro-subtask-row > .drag-handle,
+.pro-subtask-row > .subtask-due-wrap,
+.pro-subtask-row > .icon-btn,
+.pro-subtask-row > .subtask-opts-btn { margin-top: 4px; }
+.subtask-opts-btn.has-opts { color: var(--accent, #2563eb); }
+
+/* Metadados do item (etiqueta, responsável, tag, anexo) */
+.chk-sub-meta { display: flex; flex-wrap: wrap; gap: 4px; }
+.chk-sub-chip {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
+  padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--card, transparent); color: var(--muted);
+  font-size: 0.72rem; line-height: 1.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.chk-sub-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--lc, #64748b); display: inline-block; flex: 0 0 auto; }
+.chk-sub-chip.is-tag { color: var(--accent, #2563eb); }
+.chk-sub-chip.is-attach { color: var(--ink); }
+.chk-sub-chip.is-dep.is-pending { color: #b45309; border-color: rgba(245, 158, 11, 0.45); }
+.chk-sub-chip.is-dep.is-met { color: #15803d; border-color: rgba(34, 197, 94, 0.45); }
+
+/* Menu de opções do item */
+.chk-sub-menu {
+  position: fixed; z-index: 10060; box-sizing: border-box;
+  background: var(--card, #fff); color: var(--ink); border: 1px solid var(--border);
+  border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+  padding: 10px; max-height: min(70vh, 460px); overflow: auto; font-size: 0.83rem;
+}
+.chk-sub-sec + .chk-sub-sec { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.chk-sub-h { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 6px; }
+.chk-sub-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.chk-sub-opt {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--border); background: transparent; color: var(--ink);
+  cursor: pointer; font: inherit; font-size: 0.78rem; max-width: 100%;
+}
+.chk-sub-opt i { width: 9px; height: 9px; border-radius: 50%; background: var(--lc, #64748b); display: inline-block; flex: 0 0 auto; }
+.chk-sub-opt.on { border-color: var(--accent, #2563eb); background: rgba(37, 99, 235, 0.1); color: var(--accent, #2563eb); font-weight: 600; }
+.chk-sub-att { display: flex; align-items: center; gap: 8px; padding: 5px 4px; cursor: pointer; border-radius: 8px; }
+.chk-sub-att:hover { background: rgba(148, 163, 184, 0.12); }
+.chk-sub-att input { accent-color: var(--accent, #2563eb); }
+.chk-sub-att span { min-width: 0; overflow-wrap: anywhere; }
+.chk-sub-empty { color: var(--muted); font-size: 0.78rem; }
+.chk-sub-new { margin-top: 10px; width: 100%; justify-content: center; }
+
+/* v194: zona de perigo — excluir a própria conta (Meu Perfil) */
+.prof-danger-zone { margin: 10px 0 4px; padding: 10px 12px; border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 10px; background: rgba(239, 68, 68, 0.05); display: grid; gap: 8px; }
+.prof-danger-zone summary { cursor: pointer; font-weight: 600; color: #dc2626; }
+.prof-danger-zone input { width: 100%; box-sizing: border-box; }
+.prof-danger-zone .btn.danger { justify-self: start; }

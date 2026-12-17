@@ -10475,6 +10475,15 @@
       const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
       return m ? `${m[3]}/${m[2]}` : "";
     };
+    /* v194: contexto das opções do item (etiqueta, responsável, tags, anexos do cartão) */
+    const subOptsCtx = () => ({
+      labels: getMergedLabels().map(l => ({ id: l.id, name: l.name, color: l.color })),
+      assignees: Array.from($("#pc-assignee")?.options || []).map(o => o.value).filter(Boolean),
+      tags: core.getAllAvailableTags(),
+      attachments: proModalAttachments.filter(a => a && a.id).map(a => ({ id: a.id, fileName: a.fileName || "Anexo" })),
+      siblings: proModalSubtasks,
+      onAttach: () => $("#pc-attachInput")?.click()
+    });
     listEl.innerHTML = proModalSubtasks.map((st, idx) => {
       const due = String(st.dueDate || "").slice(0, 10);
       const DR = window.MyPlanDateRange;
@@ -10485,7 +10494,10 @@
       <div class="pro-subtask-row ${st.done ? "done" : ""} ${due ? "has-due" : ""}" data-sub-row="${idx}">
         <span class="drag-handle subtask-drag-handle" title="Arraste para reordenar">⋮⋮</span>
         <input type="checkbox" data-sub-idx="${idx}" ${st.done ? "checked" : ""}>
-        <textarea rows="1" class="pro-subtask-txt pm-checklist-autogrow" data-sub-txt="${idx}" aria-label="Item do checklist">${core.esc(st.text || "")}</textarea>${st.bizagiNodeId ? `<span class="subtask-bizagi-tag" title="Bizagi Pro" aria-label="Bizagi Pro"><svg class="mp-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v3a3 3 0 0 0 3 3h6"/></svg></span>` : ""}
+        <div class="subtask-main">
+          <textarea rows="1" class="pro-subtask-txt pm-checklist-autogrow" data-sub-txt="${idx}" aria-label="Item do checklist">${core.esc(st.text || "")}</textarea>
+          ${window.MyPlanChecklists?.subMetaHtml ? window.MyPlanChecklists.subMetaHtml(st, subOptsCtx()) : ""}
+        </div>${st.bizagiNodeId ? `<span class="subtask-bizagi-tag" title="Bizagi Pro" aria-label="Bizagi Pro"><svg class="mp-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v3a3 3 0 0 0 3 3h6"/></svg></span>` : ""}
         <span class="subtask-due-wrap ${due ? "has-date" : ""} ${isRange ? "has-range" : ""}">
           <button type="button" class="subtask-due-btn" data-sub-due-trigger="${idx}" title="${core.esc(dueTitle)}">
             <span class="subtask-due-ico" aria-hidden="true"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg></span>${dueLabel ? `<span class="subtask-due-lbl">${core.esc(dueLabel)}</span>` : ""}
@@ -10493,11 +10505,21 @@
           ${due ? `<button type="button" class="subtask-due-clear" data-sub-due-clear="${idx}" title="Remover prazo" aria-label="Remover prazo"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>` : ""}
           <input type="date" class="subtask-due-input" data-sub-due="${idx}" value="${core.esc(due)}" aria-label="Prazo do item">
         </span>
+        ${window.MyPlanChecklists?.subOptsBtnHtml ? window.MyPlanChecklists.subOptsBtnHtml(idx, "data-sub-opts", st) : ""}
         <button type="button" class="icon-btn subtask-promote-btn" data-sub-promote="${idx}" title="Transformar em cartão" aria-label="Transformar em cartão"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><line x1='7' y1='17' x2='17' y2='7'/><polyline points='7 7 17 7 17 17'/></svg></button>
         <button type="button" class="icon-btn" data-sub-del="${idx}" title="Remover subtarefa"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>`;
     }).join("");
 
+    listEl.querySelectorAll("[data-sub-opts]").forEach(btn => {
+      btn.onclick = ev => {
+        ev.stopPropagation();
+        const i = parseInt(btn.dataset.subOpts, 10);
+        const st = proModalSubtasks[i];
+        if (!st || !window.MyPlanChecklists?.openSubMenu) return;
+        window.MyPlanChecklists.openSubMenu({ anchor: btn, st, ctx: subOptsCtx(), onChange: () => renderProModalSubtasks() });
+      };
+    });
     listEl.querySelectorAll("[data-sub-idx]").forEach(cb => {
       cb.onchange = () => {
         const i = parseInt(cb.dataset.subIdx, 10);

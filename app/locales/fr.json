@@ -4762,5 +4762,26 @@
     "declined": "Envoi refusé.",
     "imported": "Copie importée dans ce projet !"
   },
-  "notif.act_diagram_received": "{actor} vous a envoyé une copie de {entity}. Ouvrez pour l’importer dans votre projet."
+  "notif.act_diagram_received": "{actor} vous a envoyé une copie de {entity}. Ouvrez pour l’importer dans votre projet.",
+  "chkOpt": {
+    "btn": "Options de l’élément",
+    "label": "Étiquette",
+    "assignee": "Responsable",
+    "tags": "Tags",
+    "attachments": "Pièces jointes",
+    "attachNew": "Joindre un fichier à la carte",
+    "noLabels": "Aucune étiquette créée",
+    "noAssignees": "Aucun responsable sur la carte",
+    "noTags": "Aucun tag créé",
+    "noAttach": "Aucune pièce jointe sur la carte"
+  },
+  "acctDel": {
+    "summary": "Supprimer mon compte",
+    "hint": "Supprime votre compte, vos voyages et pièces jointes. Action irréversible.",
+    "password": "Mot de passe actuel",
+    "confirm": "Tapez SUPPRIMER (si le compte n’a pas de mot de passe)",
+    "button": "Supprimer mon compte",
+    "sure": "Supprimer définitivement votre compte ? Vos voyages et pièces jointes seront effacés, sans retour possible.",
+    "done": "Compte supprimé."
+  }
 }
