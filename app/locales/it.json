@@ -204,7 +204,9 @@
       "renameTrip": "Rinomina piano",
       "deleteTrip": "Elimina piano",
       "logout": "Esci",
-      "importPlan": "Importa pianificazione (.json)"
+      "importPlan": "Importa pianificazione (.json)",
+      "importTrello": "Importa da Trello (.json)",
+      "mergeProjects": "Unisci progetti"
     },
     "breadcrumb": {
       "switchMode": "Cambia modalità",
@@ -3110,7 +3112,7 @@
     "going": "Importazione...",
     "done": "Pianificazione \"{name}\" importata con {n} scheda/e!",
     "fail": "Impossibile importare la pianificazione.",
-    "invalid": "File JSON non valido: usa un Backup (.json) esportato da Ziza."
+    "invalid": "File JSON non valido: usa un Backup (.json) di Ziza o l'esportazione JSON di una bacheca Trello."
   },
   "wa": {
     "err": {
@@ -4783,5 +4785,40 @@
     "button": "Elimina il mio account",
     "sure": "Eliminare definitivamente il tuo account? Viaggi e allegati verranno cancellati e non si può annullare.",
     "done": "Account eliminato."
+  },
+  "trelloImport": {
+    "title": "Importa da Trello",
+    "summary": "Bacheca \"{name}\": {lists} lista/e, {cards} scheda/e ({archived} archiviata/e), {items} elemento/i di checklist, {labels} etichetta/e, {att} allegato/i e {comments} commento/i.",
+    "where": "Dove?",
+    "new": "Crea un nuovo progetto",
+    "newHint": "Con le stesse liste ed etichette della bacheca",
+    "existing": "Aggiungi a un progetto esistente",
+    "existingHint": "Le liste con lo stesso nome vengono riutilizzate",
+    "target": "Progetto di destinazione",
+    "includeArchived": "Porta anche le liste e le schede archiviate (restano archiviate in Ziza)",
+    "note": "Date, checklist, etichette, membri, copertine, descrizione e commenti vengono mantenuti. Gli allegati diventano link (quelli caricati su Trello si aprono se sei connesso a Trello). Importare di nuovo la stessa bacheca nello stesso progetto non duplica le schede.",
+    "doneExisting": "{n} scheda/e di Trello aggiunta/e a \"{name}\"{skip}.",
+    "skipped": " ({n} già presenti)",
+    "secComments": "Commenti di Trello",
+    "secFields": "Campi personalizzati",
+    "secOrigin": "Originale su Trello",
+    "checklist": "Checklist",
+    "yes": "Sì",
+    "no": "No"
+  },
+  "mergeProjects": {
+    "title": "Unisci progetti",
+    "intro": "Seleziona i progetti che diventeranno uno solo e scegli il principale. Schede, liste, etichette, checklist e allegati degli altri passano in esso.",
+    "shared": "condiviso con te",
+    "main": "Principale",
+    "name": "Nome del progetto unito",
+    "go": "Unisci",
+    "going": "Unione in corso...",
+    "needTwo": "Servono almeno due progetti in questa modalità per unirli.",
+    "pickTwo": "Seleziona almeno due progetti.",
+    "notOwner": "Solo chi ha creato un progetto può unirlo a un altro: {names}. Rendilo principale o deselezionalo.",
+    "warn": "Dopo l'unione, {names} non esisterà/esisteranno più come progetto separato: tutto passa in \"{main}\" e chi vi aveva accesso avrà accesso al principale.",
+    "done": "Progetti uniti: {n} scheda/e spostata/e in \"{name}\".",
+    "fail": "Impossibile unire i progetti."
   }
 }

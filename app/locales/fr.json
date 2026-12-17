@@ -204,7 +204,9 @@
       "renameTrip": "Renommer le projet",
       "deleteTrip": "Supprimer le projet",
       "logout": "Déconnexion",
-      "importPlan": "Importer un planning (.json)"
+      "importPlan": "Importer un planning (.json)",
+      "importTrello": "Importer depuis Trello (.json)",
+      "mergeProjects": "Fusionner des projets"
     },
     "breadcrumb": {
       "switchMode": "Changer de mode",
@@ -3110,7 +3112,7 @@
     "going": "Importation...",
     "done": "Planning « {name} » importé avec {n} carte(s) !",
     "fail": "Impossible d'importer le planning.",
-    "invalid": "Fichier JSON invalide : utilisez une sauvegarde (.json) exportée par Ziza."
+    "invalid": "Fichier JSON invalide : utilisez une sauvegarde (.json) de Ziza ou l'export JSON d'un tableau Trello."
   },
   "wa": {
     "err": {
@@ -4783,5 +4785,40 @@
     "button": "Supprimer mon compte",
     "sure": "Supprimer définitivement votre compte ? Vos voyages et pièces jointes seront effacés, sans retour possible.",
     "done": "Compte supprimé."
+  },
+  "trelloImport": {
+    "title": "Importer depuis Trello",
+    "summary": "Tableau « {name} » : {lists} liste(s), {cards} carte(s) ({archived} archivée(s)), {items} élément(s) de checklist, {labels} étiquette(s), {att} pièce(s) jointe(s) et {comments} commentaire(s).",
+    "where": "Où ?",
+    "new": "Créer un nouveau projet",
+    "newHint": "Avec les mêmes listes et étiquettes que le tableau",
+    "existing": "Ajouter à un projet existant",
+    "existingHint": "Les listes portant le même nom sont réutilisées",
+    "target": "Projet de destination",
+    "includeArchived": "Importer aussi les listes et cartes archivées (elles restent archivées dans Ziza)",
+    "note": "Les dates, checklists, étiquettes, membres, couvertures, descriptions et commentaires sont conservés. Les pièces jointes deviennent des liens (celles envoyées sur Trello s'ouvrent si vous êtes connecté à Trello). Réimporter le même tableau dans le même projet ne duplique pas les cartes.",
+    "doneExisting": "{n} carte(s) Trello ajoutée(s) à « {name} »{skip}.",
+    "skipped": " ({n} existaient déjà)",
+    "secComments": "Commentaires Trello",
+    "secFields": "Champs personnalisés",
+    "secOrigin": "Original sur Trello",
+    "checklist": "Checklist",
+    "yes": "Oui",
+    "no": "Non"
+  },
+  "mergeProjects": {
+    "title": "Fusionner des projets",
+    "intro": "Cochez les projets qui n'en feront plus qu'un et choisissez le principal. Les cartes, listes, étiquettes, checklists et pièces jointes des autres y sont transférées.",
+    "shared": "partagé avec vous",
+    "main": "Principal",
+    "name": "Nom du projet fusionné",
+    "go": "Fusionner",
+    "going": "Fusion...",
+    "needTwo": "Il faut au moins deux projets dans ce mode pour fusionner.",
+    "pickTwo": "Cochez au moins deux projets.",
+    "notOwner": "Seul le créateur d'un projet peut le fusionner dans un autre : {names}. Choisissez-le comme principal ou décochez-le.",
+    "warn": "Après la fusion, {names} n'existera/n'existeront plus comme projet séparé — tout passe dans « {main} », et les personnes qui y avaient accès auront accès au projet principal.",
+    "done": "Projets fusionnés : {n} carte(s) transférée(s) dans « {name} ».",
+    "fail": "Impossible de fusionner les projets."
   }
 }

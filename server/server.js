@@ -27,6 +27,7 @@ const CalendarImport = require("./calendar-import");
 const Identity = require("./identity");
 const AssocUndo = require("./association-undo");
 const CardMerge = require("./card-merge");
+const ProjectMerge = require("../app/project-merge.js");
 const BrandIcon = require("./brand-icon");
 let APP_VERSION = "58.0.0";
 try { APP_VERSION = String(require("../package.json").version || APP_VERSION); } catch {}
@@ -8725,6 +8726,71 @@ const server = http.createServer(async (req, res) => {
       if (!r.ok) return sendJson(res, 400, { ok: false, error: r.error });
       saveDb();
       return sendJson(res, 200, { ok: true, restored: r.restored, revision: trip.revision });
+    }
+
+    // v197: juntar conteúdo em um projeto — importação do Trello (body.data) ou
+    // unificação de projetos (body.sourceIds: os projetos de origem são absorvidos e excluídos)
+    const absorbMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/absorb$/);
+    if (absorbMatch && req.method === "POST") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      const trip = db.trips[absorbMatch[1]];
+      if (!trip) return sendJson(res, 404, { ok: false, error: "Projeto não encontrado." });
+      const access = getTripAccess(trip, auth.user);
+      if (access !== "owner" && access !== "editor") return sendJson(res, 403, { ok: false, error: "Sem permissão para alterar este projeto." });
+      const body = await readBody(req);
+      const mode = getTripMode(trip);
+      if (!trip.data || typeof trip.data !== "object") trip.data = { mode, activities: [] };
+      const prevDataSnapshot = JSON.parse(JSON.stringify(trip.data));
+      const totals = { added: 0, skipped: 0, columnsAdded: 0, labelsAdded: 0, projects: 0 };
+      const addStats = s => Object.keys(s).forEach(k => { totals[k] = (totals[k] || 0) + (Number(s[k]) || 0); });
+      if (Array.isArray(body.sourceIds) && body.sourceIds.length) {
+        const ids = [...new Set(body.sourceIds.map(x => String(x || "")).filter(x => x && x !== trip.id))];
+        if (!ids.length) return sendJson(res, 400, { ok: false, error: "Escolha ao menos um outro projeto." });
+        const sources = [];
+        for (const id of ids) {
+          const src = db.trips[id];
+          if (!src) return sendJson(res, 404, { ok: false, error: "Projeto de origem não encontrado." });
+          if (getTripAccess(src, auth.user) !== "owner") return sendJson(res, 403, { ok: false, error: `Só quem criou o projeto "${src.name}" pode unificá-lo.` });
+          if (getTripMode(src) !== mode) return sendJson(res, 400, { ok: false, error: "Só dá para unificar projetos do mesmo modo (Pessoal ou Profissional)." });
+          sources.push(src);
+        }
+        for (const src of sources) {
+          addStats(ProjectMerge.mergeProjectData(trip.data, src.data || {}, { mode, sourceName: src.name, uid }));
+          totals.projects++;
+          for (const att of Object.values(db.attachments || {})) {
+            if (att && att.tripId === src.id) att.tripId = trip.id;
+          }
+          // quem tinha acesso ao projeto de origem passa a ter no unificado
+          const targetEmails = new Set((db.shares || []).filter(s => s.tripId === trip.id).map(s => String(s.targetEmail || "").toLowerCase()));
+          const ownerEmail = String(db.users[trip.ownerId]?.email || "").toLowerCase();
+          (db.shares || []).forEach(s => {
+            if (s.tripId !== src.id) return;
+            const em = String(s.targetEmail || "").toLowerCase();
+            if (!em || targetEmails.has(em) || em === ownerEmail) return;
+            s.tripId = trip.id;
+            targetEmails.add(em);
+          });
+          executeTripDeletion(src.id);
+        }
+      } else if (body.data && typeof body.data === "object" && Array.isArray(body.data.activities)) {
+        if (body.data.activities.length > 20000) return sendJson(res, 400, { ok: false, error: "Arquivo grande demais." });
+        const dedupeKey = body.dedupeKey === "trelloId" ? "trelloId" : "";
+        addStats(ProjectMerge.mergeProjectData(trip.data, body.data, { mode, dedupeKey, uid }));
+      } else {
+        return sendJson(res, 400, { ok: false, error: "Nada para juntar." });
+      }
+      if (typeof body.name === "string" && body.name.trim()) {
+        trip.name = body.name.trim().slice(0, 160);
+        trip.data.title = trip.name;
+      }
+      trip.data.mode = mode;
+      canonicalizeTrip(trip);
+      trip.revision = (trip.revision || 1) + 1;
+      trip.updatedAt = Date.now();
+      try { Enterprise.recordTripAudit(trip, prevDataSnapshot, auth.user); } catch {}
+      saveDb();
+      return sendJson(res, 200, { ok: true, tripId: trip.id, revision: trip.revision, stats: totals });
     }
 
     const attUploadMatch = pathname.match(/^\/api\/trips\/([a-zA-Z0-9_]+)\/attachments$/);

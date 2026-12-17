@@ -20335,3 +20335,22 @@ body:has(.mdr-pop) .fab, body:has(.mdr-pop) .mb-fab, body:has(.mdr-pop) #fabAdd 
 .prof-danger-zone summary { cursor: pointer; font-weight: 600; color: #dc2626; }
 .prof-danger-zone input { width: 100%; box-sizing: border-box; }
 .prof-danger-zone .btn.danger { justify-self: start; }
+
+/* v197: Importar do Trello e Unificar projetos */
+#trelloImportModal .plan-import-dest label, #mergeProjectsModal .plan-import-dest label { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; }
+#trelloImportModal .plan-import-dest input[type=radio] { width: 18px; height: 18px; min-width: 18px; padding: 0; margin: 2px 0 0; flex: 0 0 18px; box-shadow: none; }
+#trelloImportModal [data-ti-new] { padding: 0; min-width: 0; }
+#trelloImportModal [data-ti-new][hidden], #trelloImportModal [data-ti-existing][hidden] { display: none; }
+.plan-import-check { display: flex !important; flex-direction: row !important; align-items: flex-start; gap: 8px; color: var(--text); }
+.plan-import-check input { width: 18px; height: 18px; min-width: 18px; margin: 2px 0 0; padding: 0; box-shadow: none; }
+#trelloImportModal, #mergeProjectsModal { width: min(560px, calc(100vw - 24px)); }
+.merge-proj-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-height: min(46vh, 360px); overflow-y: auto; margin: 8px 0 12px; }
+.merge-proj-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--line, rgba(148,163,184,.35)); border-radius: 10px; min-width: 0; }
+.merge-proj-row:has([data-mp-pick]:checked) { border-color: var(--accent, #2563eb); background: color-mix(in srgb, var(--accent, #2563eb) 8%, transparent); }
+.merge-proj-check, .merge-proj-main { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; cursor: pointer; min-width: 0; color: var(--text); }
+.merge-proj-check span { overflow-wrap: anywhere; min-width: 0; }
+.merge-proj-main { flex: 0 0 auto; font-size: .8rem; color: var(--muted); }
+.merge-proj-main:has(input:disabled) { opacity: .45; cursor: default; }
+.merge-proj-row input { width: 18px; height: 18px; min-width: 18px; margin: 0; padding: 0; box-shadow: none; }
+#mergeProjectsModal [data-mp-warn] { min-height: 1.2em; }
+#mergeProjectsModal [data-mp-ok]:disabled, #trelloImportModal [data-ti-ok]:disabled { opacity: .5; cursor: not-allowed; filter: grayscale(.4); }

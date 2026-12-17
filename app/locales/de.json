@@ -204,7 +204,9 @@
       "renameTrip": "Projekt umbenennen",
       "deleteTrip": "Projekt löschen",
       "logout": "Abmelden",
-      "importPlan": "Planung importieren (.json)"
+      "importPlan": "Planung importieren (.json)",
+      "importTrello": "Aus Trello importieren (.json)",
+      "mergeProjects": "Projekte zusammenführen"
     },
     "breadcrumb": {
       "switchMode": "Modus wechseln",
@@ -3110,7 +3112,7 @@
     "going": "Wird importiert...",
     "done": "Planung \"{name}\" mit {n} Karte(n) importiert!",
     "fail": "Die Planung konnte nicht importiert werden.",
-    "invalid": "Ungültige JSON-Datei: Verwenden Sie ein von Ziza exportiertes Backup (.json)."
+    "invalid": "Ungültige JSON-Datei: Verwenden Sie ein Ziza-Backup (.json) oder den JSON-Export eines Trello-Boards."
   },
   "wa": {
     "err": {
@@ -4783,5 +4785,40 @@
     "button": "Mein Konto löschen",
     "sure": "Konto endgültig löschen? Reisen und Anhänge werden entfernt und das ist nicht rückgängig zu machen.",
     "done": "Konto gelöscht."
+  },
+  "trelloImport": {
+    "title": "Aus Trello importieren",
+    "summary": "Board „{name}“: {lists} Liste(n), {cards} Karte(n) ({archived} archiviert), {items} Checklisten-Eintrag/-Einträge, {labels} Label(s), {att} Anhang/Anhänge und {comments} Kommentar(e).",
+    "where": "Wohin?",
+    "new": "Neues Projekt erstellen",
+    "newHint": "Mit denselben Listen und Labels wie das Board",
+    "existing": "Zu einem bestehenden Projekt hinzufügen",
+    "existingHint": "Listen mit gleichem Namen werden weiterverwendet",
+    "target": "Zielprojekt",
+    "includeArchived": "Auch archivierte Listen und Karten übernehmen (bleiben in Ziza archiviert)",
+    "note": "Termine, Checklisten, Labels, Mitglieder, Cover, Beschreibung und Kommentare bleiben erhalten. Anhänge werden zu Links (in Trello hochgeladene Dateien öffnen sich, wenn Sie bei Trello angemeldet sind). Erneuter Import desselben Boards in dasselbe Projekt erzeugt keine doppelten Karten.",
+    "doneExisting": "{n} Trello-Karte(n) zu „{name}“ hinzugefügt{skip}.",
+    "skipped": " ({n} waren schon vorhanden)",
+    "secComments": "Trello-Kommentare",
+    "secFields": "Benutzerdefinierte Felder",
+    "secOrigin": "Original in Trello",
+    "checklist": "Checkliste",
+    "yes": "Ja",
+    "no": "Nein"
+  },
+  "mergeProjects": {
+    "title": "Projekte zusammenführen",
+    "intro": "Markieren Sie die Projekte, die zu einem werden sollen, und wählen Sie das Hauptprojekt. Karten, Listen, Labels, Checklisten und Anhänge der anderen werden dorthin übernommen.",
+    "shared": "mit Ihnen geteilt",
+    "main": "Haupt",
+    "name": "Name des zusammengeführten Projekts",
+    "go": "Zusammenführen",
+    "going": "Wird zusammengeführt...",
+    "needTwo": "Sie brauchen mindestens zwei Projekte in diesem Modus.",
+    "pickTwo": "Markieren Sie mindestens zwei Projekte.",
+    "notOwner": "Nur wer ein Projekt erstellt hat, kann es in ein anderes überführen: {names}. Machen Sie es zum Hauptprojekt oder entfernen Sie die Markierung.",
+    "warn": "Nach dem Zusammenführen existiert/existieren {names} nicht mehr als eigenes Projekt – alles geht in „{main}“ über, und wer Zugriff darauf hatte, erhält Zugriff auf das Hauptprojekt.",
+    "done": "Projekte zusammengeführt: {n} Karte(n) nach „{name}“ übernommen.",
+    "fail": "Die Projekte konnten nicht zusammengeführt werden."
   }
 }

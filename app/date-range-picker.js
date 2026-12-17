@@ -252,7 +252,7 @@
     });
   }
   function bindNativeDateInputs() {
-    if (root.__mdrNativeBound) return;
+    if (root.__mdrNativeBound || typeof document === "undefined") return;
     root.__mdrNativeBound = true;
     document.addEventListener("mousedown", ev => {
       if (ev.button !== 0) return;

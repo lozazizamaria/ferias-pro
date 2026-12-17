@@ -527,6 +527,13 @@
     if (!r.ok) throw new Error(r.data?.error || "Erro ao unificar cartões.");
     return r.data;
   }
+  /** v197: junta conteúdo no projeto — { data, dedupeKey } (Trello) ou { sourceIds, name } (unificar projetos). */
+  async function absorbIntoTrip(tripId, payload) {
+    if (!serverAvailable) throw new Error("Servidor indisponível.");
+    const r = await req(`/api/trips/${encodeURIComponent(tripId)}/absorb`, { method: "POST", body: JSON.stringify(payload || {}) });
+    if (!r.ok) throw new Error(r.data?.error || "Erro ao juntar os projetos.");
+    return r.data;
+  }
   async function unmergeLinkedCards(tripId, principalId, mergeId) {
     if (!serverAvailable) throw new Error("Servidor indisponível.");
     const r = await req(`/api/trips/${encodeURIComponent(tripId)}/cards/${encodeURIComponent(principalId)}/unmerge`, {
@@ -1440,6 +1447,7 @@
     uploadAttachment,
     linkedCardGroup,
     mergeLinkedCards,
+    absorbIntoTrip,
     unmergeLinkedCards,
     renameAttachment,
     deleteAttachment,

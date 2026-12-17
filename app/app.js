@@ -2557,6 +2557,9 @@ const MENU_ITEM_PRO_ICONS = {
   btnExportXlsx: "download",
   btnExportJson: "save",
   btnImportPlan: "upload",
+  btnImportTrello: "upload",
+  "nt-trelloBtn": "upload",
+  btnMergeProjects: "layers",
   "nt-importBtn": "upload",
   btnImportJson: "upload",
   btnImportXlsx: "upload",
@@ -16119,11 +16122,212 @@ if ($("#filePlanImport")) $("#filePlanImport").onchange = async e => {
   const f = e.target.files[0];
   e.target.value = "";
   if (!f) return;
-  let parsed = null;
-  try { parsed = parsePlanImportFile(JSON.parse(await f.text())); } catch { parsed = null; }
+  let raw = null;
+  try { raw = JSON.parse(await f.text()); } catch { raw = null; }
+  // v197: exportação JSON de um quadro do Trello
+  if (raw && window.MyPlanTrelloImport?.isTrelloBoard(raw)) return openTrelloImportDialog(raw, f.name);
+  const parsed = raw ? parsePlanImportFile(raw) : null;
   if (!parsed) return toast(planImportT("planImport.invalid", "Arquivo JSON inválido: use um Backup (.json) exportado pelo Ziza."));
   openPlanImportDialog(parsed, f.name);
 };
+if ($("#btnImportTrello")) $("#btnImportTrello").onclick = () => $("#filePlanImport").click();
+if ($("#nt-trelloBtn")) $("#nt-trelloBtn").onclick = () => { $("#newTripModal").close(); $("#filePlanImport").click(); };
+if ($("#btnMergeProjects")) $("#btnMergeProjects").onclick = () => openMergeProjectsDialog();
+
+/* ---------- v197: Importar quadro do Trello (.json) — projeto novo ou existente ---------- */
+const DLG_CLOSE_ICO = '<svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+/** Projetos em que a pessoa pode gravar (própria ou compartilhada como editora), dos dois modos. */
+function writableProjectList() {
+  const own = (tripsCache.ownTrips || []).map(t => ({ ...t, role: "owner" }));
+  const shared = (tripsCache.sharedTrips || []).filter(t => t.role === "editor" || t.role === "owner");
+  return [...own, ...shared].map(t => ({ id: t.id, name: t.name || t.data?.title || "", mode: getTripMode(t), role: t.role || "owner" }));
+}
+function trelloImportLabels() {
+  const P = planImportT;
+  return {
+    comments: P("trelloImport.secComments", "Comentários do Trello"),
+    customFields: P("trelloImport.secFields", "Campos personalizados"),
+    origin: P("trelloImport.secOrigin", "Original no Trello"),
+    checklistDefault: P("trelloImport.checklist", "Checklist"),
+    yes: P("trelloImport.yes", "Sim"),
+    no: P("trelloImport.no", "Não")
+  };
+}
+function openTrelloImportDialog(board, fileName) {
+  const P = planImportT;
+  const TI = window.MyPlanTrelloImport;
+  const sum = TI.summarizeBoard(board);
+  const projects = writableProjectList();
+  const curId = activeTrip?.id || "";
+  const optGroup = (m, label) => {
+    const list = projects.filter(p => p.mode === m);
+    if (!list.length) return "";
+    return `<optgroup label="${esc(label)}">${list.map(p => `<option value="${esc(p.id)}" ${p.id === curId ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</optgroup>`;
+  };
+  const ico = '<svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="3" height="9"/><rect x="14" y="7" width="3" height="5"/></svg>';
+  const dlg = document.createElement("dialog");
+  dlg.id = "trelloImportModal";
+  dlg.className = "plan-import-dialog";
+  dlg.innerHTML = `<form method="dialog" class="plan-import-form">
+    <div class="modal-head"><h2>${ico} ${esc(P("trelloImport.title", "Importar do Trello"))}</h2>
+      <button type="button" class="icon-btn modal-close" data-ti-cancel aria-label="${esc(P("planImport.cancel", "Cancelar"))}">${DLG_CLOSE_ICO}</button></div>
+    <p class="muted small plan-import-summary">${esc(P("trelloImport.summary", "Quadro \"{name}\": {lists} lista(s), {cards} cartão(ões) ({archived} arquivado(s)), {items} item(ns) de checklist, {labels} etiqueta(s), {att} anexo(s) e {comments} comentário(s).", { name: sum.name || fileName || "", lists: sum.lists, cards: sum.cards, archived: sum.archivedCards, items: sum.checkItems, labels: sum.labels, att: sum.attachments, comments: sum.comments }))}</p>
+    <div class="form-grid">
+      <fieldset class="span2 plan-import-dest"><legend>${esc(P("trelloImport.where", "Para onde?"))}</legend>
+        <label><input type="radio" name="tiDest" value="new" checked> <span><b>${esc(P("trelloImport.new", "Criar projeto novo"))}</b><small>${esc(P("trelloImport.newHint", "Com as mesmas listas e etiquetas do quadro"))}</small></span></label>
+        <label><input type="radio" name="tiDest" value="existing" ${projects.length ? "" : "disabled"}> <span><b>${esc(P("trelloImport.existing", "Adicionar a um projeto existente"))}</b><small>${esc(P("trelloImport.existingHint", "Listas com o mesmo nome são aproveitadas"))}</small></span></label>
+      </fieldset>
+      <div class="span2 form-grid" data-ti-new>
+        <label class="span2"><span>${esc(P("planImport.name", "Nome do novo planejamento"))}</span><input data-ti-name maxlength="120" value="${esc((sum.name || String(fileName || "").replace(/\.json$/i, "") || "Trello").slice(0, 120))}"></label>
+        <fieldset class="span2 plan-import-dest"><legend>${esc(P("planImport.dest", "Salvar em"))}</legend>
+          <label><input type="radio" name="tiMode" value="professional" checked> <span><b>${esc(P("planImport.pro", "Profissional"))}</b><small>${esc(P("planImport.proHint", "Projetos, Quadro, Gantt e Bizagi"))}</small></span></label>
+          <label><input type="radio" name="tiMode" value="personal"> <span><b>${esc(P("planImport.personal", "Pessoal"))}</b><small>${esc(P("planImport.personalHint", "Viagens, férias e agenda pessoal"))}</small></span></label>
+        </fieldset>
+      </div>
+      <label class="span2" data-ti-existing hidden><span>${esc(P("trelloImport.target", "Projeto de destino"))}</span>
+        <select data-ti-target>${optGroup("professional", P("planImport.pro", "Profissional"))}${optGroup("personal", P("planImport.personal", "Pessoal"))}</select></label>
+      <label class="span2 plan-import-check"><input type="checkbox" data-ti-arch checked> <span>${esc(P("trelloImport.includeArchived", "Trazer também as listas e os cartões arquivados (continuam arquivados no Ziza)"))}</span></label>
+      <p class="span2 muted small">${esc(P("trelloImport.note", "Datas, checklists, etiquetas, membros, capas, descrição e comentários são mantidos. Anexos viram links (os que foram enviados ao Trello abrem com você conectado ao Trello). Importar o mesmo quadro de novo no mesmo projeto não duplica cartões."))}</p>
+    </div>
+    <div class="modal-actions"><span class="spacer"></span>
+      <button type="button" class="btn ghost" data-ti-cancel>${esc(P("planImport.cancel", "Cancelar"))}</button>
+      <button type="submit" class="btn primary" data-ti-ok>${esc(P("planImport.go", "Importar"))}</button></div>
+  </form>`;
+  document.body.appendChild(dlg);
+  const newBox = dlg.querySelector("[data-ti-new]");
+  const exBox = dlg.querySelector("[data-ti-existing]");
+  const upd = () => {
+    const dest = dlg.querySelector('input[name="tiDest"]:checked')?.value;
+    newBox.hidden = dest !== "new";
+    exBox.hidden = dest !== "existing";
+  };
+  dlg.querySelectorAll('input[name="tiDest"]').forEach(r => { r.onchange = upd; });
+  upd();
+  dlg.querySelectorAll("[data-ti-cancel]").forEach(b => { b.onclick = () => dlg.close(); });
+  dlg.addEventListener("close", () => setTimeout(() => dlg.remove(), 0));
+  dlg.querySelector("form").onsubmit = async ev => {
+    ev.preventDefault();
+    const dest = dlg.querySelector('input[name="tiDest"]:checked')?.value;
+    const includeArchived = dlg.querySelector("[data-ti-arch]").checked;
+    const okBtn = dlg.querySelector("[data-ti-ok]");
+    const restore = () => { okBtn.disabled = false; okBtn.textContent = P("planImport.go", "Importar"); };
+    okBtn.disabled = true;
+    okBtn.textContent = P("planImport.going", "Importando...");
+    try {
+      if (dest === "existing") {
+        const targetId = dlg.querySelector("[data-ti-target]").value;
+        const target = projects.find(p => p.id === targetId);
+        if (!target) { restore(); return; }
+        const conv = TI.convertBoard(board, { mode: target.mode, includeArchived, labels: trelloImportLabels() });
+        const out = await window.FeriasApi.absorbIntoTrip(targetId, { data: conv.data, dedupeKey: "trelloId" });
+        dlg.close();
+        if (appMode !== target.mode) await setAppMode(target.mode, { skipLoad: true });
+        await refreshTripsAndLoad(targetId);
+        const st = out?.stats || {};
+        toast(P("trelloImport.doneExisting", "{n} cartão(ões) do Trello adicionados a \"{name}\"{skip}.", { n: st.added || 0, name: target.name, skip: st.skipped ? P("trelloImport.skipped", " ({n} já existiam)", { n: st.skipped }) : "" }));
+        return;
+      }
+      const name = dlg.querySelector("[data-ti-name]").value.trim() || sum.name || "Trello";
+      const targetMode = dlg.querySelector('input[name="tiMode"]:checked')?.value === "personal" ? "personal" : "professional";
+      const conv = TI.convertBoard(board, { mode: targetMode, includeArchived, labels: trelloImportLabels() });
+      const blank = targetMode === "professional"
+        ? (window.createBlankProData ? window.createBlankProData(name) : { mode: "professional", title: name, activities: [], checklist: [] })
+        : (window.createBlankTripData ? window.createBlankTripData(name, null) : { mode: "personal", title: name, activities: [] });
+      const data = TI.buildNewProjectData(blank, conv, name);
+      const created = await window.FeriasApi.createTrip(name, data, targetMode === "personal" ? (window.FeriasMaps?.getKey?.() || "") : "", targetMode);
+      dlg.close();
+      if (appMode !== targetMode) await setAppMode(targetMode, { skipLoad: true });
+      await refreshTripsAndLoad(created.id);
+      toast(P("planImport.done", "Planejamento \"{name}\" importado com {n} cartão(ões)!", { name, n: conv.stats.cards }));
+    } catch (err) {
+      restore();
+      toast(err?.message || P("planImport.fail", "Não foi possível importar o planejamento."));
+    }
+  };
+  dlg.showModal();
+}
+
+/* ---------- v197: Unificar projetos — vários projetos viram um só ---------- */
+function openMergeProjectsDialog() {
+  const P = planImportT;
+  const mode = appMode === "professional" ? "professional" : "personal";
+  const list = writableProjectList().filter(p => p.mode === mode);
+  if (list.length < 2) return toast(P("mergeProjects.needTwo", "Você precisa de pelo menos dois projetos neste modo para unificar."));
+  const curId = activeTrip?.id || "";
+  const ico = '<svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v5a4 4 0 0 0 4 4h0a4 4 0 0 1 4 4v5"/><path d="M16 3v5a4 4 0 0 1-4 4"/><polyline points="13 18 16 21 19 18"/></svg>';
+  const dlg = document.createElement("dialog");
+  dlg.id = "mergeProjectsModal";
+  dlg.className = "plan-import-dialog";
+  dlg.innerHTML = `<form method="dialog" class="plan-import-form">
+    <div class="modal-head"><h2>${ico} ${esc(P("mergeProjects.title", "Unificar projetos"))}</h2>
+      <button type="button" class="icon-btn modal-close" data-mp-cancel aria-label="${esc(P("planImport.cancel", "Cancelar"))}">${DLG_CLOSE_ICO}</button></div>
+    <p class="muted small">${esc(P("mergeProjects.intro", "Marque os projetos que vão virar um só e escolha qual será o principal. Os cartões, listas, etiquetas, checklists e anexos dos outros passam para ele."))}</p>
+    <div class="merge-proj-list" role="group">
+      ${list.map(p => `<div class="merge-proj-row">
+        <label class="merge-proj-check"><input type="checkbox" data-mp-pick value="${esc(p.id)}" ${p.id === curId ? "checked" : ""}> <span>${esc(p.name)}${p.role !== "owner" ? ` <small class="muted">· ${esc(P("mergeProjects.shared", "compartilhado com você"))}</small>` : ""}</span></label>
+        <label class="merge-proj-main"><input type="radio" name="mpMain" value="${esc(p.id)}" ${p.id === curId ? "checked" : ""}> <span>${esc(P("mergeProjects.main", "Principal"))}</span></label>
+      </div>`).join("")}
+    </div>
+    <div class="form-grid">
+      <label class="span2"><span>${esc(P("mergeProjects.name", "Nome do projeto unificado"))}</span><input data-mp-name maxlength="120"></label>
+    </div>
+    <p class="muted small" data-mp-warn></p>
+    <div class="modal-actions"><span class="spacer"></span>
+      <button type="button" class="btn ghost" data-mp-cancel>${esc(P("planImport.cancel", "Cancelar"))}</button>
+      <button type="submit" class="btn primary" data-mp-ok disabled>${esc(P("mergeProjects.go", "Unificar"))}</button></div>
+  </form>`;
+  document.body.appendChild(dlg);
+  const nameInp = dlg.querySelector("[data-mp-name]");
+  const warn = dlg.querySelector("[data-mp-warn]");
+  const okBtn = dlg.querySelector("[data-mp-ok]");
+  let lastMain = "";
+  const state2 = () => {
+    const picked = [...dlg.querySelectorAll("[data-mp-pick]:checked")].map(i => i.value);
+    let main = dlg.querySelector('input[name="mpMain"]:checked')?.value || "";
+    if (!picked.includes(main)) {
+      main = picked[0] || "";
+      dlg.querySelectorAll('input[name="mpMain"]').forEach(r => { r.checked = r.value === main; });
+    }
+    dlg.querySelectorAll('input[name="mpMain"]').forEach(r => { r.disabled = !picked.includes(r.value); });
+    if (main !== lastMain) { nameInp.value = list.find(p => p.id === main)?.name || ""; lastMain = main; }
+    const sources = picked.filter(id => id !== main).map(id => list.find(p => p.id === id)).filter(Boolean);
+    const blocked = sources.filter(s => s.role !== "owner");
+    okBtn.disabled = !main || !sources.length || blocked.length > 0;
+    warn.textContent = blocked.length
+      ? P("mergeProjects.notOwner", "Só quem criou um projeto pode unificá-lo a outro: {names}. Deixe-o como principal ou desmarque.", { names: blocked.map(b => b.name).join(", ") })
+      : sources.length
+        ? P("mergeProjects.warn", "Depois de unificar, {names} deixa(m) de existir como projeto separado — tudo passa para \"{main}\", e quem tinha acesso a eles passa a ter acesso ao principal.", { names: sources.map(s => `"${s.name}"`).join(", "), main: list.find(p => p.id === main)?.name || "" })
+        : P("mergeProjects.pickTwo", "Marque pelo menos dois projetos.");
+    return { picked, main, sources };
+  };
+  dlg.querySelectorAll("[data-mp-pick], input[name=\"mpMain\"]").forEach(el => { el.onchange = state2; });
+  state2();
+  dlg.querySelectorAll("[data-mp-cancel]").forEach(b => { b.onclick = () => dlg.close(); });
+  dlg.addEventListener("close", () => setTimeout(() => dlg.remove(), 0));
+  dlg.querySelector("form").onsubmit = async ev => {
+    ev.preventDefault();
+    const { main, sources } = state2();
+    if (!main || !sources.length) return;
+    okBtn.disabled = true;
+    okBtn.textContent = P("mergeProjects.going", "Unificando...");
+    try {
+      // salva o que estiver pendente antes de o servidor juntar os projetos
+      try { await window.FeriasApi.flushPendingSaves?.(); } catch {}
+      const out = await window.FeriasApi.absorbIntoTrip(main, { sourceIds: sources.map(s => s.id), name: nameInp.value.trim() });
+      dlg.close();
+      sources.forEach(s => { loadedTripsMap.delete(s.id); });
+      selectedTripIds = selectedTripIds.filter(id => !sources.some(s => s.id === id));
+      loadedTripsMap.delete(main);
+      await refreshTripsAndLoad(main);
+      toast(P("mergeProjects.done", "Projetos unificados: {n} cartão(ões) foram para \"{name}\".", { n: out?.stats?.added || 0, name: nameInp.value.trim() || list.find(p => p.id === main)?.name || "" }));
+    } catch (err) {
+      okBtn.disabled = false;
+      okBtn.textContent = P("mergeProjects.go", "Unificar");
+      toast(err?.message || P("mergeProjects.fail", "Não foi possível unificar os projetos."));
+    }
+  };
+  dlg.showModal();
+}
 $("#fileXlsx").onchange = async e => {
   const f = e.target.files[0];
   if (f) await importXlsx(f).catch(() => toast("Erro ao ler planilha"));

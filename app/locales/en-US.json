@@ -204,7 +204,9 @@
       "renameTrip": "Rename current plan",
       "deleteTrip": "Delete current plan",
       "logout": "Sign out",
-      "importPlan": "Import plan (.json)"
+      "importPlan": "Import plan (.json)",
+      "importTrello": "Import from Trello (.json)",
+      "mergeProjects": "Merge projects"
     },
     "breadcrumb": {
       "switchMode": "Switch mode",
@@ -3110,7 +3112,7 @@
     "going": "Importing...",
     "done": "Plan \"{name}\" imported with {n} card(s)!",
     "fail": "Could not import the plan.",
-    "invalid": "Invalid JSON file: use a Backup (.json) exported by Ziza."
+    "invalid": "Invalid JSON file: use a Ziza Backup (.json) or the JSON export of a Trello board."
   },
   "wa": {
     "err": {
@@ -4783,5 +4785,40 @@
     "button": "Delete my account",
     "sure": "Permanently delete your account? Your trips and attachments will be erased and this cannot be undone.",
     "done": "Account deleted."
+  },
+  "trelloImport": {
+    "title": "Import from Trello",
+    "summary": "Board \"{name}\": {lists} list(s), {cards} card(s) ({archived} archived), {items} checklist item(s), {labels} label(s), {att} attachment(s) and {comments} comment(s).",
+    "where": "Where to?",
+    "new": "Create a new project",
+    "newHint": "With the same lists and labels as the board",
+    "existing": "Add to an existing project",
+    "existingHint": "Lists with the same name are reused",
+    "target": "Target project",
+    "includeArchived": "Also bring archived lists and cards (they stay archived in Ziza)",
+    "note": "Dates, checklists, labels, members, covers, description and comments are kept. Attachments become links (files uploaded to Trello open while you are signed in to Trello). Importing the same board again into the same project does not duplicate cards.",
+    "doneExisting": "{n} Trello card(s) added to \"{name}\"{skip}.",
+    "skipped": " ({n} already existed)",
+    "secComments": "Trello comments",
+    "secFields": "Custom fields",
+    "secOrigin": "Original in Trello",
+    "checklist": "Checklist",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "mergeProjects": {
+    "title": "Merge projects",
+    "intro": "Tick the projects that will become one and choose the main one. Cards, lists, labels, checklists and attachments from the others move into it.",
+    "shared": "shared with you",
+    "main": "Main",
+    "name": "Name of the merged project",
+    "go": "Merge",
+    "going": "Merging...",
+    "needTwo": "You need at least two projects in this mode to merge.",
+    "pickTwo": "Tick at least two projects.",
+    "notOwner": "Only the creator of a project can merge it into another: {names}. Make it the main one or untick it.",
+    "warn": "After merging, {names} will no longer exist as separate project(s) — everything moves into \"{main}\", and whoever had access to them gets access to the main one.",
+    "done": "Projects merged: {n} card(s) moved into \"{name}\".",
+    "fail": "Could not merge the projects."
   }
 }

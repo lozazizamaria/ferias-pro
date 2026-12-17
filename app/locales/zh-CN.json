@@ -204,7 +204,9 @@
       "renameTrip": "重命名当前计划",
       "deleteTrip": "删除当前计划",
       "logout": "退出登录",
-      "importPlan": "导入计划（.json）"
+      "importPlan": "导入计划（.json）",
+      "importTrello": "从 Trello 导入 (.json)",
+      "mergeProjects": "合并项目"
     },
     "breadcrumb": {
       "switchMode": "切换模式",
@@ -3110,7 +3112,7 @@
     "going": "正在导入...",
     "done": "计划“{name}”已导入，共 {n} 张卡片！",
     "fail": "无法导入计划。",
-    "invalid": "JSON 文件无效：请使用 Ziza 导出的备份（.json）。"
+    "invalid": "JSON 文件无效：请使用 Ziza 备份（.json）或 Trello 看板导出的 JSON。"
   },
   "wa": {
     "err": {
@@ -4783,5 +4785,40 @@
     "button": "删除我的账户",
     "sure": "永久删除您的账户？行程和附件将被清除，且无法撤销。",
     "done": "账户已删除。"
+  },
+  "trelloImport": {
+    "title": "从 Trello 导入",
+    "summary": "看板“{name}”：{lists} 个列表、{cards} 张卡片（{archived} 张已归档）、{items} 个清单项、{labels} 个标签、{att} 个附件和 {comments} 条评论。",
+    "where": "导入到哪里？",
+    "new": "创建新项目",
+    "newHint": "使用与看板相同的列表和标签",
+    "existing": "添加到现有项目",
+    "existingHint": "同名列表会被复用",
+    "target": "目标项目",
+    "includeArchived": "同时导入已归档的列表和卡片（在 Ziza 中仍为归档状态）",
+    "note": "日期、清单、标签、成员、封面、描述和评论都会保留。附件将变为链接（上传到 Trello 的文件需登录 Trello 才能打开）。将同一看板再次导入同一项目不会产生重复卡片。",
+    "doneExisting": "已将 {n} 张 Trello 卡片添加到“{name}”{skip}。",
+    "skipped": "（{n} 张已存在）",
+    "secComments": "Trello 评论",
+    "secFields": "自定义字段",
+    "secOrigin": "Trello 原始卡片",
+    "checklist": "清单",
+    "yes": "是",
+    "no": "否"
+  },
+  "mergeProjects": {
+    "title": "合并项目",
+    "intro": "勾选要合并为一个的项目，并选择主项目。其他项目的卡片、列表、标签、清单和附件都会转入主项目。",
+    "shared": "与你共享",
+    "main": "主项目",
+    "name": "合并后的项目名称",
+    "go": "合并",
+    "going": "正在合并...",
+    "needTwo": "此模式下至少需要两个项目才能合并。",
+    "pickTwo": "请至少勾选两个项目。",
+    "notOwner": "只有项目创建者才能把它合并到其他项目：{names}。请将其设为主项目或取消勾选。",
+    "warn": "合并后，{names} 将不再作为独立项目存在——所有内容转入“{main}”，原来有权访问它们的人将可以访问主项目。",
+    "done": "项目已合并：{n} 张卡片已转入“{name}”。",
+    "fail": "无法合并项目。"
   }
 }

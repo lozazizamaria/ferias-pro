@@ -204,7 +204,9 @@
       "renameTrip": "Renomear planejamento atual",
       "deleteTrip": "Excluir planejamento atual",
       "logout": "Sair da conta",
-      "importPlan": "Importar planejamento (.json)"
+      "importPlan": "Importar planejamento (.json)",
+      "importTrello": "Importar do Trello (.json)",
+      "mergeProjects": "Unificar projetos"
     },
     "breadcrumb": {
       "switchMode": "Alternar modo",
@@ -3110,7 +3112,7 @@
     "going": "Importando...",
     "done": "Planejamento \"{name}\" importado com {n} cartão(ões)!",
     "fail": "Não foi possível importar o planejamento.",
-    "invalid": "Arquivo JSON inválido: use um Backup (.json) exportado pelo Ziza."
+    "invalid": "Arquivo JSON inválido: use um Backup (.json) do Ziza ou a exportação JSON de um quadro do Trello."
   },
   "wa": {
     "err": {
@@ -4783,5 +4785,40 @@
     "button": "Excluir minha conta",
     "sure": "Excluir sua conta permanentemente? Suas viagens e anexos serão apagados e não há como desfazer.",
     "done": "Conta excluída."
+  },
+  "trelloImport": {
+    "title": "Importar do Trello",
+    "summary": "Quadro \"{name}\": {lists} lista(s), {cards} cartão(ões) ({archived} arquivado(s)), {items} item(ns) de checklist, {labels} etiqueta(s), {att} anexo(s) e {comments} comentário(s).",
+    "where": "Para onde?",
+    "new": "Criar projeto novo",
+    "newHint": "Com as mesmas listas e etiquetas do quadro",
+    "existing": "Adicionar a um projeto existente",
+    "existingHint": "Listas com o mesmo nome são aproveitadas",
+    "target": "Projeto de destino",
+    "includeArchived": "Trazer também as listas e os cartões arquivados (continuam arquivados no Ziza)",
+    "note": "Datas, checklists, etiquetas, membros, capas, descrição e comentários são mantidos. Anexos viram links (os que foram enviados ao Trello abrem com você conectado ao Trello). Importar o mesmo quadro de novo no mesmo projeto não duplica cartões.",
+    "doneExisting": "{n} cartão(ões) do Trello adicionados a \"{name}\"{skip}.",
+    "skipped": " ({n} já existiam)",
+    "secComments": "Comentários do Trello",
+    "secFields": "Campos personalizados",
+    "secOrigin": "Original no Trello",
+    "checklist": "Checklist",
+    "yes": "Sim",
+    "no": "Não"
+  },
+  "mergeProjects": {
+    "title": "Unificar projetos",
+    "intro": "Marque os projetos que vão virar um só e escolha qual será o principal. Os cartões, listas, etiquetas, checklists e anexos dos outros passam para ele.",
+    "shared": "compartilhado com você",
+    "main": "Principal",
+    "name": "Nome do projeto unificado",
+    "go": "Unificar",
+    "going": "Unificando...",
+    "needTwo": "Você precisa de pelo menos dois projetos neste modo para unificar.",
+    "pickTwo": "Marque pelo menos dois projetos.",
+    "notOwner": "Só quem criou um projeto pode unificá-lo a outro: {names}. Deixe-o como principal ou desmarque.",
+    "warn": "Depois de unificar, {names} deixa(m) de existir como projeto separado — tudo passa para \"{main}\", e quem tinha acesso a eles passa a ter acesso ao principal.",
+    "done": "Projetos unificados: {n} cartão(ões) foram para \"{name}\".",
+    "fail": "Não foi possível unificar os projetos."
   }
 }
