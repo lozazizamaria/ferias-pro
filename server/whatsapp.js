@@ -210,8 +210,6 @@ function install(ctx) {
     turns5m: Math.max(1, intEnv(env.WHATSAPP_TURNS_5MIN, 10)),
     turnsHour: Math.max(1, intEnv(env.WHATSAPP_TURNS_HOUR, 40)),
     audioMaxSec: Math.max(30, intEnv(env.WHATSAPP_AUDIO_MAX_SECONDS, 300)),
-    // v186: triagem numerada (ligada por padrão; WHATSAPP_TRIAGE=0 volta ao comportamento antigo)
-    triage: String(env.WHATSAPP_TRIAGE ?? "1").trim() !== "0",
     webhookUrl: String(env.WHATSAPP_WEBHOOK_URL || "").trim(),
     appUrl: String(env.APP_BASE_URL || "https://zizaplan.com").replace(/\/+$/, "")
   });
@@ -2302,22 +2300,7 @@ function install(ctx) {
     entries.forEach(e => { e.userId = user.id; });
     const usable = batch.filter(it => it.parsed.kind !== "unsupported");
     if (!usable.length) { setAll("unsupported"); await reply(instanceName, digits, msg(lang, "unsupported")); return; }
-    // v188: triagem — uma resposta por rajada; nada é criado antes da escolha numerada
-    if (c.triage) {
-      const maxSec = TRIAGE_AUDIO_MAX_SEC();
-      const long = usable.filter(it => it.parsed.kind === "audio" && it.parsed.seconds > maxSec);
-      long.forEach(it => { it.entry.status = "audio_too_long"; });
-      if (long.length) await reply(instanceName, digits, msg(lang, "audioTooLong", { max: Math.round(maxSec / 60) }));
-      const incoming = usable.filter(it => !long.includes(it));
-      if (!incoming.length) return;
-      const scopeTrips = userTrips(user).filter(t => ["owner", "editor"].includes(ctx.getTripAccess(t, user)));
-      await triageTurn({
-        instanceName, digits, lang, incoming, scopeTrips, payer: user,
-        agentScope: { user, trips: scopeTrips, lang, from: digits, tz: notifyOf(link).tz, sessionKey: `${instanceName}:${digits}` }
-      });
-      entries.forEach(e => { if (e.status === "received" || e.status === "merged") e.status = "triage"; });
-      return;
-    }
+    // Uma IA só: cada mensagem (texto, áudio, foto ou PDF) é entendida na hora pelo agente, sem menu numerado.
     // Limite equilibrado por pessoa (conta conversas, não mensagens picadas).
     const r5 = ctx.checkRateLimit ? ctx.checkRateLimit(`wa_turn5:${user.id}`, c.turns5m, 5 * 60 * 1000) : { allowed: true };
     const rH = r5.allowed && ctx.checkRateLimit ? ctx.checkRateLimit(`wa_turnH:${user.id}`, c.turnsHour, 60 * 60 * 1000) : r5;
@@ -2402,7 +2385,7 @@ function install(ctx) {
         await reply(instanceName, digits, msg(lang, "welcome"));
       }
       // v153: mensagens picadas em poucos segundos viram uma única conversa (fila por número).
-      return enqueueTurn(`${instanceName}:${digits}`, { entry, data, parsed }, batch => masterTurn(instanceName, digits, link, user, lang, batch), { all: c.triage });
+      return enqueueTurn(`${instanceName}:${digits}`, { entry, data, parsed }, batch => masterTurn(instanceName, digits, link, user, lang, batch));
     }
 
     /* Chip exclusivo do projeto */
