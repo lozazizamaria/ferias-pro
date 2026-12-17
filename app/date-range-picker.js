@@ -154,9 +154,9 @@
     if (mobile) { el.style.left = ""; el.style.top = ""; return; }
     const r = cur.anchor && cur.anchor.getBoundingClientRect ? cur.anchor.getBoundingClientRect() : { left: innerWidth / 2 - 160, bottom: 120, top: 120 };
     const w = el.offsetWidth || 320, h = el.offsetHeight || 420;
+    // v201: no desktop, o seletor abre sempre no topo da janela (nunca abaixo do campo).
     let left = Math.min(Math.max(8, r.left), innerWidth - w - 8);
-    let top = r.bottom + 6;
-    if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 6);
+    let top = Math.max(8, Math.min(12, innerHeight - h - 8));
     el.style.left = `${Math.round(left)}px`;
     el.style.top = `${Math.round(top)}px`;
   }
@@ -225,7 +225,7 @@
     });
     backdrop.addEventListener("click", close);
     cur.onKey = ev => { if (ev.key === "Escape" && cur) { ev.stopPropagation(); ev.preventDefault(); close(); } };
-    cur.onDoc = ev => { if (cur && !cur.el.contains(ev.target) && !(cur.anchor && cur.anchor.contains(ev.target)) && ev.target !== cur.backdrop) close(); };
+    cur.onDoc = ev => { if (cur && ev.target && ev.target.isConnected && !cur.el.contains(ev.target) && !(cur.anchor && cur.anchor.contains(ev.target)) && ev.target !== cur.backdrop) close(); };
     document.addEventListener("keydown", cur.onKey, true);
     setTimeout(() => { if (cur && cur.el === el) document.addEventListener("pointerdown", cur.onDoc, true); }, 0);
     render();
