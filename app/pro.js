@@ -2915,12 +2915,12 @@
           <button type="button" class="btn ghost small" data-merge-cancel>${esc(orgT("cancel", "Cancelar"))}</button>
           <button type="button" class="btn primary small" data-merge-go>${esc(orgT("mergeGo", "Unir {n} cartão(ões)", { n: others.length }))}</button>
         </div>`;
-      dlg.querySelectorAll('input[name="orgPrincipal"]').forEach(r => { r.onchange = () => { principal = r.value; const fit = dlg.querySelector("[data-merge-fit]").checked; draw(); dlg.querySelector("[data-merge-fit]").checked = fit; }; });
+      dlg.querySelectorAll('input[name="orgPrincipal"]').forEach(r => { r.onchange = () => { principal = r.value; const fit = dlg.querySelector("[data-merge-fit]").checked; const only = dlg.querySelector("[data-merge-only]").checked; draw(); dlg.querySelector("[data-merge-fit]").checked = fit; dlg.querySelector("[data-merge-only]").checked = only; }; });
       dlg.querySelector("[data-merge-cancel]").onclick = () => { dlg.close(); dlg.remove(); };
       dlg.querySelector("[data-merge-go]").onclick = async ev => {
         ev.target.disabled = true;
         const fitDates = dlg.querySelector("[data-merge-fit]").checked;
-        const ok = await proOrgDoMerge([{ trip, principalId: principal, absorbedIds: others.map(x => x.a.id) }], fitDates);
+        const itemsOnly = dlg.querySelector("[data-merge-only]").checked;
         dlg.close(); dlg.remove();
         if (ok) { proOrgSel = new Set(); renderProOrganizer(); }
       };
@@ -2929,7 +2929,7 @@
     dlg.addEventListener("cancel", () => dlg.remove());
     dlg.showModal();
   }
-  async function proOrgDoMerge(jobs, fitDates) {
+  async function proOrgDoMerge(jobs, fitDates, itemsOnly) {
     if (proOrgBusy) return false;
     proOrgBusy = true;
     const done = [];
@@ -2937,7 +2937,7 @@
     try {
       await proOrgFlushSaves();
       for (const j of jobs) {
-        const r = await window.FeriasApi.mergeLinkedCards(j.trip.id, j.principalId, j.absorbedIds, { mode: "checklist", fitDates });
+        const r = await window.FeriasApi.mergeLinkedCards(j.trip.id, j.principalId, j.absorbedIds, { mode: "checklist", fitDates, itemsOnly: Boolean(itemsOnly) });
         done.push({ tripId: j.trip.id, principalId: j.principalId, mergeId: r.mergeId });
         items += j.absorbedIds.length;
       }
@@ -3383,6 +3383,19 @@
   function getFilteredProGanttRows(allSorted) {
     return applyProUnifiedFilters(allSorted || getProSortedActivities()).filter(a => Boolean(a.start));
   }
+  /* v200: no Gantt e no Calendário Anual entra também o cartão sem data que tem itens do checklist com data
+     ("só os itens"); ele fica na posição do primeiro item. */
+  function getProGanttRowsWithItemsOnly(allSorted) {
+    const isOnly = core.isItemsOnlyCard || (() => false);
+    const rows = applyProUnifiedFilters(allSorted || getProSortedActivities()).filter(a => Boolean(a.start) || isOnly(a));
+    const key = a => (a.start || (isOnly(a) ? (core.getChecklistDeadlines(a)[0]?.start || "") : "") || "9999-99-99");
+    return rows.map((a, i) => ({ a, i, k: key(a) })).sort((x, y) => x.k.localeCompare(y.k) || x.i - y.i).map(x => x.a);
+  }
+  /* períodos usados para ajustar o zoom: o cartão "só os itens" conta pelos itens */
+  function proFitRows(rows) {
+    const out = core.ganttScaleRows ? core.ganttScaleRows(rows) : (rows || []).filter(a => a && a.start);
+    return out.sort((x, y) => String(x.start).localeCompare(String(y.start)));
+  }
 
   function getProUnifiedFilteredItems() {
     const all = core.buildUnifiedItems();
@@ -3487,7 +3500,7 @@
 
   function fitProGanttZoom() {
     const unified = Boolean(core.getUnifiedState?.().unified);
-    const s = unified ? getProUnifiedFilteredItems().filtered : getFilteredProGanttRows();
+    const s = proFitRows(unified ? getProUnifiedFilteredItems().filtered : getProGanttRowsWithItemsOnly());
     const wrap = $("#proGanttWrap");
     if (!s.length || !wrap) return;
     const nameW = proGanttSlimRail ? 54 : (window.innerWidth < 720 ? 156 : 265);
@@ -3540,7 +3553,7 @@
     if (proGanttFitEvents) {
       proGanttZoomBeforeFit = proGanttZoom;
       const unified = Boolean(core.getUnifiedState?.().unified);
-      const s = unified ? getProUnifiedFilteredItems().filtered : getFilteredProGanttRows();
+      const s = proFitRows(unified ? getProUnifiedFilteredItems().filtered : getProGanttRowsWithItemsOnly());
       if (s.length && wrap) {
         const nameW = proGanttSlimRail ? 54 : (window.innerWidth < 720 ? 156 : 265);
         const minS = s.reduce((m, a) => (a.start && a.start < m ? a.start : m), s[0].start);
@@ -3618,11 +3631,11 @@
       });
     } else {
       core.renderUnifiedStatusBar?.($("#proGanttUnifiedBar"), [], [], null);
-      s = getFilteredProGanttRows(allSorted);
+      s = getProGanttRowsWithItemsOnly(allSorted);
     }
     // v133: foco "Hoje" — só os cartões que cruzam a janela escolhida
     const proTodayRange = proGanttMode === "gantt" ? window.MyPlanProAnnual?.getTodayFocusRange?.("pro") : null;
-    if (proTodayRange) s = s.filter(a => a && a.start && (a.end || a.start) >= proTodayRange.from && a.start <= proTodayRange.to);
+    if (proTodayRange) s = s.filter(a => (core.cardTouchesRange ? core.cardTouchesRange(a, proTodayRange.from, proTodayRange.to) : (a && a.start && (a.end || a.start) >= proTodayRange.from && a.start <= proTodayRange.to)));
 
     updateProZoomReadout();
     const annualWrap = $("#proAnnualWrap");
@@ -3634,7 +3647,7 @@
         window.MyPlanProAnnual.render({
           scope: "pro",
           container: annualWrap,
-          cards: core.expandChecklistForAnnual ? s.concat(core.expandChecklistForAnnual(s)) : s,
+          cards: core.annualCardsWithChecklist ? core.annualCardsWithChecklist(s) : s,
           state: core.getState(),
           projectTitle: core.getActiveTrip()?.name || core.getState()?.title || "Ziza",
           dateFrom: proDateFrom,
@@ -3691,7 +3704,7 @@
       return;
     }
 
-    const scale = core.buildGanttScale(s, proGanttZoom, window.innerWidth < 720, { fitToEvents: proGanttFitEvents, range: proTodayRange });
+    const scale = core.buildGanttScale(core.ganttScaleRows ? core.ganttScaleRows(s) : s, proGanttZoom, window.innerWidth < 720, { fitToEvents: proGanttFitEvents, range: proTodayRange });
     const DW = scale.colW;
     const n = scale.nCols;
     const nameW = proGanttSlimRail ? 54 : (window.innerWidth < 720 ? 156 : (scale.isYearView && DW <= 18 ? 205 : 265));
@@ -3807,6 +3820,15 @@
       });
       renderItems.length = 0;
       renderItems.push(...expanded);
+    } else if (core.isItemsOnlyCard) {
+      // v200: cartão "só os itens" — sempre mostra os itens como linhas, mesmo com a opção geral desligada
+      const expanded = [];
+      renderItems.forEach(e => {
+        expanded.push(e);
+        if (e.kind === "card" && core.isItemsOnlyCard(e.a)) core.getChecklistDeadlines(e.a).forEach(it => expanded.push({ kind: "item", a: e.a, it }));
+      });
+      renderItems.length = 0;
+      renderItems.push(...expanded);
     }
     const baseRow = scale.isWeekOnly ? 3 : 4;
     h += core.buildGanttColumnLayer(scale, n, baseRow, renderItems.length, iso => `Clique para criar cartão em ${core.fmtBR(iso)}`);
@@ -3851,8 +3873,11 @@
       const info = meta ? core.getTypeInfoAny(a) : getProTypeInfo(a.type);
       const altCls = rowIdx % 2 ? "alt" : "";
       const finTxt = umode === "personal" ? (a.city || "") : formatProFinShort(a);
-      const subParts = [core.fmtShortBR(a.start)];
-      if (a.startTime) subParts.push(a.startTime);
+      const itemsOnly = Boolean(core.isItemsOnlyCard?.(a));
+      const subParts = itemsOnly
+        ? [tPro("gantt.itemsOnlySub", { n: core.getChecklistDeadlines(a).length }, `${core.getChecklistDeadlines(a).length} item(ns) com data`)]
+        : [core.fmtShortBR(a.start)];
+      if (a.startTime && !itemsOnly) subParts.push(a.startTime);
       if (umode !== "personal" && a.columnTitle) subParts.push(a.columnTitle);
       if (finTxt) subParts.push(finTxt);
       const cardParams = meta?.tripRef?.data?.params || core.getState()?.params;
@@ -3865,7 +3890,7 @@
         ? `<button type="button" class="g-done-btn${done ? " is-done" : ""}" data-gantt-done="${core.esc(a.id)}" title="${done ? "Reabrir tarefa" : "Marcar como concluída"}" aria-label="${done ? "Reabrir tarefa" : "Marcar como concluída"}"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>`
         : "";
 
-      h += `<div class="g-name ${altCls}${meta ? " is-unified-row" : ""}${done ? " is-done" : ""}" style="grid-column:1;grid-row:${row};${rowStyleExtra}" data-id="${core.esc(a.id)}" data-umode="${umode}" title="${core.esc(conf ? `${a.name} — ${conf.summary}` : a.name)}">
+      h += `<div class="g-name ${altCls}${meta ? " is-unified-row" : ""}${done ? " is-done" : ""}${itemsOnly ? " is-items-only" : ""}" style="grid-column:1;grid-row:${row};${rowStyleExtra}" data-id="${core.esc(a.id)}" data-umode="${umode}" title="${core.esc(conf ? `${a.name} — ${conf.summary}` : a.name)}">
         ${doneBtnHtml}
         <span class="g-type-dot ${info.cls}">${info.icon}</span>
         <div class="g-name-txt">
@@ -3874,8 +3899,8 @@
         </div>
       </div>`;
 
-      const pos = scale.locateBar(a);
-      const len = core.days(a);
+      const pos = itemsOnly ? { off: -1, barW: 0 } : scale.locateBar(a);
+      const len = itemsOnly ? 1 : core.days(a);
       const isMilestone = umode === "professional" && a.type === "Marco" && len === 1 && !scale.isWeekOnly;
 
       h += core.buildGanttRowBand(n, row, altCls);
@@ -3901,7 +3926,7 @@
           h += `<div class="g-barcell" style="grid-column:${i + 2};grid-row:${row}">${inner}</div>`;
         }
       }
-      if (!chkRows) h += core.buildChecklistMarksHTML ? core.buildChecklistMarksHTML(a, scale, n, row, umode) : "";
+      if (!chkRows && !itemsOnly) h += core.buildChecklistMarksHTML ? core.buildChecklistMarksHTML(a, scale, n, row, umode) : "";
     });
 
     g.innerHTML = h;
@@ -12532,6 +12557,7 @@
     $("#pc-startTime").value = a ? (a.startTime || "") : "";
     $("#pc-endTime").value = a ? (a.endTime || "") : "";
     $("#pc-priority").value = a ? (a.priority || "Média") : "Média";
+    if ($("#pc-itemsOnly")) $("#pc-itemsOnly").checked = Boolean(a && a.itemsOnly);
     const prog = a ? (Number(a.progress) || 0) : 0;
     $("#pc-progress").value = String(prog);
     if ($("#pc-progressVal")) $("#pc-progressVal").textContent = `${prog}%`;
@@ -12843,6 +12869,7 @@
       finStatus: $("#pc-finStatus").value || "Previsto",
       finDueDate: $("#pc-finDueDate").value || endVal || startVal || "",
       subtasks: core.clone(proModalSubtasks),
+      itemsOnly: Boolean($("#pc-itemsOnly")?.checked),
       actionsLog: window._proActionsLogCtrl ? window._proActionsLogCtrl.getEntries() : [],
       relatedCardIds: window._proCardRelCtrl ? window._proCardRelCtrl.getRelatedIds() : [],
       notes: $("#pc-notes").value,

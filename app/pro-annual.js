@@ -101,12 +101,42 @@
     fitEventsByScope[normScope(scope)] = Boolean(val);
   }
 
+  /* v200: "items:<id>" na lista de ocultos esconde também os itens do checklist daquele cartão */
+  function isHiddenAnnualCard(c, hiddenCardsSet) {
+    if (!c || !hiddenCardsSet) return false;
+    if (hiddenCardsSet.has(c.id)) return true;
+    return Boolean(c._chkOf && hiddenCardsSet.has(`items:${c._chkOf}`));
+  }
+
+  /* pergunta, ao ocultar um cartão que tem itens com data, se os itens também somem */
+  function askAnnualHideMode(cardName) {
+    return new Promise(resolve => {
+      const dlg = document.createElement("dialog");
+      dlg.className = "pro-choose-dialog pa-hide-choose";
+      const esc2 = s => String(s ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+      dlg.innerHTML = `<form method="dialog" class="pro-choose-form">
+        <h3 style="margin:0 0 6px">${esc2(tAnn("annual.hideChooseTitle", null, "Ocultar no Calendário Anual"))}</h3>
+        <p class="muted small" style="margin:0 0 8px">${esc2(tAnn("annual.hideChooseText", { name: cardName }, `"${cardName}" tem itens do checklist com data. O que ocultar?`))}</p>
+        <div class="pro-choose-actions">
+          <button type="button" class="btn ghost" data-v="">${esc2(tAnn("org.cancel", null, "Cancelar"))}</button>
+          <button type="button" class="btn" data-v="all">${esc2(tAnn("annual.hideCardAndItems", null, "Ocultar o cartão e os itens"))}</button>
+          <button type="button" class="btn primary" data-v="card">${esc2(tAnn("annual.hideCardOnly", null, "Ocultar só o cartão (manter os itens)"))}</button>
+        </div>
+      </form>`;
+      const done = v => { try { dlg.close(); } catch {} dlg.remove(); resolve(v); };
+      dlg.querySelectorAll("[data-v]").forEach(b => { b.onclick = () => done(b.dataset.v); });
+      dlg.addEventListener("cancel", e => { e.preventDefault(); done(""); });
+      document.body.appendChild(dlg);
+      try { dlg.showModal(); } catch { done("card"); }
+    });
+  }
+
   function computeFitEventsRange(cards, hiddenTypesSet, hiddenCardsSet, getTypeInfo) {
     let minDt = null;
     let maxDt = null;
     (cards || []).forEach(c => {
       if (!c || (!c.start && !c.end)) return;
-      if (hiddenCardsSet?.has(c.id)) return;
+      if (isHiddenAnnualCard(c, hiddenCardsSet)) return;
       const tId = getTypeInfo ? getTypeInfo(c.type)?.id : c.type;
       if (tId && hiddenTypesSet?.has(tId)) return;
       const sDt = parseIsoDate(c.start || c.end);
@@ -770,7 +800,7 @@
       cardsInPeriod.push(c);
       const tId = getTypeInfo(c.type).id;
       if (!byType.has(tId)) byType.set(tId, []);
-      if (!hiddenCardsSet.has(c.id)) byType.get(tId).push(c);
+      if (!isHiddenAnnualCard(c, hiddenCardsSet)) byType.get(tId).push(c);
     });
 
     // Determinar ordem das categorias (apenas tipos com eventos no período OU já ordenados com eventos)
@@ -781,7 +811,7 @@
     ];
     const visibleTypeIds = baseOrder.filter(id => !hiddenTypesSet.has(id));
     const hiddenPresentTypes = baseOrder.filter(id => hiddenTypesSet.has(id));
-    const hiddenPresentCards = cardsInPeriod.filter(c => hiddenCardsSet.has(c.id));
+    const hiddenPresentCards = cardsInPeriod.filter(c => isHiddenAnnualCard(c, hiddenCardsSet));
     const totalHiddenCount = hiddenPresentTypes.length + hiddenPresentCards.length;
 
     const showDays = Boolean(prefs.showDays);
@@ -1076,11 +1106,22 @@
     });
 
     container.querySelectorAll("[data-pa-hide-card]").forEach(btn => {
-      btn.onclick = e => {
+      btn.onclick = async e => {
         e.stopPropagation();
         const cid = btn.dataset.paHideCard;
+        // v200: cartão com itens do checklist no calendário → escolher se os itens somem junto
+        const card = (cards || []).find(c => c && c.id === cid);
+        const hasItems = !cid.startsWith("chk::") && (cards || []).some(c => c && c._chkOf === cid);
+        let mode = "card";
+        if (hasItems) {
+          mode = await askAnnualHideMode(card?.name || "");
+          if (!mode) return;
+        }
         if (!prefs.hiddenCards.includes(cid)) prefs.hiddenCards.push(cid);
-        onSavePrefs?.("Atividade ocultada apenas no Calendário Anual.");
+        if (mode === "all" && !prefs.hiddenCards.includes(`items:${cid}`)) prefs.hiddenCards.push(`items:${cid}`);
+        onSavePrefs?.(mode === "all"
+          ? tAnn("annual.hiddenWithItems", null, "Cartão e itens ocultados apenas no Calendário Anual.")
+          : "Atividade ocultada apenas no Calendário Anual.");
       };
     });
 

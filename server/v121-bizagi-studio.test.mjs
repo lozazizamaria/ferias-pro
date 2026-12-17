@@ -89,5 +89,5 @@ test("i18n: todas as chaves bizagi.* usadas no editor existem nos 7 idiomas", ()
 test("versão v121 com cache-busting", () => {
   const ver = JSON.parse(read("package.json")).version;
   assert.ok(Number(ver.split(".")[0]) >= 121);
-  assert.match(read("app/sw.js"), /my-plan-v1(2[1-9]|[3-9]\d)/);
+  assert.match(read("app/sw.js"), /my-plan-v(1(2[1-9]|[3-9]\d)|[2-9]\d\d)/);
 });

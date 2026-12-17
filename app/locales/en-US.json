@@ -289,7 +289,8 @@
     "chkMarksOn": "Checklist deadlines shown on the schedule.",
     "chkMarksOff": "Checklist deadlines hidden on the schedule.",
     "chkRows": "Items as rows",
-    "chkRowsHint": "Show each dated checklist item on its own row, with its name"
+    "chkRowsHint": "Show each dated checklist item on its own row, with its name",
+    "itemsOnlySub": "{n} dated item(s)"
   },
   "annual": {
     "title": "Annual Weekly Calendar",
@@ -316,7 +317,12 @@
     "focus_eoy": "Until end of year",
     "focus_12m": "Today + 12 months",
     "focus_2y": "This year and next",
-    "focus_clear": "Whole year (no focus)"
+    "focus_clear": "Whole year (no focus)",
+    "hideChooseTitle": "Hide in the Annual Calendar",
+    "hideChooseText": "\"{name}\" has dated checklist items. What should be hidden?",
+    "hideCardAndItems": "Hide the card and the items",
+    "hideCardOnly": "Hide only the card (keep the items)",
+    "hiddenWithItems": "Card and items hidden only in the Annual Calendar."
   },
   "board": {
     "searchPlaceholder": "Search personal boards...",
@@ -4000,7 +4006,8 @@
     "linkOpenPrincipal": "Open main card",
     "fAddChk": "Add checklist item",
     "fPrefix": "Title prefix",
-    "fReplace": "Replace in title"
+    "fReplace": "Replace in title",
+    "mergeItemsOnly": "In the schedule, show only the items (the main card does not appear in the Gantt or the Annual Calendar)"
   },
   "pwa": {
     "title": "Install Ziza",
@@ -4933,5 +4940,9 @@
     "warn": "After merging, {names} will no longer exist as separate project(s) — everything moves into \"{main}\", and whoever had access to them gets access to the main one.",
     "done": "Projects merged: {n} card(s) moved into \"{name}\".",
     "fail": "Could not merge the projects."
+  },
+  "pc": {
+    "itemsOnly": "In the schedule, show only the items",
+    "itemsOnlyHint": "The card disappears from the Gantt and the Annual Calendar, leaving only the dated checklist items. Cards without a date already work this way."
   }
 }

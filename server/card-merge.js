@@ -279,8 +279,15 @@ function mergeAsChecklist(trip, attachments, principalId, absorbedIds, opts = {}
     }
   }
 
+  // v200: "só os itens" — o principal some do cronograma e ficam os itens com data
+  let itemsOnlySet = false;
+  if (opts.itemsOnly === true && principal.itemsOnly !== true) {
+    principal.itemsOnly = true;
+    itemsOnlySet = true;
+  }
+
   principal.merges = Array.isArray(principal.merges) ? principal.merges : [];
-  principal.merges.push({ mergeId, mode: "checklist", at: now, absorbed: ids, before, items, repointed, datesSet });
+  principal.merges.push({ mergeId, mode: "checklist", at: now, absorbed: ids, before, items, repointed, datesSet, itemsOnlySet });
   principal.updatedAt = now;
   trip.updatedAt = now;
   trip.revision = (trip.revision || 1) + 1;
@@ -343,6 +350,7 @@ function unmergeChecklist(trip, attachments, principal, entry) {
     principal.start = entry.before?.start || "";
     principal.end = entry.before?.end || "";
   }
+  if (entry.itemsOnlySet && principal.itemsOnly === true) delete principal.itemsOnly;
   principal.merges = principal.merges.filter(m => m.mergeId !== entry.mergeId);
   principal.updatedAt = new Date().toISOString();
   trip.updatedAt = principal.updatedAt;

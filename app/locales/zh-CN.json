@@ -289,7 +289,8 @@
     "chkMarksOn": "清单截止日期已在日程中显示。",
     "chkMarksOff": "清单截止日期已在日程中隐藏。",
     "chkRows": "项目单独成行",
-    "chkRowsHint": "将每个带日期的清单项目单独显示一行，并显示名称"
+    "chkRowsHint": "将每个带日期的清单项目单独显示一行，并显示名称",
+    "itemsOnlySub": "{n} 个带日期的项目"
   },
   "annual": {
     "title": "年度周视图日历",
@@ -316,7 +317,12 @@
     "focus_eoy": "至年底",
     "focus_12m": "今天 + 12 个月",
     "focus_2y": "今年和明年",
-    "focus_clear": "全年（不聚焦）"
+    "focus_clear": "全年（不聚焦）",
+    "hideChooseTitle": "在年历中隐藏",
+    "hideChooseText": "“{name}”有带日期的清单项目。要隐藏什么？",
+    "hideCardAndItems": "隐藏卡片和项目",
+    "hideCardOnly": "只隐藏卡片（保留项目）",
+    "hiddenWithItems": "卡片和项目仅在年历中隐藏。"
   },
   "board": {
     "searchPlaceholder": "搜索个人看板...",
@@ -4000,7 +4006,8 @@
     "linkOpenPrincipal": "打开主卡片",
     "fAddChk": "添加清单项目",
     "fPrefix": "标题前缀",
-    "fReplace": "替换标题文字"
+    "fReplace": "替换标题文字",
+    "mergeItemsOnly": "在日程中只显示项目（主卡片不在甘特图和年历中显示）"
   },
   "pwa": {
     "title": "安装 Ziza",
@@ -4933,5 +4940,9 @@
     "warn": "合并后，{names} 将不再作为独立项目存在——所有内容转入“{main}”，原来有权访问它们的人将可以访问主项目。",
     "done": "项目已合并：{n} 张卡片已转入“{name}”。",
     "fail": "无法合并项目。"
+  },
+  "pc": {
+    "itemsOnly": "在日程中只显示项目",
+    "itemsOnlyHint": "卡片将从甘特图和年历中隐藏，只保留带日期的清单项目。没有日期的卡片已经是这样。"
   }
 }

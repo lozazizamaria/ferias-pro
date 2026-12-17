@@ -20425,3 +20425,11 @@ button.chk-sub-chip.is-linked { font: inherit; cursor: pointer; border: 1px soli
   .pro-org-more { max-width: none; flex: 1 1 100%; }
   .pro-org-table:not(.pro-load-table) tr.pro-org-group { grid-template-columns: 28px minmax(0, 1fr); }
 }
+/* v200: cartão "só os itens" no cronograma */
+.chk-items-only { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: .8rem; color: var(--muted); cursor: pointer; }
+.chk-items-only input { margin: 0; }
+.g-name.is-items-only { opacity: .9; }
+.g-name.is-items-only .g-name-title { font-weight: 700; }
+.g-name.is-items-only .g-name-sub { font-style: italic; }
+.pa-hide-choose { width: min(460px, calc(100vw - 24px)); }
+@media (max-width: 640px) { .pa-hide-choose .pro-choose-actions .btn { flex: 1 1 100%; } }

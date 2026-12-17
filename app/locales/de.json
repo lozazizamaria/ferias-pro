@@ -289,7 +289,8 @@
     "chkMarksOn": "Checklisten-Fristen im Zeitplan sichtbar.",
     "chkMarksOff": "Checklisten-Fristen im Zeitplan ausgeblendet.",
     "chkRows": "Einträge als Zeilen",
-    "chkRowsHint": "Jeden datierten Checklisten-Eintrag in einer eigenen Zeile mit Namen anzeigen"
+    "chkRowsHint": "Jeden datierten Checklisten-Eintrag in einer eigenen Zeile mit Namen anzeigen",
+    "itemsOnlySub": "{n} datierte Einträge"
   },
   "annual": {
     "title": "Jahreskalender nach Kalenderwochen",
@@ -316,7 +317,12 @@
     "focus_eoy": "Bis Jahresende",
     "focus_12m": "Heute + 12 Monate",
     "focus_2y": "Dieses und nächstes Jahr",
-    "focus_clear": "Ganzes Jahr (kein Fokus)"
+    "focus_clear": "Ganzes Jahr (kein Fokus)",
+    "hideChooseTitle": "Im Jahreskalender ausblenden",
+    "hideChooseText": "\"{name}\" hat datierte Checklisten-Einträge. Was soll ausgeblendet werden?",
+    "hideCardAndItems": "Karte und Einträge ausblenden",
+    "hideCardOnly": "Nur die Karte ausblenden (Einträge behalten)",
+    "hiddenWithItems": "Karte und Einträge nur im Jahreskalender ausgeblendet."
   },
   "board": {
     "searchPlaceholder": "In privaten Boards suchen...",
@@ -4000,7 +4006,8 @@
     "linkOpenPrincipal": "Hauptkarte öffnen",
     "fAddChk": "Checklisten-Eintrag hinzufügen",
     "fPrefix": "Titelpräfix",
-    "fReplace": "Im Titel ersetzen"
+    "fReplace": "Im Titel ersetzen",
+    "mergeItemsOnly": "Im Zeitplan nur die Einträge zeigen (die Hauptkarte erscheint weder im Gantt noch im Jahreskalender)"
   },
   "pwa": {
     "title": "Ziza installieren",
@@ -4933,5 +4940,9 @@
     "warn": "Nach dem Zusammenführen existiert/existieren {names} nicht mehr als eigenes Projekt – alles geht in „{main}“ über, und wer Zugriff darauf hatte, erhält Zugriff auf das Hauptprojekt.",
     "done": "Projekte zusammengeführt: {n} Karte(n) nach „{name}“ übernommen.",
     "fail": "Die Projekte konnten nicht zusammengeführt werden."
+  },
+  "pc": {
+    "itemsOnly": "Im Zeitplan nur die Einträge zeigen",
+    "itemsOnlyHint": "Die Karte verschwindet aus Gantt und Jahreskalender, es bleiben nur die datierten Checklisten-Einträge. Karten ohne Datum funktionieren bereits so."
   }
 }

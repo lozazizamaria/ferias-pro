@@ -58,8 +58,8 @@ test("prazos do checklist no Gantt, Linha do Tempo e Calendário Anual (com bot�
   assert.match(pro, /core\.buildChecklistMarksHTML\(a, scale, n, row, umode\)/);
   assert.match(app, /\$\{buildChecklistTimelineHTML\(a\)\}/);
   assert.match(pro, /core\.buildChecklistTimelineHTML\(a\)/);
-  assert.match(app, /cards: s\.concat\(expandChecklistForAnnual\(s\)\)/);
-  assert.match(pro, /core\.expandChecklistForAnnual\(s\)/);
+  assert.match(app, /cards: annualCardsWithChecklist\(s\)/);
+  assert.match(pro, /core\.annualCardsWithChecklist\(s\)/);
   assert.match(read("app/pro-annual.js"), /ev\.card\._chkOf/);
   assert.equal((read("app/index.html").match(/data-chk-marks-toggle/g) || []).length, 2, "botão no Gantt pessoal e no profissional");
 });

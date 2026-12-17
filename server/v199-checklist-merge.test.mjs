@@ -145,3 +145,17 @@ test("validações: principal inexistente, nada para unir, cartão já arquivado
   byId(trip, "B").archived = true;
   assert.equal(mergeAsChecklist(trip, attachments, "P", ["B"]).error, "ABSORBED_NOT_FOUND");
 });
+
+test("v200: itemsOnly marca o principal como 'só os itens' e desfazer tira a marca", () => {
+  const { trip, attachments } = fixture();
+  const r = mergeAsChecklist(trip, attachments, "P", ["B", "C"], { itemsOnly: true });
+  assert.equal(r.ok, true);
+  assert.equal(byId(trip, "P").itemsOnly, true);
+  const u = unmergeCards(trip, attachments, "P", r.mergeId);
+  assert.equal(u.ok, true);
+  assert.equal(byId(trip, "P").itemsOnly, undefined);
+  // sem a opção, nada muda
+  const f2 = fixture();
+  mergeAsChecklist(f2.trip, f2.attachments, "P", ["B"]);
+  assert.equal(byId(f2.trip, "P").itemsOnly, undefined);
+});

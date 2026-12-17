@@ -8720,7 +8720,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       if (mergeCardsMatch) {
         const r = body.mode === "checklist"
-          ? CardMerge.mergeAsChecklist(trip, db.attachments, body.principalId, body.absorbedIds, { fitDates: body.fitDates !== false })
+          ? CardMerge.mergeAsChecklist(trip, db.attachments, body.principalId, body.absorbedIds, { fitDates: body.fitDates !== false, itemsOnly: body.itemsOnly === true })
           : CardMerge.mergeCards(trip, db.attachments, body.principalId, body.absorbedIds);
         if (!r.ok) return sendJson(res, 400, { ok: false, error: r.error });
         saveDb();

@@ -289,7 +289,8 @@
     "chkMarksOn": "Échéances de la checklist visibles dans le planning.",
     "chkMarksOff": "Échéances de la checklist masquées dans le planning.",
     "chkRows": "Éléments en lignes",
-    "chkRowsHint": "Afficher chaque élément daté de la checklist sur sa propre ligne, avec son nom"
+    "chkRowsHint": "Afficher chaque élément daté de la checklist sur sa propre ligne, avec son nom",
+    "itemsOnlySub": "{n} élément(s) daté(s)"
   },
   "annual": {
     "title": "Calendrier Annuel par Semaines",
@@ -316,7 +317,12 @@
     "focus_eoy": "Jusqu’à la fin de l’année",
     "focus_12m": "Aujourd’hui + 12 mois",
     "focus_2y": "Cette année et la suivante",
-    "focus_clear": "Année entière (sans focus)"
+    "focus_clear": "Année entière (sans focus)",
+    "hideChooseTitle": "Masquer dans le Calendrier annuel",
+    "hideChooseText": "« {name} » a des éléments de checklist datés. Que masquer ?",
+    "hideCardAndItems": "Masquer la carte et les éléments",
+    "hideCardOnly": "Masquer seulement la carte (garder les éléments)",
+    "hiddenWithItems": "Carte et éléments masqués uniquement dans le Calendrier annuel."
   },
   "board": {
     "searchPlaceholder": "Rechercher dans les tableaux...",
@@ -4000,7 +4006,8 @@
     "linkOpenPrincipal": "Ouvrir la carte principale",
     "fAddChk": "Ajouter un élément de checklist",
     "fPrefix": "Préfixe du titre",
-    "fReplace": "Remplacer dans le titre"
+    "fReplace": "Remplacer dans le titre",
+    "mergeItemsOnly": "Dans le planning, n'afficher que les éléments (la carte principale n'apparaît ni dans le Gantt ni dans le Calendrier annuel)"
   },
   "pwa": {
     "title": "Installer Ziza",
@@ -4933,5 +4940,9 @@
     "warn": "Après la fusion, {names} n'existera/n'existeront plus comme projet séparé — tout passe dans « {main} », et les personnes qui y avaient accès auront accès au projet principal.",
     "done": "Projets fusionnés : {n} carte(s) transférée(s) dans « {name} ».",
     "fail": "Impossible de fusionner les projets."
+  },
+  "pc": {
+    "itemsOnly": "Dans le planning, n'afficher que les éléments",
+    "itemsOnlyHint": "La carte disparaît du Gantt et du Calendrier annuel et seuls restent les éléments datés de la checklist. Une carte sans date fonctionne déjà ainsi."
   }
 }

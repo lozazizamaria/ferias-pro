@@ -289,7 +289,8 @@
     "chkMarksOn": "Plazos del checklist visibles en el cronograma.",
     "chkMarksOff": "Plazos del checklist ocultos en el cronograma.",
     "chkRows": "Elementos como filas",
-    "chkRowsHint": "Mostrar cada elemento del checklist con fecha en su propia fila, con el nombre"
+    "chkRowsHint": "Mostrar cada elemento del checklist con fecha en su propia fila, con el nombre",
+    "itemsOnlySub": "{n} elemento(s) con fecha"
   },
   "annual": {
     "title": "Calendario Anual por Semanas",
@@ -316,7 +317,12 @@
     "focus_eoy": "Hasta fin de año",
     "focus_12m": "Hoy + 12 meses",
     "focus_2y": "Este año y el siguiente",
-    "focus_clear": "Año completo (sin foco)"
+    "focus_clear": "Año completo (sin foco)",
+    "hideChooseTitle": "Ocultar en el Calendario Anual",
+    "hideChooseText": "\"{name}\" tiene elementos del checklist con fecha. ¿Qué ocultar?",
+    "hideCardAndItems": "Ocultar la tarjeta y los elementos",
+    "hideCardOnly": "Ocultar solo la tarjeta (mantener los elementos)",
+    "hiddenWithItems": "Tarjeta y elementos ocultos solo en el Calendario Anual."
   },
   "board": {
     "searchPlaceholder": "Buscar en tableros personales...",
@@ -4000,7 +4006,8 @@
     "linkOpenPrincipal": "Abrir tarjeta principal",
     "fAddChk": "Añadir elemento de checklist",
     "fPrefix": "Prefijo en el título",
-    "fReplace": "Reemplazar en el título"
+    "fReplace": "Reemplazar en el título",
+    "mergeItemsOnly": "En el cronograma, mostrar solo los elementos (la tarjeta principal no aparece en el Gantt ni en el Calendario Anual)"
   },
   "pwa": {
     "title": "Instalar Ziza",
@@ -4933,5 +4940,9 @@
     "warn": "Después de unificar, {names} dejará(n) de existir como proyecto separado: todo pasa a \"{main}\", y quien tenía acceso a ellos pasa a tener acceso al principal.",
     "done": "Proyectos unificados: {n} tarjeta(s) pasaron a \"{name}\".",
     "fail": "No se pudieron unificar los proyectos."
+  },
+  "pc": {
+    "itemsOnly": "En el cronograma, mostrar solo los elementos",
+    "itemsOnlyHint": "La tarjeta desaparece del Gantt y del Calendario Anual y quedan solo los elementos del checklist con fecha. Las tarjetas sin fecha ya funcionan así."
   }
 }

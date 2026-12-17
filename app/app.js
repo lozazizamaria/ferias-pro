@@ -5262,7 +5262,7 @@ function renderGantt(allSorted) {
   }
   // v133: foco "Hoje" — só os cartões que cruzam a janela escolhida
   const personalTodayRange = ganttMode === "gantt" ? window.MyPlanProAnnual?.getTodayFocusRange?.("personal") : null;
-  if (personalTodayRange) s = s.filter(a => a && a.start && (a.end || a.start) >= personalTodayRange.from && a.start <= personalTodayRange.to);
+  if (personalTodayRange) s = s.filter(a => cardTouchesRange(a, personalTodayRange.from, personalTodayRange.to));
 
   wrap.hidden = ganttMode !== "gantt";
   tlWrap.hidden = ganttMode !== "timeline";
@@ -5279,7 +5279,7 @@ function renderGantt(allSorted) {
       window.MyPlanProAnnual.render({
         scope: "personal",
         container: annualWrap,
-        cards: s.concat(expandChecklistForAnnual(s)),
+        cards: annualCardsWithChecklist(s),
         state,
         projectTitle: activeTrip?.name || state?.title || "Ziza",
         dateFrom: effFrom,
@@ -5342,7 +5342,7 @@ function renderGantt(allSorted) {
     return;
   }
 
-  const scale = buildGanttScale(s, ganttZoom, window.innerWidth < 720, { fitToEvents: ganttFitEvents, range: personalTodayRange });
+  const scale = buildGanttScale(ganttScaleRows(s), ganttZoom, window.innerWidth < 720, { fitToEvents: ganttFitEvents, range: personalTodayRange });
   const DW = scale.colW;
   const n = scale.nCols;
   const nameW = ganttSlimRail ? 54 : (window.innerWidth < 720 ? 156 : (scale.isYearView && DW <= 18 ? 205 : 265));
@@ -5435,7 +5435,8 @@ function renderGantt(allSorted) {
       </div>
     </div>`;
 
-    const pos = scale.locateBar(a);
+    const itemsOnly = isItemsOnlyCard(a);
+    const pos = itemsOnly ? { off: -1, barW: 0 } : scale.locateBar(a);
     h += buildGanttRowBand(n, row, altCls);
     {
       const i = pos.off;
@@ -5464,7 +5465,7 @@ function renderGantt(allSorted) {
         h += `<div class="g-barcell" style="grid-column:${i + 2};grid-row:${row}">${inner}</div>`;
       }
     }
-    h += buildChecklistMarksHTML(a, scale, n, row, meta ? meta.mode : "personal");
+    h += buildChecklistMarksHTML(a, scale, n, row, meta ? meta.mode : "personal", itemsOnly);
   });
 
   g.innerHTML = h;
@@ -10527,6 +10528,10 @@ async function boot() {
       isChecklistRowsOn,
       refreshTripsAndLoad,
       expandChecklistForAnnual,
+      annualCardsWithChecklist,
+      isItemsOnlyCard,
+      ganttScaleRows,
+      cardTouchesRange,
       bindChecklistMarks,
       refreshChecklistMarksToggleUI,
       buildGanttScale,
@@ -13382,8 +13387,8 @@ function checklistDeadlineTitle(it) {
   return `${it.text} — ${DR ? DR.title(it.isRange ? it.start : "", it.end) : fmtBR(it.end)}`;
 }
 /** Marcos (losango = prazo) e barrinhas (período) na linha do cartão no Gantt. */
-function buildChecklistMarksHTML(a, scale, n, row, umode) {
-  if (!isChecklistMarksOn() || !scale || typeof scale.locateBar !== "function") return "";
+function buildChecklistMarksHTML(a, scale, n, row, umode, force) {
+  if ((!force && !isChecklistMarksOn()) || !scale || typeof scale.locateBar !== "function") return "";
   const items = getChecklistDeadlines(a);
   if (!items.length) return "";
   const today = scale.todayISO || fmtISO(new Date());
@@ -13414,15 +13419,45 @@ function buildChecklistTimelineHTML(a) {
   return `<div class="tl-chk-row">${chips}${more}</div>`;
 }
 /** Itens sintéticos (um por prazo/período) para o Calendário Anual; id "chk::<cartão>::<item>". */
+/** v200: cartão "só os itens" — no cronograma não aparece a barra do cartão, só os itens do checklist com data.
+ *  Vale quando a opção está ligada no cartão ou quando ele não tem data mas tem itens com data. */
+function isItemsOnlyCard(a) {
+  if (!a) return false;
+  if (a.itemsOnly !== true && (a.start || a.end)) return false;
+  return getChecklistDeadlines(a).length > 0;
+}
+/** Linhas para montar a escala do Gantt: o cartão "só os itens" entra pelo período dos itens. */
+function ganttScaleRows(rows) {
+  const out = [];
+  (rows || []).forEach(a => {
+    if (isItemsOnlyCard(a)) getChecklistDeadlines(a).forEach(it => out.push({ start: it.start, end: it.end }));
+    else if (a && a.start) out.push(a);
+  });
+  return out;
+}
+/** O cartão (ou algum item com data dele) cruza a janela from→to. */
+function cardTouchesRange(a, from, to) {
+  if (!a) return false;
+  if (isItemsOnlyCard(a)) return getChecklistDeadlines(a).some(it => it.end >= from && it.start <= to);
+  return Boolean(a.start && (a.end || a.start) >= from && a.start <= to);
+}
 function expandChecklistForAnnual(cards) {
-  if (!isChecklistMarksOn() || !Array.isArray(cards)) return [];
+  if (!Array.isArray(cards)) return [];
+  const marksOn = isChecklistMarksOn();
   const out = [];
   cards.forEach(c => {
+    const only = isItemsOnlyCard(c);
+    if (!marksOn && !only) return;
     getChecklistDeadlines(c).forEach(it => {
-      out.push({ ...c, id: `chk::${c.id}::${it.id}`, name: it.text, start: it.start, end: it.end, subtasks: [], _chkOf: c.id, _chkDone: it.done, _chkRange: it.isRange });
+      out.push({ ...c, id: `chk::${c.id}::${it.id}`, name: it.text, start: it.start, end: it.end, subtasks: [], _chkOf: c.id, _chkDone: it.done, _chkRange: it.isRange, _chkOnly: only });
     });
   });
   return out;
+}
+/** Cartões para o Calendário Anual: os normais + os itens; o cartão "só os itens" sai e ficam os itens. */
+function annualCardsWithChecklist(cards) {
+  const list = Array.isArray(cards) ? cards : [];
+  return list.filter(c => c && c.start && !isItemsOnlyCard(c)).concat(expandChecklistForAnnual(list));
 }
 function bindChecklistMarks(gridEl) {
   if (!gridEl) return;

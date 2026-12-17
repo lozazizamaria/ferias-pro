@@ -289,7 +289,8 @@
     "chkMarksOn": "Prazos do checklist visíveis no cronograma.",
     "chkMarksOff": "Prazos do checklist ocultos no cronograma.",
     "chkRows": "Itens como linhas",
-    "chkRowsHint": "Mostrar cada item do checklist com data numa linha própria, com o nome"
+    "chkRowsHint": "Mostrar cada item do checklist com data numa linha própria, com o nome",
+    "itemsOnlySub": "{n} item(ns) com data"
   },
   "annual": {
     "title": "Calendário Anual por Semanas",
@@ -316,7 +317,12 @@
     "focus_eoy": "Até o fim do ano",
     "focus_12m": "Hoje + 12 meses",
     "focus_2y": "Este ano e o próximo",
-    "focus_clear": "Ano inteiro (sem foco)"
+    "focus_clear": "Ano inteiro (sem foco)",
+    "hideChooseTitle": "Ocultar no Calendário Anual",
+    "hideChooseText": "\"{name}\" tem itens do checklist com data. O que ocultar?",
+    "hideCardAndItems": "Ocultar o cartão e os itens",
+    "hideCardOnly": "Ocultar só o cartão (manter os itens)",
+    "hiddenWithItems": "Cartão e itens ocultados apenas no Calendário Anual."
   },
   "board": {
     "searchPlaceholder": "Buscar nos quadros pessoais...",
@@ -4000,7 +4006,8 @@
     "linkOpenPrincipal": "Abrir cartão principal",
     "fAddChk": "Adicionar item de checklist",
     "fPrefix": "Prefixo no título",
-    "fReplace": "Substituir no título"
+    "fReplace": "Substituir no título",
+    "mergeItemsOnly": "No cronograma, mostrar só os itens (o cartão principal não aparece no Gantt nem no Calendário Anual)"
   },
   "pwa": {
     "title": "Instalar o Ziza",
@@ -4933,5 +4940,9 @@
     "warn": "Depois de unificar, {names} deixa(m) de existir como projeto separado — tudo passa para \"{main}\", e quem tinha acesso a eles passa a ter acesso ao principal.",
     "done": "Projetos unificados: {n} cartão(ões) foram para \"{name}\".",
     "fail": "Não foi possível unificar os projetos."
+  },
+  "pc": {
+    "itemsOnly": "No cronograma, mostrar só os itens",
+    "itemsOnlyHint": "O cartão some do Gantt e do Calendário Anual e ficam só os itens do checklist com data. Cartão sem data já funciona assim."
   }
 }
