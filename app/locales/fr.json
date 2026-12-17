@@ -583,6 +583,7 @@
     "statKm": "KM DE ROUTE"
   },
   "pro": {
+    "condensedBtn": "Condensé",
     "travelAllowanceTitle": "Indemnités & Frais de Déplacement",
     "travelAllowanceSub": "Per diem, notes de frais et budgets de déplacements professionnels",
     "controlTitle": "Pilotage Opérationnel & Déplacements",
@@ -762,6 +763,13 @@
     "plansSub": "Toutes les vues de Ziza sont disponibles dès le premier jour. Les forfaits payants étendent l'IA, le stockage, les projets et l'équipe."
   },
   "appearance": {
+    "condensedTitle": "Tableau condensé",
+    "condensedSub": "Avec le bouton Condensé du Tableau, la barre latérale se replie et les cartes n'affichent que le titre et les champs cochés ci-dessous.",
+    "condensedZoom": "Zoom du mode condensé",
+    "condensedTitleField": "Titre (toujours affiché)",
+    "condensedResponsible": "Responsable",
+    "condensedPriority": "Priorité",
+    "condensedChecklist": "Checklist (progression)",
     "appNameTitle": "Nom de l'App (Marque Blanche)",
     "appNameSub": "Met à jour le menu, les paramètres et l'onglet du navigateur",
     "restoreDefault": "Rétablir par défaut",

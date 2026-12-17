@@ -30,6 +30,8 @@
   ];
   const BOARD_ZOOM_STEPS = [0.55, 0.65, 0.75, 0.85, 1, 1.15, 1.3];
   let proBoardZoom = 1;
+  let proBoardZoomBeforeCondensed = null; // zoom normal guardado enquanto o Quadro condensado estiver ligado
+  let proCondensedKey = "";               // muda quando liga/desliga ou muda o zoom condensado
 
   let proBoardColSet = new Set();
   let proBoardTypeSet = new Set(Object.keys(window.PRO_ACTIVITY_TYPES || {}));
@@ -1554,6 +1556,27 @@
   }
 
   /* ---------- 1. QUADRO KANBAN ---------- */
+  /** Lê o modo condensado das Configurações e aplica o zoom condensado (padrão 75%) ao entrar/sair ou ao mudar o zoom configurado. */
+  function syncProBoardCondensed() {
+    const cp = window.MyPlanBoardCondensed?.get?.() || { on: false, zoom: 75, fields: {} };
+    const key = cp.on ? `on:${cp.zoom}` : "off";
+    if (key !== proCondensedKey) {
+      if (cp.on) {
+        if (proBoardZoomBeforeCondensed === null) proBoardZoomBeforeCondensed = proBoardZoom;
+        proBoardZoom = cp.zoom / 100;
+      } else if (proBoardZoomBeforeCondensed !== null) {
+        proBoardZoom = proBoardZoomBeforeCondensed;
+        proBoardZoomBeforeCondensed = null;
+      }
+      proCondensedKey = key;
+    }
+    const toggle = $("#btnProBoardCondensed");
+    if (toggle) toggle.setAttribute("aria-pressed", cp.on ? "true" : "false");
+    const board = $("#proBoard");
+    if (board) board.classList.toggle("is-condensed", cp.on);
+    return cp;
+  }
+
   function updateProBoardZoomReadout() {
     const btn = $("#btnProBoardZoomReset");
     if (btn) btn.textContent = `${Math.round(proBoardZoom * 100)}%`;
@@ -1835,6 +1858,8 @@
     const board = $("#proBoard");
     if (!board) return;
     attachProCardSorter(board, moveCardToColumn);
+    const condState = syncProBoardCondensed();
+    const condFields = condState.on ? condState.fields : null;
     updateProBoardZoomReadout();
     syncProBoardFilterUI();
     const st = core.getState();
@@ -1877,6 +1902,28 @@
       const cardsHtml = colCards.map(c => {
         const info = getProTypeInfo(c.type);
         const done = isCardDone(c, cols);
+        if (condFields) {
+          // Quadro condensado: título + só os campos marcados nas Configurações (cartões de mesma altura)
+          const cExtras = [];
+          if (condFields.responsible) cExtras.push(renderAssigneeBadgesHTML(c) || "");
+          if (condFields.priority && c.priority) {
+            const cPrioCls = c.priority === "Crítica" ? "p-crit" : (c.priority === "Alta" ? "p-alta" : "");
+            cExtras.push(`<span class="pro-prio-chip ${cPrioCls}">${core.esc(c.priority)}</span>`);
+          }
+          if (condFields.checklist && Array.isArray(c.subtasks) && c.subtasks.length) {
+            cExtras.push(`<span class="pro-chk-chip">${c.subtasks.filter(s => s.done).length}/${c.subtasks.length}</span>`);
+          }
+          const hasExtraRow = Boolean(condFields.responsible || condFields.priority || condFields.checklist);
+          return `<article class="pro-card is-cond${done ? " is-done" : ""}" data-card-id="${core.esc(c.id)}">
+            <div class="pro-card-top">
+              <div class="pro-card-title" style="display:flex;align-items:center;gap:6px">
+                <button type="button" class="pro-done-btn${done ? " is-done" : ""}" data-pro-toggle-done="${core.esc(c.id)}" title="${done ? "Reabrir tarefa" : "Marcar como concluída"}" aria-label="${done ? "Reabrir tarefa" : "Marcar como concluída"}"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+                <span title="${core.esc(c.name)}">${core.esc(c.name)}</span>
+              </div>
+            </div>
+            ${hasExtraRow ? `<div class="pro-card-cond-extra">${cExtras.join("")}</div>` : ""}
+          </article>`;
+        }
         const due = c.end || c.start;
         let dueCls = "";
         if (done) dueCls = "due-ok";
@@ -12507,10 +12554,23 @@
     if ($("#btnProBoardClearFilters")) $("#btnProBoardClearFilters").onclick = resetProBoardFilters;
     if ($("#btnProBoardAdd")) $("#btnProBoardAdd").onclick = () => openProCardModal();
     if ($("#btnProBoardOrganize")) $("#btnProBoardOrganize").onclick = () => openProOrganizer();
+    if ($("#btnProBoardCondensed")) $("#btnProBoardCondensed").onclick = () => {
+      const cp = window.MyPlanBoardCondensed.get();
+      window.MyPlanBoardCondensed.set({ on: !cp.on });
+    };
+    window.addEventListener("myplan:board-condensed-change", () => {
+      syncProBoardCondensed();
+      if ($("#view-pro-board")?.classList.contains("active")) renderProBoard();
+    });
     if ($("#btnProBoardAddCol")) $("#btnProBoardAddCol").onclick = () => openProColumnModal();
     if ($("#btnProBoardZoomOut")) $("#btnProBoardZoomOut").onclick = () => stepProBoardZoom(-1);
     if ($("#btnProBoardZoomIn")) $("#btnProBoardZoomIn").onclick = () => stepProBoardZoom(1);
-    if ($("#btnProBoardZoomReset")) $("#btnProBoardZoomReset").onclick = () => { proBoardZoom = 1; updateProBoardZoomReadout(); };
+    if ($("#btnProBoardZoomReset")) $("#btnProBoardZoomReset").onclick = () => {
+      // Resetar volta ao zoom do modo atual: condensado (configurado) ou 100%
+      const cp = window.MyPlanBoardCondensed?.get?.();
+      proBoardZoom = cp?.on ? cp.zoom / 100 : 1;
+      updateProBoardZoomReadout();
+    };
 
     // Mapa controls
     if ($("#btnProMapAddCard")) $("#btnProMapAddCard").onclick = () => openProCardModal();

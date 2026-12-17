@@ -583,6 +583,7 @@
     "statKm": "自驾公里"
   },
   "pro": {
+    "condensedBtn": "精简",
     "travelAllowanceTitle": "差旅补贴与企业报销",
     "travelAllowanceSub": "每日津贴 (Per Diem)、商务出行预算与团队报销估算",
     "controlTitle": "运营管控与商务差旅",
@@ -762,6 +763,13 @@
     "plansSub": "从第一天起即可使用 Ziza 的全部视图。付费方案扩展 AI、存储、项目和团队能力。"
   },
   "appearance": {
+    "condensedTitle": "精简看板",
+    "condensedSub": "开启看板上的“精简”按钮后，侧边栏收起，卡片只显示标题和下方勾选的字段。",
+    "condensedZoom": "精简模式缩放",
+    "condensedTitleField": "标题（始终显示）",
+    "condensedResponsible": "负责人",
+    "condensedPriority": "优先级",
+    "condensedChecklist": "清单（进度）",
     "appNameTitle": "应用名称（白标定制）",
     "appNameSub": "同步更新菜单、设置与浏览器标签页",
     "restoreDefault": "恢复默认",

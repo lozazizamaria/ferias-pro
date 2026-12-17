@@ -4227,6 +4227,35 @@ dialog.import-cal-dialog {
 .pro-board[data-zoom-compact="1"] .pro-card-meta { font-size: 0.65rem; gap: 4px; }
 .pro-board[data-zoom-compact="1"] .pro-card-move-select { font-size: 0.66rem; max-width: 120px; }
 
+/* QUADRO CONDENSADO: cartões só com título (mesma altura), campos extras opcionais nas Configurações */
+.pro-board.is-condensed .pro-col-body { padding: 6px; gap: 5px; }
+.pro-card.is-cond {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.pro-card.is-cond .pro-card-top { min-width: 0; }
+.pro-card.is-cond .pro-card-title { min-width: 0; flex: 1 1 auto; font-size: 0.78rem; line-height: 1.25; }
+.pro-card.is-cond .pro-card-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pro-card.is-cond .pro-done-btn { flex: 0 0 auto; }
+.pro-card.is-cond .pro-card-cond-extra {
+  height: 18px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.66rem;
+}
+.pro-card.is-cond .pro-card-cond-extra > * { flex: 0 0 auto; max-width: 100%; }
+.pro-card.is-cond .pro-assignee-badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.app-subblock input[type="range"][data-app-cond-zoom] { accent-color: var(--accent2); }
+
 /* BADGES DE RESPONSÁVEIS COLORIDOS E MÚLTIPLOS RESPONSÁVEIS */
 .pro-assignee-badge {
   display: inline-flex;

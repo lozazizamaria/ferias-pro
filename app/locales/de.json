@@ -583,6 +583,7 @@
     "statKm": "STRASSEN-KM"
   },
   "pro": {
+    "condensedBtn": "Kompakt",
     "travelAllowanceTitle": "Spesen & Reisekosten",
     "travelAllowanceSub": "Tagespauschalen (Per Diem), Geschäftsreisen und Erstattungen",
     "controlTitle": "Projektsteuerung & Geschäftsreisen",
@@ -762,6 +763,13 @@
     "plansSub": "Alle Ansichten von Ziza sind ab dem ersten Tag freigeschaltet. Kostenpflichtige Tarife erweitern KI, Speicher, Projekte und Team."
   },
   "appearance": {
+    "condensedTitle": "Kompaktes Board",
+    "condensedSub": "Mit der Schaltfläche Kompakt am Board klappt die Seitenleiste ein, und die Karten zeigen nur Titel und die unten markierten Felder.",
+    "condensedZoom": "Zoom im Kompaktmodus",
+    "condensedTitleField": "Titel (immer sichtbar)",
+    "condensedResponsible": "Verantwortlich",
+    "condensedPriority": "Priorität",
+    "condensedChecklist": "Checkliste (Fortschritt)",
     "appNameTitle": "App-Name (White-Label)",
     "appNameSub": "Aktualisiert Menü, Einstellungen und Browser-Tab",
     "restoreDefault": "Standard wiederherstellen",

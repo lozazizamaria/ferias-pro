@@ -583,6 +583,7 @@
     "statKm": "KM DE ESTRADA"
   },
   "pro": {
+    "condensedBtn": "Condensado",
     "travelAllowanceTitle": "Ajuda de Custo & Viagens Corporativas",
     "travelAllowanceSub": "Estimativa de custos de deslocamento, hospedagem e reembolso por colaborador",
     "controlTitle": "Controle Operacional & Viagens",
@@ -762,6 +763,13 @@
     "plansSub": "Todas as visões do Ziza liberadas desde o primeiro dia. Os planos pagos ampliam IA, armazenamento, projetos e equipe."
   },
   "appearance": {
+    "condensedTitle": "Quadro condensado",
+    "condensedSub": "Com o botão Condensado no Quadro, a barra lateral recolhe e os cartões mostram só o título e os campos marcados abaixo.",
+    "condensedZoom": "Zoom do modo condensado",
+    "condensedTitleField": "Título (sempre exibido)",
+    "condensedResponsible": "Responsável",
+    "condensedPriority": "Prioridade",
+    "condensedChecklist": "Checklist (progresso)",
     "appNameTitle": "Nome do App (White-Label)",
     "appNameSub": "Atualiza menu, configurações e aba do navegador",
     "restoreDefault": "Restaurar padrão",

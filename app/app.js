@@ -994,6 +994,7 @@ function createEmptyAppearance() {
     novaV1: true,
     preNova: null,
     layout: { navPos: "left", sidebarCollapsed: false, autoCollapseHeavy: false, showTopBar: false },
+    boardCondensed: normalizeBoardCondensedPrefs({}),
     startup: {
       defaultMode: "last",
       proView: "",
@@ -1022,6 +1023,8 @@ let sidebarManualExpandOnHeavy = false;
 // recolhido/expandido fica congelado (Auto-recolher não move a âncora).
 let sidebarLayoutFrozen = false;
 let currentActiveViewId = "gantt";
+// Quadro condensado: true quando o usuário expande a barra lateral manualmente dentro do Quadro.
+let boardCondensedSidebarExpanded = false;
 
 function hexToRgb(hex) {
   const m = String(hex || "").trim().match(/^#?([0-9a-f]{6})$/i);
@@ -1218,6 +1221,9 @@ function loadAppearanceFromLocal() {
       if (raw.startup && typeof raw.startup === "object") {
         mergeStartupPrefs(raw.startup);
       }
+      if (raw.boardCondensed && typeof raw.boardCondensed === "object") {
+        appearancePrefs.boardCondensed = normalizeBoardCondensedPrefs(raw.boardCondensed);
+      }
       if (raw.filterSync && typeof raw.filterSync === "object") {
         appearancePrefs.filterSync = {
           professional: raw.filterSync.professional !== false,
@@ -1349,6 +1355,9 @@ function hydrateAppearanceFromUser(user) {
     if (srv.layout.autoCollapseHeavy !== undefined) appearancePrefs.layout.autoCollapseHeavy = Boolean(srv.layout.autoCollapseHeavy);
     if (srv.layout.showTopBar !== undefined) appearancePrefs.layout.showTopBar = Boolean(srv.layout.showTopBar);
   }
+  if (srv.boardCondensed && typeof srv.boardCondensed === "object") {
+    appearancePrefs.boardCondensed = normalizeBoardCondensedPrefs(srv.boardCondensed);
+  }
   if (srv.startup && typeof srv.startup === "object") {
     mergeStartupPrefs(srv.startup);
   }
@@ -1420,6 +1429,28 @@ function getActiveTabTitle(viewId) {
   return map[viewId] || "Planejamento";
 }
 
+/** Quadro condensado (Profissional): liga/desliga, zoom (50–100%, padrão 75%) e campos extras do cartão. */
+function normalizeBoardCondensedPrefs(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const fieldsSrc = src.fields && typeof src.fields === "object" ? src.fields : {};
+  const zoomNum = Number(src.zoom);
+  const zoom = Number.isFinite(zoomNum) && zoomNum > 0 ? Math.min(100, Math.max(50, Math.round(zoomNum / 5) * 5)) : 75;
+  return {
+    on: Boolean(src.on),
+    zoom,
+    fields: {
+      responsible: Boolean(fieldsSrc.responsible),
+      priority: Boolean(fieldsSrc.priority),
+      checklist: Boolean(fieldsSrc.checklist)
+    }
+  };
+}
+
+/** A barra lateral recolhe enquanto o Quadro condensado estiver ligado no Quadro (até o usuário expandir manualmente). */
+function isBoardCondensedSidebarActive() {
+  return Boolean(appearancePrefs.boardCondensed?.on) && currentActiveViewId === "pro-board" && !boardCondensedSidebarExpanded;
+}
+
 function applyLayoutPrefs() {
   const root = document.documentElement;
   const lay = appearancePrefs.layout || { navPos: "left", sidebarCollapsed: false, autoCollapseHeavy: false };
@@ -1430,7 +1461,7 @@ function applyLayoutPrefs() {
 
   const isHeavy = HEAVY_CANVAS_VIEWS.has(currentActiveViewId);
   const computedCollapsed = navPos !== "top" && (
-    lay.sidebarCollapsed || (lay.autoCollapseHeavy && isHeavy && !sidebarManualExpandOnHeavy)
+    lay.sidebarCollapsed || isBoardCondensedSidebarActive() || (lay.autoCollapseHeavy && isHeavy && !sidebarManualExpandOnHeavy)
   );
   const effectiveCollapsed = sidebarLayoutFrozen && navPos !== "top"
     ? root.getAttribute("data-sidebar-collapsed") === "true"
@@ -1473,7 +1504,31 @@ function cycleNavPosition() {
   setNavPosition(next);
 }
 
+/** API usada pelo Quadro (pro.js) para ler e alterar o modo condensado. */
+window.MyPlanBoardCondensed = {
+  get() {
+    const c = normalizeBoardCondensedPrefs(appearancePrefs.boardCondensed);
+    return { on: c.on, zoom: c.zoom, fields: { ...c.fields } };
+  },
+  set(patch) {
+    const cur = normalizeBoardCondensedPrefs(appearancePrefs.boardCondensed);
+    const p = patch && typeof patch === "object" ? patch : {};
+    const next = normalizeBoardCondensedPrefs({ ...cur, ...p, fields: { ...cur.fields, ...(p.fields || {}) } });
+    if (next.on !== cur.on) boardCondensedSidebarExpanded = false;
+    appearancePrefs.boardCondensed = next;
+    persistAppearance();
+    applyLayoutPrefs();
+    window.dispatchEvent(new CustomEvent("myplan:board-condensed-change"));
+  }
+};
+
 function toggleSidebarCollapsed() {
+  // Dentro do Quadro condensado, o botão da lateral expande/recolhe só nesta visualização.
+  if (isBoardCondensedSidebarActive()) {
+    boardCondensedSidebarExpanded = true;
+    applyLayoutPrefs();
+    return;
+  }
   const lay = appearancePrefs.layout;
   const isHeavy = HEAVY_CANVAS_VIEWS.has(currentActiveViewId);
   const currentlyCollapsed = document.documentElement.getAttribute("data-sidebar-collapsed") === "true";
@@ -1898,6 +1953,7 @@ function renderAppearancePanel(hostEl, mode) {
   const lay = appearancePrefs.layout || { navPos: "left", sidebarCollapsed: false, autoCollapseHeavy: false };
   const theme = isDarkTheme() ? "dark" : "light";
   const density = cfg.density === "compact" ? "compact" : "comfortable";
+  const bc = normalizeBoardCondensedPrefs(appearancePrefs.boardCondensed);
   const borderRadius = ["sharp", "soft", "rounded"].includes(cfg.borderRadius) ? cfg.borderRadius : "rounded";
   const currentAppName = getEffectiveAppName(m);
   const isCustomName = Boolean(String(cfg.appName || "").trim());
@@ -2094,6 +2150,40 @@ function renderAppearancePanel(hostEl, mode) {
       </div>
     </div>
 
+    ${mode === "professional" ? `<div class="app-subblock">
+      <div class="app-subblock-head">
+        <span class="app-subblock-title">${esc(tr("appearance.condensedTitle", "Quadro condensado"))}</span>
+        <span class="muted small">${esc(tr("appearance.condensedSub", "Com o botão Condensado no Quadro, a barra lateral recolhe e os cartões mostram só o título e os campos marcados abaixo."))}</span>
+      </div>
+      <div class="app-auto-collapse-row">
+        <div style="min-width:0">
+          <strong style="font-size:.82rem;display:block">${esc(tr("appearance.condensedZoom", "Zoom do modo condensado"))}</strong>
+          <span class="muted small" data-app-cond-zoom-out>${bc.zoom}%</span>
+        </div>
+        <input type="range" min="50" max="100" step="5" value="${bc.zoom}" data-app-cond-zoom style="width:160px" aria-label="${esc(tr("appearance.condensedZoom", "Zoom do modo condensado"))}">
+      </div>
+      <div class="app-auto-collapse-row">
+        <div style="min-width:0">
+          <strong style="font-size:.82rem;display:block">${esc(tr("appearance.condensedTitleField", "Título (sempre exibido)"))}</strong>
+        </div>
+        <label class="cfg-switch">
+          <input type="checkbox" checked disabled aria-label="${esc(tr("appearance.condensedTitleField", "Título"))}">
+          <span class="cfg-switch-track"></span>
+        </label>
+      </div>
+      ${[
+        ["responsible", tr("appearance.condensedResponsible", "Responsável")],
+        ["priority", tr("appearance.condensedPriority", "Prioridade")],
+        ["checklist", tr("appearance.condensedChecklist", "Checklist (progresso)")]
+      ].map(([k, lbl]) => `<div class="app-auto-collapse-row">
+        <div style="min-width:0"><strong style="font-size:.82rem;display:block">${esc(lbl)}</strong></div>
+        <label class="cfg-switch">
+          <input type="checkbox" data-app-cond-field="${k}" ${bc.fields[k] ? "checked" : ""} aria-label="${esc(lbl)}">
+          <span class="cfg-switch-track"></span>
+        </label>
+      </div>`).join("")}
+    </div>` : ""}
+
     <div class="app-subblock">
       <div class="app-subblock-head">
         <span class="app-subblock-title">${esc(tr("appearance.paletteTitle", `Paleta de Cores (${modeLabel})`, { mode: modeLabel }))}</span>
@@ -2267,6 +2357,19 @@ function renderAppearancePanel(hostEl, mode) {
   if (topBarCb) {
     topBarCb.onchange = () => setTopBarVisible(topBarCb.checked);
   }
+
+  // Quadro condensado (Profissional): zoom e campos do cartão condensado
+  const condZoom = hostEl.querySelector("[data-app-cond-zoom]");
+  if (condZoom) {
+    condZoom.oninput = () => {
+      const out = hostEl.querySelector("[data-app-cond-zoom-out]");
+      if (out) out.textContent = `${condZoom.value}%`;
+    };
+    condZoom.onchange = () => window.MyPlanBoardCondensed.set({ zoom: Number(condZoom.value) });
+  }
+  hostEl.querySelectorAll("[data-app-cond-field]").forEach(cb => {
+    cb.onchange = () => window.MyPlanBoardCondensed.set({ fields: { [cb.dataset.appCondField]: cb.checked } });
+  });
 
   // Eventos: Selecionar Paleta
   hostEl.querySelectorAll("[data-app-pal]").forEach(btn => {
@@ -11201,6 +11304,7 @@ function switchAppView(viewId) {
   const prevView = currentActiveViewId;
   currentActiveViewId = viewId;
   sidebarManualExpandOnHeavy = false;
+  boardCondensedSidebarExpanded = false;
   if (viewId !== "admin") lastPersonalView = viewId;
   if (prevView && prevView !== viewId && !prevView.startsWith("pro-") && window.MyPlanPersonalFilters?.onViewSwitch) {
     window.MyPlanPersonalFilters.onViewSwitch(prevView, viewId);
@@ -11231,6 +11335,7 @@ function switchProView(viewId) {
   const prevView = currentActiveViewId;
   currentActiveViewId = viewId;
   sidebarManualExpandOnHeavy = false;
+  boardCondensedSidebarExpanded = false;
   if (viewId !== "admin") lastProView = viewId;
   if (prevView && prevView !== viewId && prevView.startsWith("pro-") && window.MyPlanPro?.onViewSwitch) {
     window.MyPlanPro.onViewSwitch(prevView, viewId);

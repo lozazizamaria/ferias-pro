@@ -583,6 +583,7 @@
     "statKm": "ROAD KM"
   },
   "pro": {
+    "condensedBtn": "Condensed",
     "travelAllowanceTitle": "Travel Allowance & Corporate Expenses",
     "travelAllowanceSub": "Per diem, business travel budgets, lodging and team expense estimates",
     "controlTitle": "Executive Operations & Travel Control",
@@ -762,6 +763,13 @@
     "plansSub": "Every Ziza view is unlocked from day one. Paid plans expand AI, storage, projects and teams."
   },
   "appearance": {
+    "condensedTitle": "Condensed board",
+    "condensedSub": "With the Condensed button on the Board, the sidebar collapses and cards show only the title and the fields checked below.",
+    "condensedZoom": "Condensed mode zoom",
+    "condensedTitleField": "Title (always shown)",
+    "condensedResponsible": "Responsible",
+    "condensedPriority": "Priority",
+    "condensedChecklist": "Checklist (progress)",
     "appNameTitle": "App Name (White-Label)",
     "appNameSub": "Updates menu, settings, and browser tab",
     "restoreDefault": "Restore default",

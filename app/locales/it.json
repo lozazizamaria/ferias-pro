@@ -583,6 +583,7 @@
     "statKm": "KM SU STRADA"
   },
   "pro": {
+    "condensedBtn": "Condensato",
     "travelAllowanceTitle": "Diarie & Rimborsi Trasferte",
     "travelAllowanceSub": "Indennità giornaliere (Per Diem), viaggi aziendali e rimborsi spese",
     "controlTitle": "Controllo Operativo & Trasferte",
@@ -762,6 +763,13 @@
     "plansSub": "Tutte le viste di Ziza sono disponibili dal primo giorno. I piani a pagamento ampliano IA, archiviazione, progetti e team."
   },
   "appearance": {
+    "condensedTitle": "Bacheca condensata",
+    "condensedSub": "Con il pulsante Condensato della Bacheca, la barra laterale si chiude e le schede mostrano solo il titolo e i campi selezionati sotto.",
+    "condensedZoom": "Zoom della modalità condensata",
+    "condensedTitleField": "Titolo (sempre visibile)",
+    "condensedResponsible": "Responsabile",
+    "condensedPriority": "Priorità",
+    "condensedChecklist": "Checklist (avanzamento)",
     "appNameTitle": "Nome App (White-Label)",
     "appNameSub": "Aggiorna menu, impostazioni e scheda del browser",
     "restoreDefault": "Ripristina predefinito",

@@ -583,6 +583,7 @@
     "statKm": "KM DE RUTA"
   },
   "pro": {
+    "condensedBtn": "Condensado",
     "travelAllowanceTitle": "Viáticos y Gastos Corporativos",
     "travelAllowanceSub": "Estimación de viáticos (Per Diem), viajes de negocios y reembolsos",
     "controlTitle": "Control Ejecutivo y Viajes",
@@ -762,6 +763,13 @@
     "plansSub": "Todas las vistas de Ziza disponibles desde el primer día. Los planes de pago amplían IA, almacenamiento, proyectos y equipo."
   },
   "appearance": {
+    "condensedTitle": "Tablero condensado",
+    "condensedSub": "Con el botón Condensado del Tablero, la barra lateral se recoge y las tarjetas muestran solo el título y los campos marcados abajo.",
+    "condensedZoom": "Zoom del modo condensado",
+    "condensedTitleField": "Título (siempre visible)",
+    "condensedResponsible": "Responsable",
+    "condensedPriority": "Prioridad",
+    "condensedChecklist": "Checklist (progreso)",
     "appNameTitle": "Nombre de la App (Marca Blanca)",
     "appNameSub": "Actualiza menú, ajustes y pestaña del navegador",
     "restoreDefault": "Restaurar predeterminado",
