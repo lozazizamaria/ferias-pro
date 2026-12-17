@@ -16971,23 +16971,29 @@ function togglePersonalCardDone(cardId) {
 }
 
 /* ---------- v156: MINHA AGENDA — ponte entre a agenda (agenda.js) e os cartões dos dois modos ---------- */
+function agendaOtherMode(tr) {
+  if (!tr || !(tr.mode || tr.data?.mode)) return false;
+  return getTripMode(tr) !== (appMode === "professional" ? "professional" : "personal");
+}
 function agendaModeTrips() {
   const mode = appMode === "professional" ? "professional" : "personal";
   const seen = new Set();
   const out = [];
   const add = (t, force) => {
-    if (!t || !t.id || seen.has(t.id) || (!force && isExampleTrip(t)) || getTripMode(t) !== mode) return;
+    if (!t || !t.id || seen.has(t.id) || (!force && isExampleTrip(t))) return;
     seen.add(t.id);
-    out.push({ id: t.id, name: t.name || t.data?.title || "" });
+    out.push({ id: t.id, name: t.name || t.data?.title || "", mode: getTripMode(t) });
   };
   if (activeTrip) add(activeTrip, true);
   getSelectedTrips().forEach(t => add(t, true));
   (tripsCache.ownTrips || []).forEach(t => add(t));
   (tripsCache.sharedTrips || []).forEach(t => add(t));
   loadedTripsMap.forEach(t => add(t));
-  return out;
+  // projetos do outro modo entram por último (a Agenda os mostra num grupo próprio, com caixinha)
+  return out.sort((a, b) => (a.mode === mode ? 0 : 1) - (b.mode === mode ? 0 : 1));
 }
 window.MyPlanAgendaHost = {
+  otherMode: agendaOtherMode,
   mode: () => (appMode === "professional" ? "professional" : "personal"),
   listProjects: agendaModeTrips,
   activeId: () => activeTrip?.id || "",
@@ -17006,6 +17012,7 @@ window.MyPlanAgendaHost = {
     try { return await resolveTripRefById(id); } catch { return null; }
   },
   isDone(a, tr) {
+    if (agendaOtherMode(tr)) return Boolean(a.completed);
     if (appMode === "professional") return Boolean(window.MyPlanHubCore?.isCardDone?.(a, tr?.data));
     return isPersonalCardDone(a, null, tr?.data?.params || state?.params);
   },
@@ -17014,7 +17021,10 @@ window.MyPlanAgendaHost = {
     return togglePersonalCardDone(cardId);
   },
   save: (tr, msg) => saveTripRecord(tr, msg || ""),
-  openCard(cardId) {
+  openCard(cardId, tripId) {
+    // cartão de projeto do outro modo: troca de modo e abre (como o link da IA)
+    const otherTr = tripId ? (loadedTripsMap.get(tripId) || (activeTrip?.id === tripId ? activeTrip : null)) : null;
+    if (agendaOtherMode(otherTr)) return window.MyPlanAgendaHost.openLink(tripId, getTripMode(otherTr), cardId);
     if (appMode === "professional") return window.MyPlanHubCore?.openCard?.(cardId);
     return window.openModal?.(cardId);
   },

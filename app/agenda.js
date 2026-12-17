@@ -117,13 +117,15 @@
   function projectList() {
     const h = H();
     const list = (h.listProjects?.() || []).filter(p => p && p.id);
+    const cur = h.mode?.();
+    const current = list.filter(x => !cur || x.mode === cur || !x.mode).map(x => x.id);
     const p = prefs();
     let ids;
     if (p.scope === "selected") ids = h.selectedIds?.() || [];
     else if (Array.isArray(p.scope)) ids = p.scope.filter(id => list.some(x => x.id === id));
-    else ids = list.map(x => x.id);
+    else ids = current; // "todos": só os projetos do modo atual; o outro modo entra pela caixinha
     if (!ids.length) ids = h.selectedIds?.() || [];
-    return { all: list, ids };
+    return { all: list, ids, current };
   }
   function projects() {
     const h = H();
@@ -136,7 +138,7 @@
         id, trip: tr, name: tr.name || tr.data.title || "", data: tr.data,
         color: tr.data?.params?.agendaColor || K().colorFor(id),
         isDone: a => Boolean(h.isDone ? h.isDone(a, tr) : a.completed),
-        canEdit: tr.role !== "viewer"
+        canEdit: tr.role !== "viewer" && !h.otherMode?.(tr)
       });
     }
     return out;
@@ -651,9 +653,17 @@
   }
   function openFilters(anchor) {
     const P = prefs();
-    const { all } = projectList();
+    const { all, current } = projectList();
     const f = collectFacets();
     const scopeIds = Array.isArray(P.scope) ? P.scope : null;
+    const curMode = H().mode?.();
+    const modeLbl = m => (m === "professional" ? T("nav.modePro", "Profissional") : T("nav.modePersonal", "Pessoal"));
+    const other = all.filter(x => x.mode && curMode && x.mode !== curMode);
+    const isOn = x => (scopeIds ? scopeIds.includes(x.id) : P.scope === "all" ? current.includes(x.id) : (H().selectedIds?.() || []).includes(x.id));
+    const projRow = x => `<label class="ag-pop-chk"><input type="checkbox" data-fproj="${esc(x.id)}" ${isOn(x) ? "checked" : ""}><span class="ag-dot" style="background:${esc(K().colorFor(x.id))}"></span>${esc(x.name)}</label>`;
+    const projHtml = other.length
+      ? `<p class="ag-pop-h">${esc(modeLbl(curMode))}</p>${all.filter(x => !other.includes(x)).map(projRow).join("")}<p class="ag-pop-h">${esc(modeLbl(other[0].mode))}</p>${other.map(projRow).join("")}`
+      : all.map(projRow).join("");
     const chip = (group, val, on) => `<button type="button" class="ag-chip ${on ? "on" : ""}" data-fchip="${group}" data-v="${esc(val)}" aria-pressed="${on}">${esc(val)}</button>`;
     const st = (id, label) => `<button type="button" class="ag-chip ${P.status === id ? "on" : ""}" data-fstatus="${id}">${esc(label)}</button>`;
     const p = popAt(anchor, `<div class="ag-pop-scroll">
@@ -662,7 +672,7 @@
         <button type="button" class="ag-chip ${P.scope === "all" ? "on" : ""}" data-fscope="all">${esc(T("ag.f.all", "Todos os meus projetos"))}</button>
         <button type="button" class="ag-chip ${P.scope === "selected" ? "on" : ""}" data-fscope="selected">${esc(T("ag.f.selected", "Os abertos no app"))}</button>
       </div>
-      <div class="ag-pop-list">${all.map(x => `<label class="ag-pop-chk"><input type="checkbox" data-fproj="${esc(x.id)}" ${(scopeIds ? scopeIds.includes(x.id) : P.scope === "all" || (H().selectedIds?.() || []).includes(x.id)) ? "checked" : ""}><span class="ag-dot" style="background:${esc(K().colorFor(x.id))}"></span>${esc(x.name)}</label>`).join("")}</div>
+      <div class="ag-pop-list">${projHtml}</div>
       <p class="ag-pop-h">${esc(T("ag.f.status", "Situação"))}</p>
       <div class="ag-pop-seg">${st("all", T("ag.f.sAll", "Tudo"))}${st("open", T("ag.f.sOpen", "Pendentes"))}${st("done", T("ag.f.sDone", "Feitos"))}${st("late", T("ag.f.sLate", "Atrasados"))}</div>
       <label class="ag-pop-chk"><input type="checkbox" data-fmine ${P.onlyMine ? "checked" : ""}> ${esc(T("ag.f.mine", "Só onde eu sou responsável"))}</label>
@@ -678,7 +688,8 @@
     p.querySelectorAll("[data-fproj]").forEach(cb => {
       cb.onchange = () => {
         const ids = [...p.querySelectorAll("[data-fproj]")].filter(x => x.checked).map(x => x.dataset.fproj);
-        P.scope = ids.length === all.length ? "all" : (ids.length ? ids : "selected");
+        const sameAsCurrent = ids.length === current.length && current.every(id => ids.includes(id));
+        P.scope = sameAsCurrent ? "all" : (ids.length ? ids : "selected");
         apply();
       };
     });
