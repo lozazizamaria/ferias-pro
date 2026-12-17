@@ -962,7 +962,8 @@
       files: () => R.extraFiles || [],
       attach: host => extraPicker(host).click(),
       addFiles: list => addExtraFiles(list),
-      removeFile: i => { if (Array.isArray(R.extraFiles) && i >= 0) { R.extraFiles.splice(i, 1); renderDock(); } }
+      removeFile: i => { if (Array.isArray(R.extraFiles) && i >= 0) { R.extraFiles.splice(i, 1); renderDock(); } },
+      removeFileByMid: mid => { if (Array.isArray(R.extraFiles)) R.extraFiles = R.extraFiles.filter(f => f.__nbMid !== mid); renderDock(); }
     });
   }
   const MAX_REC_MS = 2 * 3600 * 1000;
@@ -1031,21 +1032,25 @@
     if (!R.dock || !["setup", "rec", "paused"].includes(R.state)) return;
     const files = [...(ev.clipboardData?.files || [])];
     if (!files.length) return;
+    if (root.MyPlanNotebook?.isOpen?.()) return; // o caderno trata a colagem e mostra a prévia na linha
     ev.preventDefault();
     addExtraFiles(files.map((f, i) => (f.name ? f : new File([f], `colado-${Date.now()}-${i + 1}.${(f.type.split("/")[1] || "png").replace("jpeg", "jpg")}`, { type: f.type }))));
   });
   function addExtraFiles(files) {
     R.extraFiles = Array.isArray(R.extraFiles) ? R.extraFiles : [];
     let added = 0, skipped = 0;
+    const accepted = [];
     for (const f of files) {
       if (!f || f.size > EXTRA_MAX_BYTES || R.extraFiles.length >= EXTRA_MAX_FILES) { skipped++; continue; }
       R.extraFiles.push(f);
+      accepted.push(f);
       added++;
     }
     if (added) toast(T("ag.r.filesQueued", "{n} arquivo(s) entram no cartão ao concluir a reunião.", { n: added }));
     if (skipped) toast(T("ag.r.filesSkipped", "Alguns arquivos não couberam: máximo de {max} arquivos de até 20 MB.", { max: EXTRA_MAX_FILES }));
     renderDock();
     root.MyPlanNotebook?.refresh?.();
+    return accepted;
   }
   function renderDock() {
     if (!R.dock) {

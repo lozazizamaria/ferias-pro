@@ -4482,6 +4482,7 @@
       "more": "Más"
     },
     "attachTip": "Adjunta una imagen, captura, PDF o documento. También puedes arrastrar o pegar (Ctrl+V).",
+    "zoomTip": "Ver en tamaño grande",
     "filesTitle": "Adjuntos de esta reunión",
     "removeFile": "Quitar"
   },

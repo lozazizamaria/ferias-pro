@@ -4482,6 +4482,7 @@
       "more": "Mais"
     },
     "attachTip": "Anexar imagem, print, PDF ou documento. Também dá para arrastar ou colar (Ctrl+V).",
+    "zoomTip": "Ver em tamanho maior",
     "filesTitle": "Anexos desta reunião",
     "removeFile": "Remover"
   },

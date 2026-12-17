@@ -95,7 +95,7 @@
 
   function ensureTrailing() {
     const L = lines();
-    if (!L.length || L[L.length - 1].text || L[L.length - 1].links.length) L.push(C().makeLine({ t: N.ctl.elapsed() }));
+    if (!L.length || L[L.length - 1].text || L[L.length - 1].links.length || (L[L.length - 1].media || []).length) L.push(C().makeLine({ t: N.ctl.elapsed() }));
   }
   function changed() { N.ctl.changed(); }
 
@@ -111,7 +111,7 @@
       N.dlg.setAttribute("aria-label", T("nb.title", "Caderno da reunião"));
       N.dlg.addEventListener("dragover", ev => { if (N.ctl?.addFiles && [...(ev.dataTransfer?.types || [])].includes("Files")) { ev.preventDefault(); N.dlg.classList.add("is-drop"); } });
       N.dlg.addEventListener("dragleave", ev => { if (ev.target === N.dlg) N.dlg.classList.remove("is-drop"); });
-      N.dlg.addEventListener("drop", ev => { const files = [...(ev.dataTransfer?.files || [])]; N.dlg.classList.remove("is-drop"); if (!files.length || !N.ctl?.addFiles) return; ev.preventDefault(); N.ctl.addFiles(files); });
+      N.dlg.addEventListener("drop", ev => { const files = [...(ev.dataTransfer?.files || [])]; N.dlg.classList.remove("is-drop"); if (!files.length || !N.ctl?.addFiles) return; ev.preventDefault(); addMedia(files, targetLineId()); });
       N.dlg.addEventListener("cancel", ev => { ev.preventDefault(); if (N.modal) closeModal(); else if (N.selMode) exitSel(); else minimize(); });
       doc.body.appendChild(N.dlg);
     }
@@ -282,6 +282,71 @@
     const label = { card: T("nb.k.card", "Cartão"), check: T("nb.k.check", "Checklist"), action: T("nb.k.action", "Ação"), note: T("nb.k.note", "Observação") }[k.k] || "";
     return `<button type="button" class="nb-chip nb-chip-${k.k}" data-open="${esc(l.id)}:${i}" title="${esc(`${label}: ${k.name || ""}`)}">${ico(KIND_ICO[k.k], 12)}<span>${esc(k.name || label)}</span></button>`;
   }
+  /* v190: prévia pequena do arquivo colado na linha (miniatura para imagem, cartão para o resto) */
+  const fmtSize = n => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+  function mediaHtml(m) {
+    const src = m.kind === "image" ? (N.zoomUrls?.get(m.mid) || m.thumb) : "";
+    const x = `<button type="button" class="nb-med-x" data-nb="rmmedia" data-mid="${esc(m.mid)}" aria-label="${esc(T("nb.removeFile", "Remover"))}" title="${esc(T("nb.removeFile", "Remover"))}">${ico("x", 12)}</button>`;
+    if (src) return `<figure class="nb-med nb-med-img"><button type="button" class="nb-med-open" data-nb="zoom" data-mid="${esc(m.mid)}" title="${esc(T("nb.zoomTip", "Ver em tamanho maior"))}" aria-label="${esc(T("nb.zoomTip", "Ver em tamanho maior"))}"><img src="${src}" alt="${esc(m.name)}" loading="lazy"></button><figcaption title="${esc(m.name)}">${esc(m.name)}</figcaption>${x}</figure>`;
+    return `<span class="nb-med nb-med-file">${ico("file", 14)}<b title="${esc(m.name)}">${esc(m.name)}</b><small>${esc(fmtSize(m.size || 0))}</small>${x}</span>`;
+  }
+  function openZoom(mid) {
+    const m = lines().flatMap(l => l.media || []).find(x => x.mid === mid);
+    const src = N.zoomUrls?.get(mid) || m?.thumb;
+    if (!m || !src || !N.dlg) return;
+    const ov = doc.createElement("div");
+    ov.className = "nb-zoom";
+    ov.dataset.nb = "zoomclose";
+    ov.innerHTML = `<img src="${src}" alt="${esc(m.name)}"><span>${esc(m.name)}</span>`;
+    (N.dlg.querySelector(".nb-root") || N.dlg).appendChild(ov);
+  }
+  function targetLineId() {
+    if (N.focusId && lineById(N.focusId)) return N.focusId;
+    const L = lines();
+    return L.length ? L[L.length - 1].id : "";
+  }
+  // tira a prévia de todas as linhas e o arquivo da fila (sai junto do cartão)
+  function dropMedia(mid) {
+    lines().forEach(l => { if ((l.media || []).length) l.media = l.media.filter(m => m.mid !== mid); });
+    N.zoomUrls?.delete(mid);
+    N.ctl.removeFileByMid?.(mid);
+  }
+  function thumbOf(file) {
+    return new Promise(resolve => {
+      const u = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 220 / Math.max(img.naturalWidth, img.naturalHeight, 1));
+        const c = doc.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.naturalWidth * k));
+        c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        let out = "";
+        try { c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); out = c.toDataURL("image/jpeg", 0.78); } catch { out = ""; }
+        URL.revokeObjectURL(u);
+        resolve(out);
+      };
+      img.onerror = () => { URL.revokeObjectURL(u); resolve(""); };
+      img.src = u;
+    });
+  }
+  // colar ou arrastar arquivos: entram na fila do cartão e aparecem como prévia na linha
+  async function addMedia(files, lineId) {
+    if (!N.ctl?.addFiles) return;
+    const list = [...files].filter(Boolean).map((f, i) => (f.name ? f : new File([f], `colado-${Date.now()}-${i + 1}.${(String(f.type).split("/")[1] || "png").replace("jpeg", "jpg")}`, { type: f.type })));
+    list.forEach(f => { f.__nbMid = C().uid(); });
+    const accepted = N.ctl.addFiles(list) || [];
+    const line = lineById(lineId) || lines()[lines().length - 1];
+    if (!line || !accepted.length) return;
+    for (const f of accepted) {
+      const isImg = String(f.type).startsWith("image/");
+      if (isImg) { N.zoomUrls = N.zoomUrls || new Map(); N.zoomUrls.set(f.__nbMid, URL.createObjectURL(f)); }
+      const thumb = isImg ? await thumbOf(f) : "";
+      line.media = (line.media || []).concat([{ mid: f.__nbMid, name: f.name, type: f.type, size: f.size, kind: isImg ? "image" : "file", thumb }]).slice(0, 6);
+    }
+    changed();
+    render(true);
+  }
+
   function pageHtml(idxs, n, total) {
     const L = lines();
     return `<section class="nb-page" aria-label="${esc(T("nb.pageN", "Página {n}", { n }))}">
@@ -293,6 +358,7 @@
           <button type="button" class="nb-hd" data-hd aria-pressed="${N.sel.has(l.id)}" aria-label="${esc(T("nb.selLine", "Selecionar linha"))}"><span class="nb-box"></span><span class="nb-ts">${l.text || l.links.length ? C().mmss(l.t) : ""}</span></button>
           ${l.tag ? `<span class="nb-tagb" title="${esc(T(`nb.tag.${l.tag}`, l.tag))}">${ico(l.tag, 13)}</span>` : ""}
           <div class="nb-txt" contenteditable="${N.selMode ? "false" : "true"}" spellcheck="true" role="textbox" aria-multiline="false" data-ph="${esc(i === L.length - 1 ? T("nb.writePh", "Escreva aqui… Enter para nova linha") : "")}">${l.html}</div>
+          ${(l.media || []).length ? `<div class="nb-media">${l.media.map(m => mediaHtml(m)).join("")}</div>` : ""}
           ${l.links.length ? `<span class="nb-chips">${l.links.map((k, j) => chip(l, k, j)).join("")}</span>` : ""}
           <button type="button" class="nb-more" data-menu aria-label="${esc(T("nb.lineMenu", "Ações desta linha"))}">${ico("more", 15)}</button>
         </div>`;
@@ -392,6 +458,7 @@
       prev.html = C().sanitizeLineHtml(`${prev.html}${prev.text && cur.text ? " " : ""}${cur.html}`);
       prev.text = C().htmlToText(prev.html);
       prev.links = prev.links.concat(cur.links);
+      prev.media = (prev.media || []).concat(cur.media || []).slice(0, 6);
       if (!prev.tag) prev.tag = cur.tag;
       L.splice(i, 1);
       N.sel.delete(cur.id);
@@ -408,6 +475,7 @@
       cur.html = C().sanitizeLineHtml(`${cur.html}${cur.text && next.text ? " " : ""}${next.html}`);
       cur.text = C().htmlToText(cur.html);
       cur.links = cur.links.concat(next.links);
+      cur.media = (cur.media || []).concat(next.media || []).slice(0, 6);
       L.splice(i + 1, 1);
       changed();
       render();
@@ -424,7 +492,13 @@
 
   function onPaste(ev, el) {
     // v189: imagem ou arquivo colado vira anexo da reunião (tratado pela Agenda)
-    if ((ev.clipboardData?.files || []).length && N.ctl?.addFiles) return;
+    const pasted = [...(ev.clipboardData?.files || [])];
+    if (pasted.length && N.ctl?.addFiles) {
+      ev.preventDefault();
+      ev.stopPropagation(); // não deixa a Agenda anexar de novo
+      addMedia(pasted, el.closest(".nb-line").dataset.id);
+      return;
+    }
     const text = ev.clipboardData?.getData("text/plain");
     if (text == null) return;
     ev.preventDefault();
@@ -482,7 +556,14 @@
     if (a === "pause") { N.ctl.pause(); render(true); }
     else if (a === "resume") { N.ctl.resume(); render(true); }
     else if (a === "attach") { N.ctl.attach?.(N.dlg); }
-    else if (a === "rmfile") { N.ctl.removeFile?.(Number(btn?.dataset.i)); render(true); }
+    else if (a === "rmfile") {
+      const f = N.ctl.files?.()[Number(btn?.dataset.i)];
+      if (f?.__nbMid) dropMedia(f.__nbMid); else N.ctl.removeFile?.(Number(btn?.dataset.i));
+      changed(); render(true);
+    }
+    else if (a === "rmmedia") { dropMedia(btn?.dataset.mid); changed(); render(true); }
+    else if (a === "zoom") openZoom(btn?.dataset.mid);
+    else if (a === "zoomclose") N.dlg?.querySelector(".nb-zoom")?.remove();
     else if (a === "mark") {
       const L = lines();
       const last = L[L.length - 1];
@@ -617,6 +698,7 @@
       if ((list.length > 1 || list.some(l => l.links.length)) && !root.confirm(T("nb.confirmDelete", "Apagar {n} linha(s) do caderno? Os cartões já criados continuam.", { n: list.length }))) return;
       const L = lines();
       const snap = L.slice();
+      list.forEach(l => (l.media || []).forEach(m => dropMedia(m.mid)));
       list.forEach(l => { const i = L.indexOf(l); if (i >= 0) L.splice(i, 1); });
       ensureTrailing();
       N.sel.clear();

@@ -4482,6 +4482,7 @@
       "more": "更多"
     },
     "attachTip": "附加图片、截图、PDF 或文档。也可以拖放或粘贴（Ctrl+V）。",
+    "zoomTip": "放大查看",
     "filesTitle": "本次会议的附件",
     "removeFile": "移除"
   },

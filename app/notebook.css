@@ -34,6 +34,10 @@ body.nb-open .ag-dock { display: none; }
 
 /* barra de formatação e de seleção */
 .nb-fmt, .nb-selbar { display: flex; align-items: center; gap: 6px; padding: 6px 12px; overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid var(--border, rgba(255,255,255,.1)); background: var(--bg2, #12192b); }
+/* v190: itens da barra não encolhem (antes o ícone e o texto de "Nova página"/"Selecionar linhas" se sobrepunham) */
+.nb-fmt > *, .nb-selbar > * { flex: 0 0 auto; }
+.nb-fb-wide { overflow: visible; }
+.nb-fb-wide span { white-space: nowrap; }
 .nb-selbar { background: color-mix(in srgb, var(--accent, #7c5cff) 16%, var(--bg2, #12192b)); }
 .nb-selbar b { white-space: nowrap; font-size: .86rem; margin-right: 4px; }
 .nb-f { display: inline-flex; align-items: center; gap: 5px; font-size: .78rem; color: var(--muted, #94a3b8); white-space: nowrap; }
@@ -214,3 +218,20 @@ body.nb-open .ag-dock { display: none; }
 .nb-file button { border: 0; background: transparent; color: inherit; cursor: pointer; padding: 2px; display: inline-flex; }
 .nb-dlg.is-drop .nb-root { outline: 3px dashed var(--accent, #6366f1); outline-offset: -8px; }
 .nb-root.is-mobile .nb-btn.nb-attach span { display: inline; }
+
+/* v190: prévia de arquivo colado/arrastado na linha */
+.nb-media { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 8px 8px 10px; min-width: 0; }
+.nb-med { position: relative; margin: 0; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; max-width: 150px; min-width: 0; padding: 4px; border: 1px solid var(--border, rgba(120,120,140,.35)); border-radius: 10px; background: var(--surface, rgba(255,255,255,.7)); }
+.nb-med-img img { display: block; max-width: 140px; max-height: 96px; border-radius: 6px; object-fit: cover; }
+.nb-med-img figcaption { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .72rem; color: var(--muted, #6b7280); }
+.nb-med-open { all: unset; cursor: zoom-in; display: block; border-radius: 6px; }
+.nb-med-open:focus-visible { outline: 2px solid var(--accent, #6366f1); outline-offset: 2px; }
+.nb-med-file { flex-direction: row; align-items: center; gap: 6px; max-width: 260px; padding: 6px 30px 6px 8px; font-size: .8rem; }
+.nb-med-file b { min-width: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.nb-med-file small { color: var(--muted, #6b7280); white-space: nowrap; }
+.nb-med-x { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; cursor: pointer; }
+.nb-med-file .nb-med-x { background: transparent; color: var(--muted, #6b7280); }
+.nb-med-x:hover { background: rgba(200, 40, 40, .85); color: #fff; }
+.nb-zoom { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; background: rgba(8, 10, 16, .84); cursor: zoom-out; }
+.nb-zoom img { max-width: 100%; max-height: 82%; border-radius: 10px; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
+.nb-zoom span { color: #fff; font-size: .85rem; }

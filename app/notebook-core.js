@@ -60,7 +60,16 @@
       tag: TAGS.includes(over.tag) ? over.tag : "",
       todo: Boolean(over.todo),
       page: Boolean(over.page),
-      links: Array.isArray(over.links) ? over.links.filter(l => l && LINK_KINDS.includes(l.k)).slice(0, 20) : []
+      links: Array.isArray(over.links) ? over.links.filter(l => l && LINK_KINDS.includes(l.k)).slice(0, 20) : [],
+      // v190: arquivos colados/arrastados na linha (prévia pequena; a miniatura é guardada, o original vai ao cartão)
+      media: Array.isArray(over.media) ? over.media.filter(m => m && m.name).slice(0, 6).map(m => ({
+        mid: String(m.mid || uid()),
+        name: String(m.name).slice(0, 200),
+        type: String(m.type || "").slice(0, 80),
+        kind: m.kind === "image" ? "image" : "file",
+        size: Math.max(0, Number(m.size) || 0),
+        thumb: typeof m.thumb === "string" && m.thumb.startsWith("data:image/") ? m.thumb : ""
+      })) : []
     };
   }
   function normalizeLines(list) {
