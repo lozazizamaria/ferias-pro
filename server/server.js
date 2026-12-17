@@ -17,6 +17,7 @@ const IdentityResolver = require("../app/user-identity-resolver.js");
 const Enterprise = require("./enterprise");
 const Bizagi = require("./bizagi");
 const Mindmap = require("./mindmap");
+const DiagramShare = require("./diagram-share");
 const Billing = require("./billing");
 const BillingStripe = require("./billing-stripe");
 const WhatsApp = require("./whatsapp");
@@ -230,7 +231,8 @@ function emptyDb() {
     userAssociations: [],
     emailVerifications: {},
     billing: {},
-    whatsapp: {}
+    whatsapp: {},
+    diagramShares: {}
   };
 }
 
@@ -6132,6 +6134,16 @@ function getBizagiRoutes() {
   return bizagiRoutes;
 }
 
+let diagramShareRoutes = null;
+function getDiagramShareRoutes() {
+  if (!diagramShareRoutes) {
+    diagramShareRoutes = DiagramShare.install({
+      getDb: () => db, getAuthUser, sendJson, readBody, checkRateLimit, findUserByAnyEmail, pushNotificationToUser, saveDb
+    });
+  }
+  return diagramShareRoutes;
+}
+
 let mindmapRoutes = null;
 function getMindmapRoutes() {
   if (!mindmapRoutes) {
@@ -10834,6 +10846,8 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
     if (pathname.startsWith("/api/bizagi/") && await getBizagiRoutes().handle(req, res, pathname, url)) return;
     /* ---------- v155: Mapa Mental (IA a partir de ideia, áudio e documentos) ---------- */
     if (pathname.startsWith("/api/mindmap/") && await getMindmapRoutes().handle(req, res, pathname, url)) return;
+    /* ---------- v192: enviar cópia de Visage (Bizagi) / Mapa Mental para outro usuário ---------- */
+    if (pathname.startsWith("/api/diagram-shares") && await getDiagramShareRoutes().handle(req, res, pathname, url)) return;
 
     if (SERVE_STATIC && req.method === "GET") {
       return serveStaticFile(req, res, pathname);

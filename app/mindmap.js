@@ -23,6 +23,7 @@
     child: '<rect x="3" y="4" width="8" height="6" rx="1.5"/><rect x="13" y="14" width="8" height="6" rx="1.5"/><path d="M7 10v4a3 3 0 0 0 3 3h3"/>',
     sibling: '<rect x="4" y="3" width="10" height="6" rx="1.5"/><rect x="4" y="15" width="10" height="6" rx="1.5"/><path d="M19 9v6"/><path d="M16 12h6"/>',
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
     trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
     palette: '<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.7 1.7-1.7h2c3 0 5.5-2.5 5.5-5.5C22 6 17.5 2 12 2z"/>',
     note: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
@@ -242,11 +243,13 @@
         <p class="muted small">${esc(T("mm.subtitle", "Organize ideias, cartões e checklists do projeto em ramos visuais."))}</p></div>
         ${isViewer() ? "" : `<button type="button" class="btn primary" data-new>${ico("plus", 16)} ${esc(T("mm.new", "Novo mapa"))}</button>`}
       </div>
+      <div data-dsh-host></div>
       ${maps.length ? `<div class="mm-grid">${maps.map(m => `<article class="mm-tile" data-open="${esc(m.id)}" tabindex="0">
           <div class="mm-tile-thumb">${thumbSvg(m)}</div>
           <div class="mm-tile-body"><b>${esc(m.title || m.root?.text || "")}</b>
             <small class="muted">${esc(T("mm.tileMeta", "{n} blocos · {date}", { n: K().countNodes(m.root), date: fmtWhen(m.updatedAt) }))}</small></div>
           ${isViewer() ? "" : `<div class="mm-tile-actions">
+            <button type="button" class="icon-btn" data-share="${esc(m.id)}" title="${esc(T("dshare.sendHint", "Enviar cópia para outra pessoa"))}" aria-label="${esc(T("dshare.sendHint", "Enviar cópia para outra pessoa"))}">${ico("send", 15)}</button>
             <button type="button" class="icon-btn" data-dup="${esc(m.id)}" title="${esc(T("mm.duplicate", "Duplicar"))}" aria-label="${esc(T("mm.duplicate", "Duplicar"))}">${ico("copy", 15)}</button>
             <button type="button" class="icon-btn" data-del="${esc(m.id)}" title="${esc(T("mm.delete", "Excluir"))}" aria-label="${esc(T("mm.delete", "Excluir"))}">${ico("trash", 15)}</button></div>`}
         </article>`).join("")}</div>`
@@ -258,6 +261,24 @@
       el.onclick = e => { if (!e.target.closest("button")) openEditor(el.dataset.open); };
       el.onkeydown = e => { if (e.key === "Enter") openEditor(el.dataset.open); };
     });
+    S.host.querySelectorAll("[data-share]").forEach(b => {
+      b.onclick = ev => {
+        ev.stopPropagation();
+        const src = mapsOf().find(m => m.id === b.dataset.share);
+        if (src && root.MyPlanDiagramShare) root.MyPlanDiagramShare.send({ kind: "mindmap", item: JSON.parse(JSON.stringify(src)) });
+      };
+    });
+    if (root.MyPlanDiagramShare) {
+      root.MyPlanDiagramShare.mountInbox(S.host.querySelector("[data-dsh-host]"), "mindmap", async raw => {
+        if (isViewer()) return;
+        const copy = K().sanitizeMap({ ...JSON.parse(JSON.stringify(raw)), id: "" });
+        if (!copy) return;
+        K().walk(copy.root, n => { n.id = K().uid(); n.cardId = ""; n.subtaskId = ""; });
+        mapsOf().unshift(copy);
+        persist(T("dshare.imported", "Cópia importada para este projeto!"));
+        renderList();
+      }, { readOnly: isViewer() });
+    }
     S.host.querySelectorAll("[data-dup]").forEach(b => {
       b.onclick = () => {
         const src = mapsOf().find(m => m.id === b.dataset.dup);

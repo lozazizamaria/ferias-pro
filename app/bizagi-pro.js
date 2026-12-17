@@ -21,6 +21,7 @@
 
   /* ---------- ícones SVG outline (stroke 1.75) ---------- */
   const IP = {
+    send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
     workflow: '<circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v3a3 3 0 0 0 3 3h6"/><path d="M18 9V6"/><circle cx="18" cy="6" r="0.5"/>',
     plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
     file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
@@ -233,7 +234,7 @@
   }
 
   const taskIds = d => new Set((d.nodes || []).filter(n => n.type === "task").map(n => n.id));
-  function snapshot(d) { return JSON.stringify({ lanes: d.lanes, nodes: d.nodes, edges: d.edges, pool: d.pool, orientation: d.orientation, title: d.title, subtitle: d.subtitle, status: d.status, fontScale: d.fontScale || 1, font: d.font || "", palette: d.palette || {}, sim: d.sim || null }); }
+  function snapshot(d) { return JSON.stringify({ lanes: d.lanes, nodes: d.nodes, edges: d.edges, pool: d.pool, orientation: d.orientation, hideDates: Boolean(d.hideDates), title: d.title, subtitle: d.subtitle, status: d.status, fontScale: d.fontScale || 1, font: d.font || "", palette: d.palette || {}, sim: d.sim || null }); }
   function restore(d, snap) {
     const o = JSON.parse(snap);
     Object.assign(d, o);
@@ -502,7 +503,7 @@
         if (pr.badges) {
           const bits = [];
           if (Number(n.duration) > 0) bits.push(T("bizagi.durShort", "{n}d", { n: Math.round(Number(n.duration) * 10) / 10 }));
-          if (n.dueDate) bits.push(fmtDate(n.dueDate));
+          if (n.dueDate && !d.hideDates && pr.dates !== false) bits.push(fmtDate(n.dueDate));
           if (bits.length) {
             const txt = bits.join(" · ");
             const w = txt.length * 5.7 + 24;
@@ -668,6 +669,7 @@
           </div>
           <button type="button" class="btn ai-pill" data-act="ai" ${viewer ? "disabled" : ""}>${ico("sparkles", 16)} <span>${esc(T("bizagi.ai.btn", "Criar / Enriquecer com IA"))}</span></button>
         </div>
+        <div data-dsh-host></div>
         <div class="bz-create-row">
           <button type="button" class="bz-create" data-act="blank" ${viewer ? "disabled" : ""}><span class="bz-create-ico">${ico("plus", 22)}</span><span><b>${esc(T("bizagi.home.blank", "Criar do Zero"))}</b><small>${esc(T("bizagi.home.blankHint", "Piscina, raia, Início e a primeira Tarefa prontos para editar"))}</small></span></button>
           <button type="button" class="bz-create" data-act="blankCard" ${viewer ? "disabled" : ""}><span class="bz-create-ico">${ico("check", 22)}</span><span><b>${esc(T("bizagi.home.blankCard", "Fluxo + Cartão"))}</b><small>${esc(T("bizagi.home.blankCardHint", "Cria o fluxo já como um cartão: cada tarefa vira item do Checklist"))}</small></span></button>
@@ -687,6 +689,7 @@
             <div class="bz-item-meta"><span>${ico("check", 13)} ${esc(stepsLabel(steps))}${steps ? ` · ${doneN}/${steps}` : ""}</span><span>${ico("clock", 13)} ${esc(fmtStamp(d.updatedAt))}</span>${trp.name && ctxTrips().length > 1 ? `<span>${ico("layers", 13)} ${esc(trp.name)}</span>` : ""}</div>
             <div class="bz-item-actions">
               <button type="button" class="btn primary small" data-open-btn="${esc(d.id)}">${ico("open", 14)} ${esc(T("bizagi.open", "Abrir"))}</button>
+              <button type="button" class="btn ghost small" data-share="${esc(d.id)}" title="${esc(T("dshare.sendHint", "Enviar cópia para outra pessoa"))}" aria-label="${esc(T("dshare.sendHint", "Enviar cópia para outra pessoa"))}">${ico("send", 14)}</button>
               <button type="button" class="btn ghost small" data-dup="${esc(d.id)}" ${isViewer(trp) ? "disabled" : ""} title="${esc(T("bizagi.duplicate", "Duplicar"))}">${ico("copy", 14)}</button>
               <button type="button" class="btn ghost small" data-del="${esc(d.id)}" ${isViewer(trp) ? "disabled" : ""} title="${esc(T("bizagi.delete", "Excluir"))}">${ico("trash", 14)}</button>
             </div>
@@ -715,6 +718,25 @@
     });
     host.querySelectorAll("[data-open-btn]").forEach(b => { b.onclick = () => openEditor(b.dataset.openBtn); });
     host.querySelectorAll("[data-dup]").forEach(b => { b.onclick = () => duplicateDiagram(b.dataset.dup); });
+    host.querySelectorAll("[data-share]").forEach(b => {
+      b.onclick = ev => {
+        ev.stopPropagation();
+        const hit = findDiagram(b.dataset.share);
+        if (hit && root.MyPlanDiagramShare) root.MyPlanDiagramShare.send({ kind: "bizagi", item: JSON.parse(JSON.stringify(hit.d)) });
+      };
+    });
+    if (root.MyPlanDiagramShare) {
+      const tr0 = homeTrip();
+      root.MyPlanDiagramShare.mountInbox(host.querySelector("[data-dsh-host]"), "bizagi", async raw => {
+        const trp = homeTrip();
+        if (!trp || isViewer(trp)) return;
+        const copy = K().diagramFromTemplate({ id: "", diagram: K().sanitizeDiagram(raw) || raw }, { tr: trp });
+        copy.title = raw.title || copy.title;
+        diagramsOf(trp).push(copy);
+        persist({ tr: trp, d: copy }, { msg: T("dshare.imported", "Cópia importada para este projeto!") });
+        renderHome();
+      }, { readOnly: !tr0 || isViewer(tr0) });
+    }
     host.querySelectorAll("[data-del]").forEach(b => { b.onclick = () => deleteDiagram(b.dataset.del); });
     host.querySelectorAll("[data-use-tpl]").forEach(b => { b.onclick = () => createFromTemplate(b.dataset.useTpl); });
     host.querySelectorAll("[data-del-tpl]").forEach(b => { b.onclick = () => deleteTemplate(b.dataset.delTpl); });
@@ -973,6 +995,7 @@
             <span class="bz-tb-sep"></span>
             ${tbBtn("align", "align", T("bizagi.tb.align", "Auto-Alinhar Fluxo"), { disabled: viewer })}
             ${tbBtn("orient", "rotate", T("bizagi.tb.orient", "Horizontal / Vertical"), { text: false, disabled: viewer })}
+            ${tbBtn("dates", "calendar", T("bizagi.tb.dates", "Mostrar / ocultar datas nas tarefas"), { text: false, disabled: viewer })}
             ${tbBtn("sim", "play", T("bizagi.tb.sim", "Simular"))}
           </div>
           <div class="bz-tb-group">
@@ -1061,6 +1084,8 @@
     }
     const simBtn = q('[data-tb="sim"]');
     if (simBtn) simBtn.classList.toggle("on", Boolean(S.sim));
+    const datesBtn = q('[data-tb="dates"]');
+    if (datesBtn) { datesBtn.classList.toggle("on", !hit.d.hideDates); datesBtn.setAttribute("aria-pressed", hit.d.hideDates ? "false" : "true"); }
     const panelBtn = q('[data-tb="panel"]');
     if (panelBtn) { panelBtn.classList.toggle("on", !S.inspCollapsed); panelBtn.setAttribute("aria-pressed", S.inspCollapsed ? "false" : "true"); }
     const fullBtn = q('.bz-toolbar [data-tb="full"]');
@@ -1771,6 +1796,14 @@
       case "fit": fitView(); break;
       case "align": commit(d => { K().autoLayout(d); return true; }, { msg: T("bizagi.aligned", "Fluxo alinhado automaticamente.") }); requestAnimationFrame(fitView); break;
       case "orient": { const hit = cur(); if (hit) setOrientation(hit.d.orientation === "vertical" ? "horizontal" : "vertical"); break; }
+      case "dates": {
+        const hit = cur();
+        if (!hit) break;
+        const willHide = !hit.d.hideDates;
+        commit(d => { if (willHide) d.hideDates = true; else delete d.hideDates; return true; },
+          { msg: willHide ? T("bizagi.datesHidden", "Datas ocultas nas tarefas.") : T("bizagi.datesShown", "Datas visíveis nas tarefas.") });
+        break;
+      }
       case "sim":
         if (S.sim) stopSim();
         else if (root.MyPlanBilling) root.MyPlanBilling.requireFeature("bizagiSimulation").then(ok => { if (ok) startSim(); });
@@ -2581,6 +2614,14 @@
     if (!plan.length) return toast(T("bizagi.gantt.noTasks", "Adicione tarefas ao fluxo antes de gerar cartões."));
     const linked = hit.d.cardId ? findCard(hit.d.cardId) : null;
     const nameOf = id => (plan.find(p => p.nodeId === id) || {}).name || "";
+    const typeList = (() => {
+      const isPro = (data.mode || "professional") !== "personal";
+      const src = isPro ? (root.MyPlanPro?.getAllProTypes?.() || root.PRO_ACTIVITY_TYPES || {}) : (root.ACTIVITY_TYPES || {});
+      const arr = Object.values(src).filter(t => t && t.id).map(t => ({ id: String(t.id), label: String(t.short || t.label || t.id).trim() }));
+      return arr.length ? arr : [{ id: "Tarefa", label: "Tarefa" }];
+    })();
+    const defType = typeList.some(t => t.id === "Tarefa") ? "Tarefa" : typeList[0].id;
+    const typeOpts = sel => typeList.map(t => `<option value="${esc(t.id)}"${t.id === sel ? " selected" : ""}>${esc(t.label)}</option>`).join("");
     const depTypes = [["FS", T("bizagi.gantt.typeFS", "Término → Início")], ["SS", T("bizagi.gantt.typeSS", "Início → Início")], ["FF", T("bizagi.gantt.typeFF", "Término → Término")]];
     const rows = plan.map(p => {
       const has = p.cardId && findCard(p.cardId);
@@ -2588,6 +2629,7 @@
         <td><input type="checkbox" data-inc ${has ? "" : "checked"} aria-label="${esc(T("bizagi.gantt.include", "Gerar este cartão"))}"></td>
         <td><input type="text" data-name value="${esc(p.name)}" maxlength="200" aria-label="${esc(T("bizagi.gantt.cardName", "Nome do cartão"))}">${has ? `<small class="muted">${esc(T("bizagi.gantt.exists", "Já tem cartão"))}</small>` : ""}</td>
         <td class="bz-mt-who">${esc(p.assignee ? resolveName(p.assignee) : "—")}</td>
+        <td><select data-ctype aria-label="${esc(T("bizagi.gantt.cardType", "Tipo do cartão"))}">${typeOpts(defType)}</select></td>
         <td><select data-dep aria-label="${esc(T("bizagi.gantt.dep", "Dependência"))}">
           <option value="auto">${esc(p.preds.length ? T("bizagi.gantt.depAuto", "Do fluxo: {list}", { list: p.preds.map(nameOf).join(", ").slice(0, 70) }) : T("bizagi.gantt.depAutoNone", "Do fluxo (primeira etapa)"))}</option>
           <option value="none">${esc(T("bizagi.gantt.depNone", "Sem dependência"))}</option>
@@ -2604,8 +2646,18 @@
           <button type="button" data-mode="steps" class="on">${ico("cards", 14)} ${esc(T("bizagi.gantt.modeSteps", "Um cartão por passo"))}</button>
           <button type="button" data-mode="single">${ico("card", 14)} ${esc(T("bizagi.gantt.modeSingle", "Fluxo inteiro em um cartão"))}</button>
         </div>
+        <div class="bz-mt-dest-wrap" data-dest-wrap>
+          <span class="bz-mt-dest-lbl">${esc(T("bizagi.newProj.where", "Onde criar os cartões"))}</span>
+          <div class="bz-seg bz-mt-dest" role="group" aria-label="${esc(T("bizagi.newProj.where", "Onde criar os cartões"))}">
+            <button type="button" data-dest="here" class="on">${ico("cards", 14)} ${esc(T("bizagi.newProj.here", "Neste projeto"))}</button>
+            <button type="button" data-dest="new">${ico("plus", 14)} ${esc(T("bizagi.newProj.new", "Em um projeto novo"))}</button>
+          </div>
+          <label class="bz-field" data-newproj-field hidden><span>${esc(T("bizagi.newProj.name", "Nome do projeto novo"))}</span><input type="text" data-newproj-name value="${esc(hit.d.title || "")}" maxlength="160"></label>
+          <p class="muted small" data-newproj-hint hidden>${esc(T("bizagi.newProj.hint", "O projeto novo recebe uma cópia deste fluxo e um cartão por tarefa. O fluxo daqui continua igual."))}</p>
+        </div>
         <div class="bz-grid2"><label class="bz-field"><span>${esc(T("bizagi.gantt.start", "Início do cronograma"))}</span><input type="date" data-start value="${today}"></label>
-        <label class="bz-field"><span>${esc(T("bizagi.gantt.column", "Lista do Quadro"))}</span><select data-col>${cols.map(c => `<option value="${esc(c.id)}">${esc(c.title || c.name || c.id)}</option>`).join("")}</select></label></div>
+        <label class="bz-field" data-deftype-field><span>${esc(T("bizagi.gantt.defType", "Tipo dos cartões (padrão)"))}</span><select data-deftype>${typeOpts(defType)}</select></label>
+        <label class="bz-field" data-col-field><span>${esc(T("bizagi.gantt.column", "Lista do Quadro"))}</span><select data-col>${cols.map(c => `<option value="${esc(c.id)}">${esc(c.title || c.name || c.id)}</option>`).join("")}</select></label></div>
         <div data-pane="steps">
           <p class="bz-dlg-text">${esc(T("bizagi.gantt.textSteps", "Cada tarefa vira um cartão no Quadro/Gantt, atribuído ao responsável da raia. Ajuste o nome e como cada cartão depende dos outros antes de salvar."))}</p>
           <div class="bz-mt-quick">
@@ -2613,7 +2665,7 @@
             <button type="button" class="btn ghost small" data-all-deps="none">${ico("x", 13)} ${esc(T("bizagi.gantt.allNone", "Nenhuma dependência"))}</button>
           </div>
           <div class="bz-mt-table-wrap"><table class="bz-mt-table">
-            <thead><tr><th></th><th>${esc(T("bizagi.gantt.cardName", "Nome do cartão"))}</th><th>${esc(T("bizagi.gantt.who", "Responsável"))}</th><th>${esc(T("bizagi.gantt.dep", "Dependência"))}</th><th>${esc(T("bizagi.gantt.depType", "Tipo"))}</th><th>${esc(T("bizagi.gantt.lag", "Folga (dias)"))}</th></tr></thead>
+            <thead><tr><th></th><th>${esc(T("bizagi.gantt.cardName", "Nome do cartão"))}</th><th>${esc(T("bizagi.gantt.who", "Responsável"))}</th><th>${esc(T("bizagi.gantt.cardType", "Tipo do cartão"))}</th><th>${esc(T("bizagi.gantt.dep", "Dependência"))}</th><th>${esc(T("bizagi.gantt.depType", "Tipo"))}</th><th>${esc(T("bizagi.gantt.lag", "Folga (dias)"))}</th></tr></thead>
             <tbody>${rows}</tbody></table></div>
           <p class="muted small" data-count></p>
         </div>
@@ -2643,7 +2695,23 @@
       okBtn.disabled = false;
       if (m === "steps") updCount();
     };
-    dlg.querySelectorAll("[data-mode]").forEach(b => { b.onclick = () => setMode(b.dataset.mode); });
+    dlg.querySelectorAll("[data-mode]").forEach(b => { b.onclick = () => { setMode(b.dataset.mode); applyDest(); }; });
+    let dest = "here";
+    const applyDest = () => {
+      const isNew = dest === "new" && mode === "steps";
+      dlg.querySelectorAll("[data-dest]").forEach(b => b.classList.toggle("on", b.dataset.dest === dest));
+      const f = dlg.querySelector("[data-newproj-field]"); if (f) f.hidden = !isNew;
+      const h = dlg.querySelector("[data-newproj-hint]"); if (h) h.hidden = !isNew;
+      const cf = dlg.querySelector("[data-col-field]"); if (cf) cf.hidden = isNew;
+      const dw = dlg.querySelector("[data-dest-wrap]"); if (dw) dw.hidden = mode !== "steps";
+      const df = dlg.querySelector("[data-deftype-field]"); if (df) df.hidden = mode !== "steps";
+      if (mode === "steps") okLbl.textContent = isNew ? T("bizagi.newProj.go", "Criar projeto") : T("bizagi.gantt.go", "Gerar cartões");
+    };
+    dlg.querySelectorAll("[data-dest]").forEach(b => { b.onclick = () => { dest = b.dataset.dest; applyDest(); }; });
+    const defSel = dlg.querySelector("[data-deftype]");
+    dlg.querySelectorAll("[data-ctype]").forEach(sel => { sel.addEventListener("change", () => { sel.dataset.touched = "1"; }); });
+    if (defSel) defSel.onchange = () => dlg.querySelectorAll("[data-ctype]").forEach(sel => { if (!sel.dataset.touched) sel.value = defSel.value; });
+    applyDest();
     dlg.querySelectorAll("[data-inc]").forEach(cb => { cb.onchange = updCount; });
     dlg.querySelectorAll("[data-all-deps]").forEach(b => { b.onclick = () => dlg.querySelectorAll("[data-dep]").forEach(s => { s.value = b.dataset.allDeps; }); });
     updCount();
@@ -2664,9 +2732,16 @@
           name: tr.querySelector("[data-name]").value.trim(),
           dep: tr.querySelector("[data-dep]").value,
           type: tr.querySelector("[data-type]").value,
-          lag: Math.max(-60, Math.min(365, Math.round(Number(tr.querySelector("[data-lag]").value) || 0)))
+          lag: Math.max(-60, Math.min(365, Math.round(Number(tr.querySelector("[data-lag]").value) || 0))),
+          cardType: tr.querySelector("[data-ctype]")?.value || defType
         });
       });
+      if (dest === "new") {
+        const pname = dlg.querySelector("[data-newproj-name]")?.value.trim() || hit.d.title || "";
+        dlg.close();
+        materializeToNewProject(pname, startDate, cfg);
+        return;
+      }
       dlg.close();
       materialize(startDate, columnId, cfg);
     };
@@ -2683,18 +2758,12 @@
     commit(() => true, { before, msg: T("bizagi.single.done", "Cartão \"{name}\" criado com {n} item(ns) no Checklist.", { name: card.name, n: plan.length }) });
   }
   /** cfgOrDeps: Map(nodeId → {include, name, dep: "auto"|"none"|nodeId, type, lag}) ou booleano (todas automáticas). */
-  function materialize(startDate, columnId, cfgOrDeps) {
-    const hit = cur();
-    if (!hit) return;
-    const data = dataOf(hit.tr);
-    if (!Array.isArray(data.activities)) data.activities = [];
-    const plan = K().materializePlan(hit.d, { startDate });
-    const cfg = cfgOrDeps instanceof Map ? cfgOrDeps : null;
-    const withDeps = cfg ? true : Boolean(cfgOrDeps);
+  /** v192: transforma o plano do fluxo em cartões dentro de `activities` (projeto atual ou novo). */
+  function buildCardsFromPlan(d, plan, activities, columnId, cfg, withDeps) {
     const cardOf = new Map();
     const createdIds = new Set();
     let created = 0;
-    commit(d => {
+    const data = { activities };
       plan.forEach(p => {
         const c = cfg ? cfg.get(p.nodeId) : null;
         const node = d.nodes.find(n => n.id === p.nodeId);
@@ -2703,7 +2772,7 @@
         if (c && !c.include) return;
         const order = data.activities.filter(a => a && a.columnId === columnId).length;
         const card = {
-          id: uidFn(), type: "Tarefa", columnId, order, name: (c && c.name) || p.name, start: p.start, end: p.end,
+          id: uidFn(), type: (c && c.cardType) || "Tarefa", columnId, order, name: (c && c.name) || p.name, start: p.start, end: p.end,
           priority: "Média", progress: p.done ? 100 : 0, completed: p.done, client: "",
           assignee: p.assignee, assigneesList: p.assignee ? [{ name: p.assignee, travels: false, travelMode: "", travelStart: "", travelEnd: "" }] : [],
           location: "", coverColor: "", labels: [], tags: [], finDirection: "none", amount: 0, actualAmount: 0, finStatus: "Previsto",
@@ -2735,8 +2804,53 @@
           card.deps = deps;
         });
       }
+    return created;
+  }
+  function materialize(startDate, columnId, cfgOrDeps) {
+    const hit = cur();
+    if (!hit) return;
+    const data = dataOf(hit.tr);
+    if (!Array.isArray(data.activities)) data.activities = [];
+    const plan = K().materializePlan(hit.d, { startDate });
+    const cfg = cfgOrDeps instanceof Map ? cfgOrDeps : null;
+    const withDeps = cfg ? true : Boolean(cfgOrDeps);
+    // A mensagem é montada antes do commit: conta aqui quantos cartões serão realmente criados.
+    const willCreate = plan.filter(p => {
+      if (p.cardId && data.activities.some(a => a && String(a.id) === String(p.cardId))) return false;
+      const c = cfg ? cfg.get(p.nodeId) : null;
+      return !(c && !c.include);
+    }).length;
+    commit(d => {
+      buildCardsFromPlan(d, plan, data.activities, columnId, cfg, withDeps);
       return true;
-    }, { msg: T("bizagi.gantt.done", "{n} cartão(ões) gerado(s) no Quadro/Gantt!", { n: created }) });
+    }, { msg: T("bizagi.gantt.done", "{n} cartão(ões) gerado(s) no Quadro/Gantt!", { n: willCreate }) });
+  }
+  /** v192: cria um PROJETO NOVO com uma cópia do fluxo e um cartão por tarefa (o original fica intacto). */
+  async function materializeToNewProject(name, startDate, cfg) {
+    const hit = cur();
+    if (!hit) return;
+    const Hub = C();
+    if (typeof Hub.createProject !== "function") { toast(T("bizagi.newProj.unavailable", "Não foi possível criar o projeto agora.")); return; }
+    const projName = String(name || hit.d.title || T("bizagi.newTitle", "Novo fluxo")).trim().slice(0, 160);
+    const data = root.createBlankProData ? root.createBlankProData(projName) : { mode: "professional", title: projName, columns: [], activities: [], checklist: [] };
+    if (!Array.isArray(data.activities)) data.activities = [];
+    const columnId = (Array.isArray(data.columns) && data.columns[0] && data.columns[0].id) || "";
+    const d2 = K().sanitizeDiagram(JSON.parse(JSON.stringify(hit.d))) || JSON.parse(JSON.stringify(hit.d));
+    d2.id = K().uid("bz");
+    delete d2.cardId;
+    d2.cardIds = [];
+    (d2.nodes || []).forEach(n => { delete n.cardId; delete n.subtaskId; });
+    d2.createdAt = d2.updatedAt = new Date().toISOString();
+    d2.updatedBy = userName();
+    const plan = K().materializePlan(d2, { startDate });
+    const created = buildCardsFromPlan(d2, plan, data.activities, columnId, cfg, true);
+    data.bizagi = [d2];
+    try {
+      await Hub.createProject(projName, data);
+      toast(T("bizagi.newProj.done", "Projeto \"{name}\" criado com {n} cartão(ões) e uma cópia do fluxo.", { name: projName, n: created }));
+    } catch (err) {
+      toast((err && err.message) || T("bizagi.newProj.unavailable", "Não foi possível criar o projeto agora."));
+    }
   }
 
   /* ---------- exportação: PNG horizontal e PDF A4/A3 ---------- */

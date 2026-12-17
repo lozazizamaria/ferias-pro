@@ -678,6 +678,7 @@
             done: Boolean(st?.done),
             prio: ["Alta", "Média", "Baixa"].includes(st?.prio) ? st.prio : "Média",
             ...(st?.dueDate ? { dueDate: String(st.dueDate).slice(0, 10) } : {}),
+            ...(st?.dueDate && st?.startDate && /^\d{4}-\d{2}-\d{2}$/.test(String(st.startDate).slice(0, 10)) && String(st.startDate).slice(0, 10) < String(st.dueDate).slice(0, 10) ? { startDate: String(st.startDate).slice(0, 10) } : {}),
             ...(Number.isFinite(Number(st?.globalOrder)) ? { globalOrder: Number(st.globalOrder) } : {}),
             ...(st?.bizagiNodeId ? { bizagiNodeId: String(st.bizagiNodeId).slice(0, 80) } : {}),
             ...(st?.assignee ? { assignee: String(st.assignee).slice(0, 160) } : {})
@@ -3143,7 +3144,7 @@
         window.MyPlanProAnnual.render({
           scope: "pro",
           container: annualWrap,
-          cards: s,
+          cards: core.expandChecklistForAnnual ? s.concat(core.expandChecklistForAnnual(s)) : s,
           state: core.getState(),
           projectTitle: core.getActiveTrip()?.name || core.getState()?.title || "Ziza",
           dateFrom: proDateFrom,
@@ -3153,7 +3154,16 @@
           getTypeInfo: t => getProTypeInfo(t),
           fmtBR: core.fmtBR,
           esc: core.esc,
-          onOpenCard: cid => openProCardModal(cid),
+          onOpenCard: cid => {
+            const raw = String(cid || "");
+            if (raw.startsWith("chk::")) {
+              const parentId = raw.split("::")[1];
+              const parent = (s || []).find(x => x && x.id === parentId);
+              if (parent && core.unifiedMetaMap?.get(parent)?.mode === "personal") return core.openModal(parentId);
+              return openProCardModal(parentId);
+            }
+            return openProCardModal(cid);
+          },
           onCreateAtDate: (isoDate, laneTypeId) => openProCardModal({ start: isoDate, end: isoDate, type: laneTypeId || undefined }),
           onToggleFitEvents: nextVal => {
             proGanttFitEvents = Boolean(nextVal);
@@ -3374,9 +3384,11 @@
           h += `<div class="g-barcell" style="grid-column:${i + 2};grid-row:${row}">${inner}</div>`;
         }
       }
+      h += core.buildChecklistMarksHTML ? core.buildChecklistMarksHTML(a, scale, n, row, umode) : "";
     });
 
     g.innerHTML = h;
+    core.bindChecklistMarks?.(g);
     core.bindGanttEmptyCellClick?.(g, wrap, iso => openProCardModal({ start: iso, end: iso }));
 
     const slimBtn = $("#btnProGanttSlim");
@@ -3591,6 +3603,7 @@
           </div>
           <div class="tl-meta">${core.WD[d.getDay()]} · ${core.fmtBR(a.start)}${core.days(a) > 1 ? ` até ${core.fmtBR(a.end)}` : ""}</div>
           <div class="tl-meta">${core.esc(meta)}</div>
+          ${core.buildChecklistTimelineHTML ? core.buildChecklistTimelineHTML(a) : ""}
         </div>
       </div>`;
     });
@@ -10464,14 +10477,17 @@
     };
     listEl.innerHTML = proModalSubtasks.map((st, idx) => {
       const due = String(st.dueDate || "").slice(0, 10);
-      const dueLabel = fmtShortDue(due);
+      const DR = window.MyPlanDateRange;
+      const isRange = Boolean(due && st.startDate && DR);
+      const dueLabel = DR ? DR.label(st.startDate, due) : fmtShortDue(due);
+      const dueTitle = DR ? DR.title(st.startDate, due) : (due ? `Prazo: ${due}` : "Definir prazo");
       return `
       <div class="pro-subtask-row ${st.done ? "done" : ""} ${due ? "has-due" : ""}" data-sub-row="${idx}">
         <span class="drag-handle subtask-drag-handle" title="Arraste para reordenar">⋮⋮</span>
         <input type="checkbox" data-sub-idx="${idx}" ${st.done ? "checked" : ""}>
         <textarea rows="1" class="pro-subtask-txt pm-checklist-autogrow" data-sub-txt="${idx}" aria-label="Item do checklist">${core.esc(st.text || "")}</textarea>${st.bizagiNodeId ? `<span class="subtask-bizagi-tag" title="Bizagi Pro" aria-label="Bizagi Pro"><svg class="mp-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v3a3 3 0 0 0 3 3h6"/></svg></span>` : ""}
-        <span class="subtask-due-wrap ${due ? "has-date" : ""}">
-          <button type="button" class="subtask-due-btn" data-sub-due-trigger="${idx}" title="${due ? `Prazo: ${core.fmtBR ? core.fmtBR(due) : due} (clique para alterar)` : "Definir prazo"}">
+        <span class="subtask-due-wrap ${due ? "has-date" : ""} ${isRange ? "has-range" : ""}">
+          <button type="button" class="subtask-due-btn" data-sub-due-trigger="${idx}" title="${core.esc(dueTitle)}">
             <span class="subtask-due-ico" aria-hidden="true"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg></span>${dueLabel ? `<span class="subtask-due-lbl">${core.esc(dueLabel)}</span>` : ""}
           </button>
           ${due ? `<button type="button" class="subtask-due-clear" data-sub-due-clear="${idx}" title="Remover prazo" aria-label="Remover prazo"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>` : ""}
@@ -10509,6 +10525,16 @@
     listEl.querySelectorAll("[data-sub-due-trigger]").forEach(btn => {
       btn.onclick = () => {
         const i = parseInt(btn.dataset.subDueTrigger, 10);
+        if (window.MyPlanDateRange && proModalSubtasks[i]) {
+          const st = proModalSubtasks[i];
+          window.MyPlanDateRange.open({ anchor: btn, start: st.startDate || "", end: st.dueDate || "", onApply: (s, e) => {
+            if (!proModalSubtasks[i]) return;
+            proModalSubtasks[i].dueDate = e;
+            if (s) proModalSubtasks[i].startDate = s; else delete proModalSubtasks[i].startDate;
+            renderProModalSubtasks();
+          } });
+          return;
+        }
         const dateInp = listEl.querySelector(`[data-sub-due="${i}"]`);
         if (!dateInp) return;
         if (typeof dateInp.showPicker === "function") {
@@ -10532,6 +10558,7 @@
         const i = parseInt(btn.dataset.subDueClear, 10);
         if (proModalSubtasks[i]) {
           proModalSubtasks[i].dueDate = "";
+          delete proModalSubtasks[i].startDate;
           renderProModalSubtasks();
         }
       };
@@ -15181,7 +15208,13 @@
         fmtDate: (iso) => (iso ? core.fmtBR(iso) : ""),
         getMergedColumns: () => getMergedColumns(),
         getCardMeta: (a) => getCardMeta(a),
-        renderAll: () => renderAll()
+        renderAll: () => renderAll(),
+        // v192: Bizagi → projeto novo (cria no servidor e abre o projeto)
+        createProject: async (name, data) => {
+          const created = await window.FeriasApi.createTrip(name, migrateProState(data), "", "professional");
+          if (created && created.id && typeof core.refreshTripsAndLoad === "function") await core.refreshTripsAndLoad(created.id);
+          return created;
+        }
       };
       bindProEvents();
       // v118: colunas do quadro (reordenar / arquivar / restaurar)

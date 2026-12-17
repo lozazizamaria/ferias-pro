@@ -1567,6 +1567,8 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(5px); }
   font-weight: 500;
 }
 .toast.show { transform: translate(-50%, 0); }
+/* v192: escondido de verdade — avisos de 2+ linhas não deixam mais uma faixa aparecendo abaixo do menu inferior. */
+.toast:not(.show) { opacity: 0; visibility: hidden; pointer-events: none; transition: transform 0.28s, opacity 0.2s, visibility 0s linear 0.28s; }
 
 /* RESPONSIVE */
 @media (max-width: 860px) {
@@ -14101,7 +14103,11 @@ html[data-mode="professional"] .sb-foot-ico {
 }
 .subtask-due-lbl {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
+/* v192: a data nunca quebra em várias linhas ("25/0/2"); quem encolhe é o texto do item. */
+.subtask-due-btn { white-space: nowrap; flex-shrink: 0; }
+.pro-subtask-row > .subtask-due-wrap { flex: 0 0 auto; }
 .subtask-due-clear {
   border: none;
   background: transparent;
@@ -19408,8 +19414,10 @@ html[data-gantt-density="ultra"] .tl-item .tl-meta:last-child { display: none; }
   font-weight: 700;
 }
 .gantt-density-group .btn:hover { background: var(--surface-hover); transform: none; }
-.gantt-density-group .btn[aria-pressed="true"] {
+.gantt-density-group .btn[aria-pressed="true"],
+html[data-ui-style] .gantt-density-group .btn.ghost[aria-pressed="true"] {
   background: var(--accent);
+  border-color: var(--accent);
   color: #ffffff;
 }
 .gantt-density-group .btn[aria-pressed="true"] svg { color: #ffffff; }
@@ -20181,3 +20189,86 @@ body.pro-card-dragging, body.pro-card-dragging * { cursor: grabbing !important; 
 .ag-rec-files span { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 8px; border-radius: 999px; font-size: .78rem; background: var(--surface-2, rgba(0, 0, 0, .06)); overflow-wrap: anywhere; }
 .ag-dock.is-drop { outline: 2px dashed var(--accent, #4f7cff); outline-offset: 4px; }
 .pm-audio-bar.is-drop { outline: 2px dashed var(--accent, #6366f1); outline-offset: 2px; }
+
+/* ===== v192: Seletor de datas com semana do ano e período (checklist) ===== */
+.mdr-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.38); z-index: var(--z-modal-dropdown, 7000); }
+.mdr-pop {
+  position: fixed; z-index: calc(var(--z-modal-dropdown, 7000) + 1);
+  width: 320px; max-width: calc(100vw - 16px); box-sizing: border-box;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px;
+  padding: 12px; border-radius: 16px; border: 1px solid var(--border);
+  background: var(--surface, var(--bg2)); color: var(--text);
+  box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.35);
+}
+.mdr-pop.is-sheet { left: 0 !important; right: 0; bottom: 0; top: auto !important; width: 100%; max-width: 100%; border-radius: 20px 20px 0 0; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); }
+.mdr-head, .mdr-nav, .mdr-actions { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mdr-head strong { flex: 1; font-size: 0.95rem; }
+.mdr-nav { justify-content: space-between; }
+.mdr-month { font-weight: 700; font-size: 0.9rem; }
+.mdr-icon { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--text); cursor: pointer; }
+.mdr-icon:hover { background: var(--surface-hover, rgba(148, 163, 184, 0.14)); border-color: var(--border); }
+.mdr-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.mdr-fields label { display: grid; gap: 3px; min-width: 0; font-size: 0.74rem; color: var(--muted); font-weight: 600; }
+.mdr-fields input { min-width: 0; width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg2); color: var(--text); font: inherit; font-size: 0.82rem; }
+.mdr-summary { margin: 0; font-size: 0.76rem; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mdr-badge { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 700; }
+.mdr-grid { display: grid; gap: 2px; }
+.mdr-row { display: grid; grid-template-columns: 30px repeat(7, minmax(0, 1fr)); gap: 2px; align-items: center; }
+.mdr-wd span { text-align: center; font-size: 0.7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+.mdr-wk { text-align: center; font-size: 0.68rem; font-weight: 700; color: var(--accent); opacity: 0.85; font-variant-numeric: tabular-nums; border-right: 1px solid var(--border); }
+.mdr-day { height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font: inherit; font-size: 0.84rem; font-variant-numeric: tabular-nums; cursor: pointer; }
+.mdr-day:hover { background: var(--surface-hover, rgba(148, 163, 184, 0.16)); }
+.mdr-day.is-out { color: var(--muted); opacity: 0.55; }
+.mdr-day.is-weekend:not(.in-range) { color: var(--muted); }
+.mdr-day.is-today { box-shadow: inset 0 0 0 1.5px var(--accent); font-weight: 700; }
+.mdr-day.in-range { background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: 0; }
+.mdr-day.is-start, .mdr-day.is-end { background: var(--accent); color: #fff; font-weight: 700; border-radius: 9px; opacity: 1; }
+.mdr-hint { margin: 0; font-size: 0.72rem; }
+.mdr-actions { flex-wrap: wrap; }
+.mdr-spacer { flex: 1; }
+@media (max-width: 600px) { .mdr-day { height: 40px; font-size: 0.92rem; } }
+/* Selo de período no checklist */
+.subtask-due-wrap.has-range .subtask-due-btn { border-style: dashed; }
+.chk-date-btn { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; cursor: pointer; font: inherit; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.chk-date-btn.has-range { border-style: dashed; }
+/* Prazos do checklist no Gantt (losango = prazo; barrinha = período) */
+.g-chk-cell { z-index: 3; }
+.g-chk-mark {
+  position: absolute; bottom: 3px; width: 12px; height: 12px; padding: 0; border: 0; cursor: pointer; pointer-events: auto;
+  background: var(--accent); transform: rotate(45deg) scale(0.82); border-radius: 2px;
+  box-shadow: 0 0 0 2px var(--surface, #fff);
+}
+.g-chk-mark.is-range { transform: none; height: 6px; bottom: 4px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 70%, transparent); }
+.g-chk-mark.is-done { background: var(--success, #16a34a); opacity: 0.55; }
+.g-chk-mark.is-late { background: var(--danger, #dc2626); }
+.g-chk-mark:hover, .g-chk-mark:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Linha do Tempo */
+.tl-chk-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; min-width: 0; }
+.tl-chk { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 1px 8px; border-radius: 999px; font-size: 0.72rem; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-chk i { flex: 0 0 auto; width: 7px; height: 7px; background: var(--accent); transform: rotate(45deg); border-radius: 1px; }
+.tl-chk.is-range i { width: 12px; height: 4px; transform: none; border-radius: 999px; }
+.tl-chk.is-done { opacity: 0.6; text-decoration: line-through; }
+.tl-chk.is-late i { background: var(--danger, #dc2626); }
+.tl-chk.is-late { color: var(--danger, #dc2626); }
+/* Calendário Anual */
+.pa-bar-item.is-chk { opacity: 0.88; background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0 4px, transparent 4px 8px) !important; outline: 1px dashed rgba(255, 255, 255, 0.7); outline-offset: -2px; }
+.pa-bar-item.is-chk-done { opacity: 0.45; }
+.chk-marks-toggle.is-active { border-color: var(--accent); color: var(--accent); }
+/* v192: recebidos (cópias de Visage / Mapa Mental enviadas por outras pessoas) */
+.dsh-inbox { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.dsh-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; color: var(--text); }
+.dsh-head .mp-ico { color: var(--accent); }
+.dsh-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dsh-list li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-width: 0; padding: 8px 10px; border-radius: 10px; background: var(--surface, var(--bg2)); border: 1px solid var(--border); }
+.dsh-name { display: grid; min-width: 0; }
+.dsh-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 520px) { .dsh-actions { width: 100%; } .dsh-actions .btn { flex: 1 1 auto; justify-content: center; } }
+/* v192: oferta "Ver um exemplo" quando o projeto está em branco */
+.example-offer-banner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, var(--accent) 6%, transparent); min-width: 0; }
+.example-offer-banner[hidden] { display: none !important; }
+.ex-offer-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 260px; }
+.ex-offer-text .muted { font-size: 0.84rem; }
+.ex-offer-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+/* v192: com o seletor de datas aberto, botões flutuantes não cobrem a folha */
+body:has(.mdr-pop) .fab, body:has(.mdr-pop) .mb-fab, body:has(.mdr-pop) #fabAdd { visibility: hidden; }

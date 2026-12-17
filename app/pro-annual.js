@@ -838,7 +838,7 @@
                     const outStyle = placeLeft
                       ? `right:calc(${(100 - ev.startPct).toFixed(4)}% + 5px);text-align:right;`
                       : `left:calc(${ev.startPct.toFixed(4)}% + ${ev.widthPct.toFixed(4)}% + 5px);`;
-                    return `<div class="pa-bar-item" data-pa-card="${esc(ev.card.id)}" title="${esc(tip)}" style="left:${ev.startPct.toFixed(4)}%;width:${ev.widthPct.toFixed(4)}%;background:${esc(ev.color)};color:${ev.textColor}">
+                    return `<div class="pa-bar-item${ev.card._chkOf ? ` is-chk${ev.card._chkRange ? " is-chk-range" : ""}${ev.card._chkDone ? " is-chk-done" : ""}` : ""}" data-pa-card="${esc(ev.card.id)}" title="${esc(tip)}" style="left:${ev.startPct.toFixed(4)}%;width:${ev.widthPct.toFixed(4)}%;background:${esc(ev.color)};color:${ev.textColor}">
                       ${ev.fitsInside ? `<span class="pa-bar-txt-in">${esc(ev.label)}</span>` : ""}
                       <button type="button" class="pa-bar-hide annual-no-export" data-pa-hide-card="${esc(ev.card.id)}" title="${esc(tAnn("annual.hideOnlyAnnual", null, "Ocultar apenas no Calendário Anual"))}" aria-label="${esc(tAnn("annual.hideOnlyAnnual", null, "Ocultar"))} ${esc(ev.label)}"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
                     </div>

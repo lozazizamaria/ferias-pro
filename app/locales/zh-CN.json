@@ -220,7 +220,20 @@
     "pill": "示例项目（独立隔离）",
     "msg": "可自由编辑体验全部功能 — 绝不会与您的真实日历混淆。",
     "restore": "↺ 恢复原始示例",
-    "delete": "删除示例"
+    "delete": "删除示例",
+    "firstProject": "我的第一个项目",
+    "firstPlan": "我的第一个计划",
+    "proTitle": "路线图与交付（示例）",
+    "opened": "示例已打开。日期从今天开始——可随意编辑或随时删除。",
+    "openFail": "暂时无法打开示例。",
+    "restoreConfirm": "将示例项目恢复到原始状态？你在此示例中的修改将被替换。",
+    "restored": "示例项目已恢复为原始状态！",
+    "deleteConfirm": "删除示例项目“{name}”？你可以随时再打开示例。",
+    "deleted": "示例项目已删除。",
+    "offerTitle": "你的项目是空的",
+    "offerMsg": "想看看完整的项目吗？示例单独打开，从今天开始，可随时删除。",
+    "offerOpen": "查看示例",
+    "offerDismiss": "以后再说"
   },
   "gantt": {
     "view": "视图",
@@ -268,7 +281,11 @@
       "ultra": "超简洁",
       "applied": "日程密度：{name}"
     },
-    "focusClear": "全部日期（不聚焦）"
+    "focusClear": "全部日期（不聚焦）",
+    "chkMarks": "清单截止日期",
+    "chkMarksHint": "在日程中显示清单条目的截止日期和期间",
+    "chkMarksOn": "清单截止日期已在日程中显示。",
+    "chkMarksOff": "清单截止日期已在日程中隐藏。"
   },
   "annual": {
     "title": "年度周视图日历",
@@ -2472,7 +2489,9 @@
       "textSingle": "整个流程成为一张卡片，每个任务成为其清单项。两者保持同步：在卡片中勾选即在流程中勾选，新任务也会加入清单。",
       "alreadyLinked": "此流程已关联卡片“{name}”，其清单已同步任务。",
       "singleCount": "{n} 个任务将成为清单项。",
-      "goSingle": "创建流程卡片"
+      "goSingle": "创建流程卡片",
+      "cardType": "卡片类型",
+      "defType": "卡片类型（默认）"
     },
     "home": {
       "blank": "从零开始创建",
@@ -2660,7 +2679,8 @@
       "zoomIn": "放大",
       "zoomOut": "缩小",
       "panel": "收起 / 显示侧边面板",
-      "panelHide": "收起面板"
+      "panelHide": "收起面板",
+      "dates": "显示/隐藏任务日期"
     },
     "tip": {
       "dbl": "双击编辑文本（Enter 确认，Shift+Enter 换行）。",
@@ -2791,6 +2811,18 @@
     "single": {
       "note": "Bizagi 流程“{name}”的卡片：流程中的每个任务都是此清单的一项。",
       "done": "已创建卡片“{name}”，清单含 {n} 项。"
+    },
+    "datesHidden": "任务日期已隐藏。",
+    "datesShown": "任务日期已显示。",
+    "newProj": {
+      "where": "在哪里创建卡片",
+      "here": "在此项目中",
+      "new": "在新项目中",
+      "name": "新项目名称",
+      "hint": "新项目会得到此流程的副本，每个任务一张卡片。此处的流程保持不变。",
+      "go": "创建项目",
+      "done": "已创建项目“{name}”，含 {n} 张卡片和流程副本。",
+      "unavailable": "暂时无法创建项目。"
     }
   },
   "dsb": {
@@ -4692,5 +4724,43 @@
     "attachNeedCard": "请先选择会议纪要所属的卡片再附加文件。",
     "attaching": "正在将 {n} 个文件附加到卡片……",
     "attached": "已将 {n} 个文件附加到卡片。"
-  }
+  },
+  "dateRange": {
+    "set": "设置日期",
+    "titleDue": "截止：{d} · 第 {w} 周",
+    "titleRange": "期间：{a} → {b} · 第 {w} 周",
+    "weekOfYear": "年度周数",
+    "none": "无日期",
+    "isRange": "{n} 天的期间",
+    "isDue": "截止日期（一天）",
+    "title": "条目日期",
+    "start": "开始",
+    "end": "结束 / 截止",
+    "prev": "上个月",
+    "next": "下个月",
+    "wk": "周",
+    "hint": "点一天设为截止日期；再点另一天组成期间。",
+    "today": "今天",
+    "onlyDue": "仅截止日期",
+    "clear": "清除",
+    "apply": "应用"
+  },
+  "dshare": {
+    "err": "无法完成发送。",
+    "labelBz": "对方的电子邮件（Ziza 账户）。对方获得独立副本：其修改不会影响你的流程。",
+    "labelMm": "对方的电子邮件（Ziza 账户）。对方获得独立副本：其修改不会影响你的导图。",
+    "title": "发送副本",
+    "send": "发送副本",
+    "sendHint": "发送副本给他人",
+    "sent": "副本已发送给 {name}，会出现在对方的“已接收”中以供导入。",
+    "inbox": "已接收（{n}）",
+    "inboxHintBz": "他人发送给你的流程。",
+    "inboxHintMm": "他人发送给你的思维导图。",
+    "from": "来自 {name}",
+    "import": "导入到此项目",
+    "decline": "拒绝",
+    "declined": "已拒绝。",
+    "imported": "副本已导入此项目！"
+  },
+  "notif.act_diagram_received": "{actor} 向你发送了 {entity} 的副本。打开即可导入你的项目。"
 }

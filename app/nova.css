@@ -393,6 +393,8 @@ html[data-ui-style="nova"] .topbar {
   }
   html[data-ui-style="nova"] body.mb-shell .app-main-wrap,
   html[data-ui-style="nova"] body.mb-shell main { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  /* v192: o recuo do menu inferior fica só no container — dentro dele o conteúdo não repete os 92px (evitava o vão abaixo do Gantt). */
+  html[data-ui-style="nova"] body.mb-shell .app-main-wrap > main { padding-bottom: 14px; }
   html[data-ui-style="nova"] body.mb-shell .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
   html[data-ui-style="nova"] dialog.mb-sheet { border-radius: 26px 26px 0 0; }
   html[data-ui-style="nova"] .mb-sheet-item { border-radius: 16px; }

@@ -398,3 +398,7 @@ html.bz-fs-lock, html.bz-fs-lock body { overflow: hidden !important; }
 .bz-studio.bz-fullscreen .bz-mm-body { width: 168px; height: 108px; }
 .bz-studio.bz-sim-on .bz-minimap { opacity: 0.75; }
 @media (max-width: 768px) { .bz-studio.bz-fullscreen .bz-mm-body { width: 128px; height: 84px; } }
+/* v192: destino dos cartões gerados (este projeto / projeto novo) */
+.bz-mt-dest-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 10px; }
+.bz-mt-dest-lbl { font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+.bz-mt-table select[data-ctype] { min-width: 110px; }

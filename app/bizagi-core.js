@@ -1095,6 +1095,7 @@
     if (Object.keys(pal).length) d.palette = pal;
     if (raw.sim && typeof raw.sim === "object") d.sim = sanitizeSimSettings(raw.sim);
     if (raw.templateId) d.templateId = str(raw.templateId, 80);
+    if (raw.hideDates === true) d.hideDates = true;
     (Array.isArray(raw.lanes) ? raw.lanes : []).slice(0, LIMITS.lanes).forEach(l => {
       if (!l || typeof l !== "object") return;
       const id = str(l.id || uid("l"), 80);

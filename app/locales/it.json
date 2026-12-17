@@ -220,7 +220,20 @@
     "pill": "Progetto di esempio (Isolato)",
     "msg": "Modifica liberamente per esplorare ogni funzione — non si mescola mai ai tuoi calendari reali.",
     "restore": "↺ Ripristina esempio",
-    "delete": "Elimina esempio"
+    "delete": "Elimina esempio",
+    "firstProject": "Il mio primo progetto",
+    "firstPlan": "La mia prima pianificazione",
+    "proTitle": "Roadmap e Consegne (Esempio)",
+    "opened": "Esempio aperto. Le date iniziano oggi: modificalo liberamente o eliminalo quando vuoi.",
+    "openFail": "Impossibile aprire l’esempio ora.",
+    "restoreConfirm": "Ripristinare il progetto di esempio allo stato originale? Le tue modifiche in questo esempio saranno sostituite.",
+    "restored": "Progetto di esempio ripristinato all’originale!",
+    "deleteConfirm": "Eliminare il progetto di esempio \"{name}\"? Puoi aprire un altro esempio quando vuoi.",
+    "deleted": "Progetto di esempio eliminato.",
+    "offerTitle": "Il tuo progetto è vuoto",
+    "offerMsg": "Vuoi vedere un progetto completo? L’esempio si apre a parte, inizia oggi e puoi eliminarlo quando vuoi.",
+    "offerOpen": "Vedi un esempio",
+    "offerDismiss": "Non ora"
   },
   "gantt": {
     "view": "Vista",
@@ -268,7 +281,11 @@
       "ultra": "Ultra-Clean",
       "applied": "Densità del cronoprogramma: {name}"
     },
-    "focusClear": "Tutte le date (senza focus)"
+    "focusClear": "Tutte le date (senza focus)",
+    "chkMarks": "Scadenze della checklist",
+    "chkMarksHint": "Mostra nel cronoprogramma scadenze e periodi degli elementi della checklist",
+    "chkMarksOn": "Scadenze della checklist visibili nel cronoprogramma.",
+    "chkMarksOff": "Scadenze della checklist nascoste nel cronoprogramma."
   },
   "annual": {
     "title": "Calendario Annuale per Settimane",
@@ -2472,7 +2489,9 @@
       "textSingle": "L'intero flusso diventa una sola scheda e ogni attività una voce della sua checklist. Restano sincronizzati: spuntare nella scheda spunta nel flusso e le nuove attività entrano nella checklist.",
       "alreadyLinked": "Questo flusso è già collegato alla scheda \"{name}\": la sua checklist segue già le attività.",
       "singleCount": "{n} attività diventano voci della checklist.",
-      "goSingle": "Crea scheda del flusso"
+      "goSingle": "Crea scheda del flusso",
+      "cardType": "Tipo di scheda",
+      "defType": "Tipo delle schede (predefinito)"
     },
     "home": {
       "blank": "Crea da zero",
@@ -2660,7 +2679,8 @@
       "zoomIn": "Aumenta zoom",
       "zoomOut": "Riduci zoom",
       "panel": "Comprimi / mostra pannello laterale",
-      "panelHide": "Comprimi pannello"
+      "panelHide": "Comprimi pannello",
+      "dates": "Mostra / nascondi le date nelle attività"
     },
     "tip": {
       "dbl": "Il doppio clic modifica il testo (Invio conferma, Maiusc+Invio va a capo).",
@@ -2791,6 +2811,18 @@
     "single": {
       "note": "Scheda del flusso Bizagi \"{name}\": ogni attività del flusso è una voce di questa checklist.",
       "done": "Scheda \"{name}\" creata con {n} voce/i nella checklist."
+    },
+    "datesHidden": "Date nascoste nelle attività.",
+    "datesShown": "Date visibili nelle attività.",
+    "newProj": {
+      "where": "Dove creare le schede",
+      "here": "In questo progetto",
+      "new": "In un nuovo progetto",
+      "name": "Nome del nuovo progetto",
+      "hint": "Il nuovo progetto riceve una copia di questo flusso e una scheda per attività. Il flusso qui resta invariato.",
+      "go": "Crea progetto",
+      "done": "Progetto \"{name}\" creato con {n} scheda/e e una copia del flusso.",
+      "unavailable": "Impossibile creare il progetto ora."
     }
   },
   "dsb": {
@@ -4692,5 +4724,43 @@
     "attachNeedCard": "Scegli la scheda del verbale per allegare file.",
     "attaching": "Allego {n} file alla scheda...",
     "attached": "{n} file allegati alla scheda."
-  }
+  },
+  "dateRange": {
+    "set": "Imposta data",
+    "titleDue": "Scadenza: {d} · Sett {w}",
+    "titleRange": "Periodo: {a} → {b} · Sett {w}",
+    "weekOfYear": "Settimana dell’anno",
+    "none": "Senza data",
+    "isRange": "Periodo di {n} giorni",
+    "isDue": "Scadenza (un giorno)",
+    "title": "Data dell’elemento",
+    "start": "Inizio",
+    "end": "Fine / scadenza",
+    "prev": "Mese precedente",
+    "next": "Mese successivo",
+    "wk": "Sett",
+    "hint": "Tocca un giorno per la scadenza; tocca un altro giorno per formare un periodo.",
+    "today": "Oggi",
+    "onlyDue": "Solo scadenza",
+    "clear": "Cancella",
+    "apply": "Applica"
+  },
+  "dshare": {
+    "err": "Impossibile completare l’invio.",
+    "labelBz": "E-mail della persona (account Ziza). Riceve una copia sua: ciò che modifica non cambia il tuo flusso.",
+    "labelMm": "E-mail della persona (account Ziza). Riceve una copia sua: ciò che modifica non cambia la tua mappa.",
+    "title": "Invia una copia",
+    "send": "Invia copia",
+    "sendHint": "Invia una copia a un’altra persona",
+    "sent": "Copia inviata a {name}. Compare in \"Ricevuti\" per l’importazione.",
+    "inbox": "Ricevuti ({n})",
+    "inboxHintBz": "Flussi che altre persone ti hanno inviato.",
+    "inboxHintMm": "Mappe mentali che altre persone ti hanno inviato.",
+    "from": "da {name}",
+    "import": "Importa in questo progetto",
+    "decline": "Rifiuta",
+    "declined": "Invio rifiutato.",
+    "imported": "Copia importata in questo progetto!"
+  },
+  "notif.act_diagram_received": "{actor} ti ha inviato una copia di {entity}. Apri per importarla nel tuo progetto."
 }

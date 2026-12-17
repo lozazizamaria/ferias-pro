@@ -16,7 +16,7 @@
 @keyframes zcRing { 0% { transform: scale(.92); opacity: .9; } 70%, 100% { transform: scale(1.22); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .zc-fab::after { animation: none; } .zc-fab { transition: none; } }
 .zc-fab[hidden], .zc-panel[hidden] { display: none !important; }
-body:has(.ag-dock) .zc-fab, body:has(dialog[open]) .zc-fab { display: none; }
+body:has(.ag-dock) .zc-fab, body:has(dialog[open]) .zc-fab, body:has(.mdr-pop) .zc-fab { display: none; }
 
 .zc-panel {
   position: fixed; right: 22px; bottom: 92px; z-index: 9550;

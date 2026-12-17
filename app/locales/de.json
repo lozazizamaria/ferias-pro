@@ -220,7 +220,20 @@
     "pill": "Beispielprojekt (Isoliert)",
     "msg": "Frei bearbeitbar zum Testen aller Funktionen — wird niemals mit Ihren echten Kalendern vermischt.",
     "restore": "↺ Beispiel zurücksetzen",
-    "delete": "Beispiel löschen"
+    "delete": "Beispiel löschen",
+    "firstProject": "Mein erstes Projekt",
+    "firstPlan": "Meine erste Planung",
+    "proTitle": "Roadmap & Lieferungen (Beispiel)",
+    "opened": "Beispiel geöffnet. Die Daten beginnen heute – frei bearbeiten oder jederzeit löschen.",
+    "openFail": "Das Beispiel konnte gerade nicht geöffnet werden.",
+    "restoreConfirm": "Beispielprojekt auf den Ursprungszustand zurücksetzen? Deine Änderungen in diesem Beispiel werden ersetzt.",
+    "restored": "Beispielprojekt auf das Original zurückgesetzt!",
+    "deleteConfirm": "Beispielprojekt „{name}“ löschen? Du kannst jederzeit ein anderes Beispiel öffnen.",
+    "deleted": "Beispielprojekt gelöscht.",
+    "offerTitle": "Dein Projekt ist leer",
+    "offerMsg": "Möchtest du ein vollständiges Projekt sehen? Das Beispiel öffnet sich separat, beginnt heute und kann jederzeit gelöscht werden.",
+    "offerOpen": "Beispiel ansehen",
+    "offerDismiss": "Nicht jetzt"
   },
   "gantt": {
     "view": "Ansicht",
@@ -268,7 +281,11 @@
       "ultra": "Ultra-Clean",
       "applied": "Zeitplandichte: {name}"
     },
-    "focusClear": "Alle Daten (kein Fokus)"
+    "focusClear": "Alle Daten (kein Fokus)",
+    "chkMarks": "Checklisten-Fristen",
+    "chkMarksHint": "Fristen und Zeiträume der Checklisten-Einträge im Zeitplan anzeigen",
+    "chkMarksOn": "Checklisten-Fristen im Zeitplan sichtbar.",
+    "chkMarksOff": "Checklisten-Fristen im Zeitplan ausgeblendet."
   },
   "annual": {
     "title": "Jahreskalender nach Kalenderwochen",
@@ -2472,7 +2489,9 @@
       "textSingle": "Der ganze Ablauf wird eine einzige Karte, jede Aufgabe ein Punkt ihrer Checkliste. Beide bleiben synchron: Abhaken in der Karte hakt im Ablauf ab, neue Aufgaben kommen in die Checkliste.",
       "alreadyLinked": "Dieser Ablauf ist bereits mit der Karte \"{name}\" verknüpft – ihre Checkliste folgt den Aufgaben.",
       "singleCount": "{n} Aufgabe(n) werden Checklisten-Punkte.",
-      "goSingle": "Ablaufkarte erstellen"
+      "goSingle": "Ablaufkarte erstellen",
+      "cardType": "Kartentyp",
+      "defType": "Kartentyp (Standard)"
     },
     "home": {
       "blank": "Neu erstellen",
@@ -2660,7 +2679,8 @@
       "zoomIn": "Vergrößern",
       "zoomOut": "Verkleinern",
       "panel": "Seitenleiste ein-/ausblenden",
-      "panelHide": "Leiste einklappen"
+      "panelHide": "Leiste einklappen",
+      "dates": "Daten an Aufgaben ein-/ausblenden"
     },
     "tip": {
       "dbl": "Doppelklick bearbeitet den Text (Enter bestätigt, Umschalt+Enter fügt einen Zeilenumbruch ein).",
@@ -2791,6 +2811,18 @@
     "single": {
       "note": "Karte des Bizagi-Ablaufs \"{name}\": jede Aufgabe des Ablaufs ist ein Punkt dieser Checkliste.",
       "done": "Karte \"{name}\" mit {n} Checklisten-Punkt(en) erstellt."
+    },
+    "datesHidden": "Daten an Aufgaben ausgeblendet.",
+    "datesShown": "Daten an Aufgaben sichtbar.",
+    "newProj": {
+      "where": "Wo die Karten erstellt werden",
+      "here": "In diesem Projekt",
+      "new": "In einem neuen Projekt",
+      "name": "Name des neuen Projekts",
+      "hint": "Das neue Projekt erhält eine Kopie dieses Ablaufs und eine Karte pro Aufgabe. Der Ablauf hier bleibt unverändert.",
+      "go": "Projekt erstellen",
+      "done": "Projekt „{name}“ mit {n} Karte(n) und einer Kopie des Ablaufs erstellt.",
+      "unavailable": "Das Projekt konnte gerade nicht erstellt werden."
     }
   },
   "dsb": {
@@ -4692,5 +4724,43 @@
     "attachNeedCard": "Wähle die Karte des Protokolls, um Dateien anzuhängen.",
     "attaching": "Hänge {n} Datei(en) an die Karte an...",
     "attached": "{n} Datei(en) an die Karte angehängt."
-  }
+  },
+  "dateRange": {
+    "set": "Datum festlegen",
+    "titleDue": "Fällig: {d} · KW {w}",
+    "titleRange": "Zeitraum: {a} → {b} · KW {w}",
+    "weekOfYear": "Kalenderwoche",
+    "none": "Kein Datum",
+    "isRange": "Zeitraum von {n} Tagen",
+    "isDue": "Fälligkeit (ein Tag)",
+    "title": "Datum des Eintrags",
+    "start": "Beginn",
+    "end": "Ende / fällig",
+    "prev": "Vorheriger Monat",
+    "next": "Nächster Monat",
+    "wk": "KW",
+    "hint": "Tippe auf einen Tag für die Fälligkeit; tippe auf einen weiteren Tag für einen Zeitraum.",
+    "today": "Heute",
+    "onlyDue": "Nur Fälligkeit",
+    "clear": "Löschen",
+    "apply": "Übernehmen"
+  },
+  "dshare": {
+    "err": "Senden konnte nicht abgeschlossen werden.",
+    "labelBz": "E-Mail der Person (Ziza-Konto). Sie erhält eine eigene Kopie: Ihre Änderungen betreffen deinen Ablauf nicht.",
+    "labelMm": "E-Mail der Person (Ziza-Konto). Sie erhält eine eigene Kopie: Ihre Änderungen betreffen deine Map nicht.",
+    "title": "Kopie senden",
+    "send": "Kopie senden",
+    "sendHint": "Kopie an jemanden senden",
+    "sent": "Kopie an {name} gesendet. Sie erscheint unter „Empfangen“ zum Importieren.",
+    "inbox": "Empfangen ({n})",
+    "inboxHintBz": "Abläufe, die dir andere gesendet haben.",
+    "inboxHintMm": "Mindmaps, die dir andere gesendet haben.",
+    "from": "von {name}",
+    "import": "In dieses Projekt importieren",
+    "decline": "Ablehnen",
+    "declined": "Sendung abgelehnt.",
+    "imported": "Kopie in dieses Projekt importiert!"
+  },
+  "notif.act_diagram_received": "{actor} hat dir eine Kopie von {entity} gesendet. Öffne sie, um sie in dein Projekt zu importieren."
 }

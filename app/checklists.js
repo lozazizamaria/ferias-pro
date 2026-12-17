@@ -5,6 +5,15 @@
    ========================================================================== */
 (() => {
   const PRIO_RANK = { Alta: 1, "Média": 2, Baixa: 3 };
+  /* v192: prazo ou período do item via seletor com semana do ano (fallback: campo de data nativo). */
+  const chkDateCtl = (e, idx) => {
+    const DR = window.MyPlanDateRange;
+    const tgt = e.kind === "card-subtask" ? e.subtask : e.manualItem;
+    const st = (tgt && tgt.startDate) || "";
+    if (!DR) return `<input type="date" class="chk-inline-date ${e.ownDate ? "has-date" : ""}" data-chk-edit-date="${idx}" value="${esc(e.ownDate)}" aria-label="Prazo do item">`;
+    const lbl = e.ownDate ? DR.label(st, e.ownDate) : "";
+    return `<button type="button" class="chk-inline-date chk-date-btn ${e.ownDate ? "has-date" : ""} ${st && e.ownDate ? "has-range" : ""}" data-chk-date-btn="${idx}" title="${esc(DR.title(st, e.ownDate))}"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>${lbl ? `<span>${esc(lbl)}</span>` : ""}</button>`;
+  };
   const esc = s => (window.MyPlanUtils?.esc ? window.MyPlanUtils.esc(s) : String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])));
 
   const stateByScope = {
@@ -460,7 +469,7 @@
               </select>
             </td>
             <td class="chk-date-cell">
-              <input type="date" class="chk-inline-date ${e.ownDate ? "has-date" : ""}" data-chk-edit-date="${idx}" value="${esc(e.ownDate)}" aria-label="Prazo do item" title="${e.ownDate ? "Prazo do item" : "Definir prazo do item"}">
+              ${chkDateCtl(e, idx)}
               ${dateFallbackHint}
             </td>
             <td><span class="chk-type-pill" style="--chk-type-c:${esc(e.cardTypeColor)}">${esc(e.cardTypeLabel)}</span></td>
@@ -520,7 +529,7 @@
                 <option value="Baixa" ${e.prio === "Baixa" ? "selected" : ""}>Baixa</option>
               </select>
               <span class="chk-type-pill" style="--chk-type-c:${esc(e.cardTypeColor)}">${esc(e.cardTypeLabel)}</span>
-              <input type="date" class="chk-inline-date ${e.ownDate ? "has-date" : ""}" data-chk-edit-date="${idx}" value="${esc(e.ownDate)}" aria-label="Prazo do item" title="Prazo do item">
+              ${chkDateCtl(e, idx)}
             </div>
             <div class="chk-mobile-origin">${originBtn}</div>
           </div>`;
@@ -595,6 +604,19 @@
       });
       window.MyPlanUtils?.bindChecklistAutogrow?.(host);
 
+      host.querySelectorAll("[data-chk-date-btn]").forEach(btn => {
+        btn.onclick = () => {
+          const entry = sorted[parseInt(btn.dataset.chkDateBtn, 10)];
+          const target = entry && (entry.kind === "card-subtask" ? entry.subtask : entry.manualItem);
+          if (!target || !window.MyPlanDateRange) return;
+          window.MyPlanDateRange.open({ anchor: btn, start: target.startDate || "", end: target.dueDate || "", onApply: (st, due) => {
+            target.dueDate = due;
+            if (st) target.startDate = st; else delete target.startDate;
+            const synced = entry.kind === "card-subtask";
+            onSave?.(due ? (synced ? "Prazo atualizado e sincronizado com o cartão!" : "Prazo atualizado!") : (synced ? "Prazo removido do item." : "Prazo removido."));
+          } });
+        };
+      });
       host.querySelectorAll("[data-chk-edit-date]").forEach(inp => {
         inp.onchange = () => {
           const entry = sorted[parseInt(inp.dataset.chkEditDate, 10)];

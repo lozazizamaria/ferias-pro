@@ -319,13 +319,13 @@ async function ensureTargetTripForMode(chosenId, targetMode) {
   }
   if (window.FeriasApi?.isServer?.()) {
     if (mode === "professional") {
-      const initialPro = clone(window.createDefaultProData ? window.createDefaultProData() : window.PRO_DEFAULT_DATA);
-      const created = await window.FeriasApi.createTrip(initialPro.title || "Roadmap & Entregas Profissionais", initialPro, "", "professional");
+      const initialPro = buildFirstBlankData("professional");
+      const created = await window.FeriasApi.createTrip(initialPro.title, initialPro, "", "professional");
       tripsCache = await window.FeriasApi.listTrips();
       const newId = created?.trip?.id || created?.id;
       if (newId) return await resolveTripRefById(newId);
     } else {
-      const initialPer = clone(window.DEFAULT_DATA);
+      const initialPer = buildFirstBlankData("personal");
       const created = await window.FeriasApi.createTrip(initialPer.title || "Planejamento Pessoal", initialPer, window.FeriasMaps?.getKey?.() || "", "personal");
       tripsCache = await window.FeriasApi.listTrips();
       const newId = created?.trip?.id || created?.id;
@@ -5171,7 +5171,7 @@ function renderGantt(allSorted) {
       window.MyPlanProAnnual.render({
         scope: "personal",
         container: annualWrap,
-        cards: s,
+        cards: s.concat(expandChecklistForAnnual(s)),
         state,
         projectTitle: activeTrip?.name || state?.title || "Ziza",
         dateFrom: effFrom,
@@ -5181,7 +5181,8 @@ function renderGantt(allSorted) {
         getTypeInfo: getPersonalAnnualTypeInfo,
         fmtBR,
         esc,
-        onOpenCard: cid => {
+        onOpenCard: cidRaw => {
+          const cid = String(cidRaw || "").startsWith("chk::") ? String(cidRaw).split("::")[1] : cidRaw;
           const hit = (s || []).find(x => x && x.id === cid);
           if (hit && hit._unifiedMode === "professional" && window.MyPlanPro) {
             window.MyPlanPro.openProCardModal(cid);
@@ -5355,9 +5356,11 @@ function renderGantt(allSorted) {
         h += `<div class="g-barcell" style="grid-column:${i + 2};grid-row:${row}">${inner}</div>`;
       }
     }
+    h += buildChecklistMarksHTML(a, scale, n, row, meta ? meta.mode : "personal");
   });
 
   g.innerHTML = h;
+  bindChecklistMarks(g);
   bindGanttEmptyCellClick(g, wrap, iso => openModal({ start: iso, end: iso }));
   const slimBtn = $("#btnGanttSlim");
   if (slimBtn) {
@@ -5538,6 +5541,7 @@ function renderTimeline(allSorted) {
           </div>
           <div class="tl-meta">${WD[d.getDay()]} · ${fmtBR(a.start)}${days(a) > 1 ? ` até ${fmtBR(a.end)}` : ""}${conf ? ` · ${conf.summary}` : ""}</div>
           <div class="tl-meta">${esc(meta)}</div>
+          ${buildChecklistTimelineHTML(a)}
         </div>
       </div>`;
   });
@@ -9446,6 +9450,9 @@ async function openTripsByIds(tripIds, preferredPrimaryId) {
         : migrateState(res.trip.data);
       const tr = { ...res.trip, mode: m, data };
       tr.data.title = tr.name || tr.data.title;
+      if (isExampleTrip(tr) && tr.role !== "viewer" && rebaseExampleDates(tr.data)) {
+        setTimeout(() => { try { saveTripRecord(tr, null, true); } catch {} }, 0);
+      }
       loadedTripsMap.set(tr.id, tr);
       loaded.push(tr);
     }
@@ -9495,24 +9502,18 @@ async function refreshTripsAndLoad(preferredTripId) {
   const bootKey = curUser ? `${bootPrefix}${curUser.id}` : "";
   if (!all.length || (!own.length && bootKey && !localStorage.getItem(bootKey))) {
     let created = null;
+    // v192: o primeiro projeto nasce em branco (sem poluição); o exemplo fica em "Ver um exemplo".
     if (isPro) {
-      const initialPro = clone(window.createDefaultProData ? window.createDefaultProData() : window.PRO_DEFAULT_DATA);
-      created = await window.FeriasApi.createTrip(initialPro.title || "Roadmap & Entregas Profissionais", initialPro, "", "professional");
+      const initialPro = buildFirstBlankData("professional");
+      created = await window.FeriasApi.createTrip(initialPro.title, initialPro, "", "professional");
     } else {
-      const exDelKey = curUser ? `myplan-example-deleted-${curUser.id}` : "myplan-example-deleted-local";
-      let deletedExample = false;
-      try { deletedExample = localStorage.getItem(exDelKey) === "1"; } catch {}
-      let initialData = deletedExample && window.createBlankTripData
-        ? window.createBlankTripData("Meu Planejamento")
-        : clone(window.createDefaultPersonalExampleData ? window.createDefaultPersonalExampleData() : window.DEFAULT_DATA);
-      if (!deletedExample) {
-        try {
-          const leg = localStorage.getItem(LEGACY_KEY_1) || localStorage.getItem(LEGACY_KEY_2);
-          if (leg) initialData = migrateState(JSON.parse(leg));
-        } catch {}
-      }
+      let initialData = buildFirstBlankData("personal");
+      try {
+        const leg = localStorage.getItem(LEGACY_KEY_1) || localStorage.getItem(LEGACY_KEY_2);
+        if (leg) initialData = migrateState(JSON.parse(leg));
+      } catch {}
       created = await window.FeriasApi.createTrip(
-        initialData.title || "Férias Europa 2027 (Exemplo)",
+        initialData.title || exT("example.firstPlan", "Meu primeiro planejamento"),
         initialData,
         window.FeriasMaps.getKey(),
         "personal"
@@ -10412,6 +10413,12 @@ async function boot() {
       bindGanttEmptyCellClick,
       buildGanttColumnLayer,
       buildGanttRowBand,
+      buildChecklistMarksHTML,
+      buildChecklistTimelineHTML,
+      refreshTripsAndLoad,
+      expandChecklistForAnnual,
+      bindChecklistMarks,
+      refreshChecklistMarksToggleUI,
       buildGanttScale,
       buildUnifiedItems,
       clone,
@@ -13199,6 +13206,108 @@ function buildGanttColumnLayer(scale, n, baseRow, rowCount, titleFn) {
 function buildGanttRowBand(n, row, altCls) {
   return `<div class="g-rowband${altCls ? " alt" : ""}" style="grid-column:2 / span ${n};grid-row:${row}" aria-hidden="true"></div>`;
 }
+
+/* ===== v192: Prazos e períodos do checklist no Gantt, Linha do Tempo e Calendário Anual ===== */
+const CHK_MARKS_KEY = "myplan.ganttChecklistMarks";
+function isChecklistMarksOn() {
+  try { return localStorage.getItem(CHK_MARKS_KEY) !== "0"; } catch { return true; }
+}
+/** Itens do checklist do cartão com prazo (dia) ou período (início→fim), em ordem. */
+function getChecklistDeadlines(a) {
+  if (!a || !Array.isArray(a.subtasks)) return [];
+  const DR = window.MyPlanDateRange;
+  const out = [];
+  a.subtasks.forEach(st => {
+    if (!st || !String(st.text || "").trim()) return;
+    const n = DR ? DR.normalize(st.startDate, st.dueDate) : { startDate: "", dueDate: String(st.dueDate || "").slice(0, 10) };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(n.dueDate)) return;
+    out.push({ id: String(st.id || ""), text: String(st.text).trim(), start: n.startDate || n.dueDate, end: n.dueDate, isRange: Boolean(n.startDate), done: Boolean(st.done) });
+  });
+  return out.sort((x, y) => x.start.localeCompare(y.start) || x.end.localeCompare(y.end));
+}
+function checklistDeadlineTitle(it) {
+  const DR = window.MyPlanDateRange;
+  return `${it.text} — ${DR ? DR.title(it.isRange ? it.start : "", it.end) : fmtBR(it.end)}`;
+}
+/** Marcos (losango = prazo) e barrinhas (período) na linha do cartão no Gantt. */
+function buildChecklistMarksHTML(a, scale, n, row, umode) {
+  if (!isChecklistMarksOn() || !scale || typeof scale.locateBar !== "function") return "";
+  const items = getChecklistDeadlines(a);
+  if (!items.length) return "";
+  const today = scale.todayISO || fmtISO(new Date());
+  let h = "";
+  items.forEach(it => {
+    const pos = scale.locateBar({ start: it.start, end: it.end });
+    if (!pos || !(pos.off >= 0) || pos.off >= n) return;
+    const late = !it.done && it.end < today;
+    const cls = `g-chk-mark${it.isRange ? " is-range" : ""}${it.done ? " is-done" : ""}${late ? " is-late" : ""}`;
+    const style = it.isRange ? `left:3px;width:${Math.max(10, pos.barW)}px` : `left:${Math.max(0, Math.round(3 + pos.barW / 2 - 6))}px`;
+    h += `<div class="g-barcell g-chk-cell" style="grid-column:${pos.off + 2};grid-row:${row}"><button type="button" class="${cls}" data-chk-open="${esc(a.id)}" data-umode="${esc(umode || "")}" style="${style}" title="${esc(checklistDeadlineTitle(it))}" aria-label="${esc(checklistDeadlineTitle(it))}"></button></div>`;
+  });
+  return h;
+}
+/** Linha "Checklist" da Linha do Tempo: prazos e períodos dos itens do cartão. */
+function buildChecklistTimelineHTML(a) {
+  if (!isChecklistMarksOn()) return "";
+  const items = getChecklistDeadlines(a);
+  if (!items.length) return "";
+  const DR = window.MyPlanDateRange;
+  const today = fmtISO(new Date());
+  const chips = items.slice(0, 8).map(it => {
+    const late = !it.done && it.end < today;
+    const lbl = DR ? DR.label(it.isRange ? it.start : "", it.end) : fmtShortBR(it.end);
+    return `<span class="tl-chk${it.isRange ? " is-range" : ""}${it.done ? " is-done" : ""}${late ? " is-late" : ""}" title="${esc(checklistDeadlineTitle(it))}"><i aria-hidden="true"></i>${esc(lbl)} · ${esc(it.text.length > 48 ? it.text.slice(0, 47) + "…" : it.text)}</span>`;
+  }).join("");
+  const more = items.length > 8 ? `<span class="tl-chk is-more">+${items.length - 8}</span>` : "";
+  return `<div class="tl-chk-row">${chips}${more}</div>`;
+}
+/** Itens sintéticos (um por prazo/período) para o Calendário Anual; id "chk::<cartão>::<item>". */
+function expandChecklistForAnnual(cards) {
+  if (!isChecklistMarksOn() || !Array.isArray(cards)) return [];
+  const out = [];
+  cards.forEach(c => {
+    getChecklistDeadlines(c).forEach(it => {
+      out.push({ ...c, id: `chk::${c.id}::${it.id}`, name: it.text, start: it.start, end: it.end, subtasks: [], _chkOf: c.id, _chkDone: it.done, _chkRange: it.isRange });
+    });
+  });
+  return out;
+}
+function bindChecklistMarks(gridEl) {
+  if (!gridEl) return;
+  gridEl.querySelectorAll("[data-chk-open]").forEach(btn => {
+    btn.onclick = ev => {
+      ev.stopPropagation();
+      const id = btn.dataset.chkOpen;
+      if (btn.dataset.umode === "professional" && window.MyPlanPro?.openProCardModal) window.MyPlanPro.openProCardModal(id);
+      else openModal(id);
+    };
+  });
+}
+function refreshChecklistMarksToggleUI() {
+  const on = isChecklistMarksOn();
+  document.querySelectorAll("[data-chk-marks-toggle]").forEach(b => {
+    b.setAttribute("aria-pressed", String(on));
+    b.classList.toggle("is-active", on);
+  });
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest && ev.target.closest("[data-chk-marks-toggle]");
+  if (!b) return;
+  const next = !isChecklistMarksOn();
+  try { localStorage.setItem(CHK_MARKS_KEY, next ? "1" : "0"); } catch {}
+  refreshChecklistMarksToggleUI();
+  const T = window.MyPlanI18n ? (k, fb) => window.MyPlanI18n.t(k, null, fb) : (k, fb) => fb;
+  toast(next ? T("gantt.chkMarksOn", "Prazos do checklist visíveis no cronograma.") : T("gantt.chkMarksOff", "Prazos do checklist ocultos no cronograma."));
+  if (appMode === "professional" && window.MyPlanPro) {
+    window.MyPlanPro.renderProGantt();
+    window.MyPlanPro.renderProTimeline?.();
+  } else {
+    renderGantt(sorted());
+    if (typeof renderTimeline === "function") renderTimeline(sorted());
+  }
+});
+
+refreshChecklistMarksToggleUI();
 
 function bindGanttEmptyCellClick(gridEl, wrapEl, onCreateAtDate) {
   if (!gridEl || !wrapEl || typeof onCreateAtDate !== "function") return;
@@ -16200,14 +16309,17 @@ function renderPersonalModalSubtasks() {
   };
   listEl.innerHTML = modalSubtasks.map((st, idx) => {
     const due = String(st.dueDate || "").slice(0, 10);
-    const dueLabel = fmtShortDue(due);
+    const DR = window.MyPlanDateRange;
+    const isRange = Boolean(due && st.startDate && DR);
+    const dueLabel = DR ? DR.label(st.startDate, due) : fmtShortDue(due);
+    const dueTitle = DR ? DR.title(st.startDate, due) : (due ? `Prazo: ${fmtBR(due)}` : "Definir prazo");
     return `
     <div class="pro-subtask-row ${st.done ? "done" : ""} ${due ? "has-due" : ""}" data-psub-row="${idx}">
       <span class="drag-handle subtask-drag-handle" title="Arraste para reordenar">⋮⋮</span>
       <input type="checkbox" data-psub-chk="${idx}" ${st.done ? "checked" : ""}>
       <textarea rows="1" class="pro-subtask-txt pm-checklist-autogrow" data-psub-txt="${idx}" aria-label="Item do checklist">${esc(st.text || "")}</textarea>
-      <span class="subtask-due-wrap ${due ? "has-date" : ""}">
-        <button type="button" class="subtask-due-btn" data-psub-due-trigger="${idx}" title="${due ? `Prazo: ${fmtBR(due)} (clique para alterar)` : "Definir prazo"}">
+      <span class="subtask-due-wrap ${due ? "has-date" : ""} ${isRange ? "has-range" : ""}">
+        <button type="button" class="subtask-due-btn" data-psub-due-trigger="${idx}" title="${esc(dueTitle)}">
           <span class="subtask-due-ico" aria-hidden="true"><svg class='mp-ico' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 10h18'/></svg></span>${dueLabel ? `<span class="subtask-due-lbl">${esc(dueLabel)}</span>` : ""}
         </button>
         ${due ? `<button type="button" class="subtask-due-clear" data-psub-due-clear="${idx}" title="Remover prazo" aria-label="Remover prazo"><svg class="mp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>` : ""}
@@ -16237,6 +16349,16 @@ function renderPersonalModalSubtasks() {
   listEl.querySelectorAll("[data-psub-due-trigger]").forEach(btn => {
     btn.onclick = () => {
       const i = parseInt(btn.dataset.psubDueTrigger, 10);
+      if (window.MyPlanDateRange && modalSubtasks[i]) {
+        const st = modalSubtasks[i];
+        window.MyPlanDateRange.open({ anchor: btn, start: st.startDate || "", end: st.dueDate || "", onApply: (s, e) => {
+          if (!modalSubtasks[i]) return;
+          modalSubtasks[i].dueDate = e;
+          if (s) modalSubtasks[i].startDate = s; else delete modalSubtasks[i].startDate;
+          renderPersonalModalSubtasks();
+        } });
+        return;
+      }
       const dateInp = listEl.querySelector(`[data-psub-due="${i}"]`);
       if (!dateInp) return;
       if (typeof dateInp.showPicker === "function") {
@@ -16260,6 +16382,7 @@ function renderPersonalModalSubtasks() {
       const i = parseInt(btn.dataset.psubDueClear, 10);
       if (modalSubtasks[i]) {
         modalSubtasks[i].dueDate = "";
+        delete modalSubtasks[i].startDate;
         renderPersonalModalSubtasks();
       }
     };
@@ -17245,20 +17368,121 @@ window.addEventListener("resize", () => {
   else if (ganttMode === "gantt" || ganttMode === "annual") renderGantt(sorted());
 });
 
+/* ===== v192: Projeto exemplo opcional, com datas a partir de hoje ===== */
+const exT = (k, fb, vars) => (window.MyPlanI18n ? window.MyPlanI18n.t(k, vars || null, fb) : fb);
+function buildFirstBlankData(mode) {
+  if (mode === "professional") {
+    const name = exT("example.firstProject", "Meu primeiro projeto");
+    return window.createBlankProData ? window.createBlankProData(name) : { mode: "professional", title: name, activities: [], checklist: [] };
+  }
+  const name = exT("example.firstPlan", "Meu primeiro planejamento");
+  return window.createBlankTripData ? window.createBlankTripData(name) : migrateState({ title: name, activities: [] });
+}
+function buildExampleData(mode) {
+  const raw = mode === "professional"
+    ? clone(window.createDefaultProData ? window.createDefaultProData(exT("example.proTitle", "Roadmap & Entregas (Exemplo)")) : window.PRO_DEFAULT_DATA)
+    : clone(window.createDefaultPersonalExampleData ? window.createDefaultPersonalExampleData() : window.DEFAULT_DATA);
+  const data = mode === "professional" && window.MyPlanPro ? window.MyPlanPro.migrateProState(raw) : migrateState(raw);
+  data.isExample = true;
+  rebaseExampleDates(data);
+  return data;
+}
+const EX_DATE_SKIP = new Set(["createdAt", "updatedAt", "uploadedAt", "completedAt", "archivedAt", "deletedAt", "sentAt", "readAt"]);
+const EX_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})((?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?)$/;
+function shiftIsoDateStr(v, days) {
+  const m = EX_DATE_RE.exec(v);
+  if (!m) return v;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days);
+  return `${fmtISO(d)}${m[4] || ""}`;
+}
+/** Desloca todas as datas do exemplo para que o primeiro evento comece HOJE (uma vez por dia). */
+function rebaseExampleDates(data) {
+  if (!data || !Array.isArray(data.activities) || !data.activities.length) return false;
+  const today = fmtISO(new Date());
+  if (data.exampleRebasedOn === today) return false;
+  const starts = data.activities.map(a => String(a?.start || "").slice(0, 10)).filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)).sort();
+  data.exampleRebasedOn = today;
+  if (!starts.length) return true;
+  const [y, mo, dd] = starts[0].split("-").map(Number);
+  const [ty, tm, td] = today.split("-").map(Number);
+  const delta = Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(y, mo - 1, dd)) / 86400000);
+  if (!delta) return true;
+  const walk = (o, depth) => {
+    if (!o || typeof o !== "object" || depth > 10) return;
+    if (Array.isArray(o)) {
+      for (let i = 0; i < o.length; i++) {
+        if (typeof o[i] === "string") o[i] = shiftIsoDateStr(o[i], delta);
+        else walk(o[i], depth + 1);
+      }
+      return;
+    }
+    const keys = Object.keys(o);
+    const hasDateKeys = keys.some(k => /^\d{4}-\d{2}-\d{2}$/.test(k));
+    const entries = keys.map(k => [k, o[k]]);
+    entries.forEach(([k, v]) => {
+      if (k === "exampleRebasedOn" || EX_DATE_SKIP.has(k)) return;
+      if (typeof v === "string") o[k] = shiftIsoDateStr(v, delta);
+      else walk(v, depth + 1);
+    });
+    if (hasDateKeys) {
+      const snap = keys.map(k => [k, o[k]]);
+      snap.forEach(([k]) => { if (/^\d{4}-\d{2}-\d{2}$/.test(k)) delete o[k]; });
+      snap.forEach(([k, v]) => { if (/^\d{4}-\d{2}-\d{2}$/.test(k)) o[shiftIsoDateStr(k, delta)] = v; });
+    }
+  };
+  walk(data, 0);
+  return true;
+}
+/** Abre (ou cria) o projeto exemplo do modo atual. */
+async function openExampleProject() {
+  const mode = appMode === "professional" ? "professional" : "personal";
+  try {
+    const own = (tripsCache.ownTrips || []).filter(t => getTripMode(t) === mode);
+    const ex = own.find(t => t && (t.isExample || t.data?.isExample));
+    if (ex) { await refreshTripsAndLoad(ex.id); return; }
+    const data = buildExampleData(mode);
+    const created = await window.FeriasApi.createTrip(data.title, data, mode === "personal" ? (window.FeriasMaps?.getKey?.() || "") : "", mode);
+    await refreshTripsAndLoad(created?.trip?.id || created?.id);
+    toast(exT("example.opened", "Exemplo aberto. As datas começam hoje — edite à vontade ou exclua quando quiser."));
+  } catch (err) {
+    toast(err?.message || exT("example.openFail", "Não foi possível abrir o exemplo agora."));
+  }
+}
+function exampleOfferKey() {
+  const u = window.FeriasApi?.getUser?.();
+  return `myplan-example-offer-off-${appMode}-${u?.id || "local"}`;
+}
+function renderExampleOffer(isEx) {
+  const box = $("#exampleOfferBanner");
+  if (!box) return;
+  let dismissed = false;
+  try { dismissed = localStorage.getItem(exampleOfferKey()) === "1"; } catch {}
+  const acts = Array.isArray(state?.activities) ? state.activities.length : 0;
+  box.hidden = isEx || dismissed || !activeTrip || activeTrip.role !== "owner" || acts > 0 || !window.FeriasApi?.isServer?.();
+  if (!box.dataset.bound) {
+    box.dataset.bound = "1";
+    const open = $("#btnExampleOfferOpen");
+    if (open) open.onclick = () => openExampleProject();
+    const close = $("#btnExampleOfferDismiss");
+    if (close) close.onclick = () => { try { localStorage.setItem(exampleOfferKey(), "1"); } catch {} box.hidden = true; };
+  }
+}
+
 function renderExampleBanner() {
   const banner = $("#personalExampleBanner");
   if (!banner) return;
-  const show = appMode === "personal" && Boolean(state?.isExample || activeTrip?.isExample);
+  const isEx = Boolean(state?.isExample || activeTrip?.isExample);
+  renderExampleOffer(isEx);
+  const show = isEx;
   banner.hidden = !show;
   if (!banner.dataset.boundExBanner) {
     banner.dataset.boundExBanner = "1";
     const btnRestore = $("#btnRestoreExampleTrip");
     if (btnRestore) {
       btnRestore.onclick = async () => {
-        if (!activeTrip || appMode !== "personal") return;
-        if (!confirm("Restaurar o projeto de exemplo \"Férias Europa 2027 (Exemplo)\" ao estado original? Suas edições neste exemplo serão substituídas.")) return;
-        const fresh = migrateState(window.createDefaultPersonalExampleData ? window.createDefaultPersonalExampleData() : clone(window.DEFAULT_DATA));
-        fresh.isExample = true;
+        if (!activeTrip) return;
+        if (!confirm(exT("example.restoreConfirm", "Restaurar o projeto de exemplo ao estado original? Suas edições neste exemplo serão substituídas."))) return;
+        const fresh = buildExampleData(appMode === "professional" ? "professional" : "personal");
         state = fresh;
         activeTrip.data = fresh;
         activeTrip.isExample = true;
@@ -17266,7 +17490,7 @@ function renderExampleBanner() {
         if (window.FeriasApi?.renameTrip) {
           try { await window.FeriasApi.renameTrip(activeTrip.id, fresh.title); } catch {}
         }
-        await saveTripRecord(activeTrip, "↺ Projeto de exemplo Europa 2027 restaurado ao original!");
+        await saveTripRecord(activeTrip, exT("example.restored", "Projeto de exemplo restaurado ao original!"));
         renderTripDropdown();
         updateContextBar();
       };
@@ -17274,8 +17498,8 @@ function renderExampleBanner() {
     const btnDelete = $("#btnDeleteExampleTrip");
     if (btnDelete) {
       btnDelete.onclick = async () => {
-        if (!activeTrip || appMode !== "personal") return;
-        if (!confirm(`Excluir o projeto de exemplo "${activeTrip.name}"? Você poderá criar seus próprios planejamentos normalmente.`)) return;
+        if (!activeTrip) return;
+        if (!confirm(exT("example.deleteConfirm", "Excluir o projeto de exemplo \"{name}\"? Você pode abrir outro exemplo quando quiser.", { name: activeTrip.name }))) return;
         const delId = activeTrip.id;
         const curUser = window.FeriasApi?.getUser?.();
         const exDelKey = curUser ? `myplan-example-deleted-${curUser.id}` : "myplan-example-deleted-local";
@@ -17284,7 +17508,7 @@ function renderExampleBanner() {
           await window.FeriasApi.deleteTrip(delId);
           loadedTripsMap.delete(delId);
           selectedTripIds = selectedTripIds.filter(id => id !== delId);
-          toast("Projeto de exemplo excluído.");
+          toast(exT("example.deleted", "Projeto de exemplo excluído."));
           await refreshTripsAndLoad();
         } catch (err) {
           toast("" + (err.message || "Falha ao excluir projeto de exemplo."));

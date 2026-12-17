@@ -220,7 +220,20 @@
     "pill": "Sample Project (Isolated)",
     "msg": "Edit freely to explore every feature — it never mixes with your real calendars.",
     "restore": "↺ Restore original sample",
-    "delete": "Delete sample"
+    "delete": "Delete sample",
+    "firstProject": "My first project",
+    "firstPlan": "My first plan",
+    "proTitle": "Roadmap & Deliveries (Example)",
+    "opened": "Example opened. Dates start today — edit freely or delete it anytime.",
+    "openFail": "Could not open the example right now.",
+    "restoreConfirm": "Restore the example project to its original state? Your edits in this example will be replaced.",
+    "restored": "Example project restored to the original!",
+    "deleteConfirm": "Delete the example project \"{name}\"? You can open another example anytime.",
+    "deleted": "Example project deleted.",
+    "offerTitle": "Your project is empty",
+    "offerMsg": "Want to see a complete project? The example opens separately, starts today and can be deleted anytime.",
+    "offerOpen": "See an example",
+    "offerDismiss": "Not now"
   },
   "gantt": {
     "view": "View",
@@ -268,7 +281,11 @@
       "ultra": "Ultra-Clean",
       "applied": "Schedule density: {name}"
     },
-    "focusClear": "All dates (no focus)"
+    "focusClear": "All dates (no focus)",
+    "chkMarks": "Checklist deadlines",
+    "chkMarksHint": "Show checklist item deadlines and periods on the schedule",
+    "chkMarksOn": "Checklist deadlines shown on the schedule.",
+    "chkMarksOff": "Checklist deadlines hidden on the schedule."
   },
   "annual": {
     "title": "Annual Weekly Calendar",
@@ -2472,7 +2489,9 @@
       "textSingle": "The whole flow becomes a single card and each task becomes one of its Checklist items. Both stay in sync: checking in the card checks in the flow, and new tasks join the Checklist.",
       "alreadyLinked": "This flow is already linked to the card \"{name}\" — its Checklist already follows the tasks.",
       "singleCount": "{n} task(s) become Checklist items.",
-      "goSingle": "Create flow card"
+      "goSingle": "Create flow card",
+      "cardType": "Card type",
+      "defType": "Card type (default)"
     },
     "home": {
       "blank": "Create from Scratch",
@@ -2660,7 +2679,8 @@
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
       "panel": "Collapse / show side panel",
-      "panelHide": "Collapse panel"
+      "panelHide": "Collapse panel",
+      "dates": "Show / hide dates on tasks"
     },
     "tip": {
       "dbl": "Double-click edits the text (Enter confirms, Shift+Enter adds a line break).",
@@ -2791,6 +2811,18 @@
     "single": {
       "note": "Card for the Bizagi flow \"{name}\": each task in the flow is an item of this Checklist.",
       "done": "Card \"{name}\" created with {n} Checklist item(s)."
+    },
+    "datesHidden": "Dates hidden on tasks.",
+    "datesShown": "Dates shown on tasks.",
+    "newProj": {
+      "where": "Where to create the cards",
+      "here": "In this project",
+      "new": "In a new project",
+      "name": "New project name",
+      "hint": "The new project gets a copy of this flow and one card per task. The flow here stays the same.",
+      "go": "Create project",
+      "done": "Project \"{name}\" created with {n} card(s) and a copy of the flow.",
+      "unavailable": "Could not create the project right now."
     }
   },
   "dsb": {
@@ -4692,5 +4724,43 @@
     "attachNeedCard": "Choose the card of these minutes to attach files.",
     "attaching": "Attaching {n} file(s) to the card...",
     "attached": "{n} file(s) attached to the card."
-  }
+  },
+  "dateRange": {
+    "set": "Set date",
+    "titleDue": "Due: {d} · Wk {w}",
+    "titleRange": "Period: {a} → {b} · Wk {w}",
+    "weekOfYear": "Week of the year",
+    "none": "No date",
+    "isRange": "{n}-day period",
+    "isDue": "Due date (one day)",
+    "title": "Item date",
+    "start": "Start",
+    "end": "End / due",
+    "prev": "Previous month",
+    "next": "Next month",
+    "wk": "Wk",
+    "hint": "Tap a day for a due date; tap another day to make a period.",
+    "today": "Today",
+    "onlyDue": "Due date only",
+    "clear": "Clear",
+    "apply": "Apply"
+  },
+  "dshare": {
+    "err": "Could not complete the sending.",
+    "labelBz": "Person’s email (Ziza account). They get their own copy: what they change won’t affect your flow.",
+    "labelMm": "Person’s email (Ziza account). They get their own copy: what they change won’t affect your map.",
+    "title": "Send a copy",
+    "send": "Send copy",
+    "sendHint": "Send a copy to someone",
+    "sent": "Copy sent to {name}. It shows up under \"Received\" for them to import.",
+    "inbox": "Received ({n})",
+    "inboxHintBz": "Flows other people sent you.",
+    "inboxHintMm": "Mind maps other people sent you.",
+    "from": "from {name}",
+    "import": "Import into this project",
+    "decline": "Decline",
+    "declined": "Sending declined.",
+    "imported": "Copy imported into this project!"
+  },
+  "notif.act_diagram_received": "{actor} sent you a copy of {entity}. Open it to import into your project."
 }
