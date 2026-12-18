@@ -2187,6 +2187,7 @@
   let proOrgTab = "outside";
   let proOrgSel = new Set();
   let proOrgQuery = "";
+  let proOrgSearchTimer = null;
   const orgNormName = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   function proOrgCards() {
     const out = [];
@@ -2515,7 +2516,7 @@
         }).join("")
         : rows.map(rowHtml).join(""));
     const moreOpts = [
-      ["merge", orgT("aMerge", "Unir em checklist...")],
+      ["merge", orgT("aMerge", "Unir Cartões criando Check list...")],
       ...(proOrgGroupBy ? [["mergeGroups", orgT("aMergeGroups", "Unir cada grupo em checklist...")]] : []),
       ["split", orgT("aSplit", "Dividir checklist em cartões")],
       ["relate", orgT("aRelate", "Vincular os selecionados entre si")],
@@ -2589,7 +2590,16 @@
     dlg.querySelector('[data-org="close"]').onclick = () => dlg.close();
     dlg.querySelectorAll("[data-org-tab]").forEach(b => { b.onclick = () => { proOrgTab = b.dataset.orgTab; proOrgSel = new Set(); renderProOrganizer(); }; });
     const qi = dlg.querySelector('[data-org="q"]');
-    qi.oninput = () => { proOrgQuery = qi.value; renderProOrganizer(); const n = proOrgEnsureDialog().querySelector('[data-org="q"]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+    // Pesquisa: redesenha só depois de uma pausa na digitação (não a cada tecla), mantendo foco e cursor
+    qi.oninput = () => {
+      proOrgQuery = qi.value;
+      clearTimeout(proOrgSearchTimer);
+      proOrgSearchTimer = setTimeout(() => {
+        renderProOrganizer();
+        const n = proOrgEnsureDialog().querySelector('[data-org="q"]');
+        if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+      }, 160);
+    };
     dlg.querySelector('[data-org="ftoggle"]').onclick = () => { proOrgFiltersOpen = !proOrgFiltersOpen; renderProOrganizer(); };
     dlg.querySelectorAll("[data-org-flt]").forEach(el => { el.onchange = () => { proOrgFilters[el.dataset.orgFlt] = el.value; renderProOrganizer(); }; });
     dlg.querySelector('[data-org="fclear"]').onclick = () => { proOrgFilters = ORG_EMPTY_FILTERS(); renderProOrganizer(); };
@@ -2892,7 +2902,9 @@
     if (tripIds.size > 1) return core.toast(orgT("multiTripNote", "A seleção tem cartões de projetos diferentes: para unir em checklist, selecione cartões de um mesmo projeto."));
     const esc = core.esc;
     const trip = sel[0].trip;
+    const NEW = "__new__";
     let principal = proOrgSuggestPrincipal(sel).a.id;
+    let newName = "";
     const fmt = iso => (iso ? iso.split("-").reverse().join("/") : "");
     const range = a => { const s = a.start || "", e = a.end || a.start || ""; return s && e && s !== e ? `${fmt(s)} – ${fmt(e)}` : fmt(e || s); };
     const host = proOrgEnsureDialog();
@@ -2902,27 +2914,75 @@
     const draw = () => {
       const others = sel.filter(x => x.a.id !== principal);
       const subCount = others.reduce((s, x) => s + (x.a.subtasks || []).length, 0);
-      dlg.innerHTML = `<div class="modal-head"><h2>${esc(orgT("mergeTitle", "Unir em checklist"))}</h2></div>
+      const isNew = principal === NEW;
+      dlg.innerHTML = `<div class="modal-head"><h2>${esc(orgT("mergeTitle", "Unir Cartões criando Check list"))}</h2></div>
         <p class="muted small">${esc(orgT("mergeLead", "Escolha o cartão principal. Os outros viram itens do checklist dele, com as mesmas datas, responsável e observação, e ficam arquivados e vinculados: concluir ou mudar o item também muda o cartão. Dá para desfazer."))}</p>
         <div class="pro-org-merge-list" role="radiogroup" aria-label="${esc(orgT("mergePrincipal", "Cartão principal"))}">
+          <label class="pro-org-merge-row ${isNew ? "is-principal" : ""}"><input type="radio" name="orgPrincipal" value="${NEW}" ${isNew ? "checked" : ""}>
+            <span class="pro-org-merge-name">${esc(orgT("mergeNewLabel", "Criar novo cartão principal"))}</span>
+            <span class="muted small">${esc(orgT("mergeNewHint", "Um cartão novo recebe todos os selecionados como itens"))}</span>
+            <span class="pill">${esc(orgT("mergeIsNew", "Novo"))}</span></label>
           ${sel.map(x => `<label class="pro-org-merge-row ${x.a.id === principal ? "is-principal" : ""}"><input type="radio" name="orgPrincipal" value="${esc(x.a.id)}" ${x.a.id === principal ? "checked" : ""}>
             <span class="pro-org-merge-name">${esc(x.a.name || "—")}</span>
             <span class="muted small">${esc(range(x.a))}${x.a.assignee ? ` · ${esc(x.a.assignee)}` : ""}${(x.a.subtasks || []).length ? ` · ${esc(orgT("mergeSubs", "{n} item(ns) próprios", { n: x.a.subtasks.length }))}` : ""}</span>
             <span class="pill">${esc(x.a.id === principal ? orgT("mergeIsPrincipal", "Principal") : orgT("mergeIsItem", "Vira item"))}</span></label>`).join("")}
         </div>
+        ${isNew ? `<label class="pro-org-merge-newname"><span>${esc(orgT("mergeNewName", "Nome do novo cartão"))}</span><input type="text" data-merge-newname maxlength="160" value="${esc(newName)}" placeholder="${esc(orgT("mergeNewPlaceholder", "Ex.: Checklist do evento"))}" autocomplete="off"></label>` : ""}
         <p class="small">${esc(orgT("mergeSummary", "{n} item(ns) vinculado(s) + {s} item(ns) dos checklists desses cartões.", { n: others.length, s: subCount }))}</p>
         <label class="pro-org-chk"><input type="checkbox" data-merge-fit checked> <span>${esc(orgT("mergeFit", "Ajustar as datas do principal para cobrir todos os itens (dá para mudar depois, por exemplo para um marco de um dia)"))}</span></label>
+        <label class="pro-org-chk"><input type="checkbox" data-merge-only> <span>${esc(orgT("mergeItemsOnly", "Mostrar só os itens no cronograma (sem a barra do cartão principal)"))}</span></label>
         <div class="pro-choose-actions">
           <button type="button" class="btn ghost small" data-merge-cancel>${esc(orgT("cancel", "Cancelar"))}</button>
           <button type="button" class="btn primary small" data-merge-go>${esc(orgT("mergeGo", "Unir {n} cartão(ões)", { n: others.length }))}</button>
         </div>`;
-      dlg.querySelectorAll('input[name="orgPrincipal"]').forEach(r => { r.onchange = () => { principal = r.value; const fit = dlg.querySelector("[data-merge-fit]").checked; const only = dlg.querySelector("[data-merge-only]").checked; draw(); dlg.querySelector("[data-merge-fit]").checked = fit; dlg.querySelector("[data-merge-only]").checked = only; }; });
+      dlg.querySelectorAll('input[name="orgPrincipal"]').forEach(r => { r.onchange = () => {
+        const nm = dlg.querySelector("[data-merge-newname]"); if (nm) newName = nm.value;
+        const fit = dlg.querySelector("[data-merge-fit]").checked;
+        const only = dlg.querySelector("[data-merge-only]").checked;
+        principal = r.value;
+        draw();
+        dlg.querySelector("[data-merge-fit]").checked = fit;
+        dlg.querySelector("[data-merge-only]").checked = only;
+        if (principal === NEW) dlg.querySelector("[data-merge-newname]")?.focus();
+      }; });
       dlg.querySelector("[data-merge-cancel]").onclick = () => { dlg.close(); dlg.remove(); };
       dlg.querySelector("[data-merge-go]").onclick = async ev => {
-        ev.target.disabled = true;
+        const btn = ev.currentTarget;
+        if (btn.disabled) return;
         const fitDates = dlg.querySelector("[data-merge-fit]").checked;
         const itemsOnly = dlg.querySelector("[data-merge-only]").checked;
+        let pid = principal;
+        let createdId = "";
+        if (principal === NEW) {
+          const nm = dlg.querySelector("[data-merge-newname]");
+          const name = String(nm?.value || "").trim();
+          if (!name) { core.toast(orgT("mergeNewNeedName", "Dê um nome ao novo cartão.")); nm?.focus(); return; }
+          if (trip.role === "viewer") { core.toast("Projeto compartilhado somente para visualização."); return; }
+          btn.disabled = true;
+          const colId = sel[0].a.columnId || "";
+          const acts = Array.isArray(trip.data.activities) ? trip.data.activities : (trip.data.activities = []);
+          const order = Math.min(0, ...acts.filter(a => a.columnId === colId).map(a => Number(a.order) || 0)) - 1;
+          const newCard = {
+            id: core.uid(), type: "Tarefa", columnId: colId, order, name,
+            start: "", end: "", priority: "Média", progress: 0, client: "", assignee: "", location: "", coverColor: "",
+            labels: [], tags: [], finDirection: "none", amount: 0, actualAmount: 0, finStatus: "Previsto",
+            subtasks: [], notes: "", attachments: []
+          };
+          acts.push(newCard);
+          core.saveTripRecord(trip, "", true);
+          pid = newCard.id;
+          createdId = newCard.id;
+        } else {
+          btn.disabled = true;
+        }
         dlg.close(); dlg.remove();
+        const absorbedIds = sel.filter(x => x.a.id !== pid).map(x => x.a.id);
+        const ok = await proOrgDoMerge([{ trip, principalId: pid, absorbedIds }], fitDates, itemsOnly);
+        if (!ok && createdId) {
+          // a união falhou: remove o cartão novo que tinha sido criado para ela
+          trip.data.activities = (trip.data.activities || []).filter(a => a.id !== createdId);
+          core.saveTripRecord(trip, "", true);
+        }
         if (ok) { proOrgSel = new Set(); renderProOrganizer(); }
       };
     };
