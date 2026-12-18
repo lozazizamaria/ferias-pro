@@ -15557,18 +15557,8 @@
     if (!trip || !trip.data) return core.toast("Nenhum planejamento ativo para sincronizar.");
     const pers = isPersonalMode();
     const cfg = getDriveConfig(trip.data);
-    const rootFolderId = cfg.folderId || (window.MyPlanDrive?.extractFolderId ? window.MyPlanDrive.extractFolderId(cfg.folderUrl) : "");
-    if (!rootFolderId) {
-      core.toast("Configure a pasta raiz do Google Drive em Parâmetros primeiro.");
-      if (pers) {
-        if (core.switchAppView) core.switchAppView("params");
-        setTimeout(() => $("#personalDriveParamsPanel")?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
-      } else {
-        if (core.switchProView) core.switchProView("pro-params");
-        setTimeout(() => $("#proDriveParamsPanel")?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
-      }
-      return;
-    }
+    // A pasta raiz é criada pelo próprio app (drive.file); se ainda não existir, a sincronização cria.
+    const rootFolderId = cfg.folderId || "";
     const clientId = window.FeriasApi?.getGoogleClientId?.() || "";
     if (!clientId) return core.toast("Google OAuth Client ID não configurado.");
 
@@ -15589,14 +15579,20 @@
           core.toast(`Sincronizando Google Drive (${step}/${total}): ${String(cardName || "").slice(0, 32)}...`);
         }
       });
+      const rootUrl = `https://drive.google.com/drive/folders/${result.rootFolderId}`;
       trip.data.params = trip.data.params || {};
       trip.data.params.drive = {
         ...(trip.data.params.drive || {}),
         folderId: result.rootFolderId,
+        folderUrl: rootUrl,
         folderName: result.rootFolderName || cfg.folderName || "",
         lastSyncAt: result.syncedAt,
         connectedEmail: window.MyPlanDrive?.getConnectedEmail?.() || cfg.connectedEmail || ""
       };
+      await window.FeriasApi.saveIntegrations(pers
+        ? { personalDriveFolderId: result.rootFolderId, personalDriveFolderName: result.rootFolderName || "", personalDriveFolderUrl: rootUrl }
+        : { driveFolderId: result.rootFolderId, driveFolderName: result.rootFolderName || "", driveFolderUrl: rootUrl }
+      ).catch(() => {});
       await core.saveTripRecord(trip, "");
       if (pers) core.renderPersonalDriveParams?.();
       else renderProDriveParams(trip.data);

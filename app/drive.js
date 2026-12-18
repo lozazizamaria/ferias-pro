@@ -1,6 +1,9 @@
 /* ===== Integração & Sincronização Google Drive (Zero Duplicidade) — Ziza ===== */
 (function () {
-  const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive";
+  // drive.file: acesso apenas a arquivos/pastas criados pelo próprio app (ou abertos pelo Picker).
+  // Não é escopo restrito, então não exige auditoria do Google nem mostra o aviso "não verificado".
+  const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+  const ROOT_FOLDER_NAME = "Ziza Plan - Cartões";
   const DRIVE_API = "https://www.googleapis.com/drive/v3/files";
   const DRIVE_UPLOAD_API = "https://www.googleapis.com/upload/drive/v3/files";
   const DRIVE_ABOUT_API = "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)";
@@ -536,16 +539,46 @@
     }
   }
 
+  // Garante a pasta raiz do Ziza no Drive do usuário (escopo drive.file):
+  // 1) reutiliza a pasta salva se o app ainda a enxerga;
+  // 2) senão procura a pasta que o app já criou antes (marcada com appProperties);
+  // 3) senão cria uma nova.
+  async function ensureRootFolder(token, savedRootId) {
+    if (savedRootId) {
+      const existing = await verifyFolder(token, savedRootId);
+      if (existing) return { folder: existing, created: false };
+    }
+    const qs = new URLSearchParams({
+      q: `appProperties has { key='myplanRoot' and value='1' } and mimeType='application/vnd.google-apps.folder' and trashed=false`,
+      fields: "files(id,name)",
+      pageSize: "5",
+      supportsAllDrives: "true"
+    });
+    const found = await driveFetchJson(`${DRIVE_API}?${qs}`, token);
+    if (found.data?.files?.length) {
+      const f = found.data.files[0];
+      return { folder: { id: f.id, name: f.name }, created: false };
+    }
+    const created = await driveFetchJson(`${DRIVE_API}?supportsAllDrives=true&fields=id,name`, token, {
+      method: "POST",
+      body: JSON.stringify({
+        name: ROOT_FOLDER_NAME,
+        mimeType: "application/vnd.google-apps.folder",
+        appProperties: { myplanApp: "myplan", myplanRoot: "1" }
+      })
+    });
+    return { folder: created.data, created: true };
+  }
+
   async function syncProjectToDrive({ clientId, rootFolderId, trip, columns, labels, resolveDocHref, onProgress }) {
-    const cleanRootId = extractFolderId(rootFolderId);
-    if (!cleanRootId) throw new Error("Configure a pasta raiz do Google Drive em Parâmetros antes de sincronizar.");
     const token = await requestAccessToken(clientId, false);
 
-    // Validar pasta raiz
-    const rootInfo = await verifyFolder(token, cleanRootId);
-    if (!rootInfo) {
-      throw new Error("A pasta raiz informada não foi encontrada ou você não tem permissão de acesso no Google Drive.");
+    // Pasta raiz: criada/garantida pelo app (o ID colado pelo usuário não é mais necessário)
+    const { folder: rootInfo, created: rootCreated } = await ensureRootFolder(token, extractFolderId(rootFolderId));
+    if (!rootInfo?.id) {
+      throw new Error("Não foi possível criar a pasta do Ziza no Google Drive. Tente reconectar o Drive.");
     }
+    const cleanRootId = rootInfo.id;
 
     const cards = Array.isArray(trip?.data?.activities) ? trip.data.activities : [];
     let syncedCards = 0;
@@ -625,6 +658,7 @@
       ok: true,
       rootFolderId: rootInfo.id,
       rootFolderName: rootInfo.name,
+      rootCreated,
       syncedCards,
       syncedFiles,
       failedFiles,
