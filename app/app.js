@@ -13173,6 +13173,8 @@ function initGlobalOutsideDismiss() {
   let backdropDownDialog = null;
 
   document.addEventListener("pointerdown", ev => {
+    // v211: clique dentro do seletor de datas nunca fecha o painel/menu/diálogo que o abriu
+    if (window.MyPlanDateRange?.owns?.(ev.target)) return;
     const openDialogs = [...document.querySelectorAll("dialog[open]")];
     if (openDialogs.length) {
       const topDlg = openDialogs[openDialogs.length - 1];
@@ -13600,6 +13602,7 @@ function togglePersonalGanttFitEvents() {
 }
 
 document.addEventListener("click", ev => {
+  if (window.MyPlanDateRange?.owns?.(ev.target)) return; // v211
   if (!ev.target.closest(".gantt-pop-host")) closeAllGanttPopovers();
   if (!ev.target.closest(".unified-cal-host")) closeAllUnifiedCalMenus();
 });

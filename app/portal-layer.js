@@ -222,6 +222,7 @@
     });
     document.addEventListener("pointerdown", ev => {
       if (!open.size) return;
+      if (window.MyPlanDateRange?.owns?.(ev.target)) return; // v211: seletor de datas aberto a partir do menu
       [...open].forEach(menu => {
         const p = menu.__portal;
         if (!p) return;

@@ -167,6 +167,8 @@
     if (cur.backdrop) cur.backdrop.hidden = !mobile;
     if (mobile) { el.style.left = ""; el.style.top = ""; return; }
     const r = cur.anchor && cur.anchor.getBoundingClientRect ? cur.anchor.getBoundingClientRect() : { left: innerWidth / 2 - 160, bottom: 120, top: 120 };
+    // v211: âncora sumiu (painel re-renderizado/oculto) → mantém o popup onde está, nunca "pula" para o canto
+    if (cur.anchor && el.style.top && (!cur.anchor.isConnected || (r.width === 0 && r.height === 0))) return;
     const w = el.offsetWidth || 320, h = el.offsetHeight || 420;
     let left = Math.min(Math.max(8, r.left), innerWidth - w - 8);
     let top;
@@ -256,6 +258,12 @@
       if (again) { try { again.focus({ preventScroll: true }); } catch {} }
     });
     backdrop.addEventListener("click", close);
+    // v211: cliques no seletor não chegam aos "clique fora = fechar" dos painéis/menus/cartões (fase de bolha);
+    // os de captura consultam MyPlanDateRange.owns(alvo).
+    ["pointerdown", "mousedown", "click", "touchstart"].forEach(type => {
+      el.addEventListener(type, ev => ev.stopPropagation());
+      backdrop.addEventListener(type, ev => ev.stopPropagation());
+    });
     cur.onKey = ev => { if (ev.key === "Escape" && cur) { ev.stopPropagation(); ev.preventDefault(); close(); } };
     cur.onDoc = ev => { if (cur && ev.target && ev.target.isConnected && !cur.el.contains(ev.target) && !(cur.anchor && cur.anchor.contains(ev.target)) && ev.target !== cur.backdrop) close(); };
     document.addEventListener("keydown", cur.onKey, true);
@@ -309,5 +317,9 @@
   }
   bindNativeDateInputs();
 
-  root.MyPlanDateRange = { normalize, label, title, isoWeek, open, close };
+  /** v211: o alvo pertence ao seletor de datas (popup ou fundo)? Usado pelos "clique fora = fechar". */
+  function owns(target) {
+    return !!(target && target.closest && target.closest(".mdr-pop, .mdr-backdrop"));
+  }
+  root.MyPlanDateRange = { normalize, label, title, isoWeek, open, close, owns, isOpen: () => Boolean(cur) };
 })(typeof window !== "undefined" ? window : globalThis);

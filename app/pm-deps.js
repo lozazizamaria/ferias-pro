@@ -928,7 +928,7 @@
       };
       place();
       root.addEventListener("resize", place, { passive: true });
-      const outside = ev => { if (!pop.contains(ev.target) && ev.target !== anchor && !anchor.contains(ev.target)) close(); };
+      const outside = ev => { if (!pop.contains(ev.target) && ev.target !== anchor && !anchor.contains(ev.target) && !root.MyPlanDateRange?.owns?.(ev.target)) close(); };
       close = () => { pop.remove(); root.removeEventListener("resize", place); document.removeEventListener("pointerdown", outside, true); };
       setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
     }

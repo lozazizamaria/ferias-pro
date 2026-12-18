@@ -204,7 +204,7 @@
     });
 
     const onOutside = (ev) => {
-      if (!pop.contains(ev.target) && ev.target !== anchorEl && !anchorEl.contains(ev.target)) {
+      if (!pop.contains(ev.target) && ev.target !== anchorEl && !anchorEl.contains(ev.target) && !window.MyPlanDateRange?.owns?.(ev.target)) {
         closeBoardPopover();
         document.removeEventListener("mousedown", onOutside, true);
         document.removeEventListener("keydown", onEsc, true);

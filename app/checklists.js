@@ -695,7 +695,7 @@
           popBtn.setAttribute("aria-expanded", String(willOpen));
         };
         document.addEventListener("click", ev => {
-          if (!popPanel.hidden && !popPanel.contains(ev.target) && !popBtn.contains(ev.target)) {
+          if (!popPanel.hidden && !popPanel.contains(ev.target) && !popBtn.contains(ev.target) && !window.MyPlanDateRange?.owns?.(ev.target)) {
             popPanel.hidden = true;
             popBtn.setAttribute("aria-expanded", "false");
           }
@@ -858,7 +858,7 @@
     const h = el.offsetHeight;
     el.style.top = `${(r.bottom + 6 + h > window.innerHeight - 8) ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`;
 
-    const outside = ev => { if (!el.contains(ev.target)) closeSubMenu(); };
+    const outside = ev => { if (!el.contains(ev.target) && !window.MyPlanDateRange?.owns?.(ev.target)) closeSubMenu(); };
     const onKey = ev => { if (ev.key === "Escape") closeSubMenu(); };
     document.addEventListener("mousedown", outside, true);
     document.addEventListener("keydown", onKey, true);
