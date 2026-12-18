@@ -11328,9 +11328,10 @@ ensureAllTripsInboundEmails();
 
 inboundSmtpServer = startInboundSmtpServer(INBOUND_SMTP_PORT);
 
-// v208: se o Super Admin salvou textos de prévia, refaz as imagens de link ao iniciar (ex.: após atualização do servidor)
+// v208: gera as imagens de link (pt-BR e en-US) se faltarem ou se o Super Admin salvou textos de prévia
 try {
-  if (BrandIcon.readShare(DATA_DIR).customized) BrandIcon.refreshShareImages(DATA_DIR);
+  const needsEnImage = !fs.existsSync(path.join(BrandIcon.brandDir(DATA_DIR), "og-image-en.png"));
+  if (BrandIcon.readShare(DATA_DIR).customized || needsEnImage) BrandIcon.refreshShareImages(DATA_DIR);
 } catch (err) {
   console.warn("Prévia de links: falha ao regenerar as imagens —", err.message);
 }
