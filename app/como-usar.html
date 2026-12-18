@@ -17,11 +17,11 @@
     } catch (e) { /* storage bloqueado: segue no tema padrão */ }
   })();
 </script>
-<link rel="icon" type="image/svg+xml" href="/icons/icon.svg?v=204">
+<link rel="icon" type="image/svg+xml" href="/icons/icon.svg?v=205">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="sobre.css?v=204">
+<link rel="stylesheet" href="sobre.css?v=205">
 </head>
 <body>
 
@@ -30,7 +30,7 @@
   <div class="lp-container lp-nav-inner">
     <a class="lp-brand" href="#topo" aria-label="Ziza">
       <span class="lp-brand-logo" aria-hidden="true">
-        <img src="/icons/icon.svg?v=204" alt="" width="34" height="34">
+        <img src="/icons/icon.svg?v=205" alt="" width="34" height="34">
       </span>
       <span class="lp-brand-name">Ziza</span>
     </a>
@@ -44,6 +44,11 @@
     </nav>
 
     <div class="lp-nav-actions">
+      <button type="button" class="lp-lang-btn" id="lpLangBtn" data-i18n-lang-btn title="Change Language" aria-label="Language">
+        <span aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+        <span class="lp-lang-code" data-lang-code>PT</span>
+        <span class="lp-lang-caret" aria-hidden="true">▾</span>
+      </button>
       <button type="button" class="lp-theme-btn is-icon" id="lpThemeBtnNav" data-i18n-title="landing.themeToggle" title="Alternar Modo Dia / Noite" aria-pressed="false" aria-label="Alternar Modo Dia / Noite">
         <span class="lp-theme-ico" aria-hidden="true"></span>
       </button>
@@ -116,7 +121,7 @@
             <span class="lp-mode-chip">Quadro · Gantt com caminho crítico · Dashboard</span>
           </div>
           <div class="lp-shot-box" data-shot-box>
-            <img src="/public/screenshots/hero-desktop.png?v=204" alt="Tela do Ziza no computador" width="1280" height="800" fetchpriority="high" decoding="async">
+            <img src="/public/screenshots/hero-desktop.png?v=205" alt="Tela do Ziza no computador" width="1280" height="800" fetchpriority="high" decoding="async">
             <div class="lp-shot-fallback" aria-hidden="true">
               <div class="lp-fb-top"><span></span><span></span><span></span></div>
               <div class="lp-fb-grid">
@@ -136,7 +141,7 @@
         <figure class="lp-phone lp-hero-phone" aria-label="Visão no celular">
           <div class="lp-phone-notch" aria-hidden="true"></div>
           <div class="lp-shot-box is-phone" data-shot-box>
-            <img src="/public/screenshots/mobile-cartao.png?v=204" alt="Cartão do Ziza no celular" width="390" height="844" decoding="async">
+            <img src="/public/screenshots/mobile-cartao.png?v=205" alt="Cartão do Ziza no celular" width="390" height="844" decoding="async">
             <div class="lp-shot-fallback is-phone" aria-hidden="true">
               <div class="lp-fb-pill"></div>
               <div class="lp-fb-card"></div>
@@ -847,13 +852,18 @@
     <div class="lp-footer-left">
       <a class="lp-brand" href="#topo">
         <span class="lp-brand-logo is-sm" aria-hidden="true">
-          <img src="/icons/icon.svg?v=204" alt="" width="26" height="26" loading="lazy">
+          <img src="/icons/icon.svg?v=205" alt="" width="26" height="26" loading="lazy">
         </span>
         <span class="lp-brand-name">Ziza</span>
       </a>
       <p class="lp-footer-copy"><span id="lpYear">2026</span> Ziza · Planejador Inteligente Profissional &amp; Pessoal. Todos os direitos reservados.</p>
     </div>
     <div class="lp-footer-prefs">
+      <button type="button" class="lp-lang-btn" id="lpFooterLangBtn" data-i18n-lang-btn title="Change Language" aria-label="Language">
+        <span aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+        <span class="lp-lang-code" data-lang-code>PT</span>
+        <span class="lp-lang-caret" aria-hidden="true">▾</span>
+      </button>
       <button type="button" class="lp-theme-btn" id="lpThemeBtnFooter" data-i18n-title="landing.themeToggle" title="Alternar Modo Dia / Noite" aria-pressed="false">
         <span class="lp-theme-ico" aria-hidden="true"></span>
         <span class="lp-theme-lbl">Modo Dia / Noite</span>
@@ -872,8 +882,8 @@
   </div>
 </footer>
 
-<script src="i18n.js?v=204"></script>
-<script src="sobre.js?v=204" defer></script>
-<script src="landing-pricing.js?v=204" defer></script>
+<script src="i18n.js?v=205"></script>
+<script src="sobre.js?v=205" defer></script>
+<script src="landing-pricing.js?v=205" defer></script>
 </body>
 </html>
