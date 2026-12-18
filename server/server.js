@@ -29,6 +29,7 @@ const AssocUndo = require("./association-undo");
 const CardMerge = require("./card-merge");
 const ProjectMerge = require("../app/project-merge.js");
 const BrandIcon = require("./brand-icon");
+const BrandKit = require("./brand-kit");
 const ZizaLook = require("./ziza-look");
 let APP_VERSION = "58.0.0";
 try { APP_VERSION = String(require("../package.json").version || APP_VERSION); } catch {}
@@ -2521,6 +2522,24 @@ function readBody(req) {
   });
 }
 
+/** v208: tradução automática dos textos da prévia (pt-BR → en-US) pelo Gemini do sistema. */
+async function translateBrandShareToEnglish(pt) {
+  const g = getGlobalConfig();
+  const key = String(g.geminiKey || g.geminiKeyBackup || "").trim();
+  if (!key) {
+    const err = new Error("a chave Gemini do sistema não está configurada");
+    err.code = "NO_KEY";
+    throw err;
+  }
+  const sys = "Você traduz textos de marca do português do Brasil para o inglês dos Estados Unidos. " +
+    "Responda somente com um objeto JSON com exatamente as chaves title, description, brand, tagline1, tagline2 e domain. " +
+    "Mantenha a palavra Ziza e o domínio exatamente como estão. Não acrescente fatos, preços nem promessas. " +
+    "Limites de caracteres: title até 80, description até 220, brand até 16, tagline1 e tagline2 até 26, domain até 40.";
+  const out = await callGeminiJSON(key, [{ text: JSON.stringify(BrandIcon.shareText(pt, "pt")) }], sys);
+  if (!out || typeof out !== "object") throw new Error("resposta inválida da tradução");
+  return BrandIcon.shareText(out, "en");
+}
+
 function serveStaticFile(req, res, reqPath) {
   let cleanPath = reqPath === "/" ? "/index.html" : reqPath;
   if (cleanPath === "/sobre" || cleanPath === "/como-usar" || cleanPath === "/saiba-mais") {
@@ -2533,6 +2552,20 @@ function serveStaticFile(req, res, reqPath) {
   if (resolved !== baseStatic && !resolved.startsWith(baseStatic + path.sep)) {
     res.writeHead(403, applySecurityHeaders(res));
     return res.end("Forbidden");
+  }
+  // v208: página inicial com as tags de prévia (WhatsApp/redes) do Super Admin, no idioma do pedido
+  if (cleanPath === "/index.html") {
+    let html = null;
+    try { html = fs.readFileSync(resolved, "utf8"); } catch {}
+    if (html !== null) {
+      const lang = /^en\b/i.test(String(req.headers["accept-language"] || "").split(",")[0].trim()) ? "en" : "pt";
+      const localized = BrandIcon.localizeShareHtml(html, { lang, dataDir: DATA_DIR, verification: process.env.GOOGLE_SITE_VERIFICATION || "" });
+      res.writeHead(200, applySecurityHeaders(res, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-cache"
+      }));
+      return res.end(localized);
+    }
   }
   // v149: ícone da marca definido pelo Super Admin substitui os de app/icons
   const isBrandPath = cleanPath.startsWith("/icons/") && BrandIcon.BRAND_FILES.includes(cleanPath.slice(7));
@@ -7448,6 +7481,68 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 405, { ok: false, error: "Método não suportado." });
     }
 
+    // v208: textos da prévia de links (pt-BR e en-US, com tradução automática para o inglês)
+    if (pathname === "/api/admin/brand-share") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      if (!isSuperAdminEmail(auth.user.email)) {
+        return sendJson(res, 403, { ok: false, error: "Apenas o Super Admin principal altera a prévia de links." });
+      }
+      const payload = (extra = {}) => ({
+        ok: true,
+        share: BrandIcon.readShare(DATA_DIR),
+        defaults: BrandIcon.SHARE_DEFAULTS,
+        limits: BrandIcon.SHARE_LIMITS,
+        rsvg: BrandIcon.hasRsvg(),
+        ...extra
+      });
+      if (req.method === "GET") return sendJson(res, 200, payload());
+      if (req.method === "PUT") {
+        let body;
+        try { body = await readBody(req); } catch { return sendJson(res, 400, { ok: false, error: "Corpo inválido." }); }
+        let en = body?.en;
+        let enAuto = false;
+        const notes = [];
+        if (body?.autoEn) {
+          try {
+            en = await translateBrandShareToEnglish(body.pt);
+            enAuto = true;
+          } catch (err) {
+            notes.push(`Não foi possível traduzir automaticamente (${err.message}). Revise o texto em inglês.`);
+          }
+        }
+        const r = BrandIcon.saveShare(DATA_DIR, { pt: body?.pt, en: en ?? BrandIcon.readShare(DATA_DIR).en }, { by: auth.user.email, enAuto });
+        if (!r.rendered) notes.push("Textos salvos. As imagens de link não foram regeneradas porque o servidor não tem o conversor (rsvg-convert).");
+        auditLog("admin.brand_share", { userId: auth.user.id, email: auth.user.email, ip: getClientIp(req), detail: enAuto ? "en-auto" : "manual" });
+        saveDb();
+        return sendJson(res, 200, payload({ rendered: r.rendered, notes }));
+      }
+      return sendJson(res, 405, { ok: false, error: "Método não suportado." });
+    }
+
+    // v208: kit de identidade visual completo (ZIP com SVG, PNG em alta resolução, favicon.ico, cores e textos)
+    if (pathname === "/api/admin/brand-kit" && req.method === "GET") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      if (!isSuperAdminEmail(auth.user.email)) {
+        return sendJson(res, 403, { ok: false, error: "Apenas o Super Admin principal baixa o kit de identidade." });
+      }
+      let kit;
+      try {
+        kit = BrandKit.buildKitZip(DATA_DIR, { by: auth.user.email });
+      } catch (err) {
+        return sendJson(res, err.code === "NO_RSVG" ? 503 : 500, { ok: false, error: err.message });
+      }
+      auditLog("admin.brand_kit", { userId: auth.user.id, email: auth.user.email, ip: getClientIp(req), detail: `${kit.count} arquivos` });
+      res.writeHead(200, applySecurityHeaders(res, {
+        "Content-Type": "application/zip",
+        "Content-Disposition": 'attachment; filename="ziza-kit-identidade.zip"',
+        "Content-Length": String(kit.zip.length),
+        "Cache-Control": "no-store"
+      }));
+      return res.end(kit.zip);
+    }
+
     if (pathname === "/api/admin/system-settings" && req.method === "GET") {
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
@@ -11232,6 +11327,13 @@ ensureAllTripsInboundEmails();
 })();
 
 inboundSmtpServer = startInboundSmtpServer(INBOUND_SMTP_PORT);
+
+// v208: se o Super Admin salvou textos de prévia, refaz as imagens de link ao iniciar (ex.: após atualização do servidor)
+try {
+  if (BrandIcon.readShare(DATA_DIR).customized) BrandIcon.refreshShareImages(DATA_DIR);
+} catch (err) {
+  console.warn("Prévia de links: falha ao regenerar as imagens —", err.message);
+}
 
 server.listen(PORT, HOST, () => {
   const sys = getGlobalConfig();
