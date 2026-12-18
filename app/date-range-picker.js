@@ -78,6 +78,8 @@
     const c = cur; cur = null;
     document.removeEventListener("keydown", c.onKey, true);
     document.removeEventListener("pointerdown", c.onDoc, true);
+    window.removeEventListener("scroll", c.onMove, true);
+    window.removeEventListener("resize", c.onMove);
     c.el.remove();
     if (c.backdrop) c.backdrop.remove();
     try { c.anchor && c.anchor.focus && c.anchor.focus({ preventScroll: true }); } catch {}
@@ -115,16 +117,34 @@
     const summary = !n.dueDate ? T("dateRange.none", null, "Sem data")
       : n.startDate ? T("dateRange.isRange", { n: Math.round((parse(n.dueDate) - parse(n.startDate)) / 86400000) + 1 }, "Período de {n} dias")
       : T("dateRange.isDue", null, "Prazo (um dia)");
+    const single = Boolean(cur.single);
+    const fields = single
+      ? `<div class="mdr-fields mdr-fields-one"><label><span>${esc(T("dateRange.date", null, "Data"))}</span><input type="date" data-mdr-in="b" data-mdr-native value="${esc(b)}"></label></div>`
+      : `<div class="mdr-fields">
+        <label><span>${esc(T("dateRange.start", null, "Início"))}</span><input type="date" data-mdr-in="a" data-mdr-native value="${esc(a)}"></label>
+        <label><span>${esc(T("dateRange.end", null, "Fim / prazo"))}</span><input type="date" data-mdr-in="b" data-mdr-native value="${esc(b)}"></label>
+      </div>`;
+    const summaryHtml = single ? "" : `<p class="mdr-summary"><span class="mdr-badge">${esc(summary)}</span>${n.dueDate ? ` <span class="muted">${esc(title(a, b))}</span>` : ""}</p>`;
+    const hintHtml = single ? "" : `<p class="mdr-hint muted">${esc(T("dateRange.hint", null, "Toque em um dia para prazo; toque em outro dia para formar um período."))}</p>`;
+    const actionsHtml = single
+      ? `<div class="mdr-actions">
+        <button type="button" class="btn ghost small" data-mdr="today">${esc(T("dateRange.today", null, "Hoje"))}</button>
+        <button type="button" class="btn ghost small" data-mdr="clear">${esc(T("dateRange.clear", null, "Limpar"))}</button>
+      </div>`
+      : `<div class="mdr-actions">
+        <button type="button" class="btn ghost small" data-mdr="today">${esc(T("dateRange.today", null, "Hoje"))}</button>
+        ${n.startDate ? `<button type="button" class="btn ghost small" data-mdr="only-due">${esc(T("dateRange.onlyDue", null, "Só prazo"))}</button>` : ""}
+        <button type="button" class="btn ghost small" data-mdr="clear">${esc(T("dateRange.clear", null, "Limpar"))}</button>
+        <span class="mdr-spacer"></span>
+        <button type="button" class="btn primary small" data-mdr="apply">${esc(T("dateRange.apply", null, "Aplicar"))}</button>
+      </div>`;
     cur.el.innerHTML = `
       <div class="mdr-head">
         <strong>${esc(cur.heading || T("dateRange.title", null, "Data do item"))}</strong>
         <button type="button" class="mdr-icon" data-mdr="close" aria-label="${esc(T("common.close", null, "Fechar"))}">${ICO.x}</button>
       </div>
-      <div class="mdr-fields">
-        <label><span>${esc(T("dateRange.start", null, "Início"))}</span><input type="date" data-mdr-in="a" data-mdr-native value="${esc(a)}"></label>
-        <label><span>${esc(T("dateRange.end", null, "Fim / prazo"))}</span><input type="date" data-mdr-in="b" data-mdr-native value="${esc(b)}"></label>
-      </div>
-      <p class="mdr-summary"><span class="mdr-badge">${esc(summary)}</span>${n.dueDate ? ` <span class="muted">${esc(title(a, b))}</span>` : ""}</p>
+      ${fields}
+      ${summaryHtml}
       <div class="mdr-nav">
         <button type="button" class="mdr-icon" data-mdr="prev" aria-label="${esc(T("dateRange.prev", null, "Mês anterior"))}">${ICO.prev}</button>
         <span class="mdr-month">${esc(monthTitle(y, m))}</span>
@@ -134,14 +154,8 @@
         <div class="mdr-row mdr-wd"><span class="mdr-wk">${esc(T("dateRange.wk", null, "Sem"))}</span>${wd.map((w, i) => `<span class="${i >= 5 ? "is-weekend" : ""}">${esc(w)}</span>`).join("")}</div>
         ${rows}
       </div>
-      <p class="mdr-hint muted">${esc(T("dateRange.hint", null, "Toque em um dia para prazo; toque em outro dia para formar um período."))}</p>
-      <div class="mdr-actions">
-        <button type="button" class="btn ghost small" data-mdr="today">${esc(T("dateRange.today", null, "Hoje"))}</button>
-        ${n.startDate ? `<button type="button" class="btn ghost small" data-mdr="only-due">${esc(T("dateRange.onlyDue", null, "Só prazo"))}</button>` : ""}
-        <button type="button" class="btn ghost small" data-mdr="clear">${esc(T("dateRange.clear", null, "Limpar"))}</button>
-        <span class="mdr-spacer"></span>
-        <button type="button" class="btn primary small" data-mdr="apply">${esc(T("dateRange.apply", null, "Aplicar"))}</button>
-      </div>`;
+      ${hintHtml}
+      ${actionsHtml}`;
     position();
   }
 
@@ -154,15 +168,23 @@
     if (mobile) { el.style.left = ""; el.style.top = ""; return; }
     const r = cur.anchor && cur.anchor.getBoundingClientRect ? cur.anchor.getBoundingClientRect() : { left: innerWidth / 2 - 160, bottom: 120, top: 120 };
     const w = el.offsetWidth || 320, h = el.offsetHeight || 420;
-    // v201: no desktop, o seletor abre sempre no topo da janela (nunca abaixo do campo).
     let left = Math.min(Math.max(8, r.left), innerWidth - w - 8);
-    let top = Math.max(8, Math.min(12, innerHeight - h - 8));
+    let top;
+    if (cur.single) {
+      // v209 (filtros): colado no campo — logo abaixo; se não couber, logo acima. Segue o campo ao rolar.
+      const below = r.bottom + 6;
+      top = below + h <= innerHeight - 8 ? below : Math.max(8, r.top - h - 6);
+    } else {
+      // v201: intervalo do cartão abre sempre no topo da janela (nunca abaixo do campo).
+      top = Math.max(8, Math.min(12, innerHeight - h - 8));
+    }
     el.style.left = `${Math.round(left)}px`;
     el.style.top = `${Math.round(top)}px`;
   }
 
   function pick(iso) {
     if (!cur) return;
+    if (cur.single) { cur.a = ""; cur.b = iso; apply(); return; }
     if (!cur.a && !cur.b) { cur.b = iso; }
     else if (cur.a && cur.b) { cur.a = ""; cur.b = iso; }
     else {
@@ -189,6 +211,8 @@
     close();
     const o = opts || {};
     const n = normalize(o.start, o.end);
+    const single = Boolean(o.single);
+    if (single) { n.startDate = ""; n.dueDate = clean(o.end); }
     const base = parse(n.startDate || n.dueDate) || new Date();
     const el = document.createElement("div");
     el.className = "mdr-pop";
@@ -201,7 +225,11 @@
     const host = (o.anchor && o.anchor.closest && o.anchor.closest("dialog[open]")) || document.body;
     host.appendChild(backdrop);
     host.appendChild(el);
-    cur = { el, backdrop, a: n.startDate, b: n.dueDate, y: base.getFullYear(), m: base.getMonth(), onApply: o.onApply, anchor: o.anchor || null, heading: o.heading || "" };
+    cur = { el, backdrop, a: n.startDate, b: n.dueDate, y: base.getFullYear(), m: base.getMonth(), onApply: o.onApply, anchor: o.anchor || null, heading: o.heading || "", single };
+    // v209: o campo acompanha a tela (rolagem/redimensionamento) em vez de ficar parado enquanto a página se move
+    cur.onMove = () => { if (cur && cur.el === el) position(); };
+    window.addEventListener("scroll", cur.onMove, true);
+    window.addEventListener("resize", cur.onMove);
     el.addEventListener("click", ev => {
       const day = ev.target.closest("[data-mdr-day]");
       if (day) { pick(day.dataset.mdrDay); return; }
@@ -210,9 +238,9 @@
       const k = act.dataset.mdr;
       if (k === "close") close();
       else if (k === "prev" || k === "next") { const d = new Date(cur.y, cur.m + (k === "next" ? 1 : -1), 1); cur.y = d.getFullYear(); cur.m = d.getMonth(); render(); }
-      else if (k === "today") { const t = toIso(new Date()); cur.a = ""; cur.b = t; const d = new Date(); cur.y = d.getFullYear(); cur.m = d.getMonth(); render(); }
+      else if (k === "today") { const t = toIso(new Date()); cur.a = ""; cur.b = t; const d = new Date(); cur.y = d.getFullYear(); cur.m = d.getMonth(); if (cur.single) apply(); else render(); }
       else if (k === "only-due") { cur.a = ""; render(); }
-      else if (k === "clear") { cur.a = ""; cur.b = ""; render(); }
+      else if (k === "clear") { cur.a = ""; cur.b = ""; if (cur.single) apply(); else render(); }
       else if (k === "apply") apply();
     });
     el.addEventListener("change", ev => {
@@ -246,10 +274,13 @@
   }
   function openForNativeDate(inp) {
     inp.blur();
+    // v209: campo de data comum (filtros, formulários) escolhe UM dia, colado no campo; intervalo só nos prazos do cartão.
     open({
       anchor: inp,
+      single: true,
       start: "",
       end: inp.value,
+      heading: inp.getAttribute("aria-label") || "",
       onApply: (startDate, dueDate) => {
         const v = dueDate || startDate || "";
         inp.value = v;

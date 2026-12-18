@@ -80,3 +80,11 @@ test("diálogos abrem só com fade (sem transform), para popups fixos não pular
   assert.match(css, /dialog\[open\] \{ animation: dlgFade 0\.18s; \}/);
   assert.doesNotMatch(css, /dialog\[open\] \{ animation: pop/);
 });
+
+test("filtros de data: campo comum escolhe um dia colado no campo; intervalo só nos prazos do cartão", () => {
+  const picker = read("app/date-range-picker.js");
+  assert.match(picker, /open\(\{\n      anchor: inp,\n      single: true,/);
+  assert.match(picker, /if \(cur\.single\) \{ cur\.a = ""; cur\.b = iso; apply\(\); return; \}/);
+  assert.match(picker, /top = below \+ h <= innerHeight - 8 \? below : Math\.max\(8, r\.top - h - 6\);/);
+  assert.match(picker, /window\.addEventListener\("scroll", cur\.onMove, true\);/);
+});
