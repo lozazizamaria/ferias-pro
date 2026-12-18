@@ -2613,6 +2613,7 @@ function install(ctx) {
   /* ---------- Rotas ---------- */
   /* ---------- v167: "Ziza" — a mesma IA do Copiloto, conversando dentro do app ---------- */
   const APP_CHAT_FILE_MAX = 4 * 1024 * 1024;
+  const APP_CHAT_UPLOAD_MAX = 15 * 1024 * 1024; // v202: anexo enviado pela pessoa no chat (vai junto para a IA)
   function appChatBalance(user) {
     const b = billing();
     const bal = (b && b.balanceFor(user)) || { exempt: false, balance: 0, byok: false };
@@ -2645,7 +2646,20 @@ function install(ctx) {
     if (req.method !== "POST") return fail(405, "METHOD_NOT_ALLOWED");
     let body;
     try { body = await ctx.readBody(req); } catch { return fail(400, "INVALID_BODY"); }
-    const text = String(body.text || "").replace(/\r/g, "").trim().slice(0, 4000);
+    let text = String(body.text || "").replace(/\r/g, "").trim().slice(0, 4000);
+    // v202: um arquivo por mensagem (imagem, PDF e áudio a IA lê; os outros ela pode anexar a um cartão)
+    let media = null;
+    if (body.file && typeof body.file === "object") {
+      const b64 = String(body.file.dataBase64 || "").replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
+      const mimeType = String(body.file.mimeType || "application/octet-stream").toLowerCase().split(";")[0].trim().slice(0, 100) || "application/octet-stream";
+      const fileName = String(body.file.fileName || "arquivo").replace(/[\r\n\\/]+/g, " ").trim().slice(0, 160) || "arquivo";
+      if (!b64 || !/^[A-Za-z0-9+/]+=*$/.test(b64)) return fail(400, "INVALID_FILE");
+      if (Math.floor(b64.length * 0.75) > APP_CHAT_UPLOAD_MAX) return fail(413, "FILE_TOO_LARGE", { maxMb: Math.round(APP_CHAT_UPLOAD_MAX / 1048576) });
+      const kind = /^image\//.test(mimeType) ? "image" : /^audio\//.test(mimeType) ? "audio" : /^video\//.test(mimeType) ? "video" : "document";
+      const readable = kind === "image" || kind === "audio" || /^(application\/pdf|text\/(plain|csv|markdown|html))/.test(mimeType);
+      media = { base64: b64, mimeType, kind, fileName, readable };
+      if (!text) text = `[${fileName}]`;
+    }
     if (!text) return fail(400, "EMPTY_MESSAGE");
     const r5 = ctx.checkRateLimit ? ctx.checkRateLimit(`app_chat5:${user.id}`, 15, 5 * 60 * 1000) : { allowed: true };
     const rH = r5.allowed && ctx.checkRateLimit ? ctx.checkRateLimit(`app_chatH:${user.id}`, 60, 60 * 60 * 1000) : r5;
@@ -2662,7 +2676,7 @@ function install(ctx) {
     }
     let r;
     try {
-      r = await chargedAgent(user, null, { user, trips, allowCreate: true, autoCards: false, lang, media: null, sessionKey: key, text: ctxLine + text, appChat: true });
+      r = await chargedAgent(user, media, { user, trips, allowCreate: true, autoCards: false, lang, media, sessionKey: key, text: ctxLine + text, appChat: true });
     } catch (err) {
       log("app-chat:", err.message);
       return fail(502, "AI_ERROR");

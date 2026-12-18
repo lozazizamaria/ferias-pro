@@ -11780,7 +11780,9 @@ function renderAdminSubView(precomputedOv) {
   } else if (adminSubTab === "billing") {
     if (window.MyPlanBillingAdmin) window.MyPlanBillingAdmin.load($("#adminTab-billing"));
   } else if (adminSubTab === "brand") {
-    if (window.MyPlanBrandAdmin) window.MyPlanBrandAdmin.load($("#adminTab-brand"));
+    if (window.MyPlanBrandAdmin) window.MyPlanBrandAdmin.load($("#adminBrandIconHost") || $("#adminTab-brand"));
+    // v202: aparência da Ziza (a IA do app)
+    if (window.MyPlanZizaLookAdmin && $("#adminZizaLookHost")) window.MyPlanZizaLookAdmin.load($("#adminZizaLookHost"));
   }
 }
 

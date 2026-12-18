@@ -24,7 +24,7 @@ const MIME_BY_EXT = {
 };
 
 /** Texto dos XMLs principais de .docx/.xlsx/.pptx (ZIP local, sem dependências). */
-function extractOoxmlText(buf) {
+function extractOoxmlText(buf, maxChars = MAX_TEXT_CHARS) {
   const MAX_XML_ENTRIES = 60;
   const MAX_ENTRY_RAW = 4 * 1024 * 1024;
   const MAX_ENTRY_OUT = 2 * 1024 * 1024;
@@ -63,7 +63,7 @@ function extractOoxmlText(buf) {
       if (compSize === 0 && (buf.readUInt16LE(pos + 6) & 0x08)) break;
       pos = dataEnd;
     }
-    return texts.join("\n\n").slice(0, MAX_TEXT_CHARS);
+    return texts.join("\n\n").slice(0, maxChars);
   } catch {
     return "";
   }
@@ -91,17 +91,19 @@ function normalizeMime(mime, ext) {
  * Converte as fontes recebidas em partes do Gemini.
  * Devolve { parts, read: [nomes lidos], skipped: [nomes ignorados] }.
  */
-function buildSourceParts(sources) {
+function buildSourceParts(sources, opts = {}) {
+  const maxText = Number(opts.maxText) > 0 ? Number(opts.maxText) : MAX_TEXT_CHARS; // v202: atas aceitam documentos longos
+  const maxSources = Number(opts.maxSources) > 0 ? Number(opts.maxSources) : MAX_SOURCES;
   const parts = [];
   const read = [];
   const skipped = [];
   let inline = 0;
-  (Array.isArray(sources) ? sources : []).slice(0, MAX_SOURCES).forEach((src, idx) => {
+  (Array.isArray(sources) ? sources : []).slice(0, maxSources).forEach((src, idx) => {
     if (!src || typeof src !== "object") return;
     const name = String(src.name || `fonte_${idx + 1}`).replace(/[\r\n]+/g, " ").slice(0, 160);
     const kind = String(src.kind || "").toLowerCase();
     if (kind === "text" || (typeof src.text === "string" && !src.dataBase64)) {
-      const txt = String(src.text || "").trim().slice(0, MAX_TEXT_CHARS);
+      const txt = String(src.text || "").trim().slice(0, maxText);
       if (txt) { parts.push({ text: `[Fonte ${idx + 1} — Texto/observação do usuário]:\n${txt}` }); read.push(name); }
       return;
     }
@@ -119,13 +121,13 @@ function buildSourceParts(sources) {
       return;
     }
     if (OFFICE_EXT.has(ext) || /officedocument/i.test(mime)) {
-      const txt = extractOoxmlText(buf);
+      const txt = extractOoxmlText(buf, maxText);
       if (txt) { parts.push({ text: `[Fonte ${idx + 1} — Conteúdo extraído de "${name}"]:\n${txt}` }); read.push(name); }
       else skipped.push(name);
       return;
     }
     if (mime.startsWith("text/") || TEXT_EXT.has(ext)) {
-      const txt = buf.toString("utf8").slice(0, MAX_TEXT_CHARS);
+      const txt = buf.toString("utf8").slice(0, maxText);
       if (txt.trim()) { parts.push({ text: `[Fonte ${idx + 1} — Arquivo de texto "${name}"]:\n${txt}` }); read.push(name); }
       else skipped.push(name);
       return;

@@ -20433,3 +20433,49 @@ button.chk-sub-chip.is-linked { font: inherit; cursor: pointer; border: 1px soli
 .g-name.is-items-only .g-name-sub { font-style: italic; }
 .pa-hide-choose { width: min(460px, calc(100vw - 24px)); }
 @media (max-width: 640px) { .pa-hide-choose .pro-choose-actions .btn { flex: 1 1 100%; } }
+/* ==========================================================================
+   v202 — Ata a partir de arquivos (áudio, PowerPoint, PDF, Word, Excel, TXT, anotações)
+   ========================================================================== */
+dialog.pm-afd {
+  position: fixed; inset: 0; margin: auto; height: fit-content;
+  width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
+  padding: 0; border: 1px solid var(--border, rgba(0,0,0,.12)); border-radius: 18px;
+  background: var(--bg2, #fff); color: var(--text, #0f172a);
+  box-shadow: 0 28px 64px rgba(15, 23, 42, .35); overflow: auto;
+}
+dialog.pm-afd::backdrop { background: rgba(15, 23, 42, .45); }
+.pm-afd-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 18px 14px; }
+.pm-afd-box > * { min-width: 0; margin: 0; }
+.pm-afd-head { display: flex; align-items: center; gap: 10px; }
+.pm-afd-head h3 { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.05rem; }
+.pm-afd-drop {
+  position: relative; display: grid; justify-items: center; gap: 4px; text-align: center; cursor: pointer;
+  padding: 18px 12px; border: 2px dashed var(--border, rgba(0,0,0,.18)); border-radius: 14px;
+  background: color-mix(in srgb, var(--accent, #6a4bff) 5%, transparent); transition: border-color .15s, background .15s;
+}
+.pm-afd-drop:hover, .pm-afd-drop.is-over { border-color: var(--accent, #6a4bff); background: color-mix(in srgb, var(--accent, #6a4bff) 10%, transparent); }
+.pm-afd-drop.has-file { border-style: solid; }
+.pm-afd-drop input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.pm-afd-drop-ico { color: var(--accent, #6a4bff); }
+.pm-afd-fname { font-weight: 600; overflow-wrap: anywhere; }
+.pm-afd-list { list-style: none; padding: 0; display: grid; gap: 6px; }
+.pm-afd-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; border: 1px solid var(--border, rgba(0,0,0,.1)); border-radius: 10px; }
+.pm-afd-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; }
+.pm-afd-ic { color: var(--accent, #6a4bff); display: inline-flex; }
+.pm-afd-notes, .pm-afd-ins { display: grid; gap: 4px; font-size: .86rem; font-weight: 600; }
+.pm-afd-notes textarea { width: 100%; resize: vertical; min-height: 64px; font: inherit; font-weight: 400; }
+.pm-afd-detail { border: 0; padding: 0; display: grid; gap: 8px; }
+.pm-afd-detail legend { font-weight: 700; font-size: .88rem; margin-bottom: 6px; padding: 0; }
+.pm-afd-opt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--border, rgba(0,0,0,.12)); border-radius: 12px; cursor: pointer; }
+.pm-afd-opt:has(input:checked) { border-color: var(--accent, #6a4bff); background: color-mix(in srgb, var(--accent, #6a4bff) 8%, transparent); }
+.pm-afd-opt input { margin-top: 3px; }
+.pm-afd-opt span { display: grid; gap: 2px; }
+.pm-afd-opt small { color: var(--muted, #64748b); line-height: 1.35; }
+.pm-afd-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.pm-af-busy { display: flex; align-items: center; gap: 10px; padding: 9px 16px; font-size: .88rem; font-weight: 600; background: color-mix(in srgb, var(--accent, #6a4bff) 10%, var(--bg2, #fff)); border-bottom: 1px solid var(--border, rgba(0,0,0,.1)); }
+.pm-af-busy[hidden] { display: none; }
+.pm-af-spin { width: 16px; height: 16px; flex: 0 0 auto; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent, #6a4bff) 30%, transparent); border-top-color: var(--accent, #6a4bff); animation: pmAfSpin .8s linear infinite; }
+@keyframes pmAfSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pm-af-spin { animation-duration: 2.4s; } }
+.pmin-af-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pmin-af-row small { overflow-wrap: anywhere; }

@@ -29,6 +29,7 @@ const AssocUndo = require("./association-undo");
 const CardMerge = require("./card-merge");
 const ProjectMerge = require("../app/project-merge.js");
 const BrandIcon = require("./brand-icon");
+const ZizaLook = require("./ziza-look");
 let APP_VERSION = "58.0.0";
 try { APP_VERSION = String(require("../package.json").version || APP_VERSION); } catch {}
 
@@ -5094,8 +5095,8 @@ function salvageTruncatedHtmlJson(raw) {
   }
   return null;
 }
-async function buildSimpleMinutes({ apiKey, audioPart, ctxLines, lang, detail }) {
-  const shape = detail === "summary"
+function simpleMinutesShape(detail) {
+  return detail === "summary"
     ? `Redija uma ATA REDUZIDA, objetiva, que caiba em cerca de UMA página: só o essencial, sem detalhar discussões.
 Estruture obrigatoriamente o HTML nas seções:
 - <h2>1. Resumo</h2> (2 a 4 frases)
@@ -5108,6 +5109,9 @@ Estruture obrigatoriamente o HTML nas seções:
 - <h2>2. Pauta e Assuntos Tratados</h2> (tópicos claros em <ul><li>)
 - <h2>3. Deliberações e Decisões Tomadas</h2> (lista objetiva em <ul><li>)
 - <h2>4. Próximos Passos e Encaminhamentos</h2> (${MINUTES_ACTIONS_TABLE})`;
+}
+async function buildSimpleMinutes({ apiKey, audioPart, ctxLines, lang, detail }) {
+  const shape = simpleMinutesShape(detail);
   const sysPrompt = `Você é um secretário executivo sênior. Ouça atentamente toda a gravação de áudio da reunião, transcreva internamente os pontos essenciais e redija a ata.
 ${shape}
 Regras:
@@ -5208,6 +5212,88 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato: { "html": "${MINUTES_HTML_RUL
     details: cleanMinutesText(outline?.details),
     partsFailed
   };
+}
+/* v202: ata a partir de documentos (PowerPoint, PDF, Word, Excel, TXT, anotações e imagens),
+   sozinhos ou junto com a gravação. Mesmos três níveis; a super completa detalha o material
+   assunto por assunto, cada grupo com o teto inteiro de resposta (sem limite de páginas). */
+const MINUTES_DOC_INTRO = "Você é um secretário executivo sênior. O material a seguir (apresentações, documentos, anotações, planilhas, imagens e, quando houver, a gravação da reunião) é a base da reunião. Leia TODO o material com atenção, do início ao fim, e redija a ata com base nele. Quando o material for uma apresentação, documento ou anotação (sem falas), registre o conteúdo apresentado: cada tema, os pontos, números, datas, valores, nomes, decisões, pendências e encaminhamentos que aparecem. Anotações soltas viram frases claras. Não invente nada que não esteja no material.";
+async function buildDocMinutes({ apiKey, sourceParts, audioPart, ctxLines, lang, detail }) {
+  const ctx = ctxLines ? ctxLines + "\n\n" : "";
+  const material = [...sourceParts, ...(audioPart ? [{ text: "[Gravação de áudio da reunião]" }, audioPart] : [])];
+  if (detail !== "complete") {
+    const sysPrompt = `${MINUTES_DOC_INTRO}
+${simpleMinutesShape(detail)}
+Regras:
+- Retorne EXCLUSIVAMENTE um JSON válido no formato:
+{
+  "title": "Título executivo sugerido e conciso para a ata",
+  "html": "${MINUTES_HTML_RULE}",
+  "summary": "Resumo em 1 frase do conteúdo gerado.",
+  "details": "${MINUTES_DETAILS_RULE}"
+}`;
+    const result = await withAiCallOpts({ maxOut: detail === "summary" ? 8192 : 32768 }, () => callGeminiJSON(apiKey, [
+      { text: `${ctx}Gere a ata a partir deste material:` }, ...material
+    ], withAiLanguageDirective(sysPrompt, lang)));
+    return { title: String(result?.title || "").trim(), html: String(result?.html || "").trim(), summary: String(result?.summary || ""), details: cleanMinutesText(result?.details) };
+  }
+  // 1) esqueleto: identificação, resumo, pauta, decisões, ações, pendências e números + lista de assuntos
+  const outlinePrompt = `${MINUTES_DOC_INTRO}
+Você vai produzir uma ATA SUPER COMPLETA. Nesta etapa produza as partes de abertura e de fechamento da ata (o desenvolvimento detalhado será escrito depois, em outra etapa).
+Retorne EXCLUSIVAMENTE um JSON válido no formato:
+{
+  "title": "Título executivo sugerido e conciso para a ata",
+  "summary": "Resumo em 1 frase do conteúdo gerado.",
+  "details": "${MINUTES_DETAILS_RULE}",
+  "topics": [{ "title": "nome curto do assunto", "where": "onde ele está no material (ex.: slides 4 a 9 de apresentacao.pptx; seção 2 do relatorio.pdf; anotações)" }],
+  "openingHtml": "seções <h2>1. Identificação da Reunião</h2> (data, participantes e documentos usados como base), <h2>2. Resumo Executivo</h2> (vários parágrafos cobrindo objetivo, contexto e conclusões) e <h2>3. Pauta e Assuntos Tratados</h2> (<ol> com TODOS os assuntos na ordem do material, cada um com uma frase de descrição). ${MINUTES_HTML_RULE}",
+  "closingHtml": "seções <h2>5. Deliberações e Decisões</h2>, <h2>6. Próximos Passos e Encaminhamentos</h2> (${MINUTES_ACTIONS_TABLE}), <h2>7. Pendências, Dúvidas e Riscos</h2> e <h2>8. Números, Datas, Valores e Nomes Citados</h2> (tabela com Item, Valor/Data e Contexto). ${MINUTES_HTML_RULE}"
+}
+Liste em "topics" TODOS os assuntos do material, inclusive os curtos, na ordem em que aparecem.`;
+  const outline = await withAiCallOpts({ maxOut: 32768 }, () => callGeminiJSON(apiKey, [
+    { text: `${ctx}Leia todo o material e produza o esqueleto da ata super completa:` }, ...material
+  ], withAiLanguageDirective(outlinePrompt, lang)));
+  const topics = (Array.isArray(outline?.topics) ? outline.topics : [])
+    .map(t => ({ title: String(t?.title || "").slice(0, 200).trim(), where: String(t?.where || "").slice(0, 300).trim() }))
+    .filter(t => t.title).slice(0, 120);
+  const list = topics.map((t, i) => `${i + 1}. ${t.title}${t.where ? ` (${t.where})` : ""}`).join("\n");
+  const groups = [];
+  for (let i = 0; i < topics.length; i += 2) groups.push(topics.slice(i, i + 2));
+  if (!groups.length) groups.push([{ title: "Todo o conteúdo do material", where: "" }]);
+  // 2) desenvolvimento detalhado, grupo a grupo (até 3 ao mesmo tempo)
+  const segPrompt = names => `${MINUTES_DOC_INTRO}
+Você está escrevendo o DESENVOLVIMENTO DETALHADO de uma ATA SUPER COMPLETA, que será juntado com os demais trechos.
+Escreva SOMENTE sobre estes assuntos: ${names}. Registre TUDO o que o material traz sobre eles, sem resumir: explicações, argumentos, exemplos, números, valores, datas, prazos, nomes de pessoas, empresas, sistemas e documentos, tabelas (reproduza-as em <table>), perguntas, dúvidas, combinados e conclusões. Escreva de forma corrida, com parágrafos completos — prefira ficar longo a deixar algo de fora.
+Formato: um <h3> para cada assunto, seguido de <p> e, quando ajudar, <ul><li> e <table>. Use <blockquote> para frases marcantes citadas literalmente. Não escreva resumo executivo, lista final de decisões nem tabela de próximos passos (já existem em outra parte da ata). Não invente nada.
+Retorne EXCLUSIVAMENTE um JSON válido no formato: { "html": "${MINUTES_HTML_RULE}" }`;
+  const runGroup = async (g) => {
+    const names = g.map(t => `"${t.title}"${t.where ? ` (${t.where})` : ""}`).join(" e ");
+    const parts = [{ text: `${ctx}${list ? `Assuntos da ata inteira (para manter os mesmos nomes):\n${list}\n\n` : ""}Escreva o desenvolvimento detalhado de: ${names}.` }, ...material];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const r = await withAiCallOpts({ maxOut: 65536, salvage: true }, () => callGeminiJSON(apiKey, parts, withAiLanguageDirective(segPrompt(names), lang)));
+        return { ok: true, html: String(r?.html || "").trim() };
+      } catch (err) {
+        if (attempt === 1 || err?.code === "AI_GLOBAL_LIMIT" || err?.code === "AI_KEY_UNAVAILABLE") return { ok: false, error: String(err?.message || err) };
+      }
+    }
+    return { ok: false };
+  };
+  const results = new Array(groups.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(3, groups.length) }, async () => {
+    while (next < groups.length) { const i = next++; results[i] = await runGroup(groups[i]); }
+  }));
+  const partsFailed = results.filter(r => !r?.ok).length;
+  const body = results.map((r, i) => r?.ok
+    ? r.html
+    : `<p><em>[${groups[i].map(t => t.title).join(" / ")}] Este trecho não pôde ser detalhado pela IA. Gere a ata de novo para completá-lo.</em></p>`
+  ).filter(Boolean).join("\n");
+  const html = [
+    String(outline?.openingHtml || "").trim(),
+    body ? `<h2>4. Desenvolvimento Detalhado</h2>\n${body}` : "",
+    String(outline?.closingHtml || "").trim()
+  ].filter(Boolean).join("\n");
+  return { title: String(outline?.title || "").trim(), html, summary: String(outline?.summary || ""), details: cleanMinutesText(outline?.details), partsFailed };
 }
 function aiCostProfile(action) {
   const a = String(action || "");
@@ -7290,6 +7376,39 @@ const server = http.createServer(async (req, res) => {
         logs: (db.auditLogs || []).slice(0, limit),
         total: (db.auditLogs || []).length
       });
+    }
+
+    // v202: aparência da Ziza (a IA do app) — leitura para quem está logado, alteração só do Super Admin
+    if (pathname === "/api/ziza-look" && req.method === "GET") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      return sendJson(res, 200, { ok: true, look: ZizaLook.current(db) });
+    }
+    if (pathname === "/api/admin/ziza-look") {
+      const auth = getAuthUser(req);
+      if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      if (!isSuperAdminEmail(auth.user.email)) {
+        return sendJson(res, 403, { ok: false, error: "Apenas o Super Admin principal altera a aparência da Ziza." });
+      }
+      const payload = () => ({ ok: true, look: ZizaLook.current(db), defaults: ZizaLook.DEFAULTS, icons: ZizaLook.ICONS });
+      if (req.method === "GET") return sendJson(res, 200, payload());
+      if (req.method === "PUT") {
+        let body;
+        try { body = await readBody(req); } catch { return sendJson(res, 400, { ok: false, error: "Corpo inválido." }); }
+        const r = ZizaLook.sanitize(body || {});
+        if (!r.ok) return sendJson(res, 400, { ok: false, error: r.error });
+        ZizaLook.save(db, r.look);
+        auditLog("admin.ziza_look", { userId: auth.user.id, email: auth.user.email, icon: r.look.icon, ip: getClientIp(req) });
+        saveDb();
+        return sendJson(res, 200, payload());
+      }
+      if (req.method === "DELETE") {
+        ZizaLook.reset(db);
+        auditLog("admin.ziza_look_reset", { userId: auth.user.id, email: auth.user.email, ip: getClientIp(req) });
+        saveDb();
+        return sendJson(res, 200, payload());
+      }
+      return sendJson(res, 405, { ok: false, error: "Método não suportado." });
     }
 
     // v149: ícone e favicon do app (Super Admin)
@@ -9654,7 +9773,15 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato:
       if (body.uploadId && (!mediaUp || mediaUp.received !== mediaUp.size)) {
         return sendJson(res, 400, { ok: false, error: "UPLOAD_INCOMPLETE", message: "O áudio não chegou inteiro ao servidor. Tente de novo." });
       }
-      if (!audioPart && !mediaUp) {
+      // v202: documentos (PowerPoint, PDF, Word, Excel, TXT, anotações, imagens) também viram ata
+      const docSrc = Array.isArray(body.sources) && body.sources.length
+        ? Bizagi.buildSourceParts(body.sources, { maxText: 400000, maxSources: 12 })
+        : null;
+      const hasDocs = Boolean(docSrc && docSrc.parts.length);
+      if (docSrc && !hasDocs && !audioPart && !mediaUp) {
+        return sendJson(res, 400, { ok: false, error: "UNREADABLE_SOURCES", message: `Não foi possível ler: ${docSrc.skipped.join(", ") || "os arquivos enviados"}. Use PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), TXT ou imagem.` });
+      }
+      if (!audioPart && !mediaUp && !hasDocs) {
         return sendJson(res, 400, { ok: false, error: "Áudio da gravação não enviado ou inválido." });
       }
       const cardName = String(body.cardName || "").trim();
@@ -9681,9 +9808,11 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato:
         let media = null;
         try {
           if (mediaUp) { media = await geminiMediaFromUpload(creds.geminiKey, mediaUp); audioPart = media.part; }
-          const out = detail === "complete"
-            ? await buildCompleteMinutes({ apiKey: creds.geminiKey, audioPart, ctxLines, lang, durationMin })
-            : await buildSimpleMinutes({ apiKey: creds.geminiKey, audioPart, ctxLines, lang, detail });
+          const out = hasDocs
+            ? await buildDocMinutes({ apiKey: creds.geminiKey, sourceParts: docSrc.parts, audioPart, ctxLines, lang, detail })
+            : detail === "complete"
+              ? await buildCompleteMinutes({ apiKey: creds.geminiKey, audioPart, ctxLines, lang, durationMin })
+              : await buildSimpleMinutes({ apiKey: creds.geminiKey, audioPart, ctxLines, lang, detail });
           if (!out.html) return { status: 502, data: { ok: false, error: "A IA não retornou conteúdo para a ata." } };
           return { status: 200, data: {
             ok: true,
@@ -9693,7 +9822,8 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato:
             summary: out.summary || "Ata Executiva gerada a partir do áudio!",
             // v169: resumo detalhado em texto para o campo Descrição / Escopo / Pauta do cartão
             details: out.details,
-            partsFailed: out.partsFailed || 0
+            partsFailed: out.partsFailed || 0,
+            skippedSources: docSrc ? docSrc.skipped : []
           } };
         } catch (err) {
           return { status: 502, data: { ok: false, error: err.message || "Falha ao processar áudio com Gemini." } };

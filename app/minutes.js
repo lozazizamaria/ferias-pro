@@ -1080,39 +1080,7 @@
         detail,
         durationSec: pmAudioElapsedSec || 0
       });
-      if (res?.partsFailed) toast(t("minutes.detail.partsFailed", "{n} trecho(s) da reunião não puderam ser detalhados; estão marcados na ata. Gere de novo para completar.", { n: res.partsFailed }));
-
-      const ed = $("#pm-editor");
-      if (res && res.html && ed) {
-        const existingText = (ed.innerText || "").trim();
-        const insertMode = $("#pm-audioInsertMode")?.value || "replace";
-        if (existingText && ctx?.minute) {
-          pushVersionSnapshot(ctx.minute, "Antes da Ata por Áudio (IA)");
-        }
-        const cleanHtml = sanitizeMinuteHtml(res.html);
-        if (insertMode === "append" && existingText) {
-          ed.innerHTML = sanitizeMinuteHtml(`${ed.innerHTML}<hr>${cleanHtml}`);
-        } else {
-          ed.innerHTML = cleanHtml;
-        }
-        const titleInp = $("#pm-title");
-        if (titleInp && res.title) {
-          const curT = titleInp.value.trim();
-          if (!curT || /^Nova Ata/i.test(curT) || /^Ata - /i.test(curT)) {
-            titleInp.value = res.title;
-          }
-        }
-        if (ctx?.minute) pushVersionSnapshot(ctx.minute, t("minutes.verAudio", "Ata gerada por Áudio (IA)"));
-        if (ctx?.card) {
-          const md = $("#pm-meetingDate")?.value || "";
-          const when = md ? new Date(md).toLocaleString(undefined, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
-          mergeMeetingIntoCardNotes(ctx.card, String(res.details || "").trim() || minuteHtmlToText(res.html), when);
-        }
-        audioUsed = true;
-        updateWordCount();
-        scheduleAutoSave(true);
-        toast(`${res.summary || t("minutes.audioOk", "Ata Executiva gerada com sucesso a partir do áudio!")}`);
-      }
+      if (applyAudioMinuteResult(res, ctx, $("#pm-audioInsertMode")?.value || "replace")) audioUsed = true;
     } catch (err) {
       if (netErr(err)) {
         netLost = true;
@@ -1127,6 +1095,360 @@
         else { guard.keep(); setTimeout(() => window.MyPlanRecGuard?.offer(), 3000); }
       }
     }
+  }
+
+  /* aplica no editor a ata que a IA escreveu a partir de um áudio (gravação ao vivo ou arquivo) */
+  function applyAudioMinuteResult(res, ctx, insertMode) {
+    if (res?.partsFailed) toast(t("minutes.detail.partsFailed", "{n} trecho(s) da reunião não puderam ser detalhados; estão marcados na ata. Gere de novo para completar.", { n: res.partsFailed }));
+    const ed = $("#pm-editor");
+    if (!res || !res.html || !ed) return false;
+    const existingText = (ed.innerText || "").trim();
+    if (existingText && ctx?.minute) pushVersionSnapshot(ctx.minute, "Antes da Ata por Áudio (IA)");
+    const cleanHtml = sanitizeMinuteHtml(res.html);
+    if (insertMode === "append" && existingText) ed.innerHTML = sanitizeMinuteHtml(`${ed.innerHTML}<hr>${cleanHtml}`);
+    else ed.innerHTML = cleanHtml;
+    const titleInp = $("#pm-title");
+    if (titleInp && res.title) {
+      const curT = titleInp.value.trim();
+      if (!curT || /^Nova Ata/i.test(curT) || /^Ata - /i.test(curT)) titleInp.value = res.title;
+    }
+    if (ctx?.minute) pushVersionSnapshot(ctx.minute, t("minutes.verAudio", "Ata gerada por Áudio (IA)"));
+    if (ctx?.card) {
+      const md = $("#pm-meetingDate")?.value || "";
+      const when = md ? new Date(md).toLocaleString(undefined, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+      mergeMeetingIntoCardNotes(ctx.card, String(res.details || "").trim() || minuteHtmlToText(res.html), when);
+    }
+    updateWordCount();
+    scheduleAutoSave(true);
+    toast(`${res.summary || t("minutes.audioOk", "Ata Executiva gerada com sucesso a partir do áudio!")}`);
+    return true;
+  }
+
+  /* ---------- v202: GERAR ATA A PARTIR DE ARQUIVOS (áudio, PowerPoint, PDF, Word, Excel, TXT, anotações, fotos) ---------- */
+  const SRC_ACCEPT = "audio/*,.mp3,.m4a,.wav,.ogg,.oga,.opus,.webm,.aac,.flac,.amr,.wma,.pdf,.docx,.pptx,.xlsx,.txt,.md,.csv,.rtf,.json,.html,image/*";
+  const AUDIO_EXT_MIME = { mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", webm: "audio/webm", aac: "audio/aac", flac: "audio/flac", amr: "audio/amr", wma: "audio/x-ms-wma" };
+  const DOC_EXT_MIME = {
+    pdf: "application/pdf", txt: "text/plain", md: "text/markdown", csv: "text/csv", json: "application/json", html: "text/html", rtf: "text/plain",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", heic: "image/heic"
+  };
+  const OLD_OFFICE = /\.(doc|ppt|xls|pps|odt|odp|ods)$/i;
+  const DOCS_MAX_BYTES = 20 * 1024 * 1024; // documentos vão junto com o pedido para a IA
+  const DOCS_MAX_COUNT = 10;
+  const DETAILS = ["summary", "standard", "complete"];
+  const extOf = f => String(f?.name || "").toLowerCase().split(".").pop();
+  const audioMimeOf = f => {
+    const ty = String(f?.type || "").toLowerCase();
+    if (/^audio\//.test(ty)) return ty;
+    if (/^video\//.test(ty) && !DOC_EXT_MIME[extOf(f)]) return ty.replace("video/", "audio/");
+    return AUDIO_EXT_MIME[extOf(f)] || "";
+  };
+  const isAudioFile = f => Boolean(f && f.size && audioMimeOf(f));
+  const docMimeOf = f => DOC_EXT_MIME[extOf(f)] || (/^(image|text)\//.test(String(f?.type || "")) ? f.type : "");
+  const isDocFile = f => Boolean(f && f.size && !isAudioFile(f) && docMimeOf(f));
+  function savedDetail() {
+    try { const v = localStorage.getItem("myplan.minutesDetail"); return DETAILS.includes(v) ? v : "standard"; } catch { return "standard"; }
+  }
+  function audioDurationSec(file) {
+    return new Promise(resolve => {
+      let url = "";
+      const done = v => { try { if (url) URL.revokeObjectURL(url); } catch {} resolve(v); };
+      try {
+        const el = document.createElement("audio");
+        el.preload = "metadata";
+        const timer = setTimeout(() => done(0), 8000);
+        el.onloadedmetadata = () => {
+          if (el.duration === Infinity) { // webm sem duração gravada: força o navegador a calcular
+            el.currentTime = 1e7;
+            el.ontimeupdate = () => { el.ontimeupdate = null; clearTimeout(timer); done(Number.isFinite(el.duration) ? Math.round(el.duration) : 0); };
+            return;
+          }
+          clearTimeout(timer);
+          done(Number.isFinite(el.duration) ? Math.round(el.duration) : 0);
+        };
+        el.onerror = () => { clearTimeout(timer); done(0); };
+        url = URL.createObjectURL(file);
+        el.src = url;
+      } catch { done(0); }
+    });
+  }
+  const fileToDataUrl = f => new Promise((resolve, reject) => { const rd = new FileReader(); rd.onload = () => resolve(String(rd.result || "")); rd.onerror = reject; rd.readAsDataURL(f); });
+  const ICO_UP = "<svg class='mp-ico' viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><polyline points='17 8 12 3 7 8'/><line x1='12' y1='3' x2='12' y2='15'/></svg>";
+  const ICO_FILES = "<svg class='mp-ico' viewBox='0 0 24 24' width='22' height='22' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z'/><path d='M14 2v5h6'/><path d='M8 13v3'/><path d='M11 11v7'/><path d='M14 14v2'/></svg>";
+  const ICO_WAVE = "<svg class='mp-ico' viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 10v3'/><path d='M6 6v11'/><path d='M10 3v18'/><path d='M14 8v7'/><path d='M18 5v13'/><path d='M22 10v3'/></svg>";
+  const ICO_DOC = "<svg class='mp-ico' viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/><polyline points='14 2 14 8 20 8'/><line x1='16' y1='13' x2='8' y2='13'/><line x1='16' y1='17' x2='8' y2='17'/></svg>";
+  const ICO_X = "<svg class='mp-ico' viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M18 6 6 18'/><path d='m6 6 12 12'/></svg>";
+  const fmtSize = n => n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+
+  /**
+   * Janela "Gerar ata a partir de arquivos": um áudio e/ou documentos, anotações coladas e o tipo de ata.
+   * Resolve com { audio, docs, notes, detail, insertMode } ou null (cancelado).
+   */
+  function askMinuteSources({ files = [], hasText = false } = {}) {
+    return new Promise(resolve => {
+      const dlg = document.createElement("dialog");
+      dlg.className = "pm-afd";
+      dlg.setAttribute("aria-labelledby", "pmAfdTitle");
+      const cur = savedDetail();
+      const opt = (v, name, desc) => `<label class="pm-afd-opt"><input type="radio" name="pmAfdDetail" value="${v}" ${v === cur ? "checked" : ""}><span><b>${esc(name)}</b><small>${esc(desc)}</small></span></label>`;
+      dlg.innerHTML = `<form method="dialog" class="pm-afd-box">
+        <header class="pm-afd-head"><h3 id="pmAfdTitle">${ICO_UP} <span>${esc(t("minutes.af.title", "Gerar ata a partir de arquivos"))}</span></h3>
+          <button type="button" class="icon-btn" data-afd-x aria-label="${esc(t("minutes.af.cancel", "Cancelar"))}">${ICO_X}</button></header>
+        <p class="muted small">${esc(t("minutes.af.lead", "Envie o áudio da reunião e/ou o material dela: apresentação (PowerPoint), PDF, Word, Excel, TXT ou foto das anotações. A IA lê tudo, escreve a ata e os arquivos ficam anexados ao cartão."))}</p>
+        <label class="pm-afd-drop" data-afd-drop>
+          <input type="file" multiple accept="${SRC_ACCEPT}" data-afd-file>
+          <span class="pm-afd-drop-ico">${ICO_FILES}</span>
+          <span class="pm-afd-fname">${esc(t("minutes.af.pick", "Clique para escolher os arquivos ou arraste-os para cá"))}</span>
+          <small class="muted">${esc(t("minutes.af.types", "Áudio (mp3, m4a, wav, ogg, webm…), .pptx, .pdf, .docx, .xlsx, .txt, imagens"))}</small>
+        </label>
+        <ul class="pm-afd-list" data-afd-list hidden></ul>
+        <label class="pm-afd-notes"><span>${esc(t("minutes.af.notes", "Anotações (opcional)"))}</span>
+          <textarea rows="3" maxlength="200000" data-afd-notes placeholder="${esc(t("minutes.af.notesPh", "Cole aqui anotações, a pauta ou a transcrição da reunião…"))}"></textarea></label>
+        <fieldset class="pm-afd-detail"><legend>${esc(t("minutes.detail.label", "Tipo de ata"))}</legend>
+          ${opt("summary", t("minutes.af.sumName", "Reduzida"), t("minutes.af.sumDesc", "Cerca de 1 página: resumo, decisões e próximos passos. Fica pronta em cerca de 1 minuto."))}
+          ${opt("standard", t("minutes.af.stdName", "Média"), t("minutes.af.stdDesc", "Resumo executivo, assuntos tratados, decisões e tabela de ações com responsáveis e prazos. De 1 a 3 minutos."))}
+          ${opt("complete", t("minutes.af.cplName", "Super completa"), t("minutes.af.cplDesc", "Tudo o que foi dito e apresentado, assunto por assunto, com nomes, números e citações — sem limite de páginas (reuniões longas passam de 100 páginas). De 5 a 15 minutos."))}
+        </fieldset>
+        ${hasText ? `<label class="pm-afd-ins"><span>${esc(t("minutes.af.insert", "A ata já tem texto:"))}</span><select data-afd-ins>
+          <option value="replace">${esc(t("minutes.af.replace", "Substituir (a versão atual fica no Histórico)"))}</option>
+          <option value="append">${esc(t("minutes.af.append", "Adicionar ao final do texto"))}</option></select></label>` : ""}
+        <footer class="pm-afd-foot">
+          <button type="button" class="btn ghost" data-afd-x>${esc(t("minutes.af.cancel", "Cancelar"))}</button>
+          <button type="button" class="btn primary" data-afd-go disabled>${esc(t("minutes.af.go", "Gerar ata"))}</button>
+        </footer>
+      </form>`;
+      (document.querySelector("dialog[open]") || document.body).appendChild(dlg);
+      let audio = null;
+      let docs = [];
+      const listEl = dlg.querySelector("[data-afd-list]");
+      const notesEl = dlg.querySelector("[data-afd-notes]");
+      const go = dlg.querySelector("[data-afd-go]");
+      const refresh = () => {
+        const items = [...(audio ? [audio] : []), ...docs];
+        listEl.hidden = !items.length;
+        listEl.innerHTML = items.map((f, i) => `<li><span class="pm-afd-ic">${f === audio ? ICO_WAVE : ICO_DOC}</span><span class="pm-afd-nm">${esc(f.name)}</span><small>${esc(fmtSize(f.size))}</small><button type="button" class="icon-btn" data-afd-rm="${i}" aria-label="${esc(t("minutes.af.remove", "Remover"))}">${ICO_X}</button></li>`).join("");
+        listEl.querySelectorAll("[data-afd-rm]").forEach(b => {
+          b.onclick = () => { const f = items[Number(b.dataset.afdRm)]; if (f === audio) audio = null; else docs = docs.filter(d => d !== f); refresh(); };
+        });
+        dlg.querySelector("[data-afd-drop]").classList.toggle("has-file", items.length > 0);
+        go.disabled = !items.length && !notesEl.value.trim();
+      };
+      const add = list => {
+        const bad = [];
+        [...(list || [])].forEach(f => {
+          if (!f || !f.size) return;
+          if (isAudioFile(f)) {
+            if (audio) toast(t("minutes.af.oneAudio", "Use um áudio por ata. O áudio anterior foi trocado por \"{n}\".", { n: f.name }));
+            audio = f;
+          } else if (OLD_OFFICE.test(f.name || "")) {
+            toast(t("minutes.af.oldOffice", "\"{n}\" está no formato antigo do Office. Salve como .docx, .pptx, .xlsx ou PDF e envie de novo.", { n: f.name }));
+          } else if (isDocFile(f)) {
+            if (docs.length >= DOCS_MAX_COUNT) { toast(t("minutes.af.tooMany", "Até {n} documentos por ata.", { n: DOCS_MAX_COUNT })); return; }
+            const total = docs.reduce((s, d) => s + d.size, 0) + f.size;
+            if (total > DOCS_MAX_BYTES) { toast(t("minutes.af.docsBig", "Os documentos passam de {n} MB juntos. Envie menos arquivos ou um PDF menor.", { n: Math.round(DOCS_MAX_BYTES / 1048576) })); return; }
+            if (!docs.some(d => d.name === f.name && d.size === f.size)) docs.push(f);
+          } else bad.push(f.name);
+        });
+        if (bad.length) toast(t("minutes.af.unsupported", "Formato não aceito: {f}", { f: bad.join(", ") }));
+        refresh();
+      };
+      const finish = val => { try { dlg.close(); } catch {} dlg.remove(); resolve(val); };
+      dlg.querySelector("[data-afd-file]").onchange = e => { add(e.target.files); e.target.value = ""; };
+      notesEl.oninput = refresh;
+      const drop = dlg.querySelector("[data-afd-drop]");
+      drop.ondragover = e => { e.preventDefault(); drop.classList.add("is-over"); };
+      drop.ondragleave = () => drop.classList.remove("is-over");
+      drop.ondrop = e => { e.preventDefault(); drop.classList.remove("is-over"); add(e.dataTransfer?.files); };
+      dlg.querySelectorAll("[data-afd-x]").forEach(b => { b.onclick = () => finish(null); });
+      dlg.addEventListener("cancel", e => { e.preventDefault(); finish(null); });
+      go.onclick = () => {
+        const notes = notesEl.value.trim();
+        if (!audio && !docs.length && !notes) return;
+        const detail = dlg.querySelector("input[name=pmAfdDetail]:checked")?.value || "standard";
+        try { localStorage.setItem("myplan.minutesDetail", detail); } catch {}
+        finish({ audio, docs, notes, detail, insertMode: dlg.querySelector("[data-afd-ins]")?.value || "replace" });
+      };
+      add(files);
+      dlg.showModal();
+    });
+  }
+
+  let sourcesBusy = false;
+  function setSourcesBusy(msg) {
+    const modal = $("#proMinuteEditorModal");
+    let bar = $("#pm-afBusy");
+    if (!msg) { if (bar) bar.hidden = true; if ($("#btnPmAudioFile")) $("#btnPmAudioFile").disabled = false; return; }
+    if (!bar && modal) {
+      bar = document.createElement("div");
+      bar.id = "pm-afBusy";
+      bar.className = "pm-af-busy";
+      bar.setAttribute("role", "status");
+      bar.innerHTML = `<span class="pm-af-spin" aria-hidden="true"></span><span data-af-msg></span>`;
+      const anchor = $("#pm-audioBar");
+      if (anchor) anchor.after(bar); else modal.prepend(bar);
+    }
+    if (bar) { bar.hidden = false; bar.querySelector("[data-af-msg]").textContent = msg; }
+    if ($("#btnPmAudioFile")) $("#btnPmAudioFile").disabled = true;
+  }
+
+  /* documentos e anotações vão junto com o pedido; o áudio sobe antes em partes (serve para qualquer tamanho) */
+  async function sourcesPayload({ audio = null, docs = [], notes = "" }, busy) {
+    const out = {};
+    if (docs.length || String(notes || "").trim()) {
+      busy(t("minutes.af.readingDocs", "Lendo os documentos…"));
+      const sources = [];
+      for (const f of docs) sources.push({ name: f.name, mimeType: docMimeOf(f), dataBase64: await fileToDataUrl(f) });
+      if (String(notes || "").trim()) sources.push({ kind: "text", name: t("minutes.af.notes", "Anotações (opcional)"), text: String(notes).trim() });
+      out.sources = sources;
+    }
+    if (audio) {
+      busy(t("minutes.af.reading", "Lendo o arquivo de áudio…"));
+      out.durationSec = await audioDurationSec(audio);
+      let lastPct = -1;
+      out.uploadId = await window.FeriasApi.uploadMedia(audio, {
+        fileName: audio.name || "reuniao", mimeType: audioMimeOf(audio),
+        onProgress: f => { const pc = Math.floor(f * 100); if (pc !== lastPct) { lastPct = pc; busy(t("ag.r.uploading", "Enviando o áudio para o servidor… {p}%", { p: pc })); } }
+      });
+    }
+    return out;
+  }
+
+  /* Modo Pessoal: a ata é título + texto. Preenche a janela "Nova Ata / Nota" a partir de arquivos. */
+  async function personalMinuteFromFiles() {
+    const bodyEl = document.getElementById("pmin-body");
+    const titleEl = document.getElementById("pmin-title");
+    const btn = document.getElementById("btnPminFromFiles");
+    const stat = document.getElementById("pmin-afStatus");
+    if (!bodyEl || sourcesBusy) return;
+    const pick = await askMinuteSources({ hasText: bodyEl.value.trim().length > 400 });
+    if (!pick) return;
+    if (navigator.onLine === false) return toast(t("ag.r.fileOffline", "Sem internet agora. Envie o arquivo quando a conexão voltar."));
+    sourcesBusy = true;
+    const busy = msg => { if (stat) { stat.hidden = !msg; stat.textContent = msg || ""; } if (btn) btn.disabled = Boolean(msg); };
+    try {
+      const payload = { cardName: document.getElementById("f-name")?.value || "", title: titleEl?.value || "", detail: pick.detail };
+      Object.assign(payload, await sourcesPayload(pick, busy));
+      busy(pick.detail === "complete"
+        ? t("minutes.af.workingComplete", "Ata super completa: a IA lê todo o material e escreve cada parte em detalhes… pode levar de 5 a 15 minutos. Pode continuar usando o app.")
+        : t("minutes.af.working", "A IA está lendo o material e escrevendo a ata…"));
+      const res = await window.FeriasApi.aiAudioToMinutes(payload);
+      if (Array.isArray(res?.skippedSources) && res.skippedSources.length) toast(t("minutes.af.skipped", "Não foi possível ler: {f}", { f: res.skippedSources.join(", ") }));
+      const text = minuteHtmlToText(res?.html || "");
+      if (!text) throw new Error(t("minutes.audioErr", "Falha ao gerar ata a partir do áudio."));
+      bodyEl.value = pick.insertMode === "append" && bodyEl.value.trim() ? `${bodyEl.value.trim()}\n\n${text}` : text;
+      bodyEl.dispatchEvent(new Event("input", { bubbles: true }));
+      if (titleEl && res.title && (!titleEl.value.trim() || /^Ata - /i.test(titleEl.value))) titleEl.value = res.title;
+      toast(res.summary || t("minutes.audioOk", "Ata Executiva gerada com sucesso a partir do áudio!"));
+    } catch (err) {
+      toast(String(err?.message || t("minutes.audioErr", "Falha ao gerar ata a partir do áudio.")));
+    } finally {
+      sourcesBusy = false;
+      busy("");
+    }
+  }
+
+  /** gera a ata no editor aberto a partir de áudio e/ou documentos e anotações */
+  async function generateFromSources({ audio = null, docs = [], notes = "", detail = "standard", insertMode = "replace" } = {}) {
+    const ctx = getActiveContext();
+    if (!ctx?.minute) return toast(t("minutes.af.noMinute", "Abra uma ata para gerar a partir de arquivos."));
+    if (sourcesBusy) return toast(t("minutes.af.busy", "Já existe uma ata sendo gerada a partir de arquivos. Aguarde terminar."));
+    if (!audio && !docs.length && !String(notes || "").trim()) return;
+    if (navigator.onLine === false) return toast(t("ag.r.fileOffline", "Sem internet agora. Envie o arquivo quando a conexão voltar."));
+    if (!window.FeriasApi?.aiAudioToMinutes || (audio && !window.FeriasApi?.uploadMedia)) return toast(t("minutes.audioErr", "Falha ao gerar ata a partir do áudio."));
+    sourcesBusy = true;
+    const workingMsg = detail === "complete"
+      ? t("minutes.af.workingComplete", "Ata super completa: a IA lê todo o material e escreve cada parte em detalhes… pode levar de 5 a 15 minutos. Pode continuar usando o app.")
+      : t("minutes.af.working", "A IA está lendo o material e escrevendo a ata…");
+    const canAttach = Boolean(ctx.card && ctx.trip?.id && ctx.trip.id !== "local");
+    try {
+      const payload = {
+        cardName: ctx.card?.name || "",
+        title: $("#pm-title")?.value || ctx.minute?.title || "",
+        meetingDate: $("#pm-meetingDate")?.value || "",
+        participants: ctx.minute?.participants || [],
+        detail
+      };
+      Object.assign(payload, await sourcesPayload({ audio, docs, notes }, setSourcesBusy));
+      if (audio) {
+        // o áudio fica anexado ao cartão (o mesmo envio serve para a IA)
+        if (canAttach && window.FeriasApi.attachUpload) {
+          try {
+            const att = await window.FeriasApi.attachUpload(payload.uploadId, ctx.trip.id, ctx.card.id, audio.name || "reuniao", { keep: true });
+            if (att) { if (!Array.isArray(ctx.card.attachments)) ctx.card.attachments = []; ctx.card.attachments.push(att); }
+          } catch (err) { toast(String(err?.message || t("minutes.af.attachFail", "Um arquivo não pôde ser anexado ao cartão, mas a ata será gerada."))); }
+        }
+      }
+      setSourcesBusy(workingMsg);
+      const res = await window.FeriasApi.aiAudioToMinutes(payload);
+      if (Array.isArray(res?.skippedSources) && res.skippedSources.length) toast(t("minutes.af.skipped", "Não foi possível ler: {f}", { f: res.skippedSources.join(", ") }));
+      // a pessoa pode ter trocado de ata enquanto a IA trabalhava
+      const now = getActiveContext();
+      const dlg = $("#proMinuteEditorModal");
+      if (!now || now.minute !== ctx.minute || !dlg?.open) await saveResultIntoMinute(ctx, res, insertMode);
+      else applyAudioMinuteResult(res, ctx, insertMode);
+      // os documentos da reunião também ficam anexados ao cartão
+      if (canAttach && docs.length && window.FeriasApi.uploadAttachment) {
+        let attached = 0;
+        for (const f of docs) {
+          try { const att = await window.FeriasApi.uploadAttachment(ctx.trip.id, ctx.card.id, f); if (att) { if (!Array.isArray(ctx.card.attachments)) ctx.card.attachments = []; ctx.card.attachments.push(att); attached++; } } catch {}
+        }
+        if (attached) { try { await host.core.saveTripRecord(ctx.trip, ""); } catch {} }
+      }
+    } catch (err) {
+      toast(String(err?.message || t("minutes.audioErr", "Falha ao gerar ata a partir do áudio.")));
+    } finally {
+      sourcesBusy = false;
+      setSourcesBusy("");
+    }
+  }
+  /* editor fechado (ou outra ata aberta) quando a IA terminou: grava direto na ata certa */
+  async function saveResultIntoMinute(ctx, res, insertMode) {
+    if (!res?.html || !ctx?.minute) return;
+    const m = ctx.minute;
+    const clean = sanitizeMinuteHtml(res.html);
+    pushVersionSnapshot(m, "Antes da Ata por Áudio (IA)");
+    m.html = insertMode === "append" && String(m.html || "").replace(/<[^>]+>/g, "").trim() ? sanitizeMinuteHtml(`${m.html}<hr>${clean}`) : clean;
+    if (res.title && (/^Nova Ata/i.test(m.title || "") || /^Ata - /i.test(m.title || "") || !m.title)) m.title = res.title;
+    m.updatedAt = new Date().toISOString();
+    if (ctx.card) mergeMeetingIntoCardNotes(ctx.card, String(res.details || "").trim() || minuteHtmlToText(res.html), "");
+    if (ctx.trip && !ctx.isStandalone) { try { await host.core.saveTripRecord(ctx.trip, ""); } catch {} }
+    if (ctx.card) renderCardMinutesList(ctx.card.id);
+    toast(t("minutes.af.readyClosed", "A ata \"{t}\" foi gerada e salva.", { t: m.title || "" }));
+  }
+  /** botão do editor: escolhe os arquivos e o tipo de ata e gera */
+  async function openSourcesFlow(files = []) {
+    if (!getActiveContext()?.minute) return toast(t("minutes.af.noMinute", "Abra uma ata para gerar a partir de arquivos."));
+    if (pmAudioRecorder && pmAudioRecorder.state !== "inactive") return toast(t("minutes.af.recording", "Termine a gravação atual antes de enviar um arquivo."));
+    const hasText = Boolean(($("#pm-editor")?.innerText || "").replace(/\s+/g, " ").trim().length > 400);
+    const pick = await askMinuteSources({ files, hasText });
+    if (pick) generateFromSources(pick);
+  }
+  /**
+   * Entrada única usada pelo cartão (Nova ata a partir de arquivos), pelo topo e pela Ziza:
+   * cria a ata no cartão indicado (ou abre uma ata avulsa) e gera a partir dos arquivos.
+   * Com { detail } já definido e arquivos dados, pula a janela de escolha.
+   */
+  async function minuteFromFiles({ cardId = "", files = [], detail = "" } = {}) {
+    if (!host) return;
+    const list = [...(files || [])].filter(Boolean);
+    let pick = null;
+    if (list.length && DETAILS.includes(detail)) {
+      const audio = list.find(isAudioFile) || null;
+      const docs = list.filter(isDocFile).slice(0, DOCS_MAX_COUNT);
+      if (!audio && !docs.length) return toast(t("minutes.af.unsupported", "Formato não aceito: {f}", { f: list.map(f => f.name).join(", ") }));
+      pick = { audio, docs, notes: "", detail, insertMode: "replace" };
+    } else {
+      pick = await askMinuteSources({ files: list });
+      if (!pick) return;
+    }
+    const ctxCard = cardId ? host.findCardContext(cardId) : null;
+    if (ctxCard) await createNewMinuteForCard(cardId);
+    else openStandaloneNewMinute();
+    if (!getActiveContext()?.minute) return;
+    try { localStorage.setItem("myplan.minutesDetail", pick.detail); } catch {}
+    generateFromSources(pick);
   }
 
   /* ---------- MELHORAR COM IA + HISTÓRICO DE VERSÕES ---------- */
@@ -2017,6 +2339,8 @@
       const m = AS ? await AS.choose($("#btnPmRecordAudio")) : "mic";
       if (m) startPmAudioRecording(m);
     };
+    // v202: ata a partir de arquivos (áudio e/ou PowerPoint, PDF, Word, Excel, TXT, anotações)
+    if ($("#btnPmAudioFile")) $("#btnPmAudioFile").onclick = () => openSourcesFlow();
     if ($("#btnPmNotebook")) {
       const sp = $("#btnPmNotebook span");
       if (sp) sp.textContent = t("nb.ataBtn", "Gravar com caderno em tela cheia");
@@ -2112,6 +2436,16 @@
     createNewMinuteForCard,
     openStandaloneNewMinute,
     openMinuteEditor,
-    exportMinute
+    exportMinute,
+    // v202: ata a partir de arquivos (áudio e/ou documentos)
+    minuteFromFiles,
+    openSourcesFlow,
+    personalMinuteFromFiles,
+    isMinuteSource: f => isAudioFile(f) || isDocFile(f),
+    isAudioFile
   };
+  // botão da janela de ata do modo Pessoal (existe sempre no HTML)
+  document.addEventListener("click", ev => {
+    if (ev.target.closest?.("#btnPminFromFiles")) { ev.preventDefault(); personalMinuteFromFiles(); }
+  });
 })();

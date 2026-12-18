@@ -13502,6 +13502,15 @@
         window.MyPlanMinutes?.createNewMinuteForCard(editingProCardId);
       };
     }
+    // v202: nova ata gerada a partir de arquivos (áudio, PowerPoint, PDF, Word, Excel, TXT, anotações)
+    if ($("#btnProCardMinuteFiles")) {
+      $("#btnProCardMinuteFiles").onclick = () => {
+        if (!editingProCardId) {
+          return core.toast("Salve o cartão primeiro para criar Atas de Reunião vinculadas.");
+        }
+        window.MyPlanMinutes?.minuteFromFiles({ cardId: editingProCardId });
+      };
+    }
     if ($("#btnProCardHeadSave")) {
       $("#btnProCardHeadSave").onclick = () => {
         $("#proCardForm")?.requestSubmit();
@@ -14338,6 +14347,8 @@
       let dragDepth = 0;
 
       const isExternalFileDrag = e => {
+        // v202: arquivo solto no chat da Ziza é anexo da conversa, não um cartão novo
+        if (e.target?.closest?.(".zc-panel, dialog.pm-afd")) return false;
         const types = e.dataTransfer?.types ? [...e.dataTransfer.types] : [];
         return types.includes("Files");
       };
