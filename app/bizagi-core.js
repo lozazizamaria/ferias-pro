@@ -956,7 +956,10 @@
       const dur = Math.max(1, Math.round(num(n.duration, 1)) || 1);
       let s = startIso;
       preds.forEach(p => { const e = endOf.get(p); if (e && addDaysIso(e, 1) > s) s = addDaysIso(e, 1); });
-      const e = addDaysIso(s, dur - 1);
+      let e = addDaysIso(s, dur - 1);
+      // v209: prazo definido na etapa (dueDate) vira o término do cartão; nunca antes do início
+      const due = ISO.test(String(n.dueDate || "")) ? n.dueDate : "";
+      if (due) e = due >= s ? due : s;
       endOf.set(n.id, e);
       const lane = laneById.get(n.laneId);
       plan.push({ nodeId: n.id, name: str(n.label).trim() || "Tarefa", assignee: lane ? String(lane.assignee || lane.name || "") : "", start: s, end: e, preds, done: Boolean(n.done), cardId: n.cardId || "" });

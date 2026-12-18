@@ -3123,6 +3123,7 @@
       body: `${hit ? `<div class="bz-seg bz-ai-mode"><button type="button" data-mode="enrich" class="on">${esc(T("bizagi.ai.enrich", "Enriquecer este fluxo"))}</button><button type="button" data-mode="create">${esc(T("bizagi.ai.create", "Criar novo fluxo"))}</button></div>` : ""}
         ${linkedCardId ? `<label class="bz-check"><input type="checkbox" data-ctx checked> <span>${esc(T("bizagi.ai.cardCtx", "Incluir contexto do cartão (título, observações, checklist, ações adotadas e atas)"))}</span></label>` : ""}
         <p class="muted small">${esc(T("bizagi.ai.intro", "Combine quantas fontes quiser: grave ou envie áudios, fotos de fluxogramas no quadro, prints, PDFs, documentos, planilhas e instruções em texto. A IA analisa tudo em conjunto."))}</p>
+        <label class="bz-field bz-ai-enddate"><span>${esc(T("bizagi.ai.endDate", "Data final do evento (opcional)"))}</span><input type="date" data-enddate aria-label="${esc(T("bizagi.ai.endDate", "Data final do evento (opcional)"))}"></label>
         <div class="bz-ai-add">
           <button type="button" class="btn ghost" data-add="rec">${ico("mic", 16)} ${esc(T("bizagi.ai.addAudio", "+ Gravar / Inserir Áudio"))}</button>
           <button type="button" class="btn ghost" data-add="file">${ico("upload", 16)} ${esc(T("bizagi.ai.addFile", "+ Inserir Imagem / Arquivo"))}</button>
@@ -3278,6 +3279,7 @@
           mode, tripId: (hit?.tr || homeTrip())?.id || "",
           title: hit ? hit.d.title : "",
           lang: root.MyPlanI18n?.getLang?.() || "",
+          endDate: dlg.querySelector("[data-enddate]")?.value || "",
           cardContext: useCtx && linkedCardId ? cardContextFor(linkedCardId) : null,
           existing: mode === "enrich" && hit ? hit.d : null,
           sources: await Promise.all(sources.map(async s => (s.kind === "text"

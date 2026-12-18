@@ -121,8 +121,8 @@
         <button type="button" class="mdr-icon" data-mdr="close" aria-label="${esc(T("common.close", null, "Fechar"))}">${ICO.x}</button>
       </div>
       <div class="mdr-fields">
-        <label><span>${esc(T("dateRange.start", null, "Início"))}</span><input type="date" data-mdr-in="a" value="${esc(a)}"></label>
-        <label><span>${esc(T("dateRange.end", null, "Fim / prazo"))}</span><input type="date" data-mdr-in="b" value="${esc(b)}"></label>
+        <label><span>${esc(T("dateRange.start", null, "Início"))}</span><input type="date" data-mdr-in="a" data-mdr-native value="${esc(a)}"></label>
+        <label><span>${esc(T("dateRange.end", null, "Fim / prazo"))}</span><input type="date" data-mdr-in="b" data-mdr-native value="${esc(b)}"></label>
       </div>
       <p class="mdr-summary"><span class="mdr-badge">${esc(summary)}</span>${n.dueDate ? ` <span class="muted">${esc(title(a, b))}</span>` : ""}</p>
       <div class="mdr-nav">
@@ -221,13 +221,20 @@
       cur[inp.dataset.mdrIn] = clean(inp.value);
       const d = parse(inp.value);
       if (d) { cur.y = d.getFullYear(); cur.m = d.getMonth(); }
+      const key = inp.dataset.mdrIn;
       render();
+      // v209: o render recria os campos; devolve o foco ao campo editado (sem reabrir nem mover o popup)
+      const again = cur && cur.el.querySelector(`[data-mdr-in="${key}"]`);
+      if (again) { try { again.focus({ preventScroll: true }); } catch {} }
     });
     backdrop.addEventListener("click", close);
     cur.onKey = ev => { if (ev.key === "Escape" && cur) { ev.stopPropagation(); ev.preventDefault(); close(); } };
     cur.onDoc = ev => { if (cur && ev.target && ev.target.isConnected && !cur.el.contains(ev.target) && !(cur.anchor && cur.anchor.contains(ev.target)) && ev.target !== cur.backdrop) close(); };
     document.addEventListener("keydown", cur.onKey, true);
     setTimeout(() => { if (cur && cur.el === el) document.addEventListener("pointerdown", cur.onDoc, true); }, 0);
+    // v209: se o diálogo ainda estiver animando (transform), reposiciona quando a animação terminar
+    const onHostAnim = () => { if (cur && cur.el === el) position(); };
+    if (host !== document.body) host.addEventListener("animationend", onHostAnim, { once: true });
     render();
     try { el.querySelector(".mdr-day.is-end, .mdr-day.is-today, .mdr-day")?.focus({ preventScroll: true }); } catch {}
   }

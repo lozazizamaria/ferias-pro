@@ -186,13 +186,16 @@ Monte UM processo sequencial claro e executável:
 7. Notas importantes como "note" e documentos produzidos como "doc" (opcional, poucos).
 8. "duration" em dias (número) quando houver prazo/estimativa; senão 0.
 9. Nunca invente responsáveis ou etapas sem base nas fontes; se faltar informação, use o bom senso do processo e registre em "warnings".
+10. Datas: NUNCA escreva datas no texto do "label". Use o campo "dueDate" de cada etapa no formato AAAA-MM-DD.
+11. Se a mensagem trouxer "DATA FINAL DO EVENTO", essa data é o dueDate da(s) etapa(s) que entregam o evento (normalmente a última) e as etapas anteriores recebem datas anteriores, em ordem, respeitando a sequência e as durações. Preencha dueDate em TODAS as etapas do tipo task nesse caso.
+12. Sem data final informada, deixe dueDate vazio, exceto se as fontes trouxerem prazos explícitos para uma etapa.
 Retorne EXCLUSIVAMENTE JSON válido:
 {
   "title": "Nome do processo",
   "subtitle": "Objetivo ou escopo em uma frase",
   "summary": "Resumo do que foi entendido das fontes",
   "lanes": [{"name": "Raia/Responsável", "assignee": ""}],
-  "nodes": [{"id": "n1", "type": "start|task|xor|and|timer|message|intermediate|end|note|doc", "label": "texto", "lane": "nome exato da raia", "duration": 0}],
+  "nodes": [{"id": "n1", "type": "start|task|xor|and|timer|message|intermediate|end|note|doc", "label": "texto", "lane": "nome exato da raia", "duration": 0, "dueDate": ""}],
   "edges": [{"from": "n1", "to": "n2", "label": ""}],
   "warnings": []
 }`;
@@ -231,6 +234,7 @@ function install(ctx) {
     }
     const intro = [
       `Data de referência: ${new Date().toISOString().slice(0, 10)}.`,
+      /^\d{4}-\d{2}-\d{2}$/.test(String(body.endDate || "")) ? `DATA FINAL DO EVENTO: ${body.endDate}. Preencha o dueDate das etapas conforme a regra 11.` : "",
       body.title ? `Nome sugerido pelo usuário: ${String(body.title).slice(0, 200)}.` : "",
       cardTxt ? `CONTEXTO DO CARTÃO VINCULADO:\n${cardTxt}` : "",
       enrich ? `MODO ENRIQUECER: o diagrama abaixo já existe. Devolva o processo COMPLETO, preservando as etapas válidas (mesmos textos) e acrescentando/ajustando o que as novas fontes indicarem.\n${diagramOutline(body.existing)}` : "MODO CRIAR: monte o processo a partir das fontes.",

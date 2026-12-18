@@ -2362,6 +2362,7 @@
   },
   "bizagi": {
     "ai": {
+      "endDate": "活动结束日期（可选）",
       "addAudio": "+ 录制 / 插入音频",
       "addFile": "+ 插入图片 / 文件",
       "addText": "+ 添加文本",

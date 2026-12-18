@@ -1399,7 +1399,10 @@ dialog {
   overflow-y: auto;
   box-shadow: var(--shadow);
 }
-dialog[open] { animation: pop 0.18s; }
+/* v209: a entrada do diálogo só faz fade (sem transform). Com transform, o <dialog> vira bloco de
+   contenção dos popups fixos dentro dele (seletor de datas) e eles "pulam" ao fim da animação. */
+@keyframes dlgFade { from { opacity: 0; } to { opacity: 1; } }
+dialog[open] { animation: dlgFade 0.18s; }
 dialog::backdrop { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(5px); }
 .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
 .modal-head-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }

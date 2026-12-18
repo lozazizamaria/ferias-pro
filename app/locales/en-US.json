@@ -2362,6 +2362,7 @@
   },
   "bizagi": {
     "ai": {
+      "endDate": "Event end date (optional)",
       "addAudio": "+ Record / Insert Audio",
       "addFile": "+ Insert Image / File",
       "addText": "+ Add Text",
