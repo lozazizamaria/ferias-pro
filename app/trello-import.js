@@ -213,7 +213,7 @@
             .forEach(it => {
               const text = (prefix + str(it.name).trim()).trim();
               if (!text) return;
-              const sub = { id: uid("st_"), text, done: it.state === "complete", prio: "Média" };
+              const sub = { id: uid("st_"), text, done: it.state === "complete" }; // v212: prioridade herdada do cartão
               const d = splitDateTime(it.due);
               if (d.date) sub.dueDate = d.date;
               const who = members.get(it.idMember);

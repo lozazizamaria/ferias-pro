@@ -109,7 +109,7 @@
             out.push({
               kind: "item", key: `${p.id}:${a.id}:st:${st.id || idx}`, tripId: p.id, cardId: String(a.id), subtaskId: st.id || "", subtaskIdx: idx,
               projectName: p.name || "", color: p.color || "", title: String(st.text || st.title || "").trim() || "—",
-              parentTitle: String(a.name || ""), type: a.type || "", tags: common.tags, priority: st.prio || a.priority || "",
+              parentTitle: String(a.name || ""), type: a.type || "", tags: common.tags, priority: ((st && (st.prioManual || (st.prio && st.prio !== "Média")) && st.prio) || a.priority || st.prio || ""), // v212: herda do cartão salvo se manual
               assignees: common.assignees, done: Boolean(st.done), canEdit: common.canEdit, day: due, role: "item", time: "", endTime: ""
             });
           });

@@ -89,7 +89,7 @@
         completed: false,
         order: i,
         tags: [...it.tags],
-        subtasks: it.subtasks.map((txt, j) => ({ id: uid(), text: txt, done: false, prio: "Média", order: j })),
+        subtasks: it.subtasks.map((txt, j) => ({ id: uid(), text: txt, done: false, order: j })), // v212: prioridade herdada do cartão
         deps: it.deps.filter(d => keyToId.has(d.key)).map(d => ({ id: keyToId.get(d.key), type: d.type, lag: d.lag })),
         templateRef: { templateId: tpl.id, key: it.key, offset: formatOffset(it.offsetStart) },
         assigneesList: [],

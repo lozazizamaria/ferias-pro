@@ -20500,3 +20500,7 @@ dialog.pm-afd::backdrop { background: rgba(15, 23, 42, .45); }
 @media (prefers-reduced-motion: reduce) { .pm-af-spin { animation-duration: 2.4s; } }
 .pmin-af-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pmin-af-row small { overflow-wrap: anywhere; }
+
+/* v212: prioridade do item herdada do cartão — borda tracejada; a própria fica com borda cheia */
+.chk-prio-sel.is-inherited { border-style: dashed; font-style: italic; }
+.chk-sub-chip.is-prio { font-weight: 700; }

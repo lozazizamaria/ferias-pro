@@ -286,7 +286,7 @@
           const isD = Boolean(st.done);
           ct.total++;
           if (isD) ct.done++;
-          const pr = st.prio === "Alta" || st.prio === "Baixa" ? st.prio : "Média";
+          const pr = window.MyPlanUtils?.checklistItemPrio ? window.MyPlanUtils.checklistItemPrio(st, c.priority) : (st.prio === "Alta" || st.prio === "Baixa" ? st.prio : "Média"); // v212: herda do cartão
           if (isD) chkByPrio[pr].done++;
           else chkByPrio[pr].pend++;
 

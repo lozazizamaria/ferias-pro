@@ -80,7 +80,7 @@
       if (s && e) st.startDate = s; else delete st.startDate;
     } else if (key === "assignee") { if (f.assignee) st.assignee = f.assignee; else delete st.assignee; }
     else if (key === "notes") { if (f.notes) st.notes = f.notes; else delete st.notes; }
-    else if (key === "prio") st.prio = f.prio;
+    else if (key === "prio") { st.prio = f.prio; st.prioManual = true; } // v212: veio do cartão vinculado = escolha explícita
   }
 
   /**

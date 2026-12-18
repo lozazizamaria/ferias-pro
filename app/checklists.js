@@ -35,6 +35,21 @@
     if (p === "Alta" || p === "Baixa" || p === "Média") return p;
     return "Média";
   }
+  /* v212: prioridade efetiva do item = a escolhida manualmente ou, por padrão, a do cartão */
+  const U = () => window.MyPlanUtils || {};
+  const isPrioManual = st => (U().isChecklistPrioManual ? U().isChecklistPrioManual(st) : Boolean(st && st.prio && st.prio !== "Média"));
+  const itemPrio = (st, cardPrio) => (U().checklistItemPrio ? U().checklistItemPrio(st, cardPrio) : normPrio(isPrioManual(st) ? st.prio : cardPrio));
+  const setItemPrio = (st, v) => { if (U().setChecklistItemPrio) U().setChecklistItemPrio(st, v); else if (v) { st.prio = v; st.prioManual = true; } else { delete st.prio; delete st.prioManual; } };
+  const tPrio = p => (p === "Alta" ? tChkSafe("prioHigh", "Alta") : p === "Baixa" ? tChkSafe("prioLow", "Baixa") : tChkSafe("prioMedium", "Média"));
+  function tChkSafe(k, fb) { return window.MyPlanI18n?.t ? window.MyPlanI18n.t(`chkOpt.${k}`, null, fb) : fb; }
+  /** Seletor de prioridade do menu Checklist (item de cartão ganha a opção "Do cartão"). */
+  function prioSelectOpen(e, idx, cls) {
+    const opts = ["Alta", "Média", "Baixa"].map(p => `<option value="${p}" ${!e.prioInherited && e.prio === p ? "selected" : ""}>${esc(tPrio(p))}</option>`).join("");
+    const inherit = e.kind === "card-subtask"
+      ? `<option value="" ${e.prioInherited ? "selected" : ""}>${esc(tChkSafe("prioCard", "Do cartão ({p})").replace("{p}", tPrio(e.cardPrio)))}</option>`
+      : "";
+    return `<select class="chk-prio-sel ${cls} ${e.prioInherited ? "is-inherited" : ""}" data-chk-prio="${idx}" aria-label="${esc(tChkSafe("prio", "Prioridade"))}" title="${esc(e.prioInherited ? tChkSafe("prioInheritedHint", "Prioridade herdada do cartão. Escolha outra para mudar só este item.") : tChkSafe("prio", "Prioridade"))}">${inherit}${opts}`;
+  }
 
   function countActiveFilters(f) {
     let n = 0;
@@ -189,7 +204,9 @@
           subtaskIdx: subIdx,
           text: String(st.text || "").trim(),
           done: Boolean(st.done),
-          prio: normPrio(st.prio),
+          prio: itemPrio(st, card.priority),
+          prioInherited: !isPrioManual(st),
+          cardPrio: normPrio(card.priority),
           ownDate: String(st.dueDate || "").slice(0, 10),
           cardDate: String(cardDate || "").slice(0, 10),
           date: st.dueDate || cardDate || "",
@@ -462,10 +479,7 @@
               ${e.notes ? `<div class="muted small">${esc(e.notes)}</div>` : ""}
             </td>
             <td>
-              <select class="chk-prio-sel ${prioClass(e.prio)}" data-chk-prio="${idx}" aria-label="Prioridade">
-                <option value="Alta" ${e.prio === "Alta" ? "selected" : ""}>Alta</option>
-                <option value="Média" ${e.prio === "Média" ? "selected" : ""}>Média</option>
-                <option value="Baixa" ${e.prio === "Baixa" ? "selected" : ""}>Baixa</option>
+              ${prioSelectOpen(e, idx, prioClass(e.prio))}
               </select>
             </td>
             <td class="chk-date-cell">
@@ -523,10 +537,7 @@
               </div>
             </div>
             <div class="chk-mobile-meta">
-              <select class="chk-prio-sel ${prioClass(e.prio)}" data-chk-prio="${idx}" aria-label="Prioridade">
-                <option value="Alta" ${e.prio === "Alta" ? "selected" : ""}>Alta</option>
-                <option value="Média" ${e.prio === "Média" ? "selected" : ""}>Média</option>
-                <option value="Baixa" ${e.prio === "Baixa" ? "selected" : ""}>Baixa</option>
+              ${prioSelectOpen(e, idx, prioClass(e.prio))}
               </select>
               <span class="chk-type-pill" style="--chk-type-c:${esc(e.cardTypeColor)}">${esc(e.cardTypeLabel)}</span>
               ${chkDateCtl(e, idx)}
@@ -559,10 +570,9 @@
         sel.onchange = () => {
           const entry = sorted[parseInt(sel.dataset.chkPrio, 10)];
           if (!entry) return;
-          const nextPrio = normPrio(sel.value);
-          if (entry.kind === "card-subtask" && entry.subtask) entry.subtask.prio = nextPrio;
-          else if (entry.kind === "manual" && entry.manualItem) entry.manualItem.prio = nextPrio;
-          onSave?.("Prioridade atualizada!");
+          if (entry.kind === "card-subtask" && entry.subtask) setItemPrio(entry.subtask, sel.value); // "" = volta a herdar do cartão
+          else if (entry.kind === "manual" && entry.manualItem) entry.manualItem.prio = normPrio(sel.value);
+          onSave?.(tChkSafe("prioSaved", "Prioridade atualizada!"));
         };
       });
 
@@ -744,8 +754,11 @@
   const SUB_CLIP_ICO = `<svg class="mp-ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>`;
 
   /* ctx = { labels?: [{id,name,color}], assignees?: [name], tags: [name], attachments: [{id,fileName}], onAttach?: fn } */
+  const PRIO_COLOR = { Alta: "#dc2626", "Média": "#d97706", Baixa: "#16a34a" };
   function subMetaHtml(st, ctx) {
     const chips = [];
+    // v212: prioridade própria do item (a herdada do cartão não ocupa espaço)
+    if (isPrioManual(st)) chips.push(`<span class="chk-sub-chip is-prio" title="${esc(tChk("prioOwnHint", "Prioridade própria deste item (diferente do padrão do cartão)"))}" style="--lc:${PRIO_COLOR[st.prio]}"><i></i>${esc(tPrio(st.prio))}</span>`);
     (st.labels || []).forEach(id => {
       const l = (ctx.labels || []).find(x => x.id === id);
       if (l) chips.push(`<span class="chk-sub-chip" title="${esc(l.name)}" style="--lc:${esc(l.color || "#64748b")}"><i></i>${esc(l.name)}</span>`);
@@ -768,7 +781,7 @@
   }
 
   function subOptsBtnHtml(idx, attr, st) {
-    const has = Boolean((st.labels || []).length || st.assignee || (st.tags || []).length || (st.attachIds || []).length || (st.dependsOn || []).length || String(st.notes || "").trim());
+    const has = Boolean(isPrioManual(st) || (st.labels || []).length || st.assignee || (st.tags || []).length || (st.attachIds || []).length || (st.dependsOn || []).length || String(st.notes || "").trim());
     return `<button type="button" class="icon-btn subtask-opts-btn ${has ? "has-opts" : ""}" ${attr}="${idx}" title="${esc(tChk("btn", "Opções do item"))}" aria-label="${esc(tChk("btn", "Opções do item"))}">${SUB_OPTS_ICO}</button>`;
   }
 
@@ -795,7 +808,13 @@
 
     const sec = (title, body) => `<div class="chk-sub-sec"><div class="chk-sub-h">${esc(title)}</div>${body}</div>`;
     const draw = () => {
-      let html = sec(tChk("notes", "Observação"), `<textarea class="chk-sub-notes-input" data-som-notes rows="3" maxlength="4000" placeholder="${esc(tChk("notesPh", "Anotações deste item..."))}">${esc(st.notes || "")}</textarea>`);
+      // v212: prioridade do item — por padrão a do cartão; pode ser trocada só para este item
+      const manual = isPrioManual(st);
+      const cardP = normPrio(ctx.cardPrio);
+      const prioBtns = [`<button type="button" class="chk-sub-opt ${manual ? "" : "on"}" data-som-prio="">${esc(tChk("prioCard", "Do cartão ({p})").replace("{p}", tPrio(cardP)))}</button>`]
+        .concat(["Alta", "Média", "Baixa"].map(p => `<button type="button" class="chk-sub-opt ${manual && st.prio === p ? "on" : ""}" data-som-prio="${p}"><i style="--lc:${PRIO_COLOR[p]}"></i>${esc(tPrio(p))}</button>`));
+      let html = sec(tChk("prio", "Prioridade"), `<div class="chk-sub-opts">${prioBtns.join("")}</div>`);
+      html += sec(tChk("notes", "Observação"), `<textarea class="chk-sub-notes-input" data-som-notes rows="3" maxlength="4000" placeholder="${esc(tChk("notesPh", "Anotações deste item..."))}">${esc(st.notes || "")}</textarea>`);
       if (ctx.labels) {
         html += sec(tChk("label", "Etiqueta"), ctx.labels.length
           ? `<div class="chk-sub-opts">${ctx.labels.map((l, i) => `<button type="button" class="chk-sub-opt ${(st.labels || []).includes(l.id) ? "on" : ""}" data-som-label="${i}"><i style="--lc:${esc(l.color || "#64748b")}"></i>${esc(l.name)}</button>`).join("")}</div>`
@@ -833,6 +852,7 @@
         notesEl.oninput = () => { const v = notesEl.value; if (v.trim()) st.notes = v; else delete st.notes; };
         notesEl.onchange = () => onChange?.();
       }
+      el.querySelectorAll("[data-som-prio]").forEach(b => b.onclick = () => { setItemPrio(st, b.dataset.somPrio); commit(); });
       el.querySelectorAll("[data-som-label]").forEach(b => b.onclick = () => { toggleIn("labels", ctx.labels[+b.dataset.somLabel].id); commit(); });
       el.querySelectorAll("[data-som-asg]").forEach(b => b.onclick = () => {
         const name = ctx.assignees[+b.dataset.somAsg];

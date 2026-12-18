@@ -751,7 +751,7 @@
       const lane = laneById.get(n.laneId);
       const who = lane ? String(lane.assignee || "").trim() : "";
       if (!s) {
-        s = { id: makeId(), text: label || "Tarefa", done: Boolean(n.done), prio: "Média", bizagiNodeId: n.id };
+        s = { id: makeId(), text: label || "Tarefa", done: Boolean(n.done), bizagiNodeId: n.id }; // v212: prioridade herdada do cartão
         if (who) s.assignee = who;
         if (ISO.test(String(n.dueDate || ""))) s.dueDate = n.dueDate;
         subs.push(s);

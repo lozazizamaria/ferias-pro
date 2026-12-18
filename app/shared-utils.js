@@ -724,7 +724,7 @@
   }
 
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "211";
+  const APP_ASSET_VER = "212";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);
@@ -1010,7 +1010,28 @@
     }
   }
 
+  /* v212: prioridade de item de checklist — herda a do cartão; só usa a própria quando escolhida
+     manualmente (prioManual). Legado: Alta/Baixa gravadas antes contam como manuais; "Média"
+     antiga (era o padrão de criação) passa a herdar do cartão. */
+  const CHK_PRIOS = ["Alta", "Média", "Baixa"];
+  function isChecklistPrioManual(st) {
+    return Boolean(st && CHK_PRIOS.includes(st.prio) && (st.prioManual || st.prio !== "Média"));
+  }
+  function checklistItemPrio(st, cardPrio) {
+    if (isChecklistPrioManual(st)) return st.prio;
+    return CHK_PRIOS.includes(cardPrio) ? cardPrio : "Média";
+  }
+  /** value vazio/inválido = volta a herdar do cartão. */
+  function setChecklistItemPrio(st, value) {
+    if (!st) return;
+    if (CHK_PRIOS.includes(value)) { st.prio = value; st.prioManual = true; }
+    else { delete st.prio; delete st.prioManual; }
+  }
+
   const api = {
+    isChecklistPrioManual,
+    checklistItemPrio,
+    setChecklistItemPrio,
     autoResizeChecklistField,
     bindChecklistAutogrow,
     checklistEnterToBlur,

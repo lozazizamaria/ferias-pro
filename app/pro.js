@@ -684,7 +684,8 @@
               id: st?.id || core.uid(),
               text: String(st?.text || "").trim(),
               done: Boolean(st?.done),
-              prio: ["Alta", "Média", "Baixa"].includes(st?.prio) ? st.prio : "Média",
+              // v212: sem prioridade própria o item herda a do cartão (não grava "Média" por padrão)
+              ...(["Alta", "Média", "Baixa"].includes(st?.prio) ? { prio: st.prio } : {}),
               ...(st?.dueDate ? { dueDate: String(st.dueDate).slice(0, 10) } : {}),
               ...(st?.dueDate && st?.startDate && /^\d{4}-\d{2}-\d{2}$/.test(String(st.startDate).slice(0, 10)) && String(st.startDate).slice(0, 10) < String(st.dueDate).slice(0, 10) ? { startDate: String(st.startDate).slice(0, 10) } : {}),
               ...(Number.isFinite(Number(st?.globalOrder)) ? { globalOrder: Number(st.globalOrder) } : {}),
@@ -2715,7 +2716,7 @@
       if (ch.progress !== undefined && ch.progress !== "") { const p = Math.max(0, Math.min(100, Number(ch.progress) || 0)); a.progress = p; if (p >= 100) a.completed = true; else if (a.completed) a.completed = false; }
       if (ch.location) a.location = ch.location;
       if (ch.appendNote) { const stamp = new Date().toLocaleDateString(); a.notes = [String(a.notes || "").trim(), `${stamp}: ${ch.appendNote}`].filter(Boolean).join("\n"); }
-      if (ch.addChk) { a.subtasks = Array.isArray(a.subtasks) ? a.subtasks : []; a.subtasks.push({ id: core.uid(), text: ch.addChk.slice(0, 200), done: false, prio: "Média" }); }
+      if (ch.addChk) { a.subtasks = Array.isArray(a.subtasks) ? a.subtasks : []; a.subtasks.push({ id: core.uid(), text: ch.addChk.slice(0, 200), done: false }); } // v212: prioridade herdada do cartão
       if (ch.prefix && !String(a.name || "").startsWith(ch.prefix)) a.name = `${ch.prefix}${a.name || ""}`.slice(0, 300);
       if (ch.replace && ch.replace[0]) a.name = String(a.name || "").split(ch.replace[0]).join(ch.replace[1]).trim() || a.name;
       if (ch.archive) { a.archived = true; a.archivedAt = new Date().toISOString(); }
@@ -11019,6 +11020,7 @@
     };
     /* v194: contexto das opções do item (etiqueta, responsável, tags, anexos do cartão) */
     const subOptsCtx = () => ({
+      cardPrio: $("#pc-priority")?.value || "Média", // v212: padrão herdado pelos itens
       labels: getMergedLabels().map(l => ({ id: l.id, name: l.name, color: l.color })),
       assignees: Array.from($("#pc-assignee")?.options || []).map(o => o.value).filter(Boolean),
       tags: core.getAllAvailableTags(),
