@@ -724,7 +724,7 @@
   }
 
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "202";
+  const APP_ASSET_VER = "203";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);

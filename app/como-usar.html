@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en-US" data-theme="light">
+<html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-<title data-i18n-doc-title="landing.pageTitle">Ziza — Gestão Profissional &amp; Vida Pessoal em um Só Lugar</title>
-<meta name="description" content="Planeje projetos complexos, viagens e finanças com Gantt, Calendário Anual por Semanas, Mapas Inteligentes (Terra e Ar), Inteligência Artificial prática e Dividir Despesas.">
+<title data-i18n-doc-title="landing.pageTitle">Ziza — Manual completo do Modo Profissional</title>
+<meta name="description" content="Manual e guia completo do Ziza: Quadro, Cronograma, Planejamento PM, Bizagi, Caderno de reunião, Copiloto WhatsApp, IA, segurança e relatórios. Conheça cada função do Modo Profissional.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" id="lpThemeColor">
 <script>
@@ -17,43 +17,38 @@
     } catch (e) { /* storage bloqueado: segue no tema padrão */ }
   })();
 </script>
-<link rel="icon" type="image/svg+xml" href="/icons/icon.svg?v=202">
+<link rel="icon" type="image/svg+xml" href="/icons/icon.svg?v=203">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="sobre.css?v=202">
+<link rel="stylesheet" href="sobre.css?v=203">
 </head>
 <body>
 
-<!-- ==================== SEÇÃO 1: NAVBAR FIXA E LIMPA ==================== -->
+<!-- ==================== NAVBAR ==================== -->
 <header class="lp-nav" id="lpNav">
   <div class="lp-container lp-nav-inner">
     <a class="lp-brand" href="#topo" aria-label="Ziza">
       <span class="lp-brand-logo" aria-hidden="true">
-        <img src="/icons/icon.svg?v=202" alt="" width="34" height="34">
+        <img src="/icons/icon.svg?v=203" alt="" width="34" height="34">
       </span>
       <span class="lp-brand-name">Ziza</span>
     </a>
 
-    <nav class="lp-nav-links" aria-label="Main navigation">
-      <a href="#ecossistema" data-i18n="landing.navEco">Ecossistema</a>
-      <a href="#modo-pessoal" data-i18n="landing.navPersonal">Modo Pessoal</a>
-      <a href="#boas-praticas" data-i18n="landing.navBestPractices">Boas Práticas</a>
-      <a href="#funcionalidades" data-i18n="landing.navFeatures">Funcionalidades</a>
+    <nav class="lp-nav-links" aria-label="Navegação principal">
+      <a href="#whatsapp">WhatsApp</a>
+      <a href="#seguranca">Segurança</a>
+      <a href="#manual">Manual</a>
       <a href="#planos" data-i18n="landing.navPlans">Planos</a>
+      <a href="mapa-do-site.html">Mapa do site</a>
     </nav>
 
     <div class="lp-nav-actions">
-      <button type="button" class="lp-lang-btn" id="lpLangBtn" data-i18n-lang-btn title="Change Language" aria-label="Language">
-        <span aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> </span>
-        <span class="lp-lang-code" data-lang-code>EN</span>
-        <span class="lp-lang-caret" aria-hidden="true">▾</span>
-      </button>
       <button type="button" class="lp-theme-btn is-icon" id="lpThemeBtnNav" data-i18n-title="landing.themeToggle" title="Alternar Modo Dia / Noite" aria-pressed="false" aria-label="Alternar Modo Dia / Noite">
         <span class="lp-theme-ico" aria-hidden="true"></span>
       </button>
-      <a class="lp-btn lp-btn-ghost lp-hide-xs" href="/" data-i18n="landing.navLogin">Entrar</a>
-      <a class="lp-btn lp-btn-primary" href="/" data-i18n="landing.navStart">Começar Grátis</a>
+      <a class="lp-btn lp-btn-ghost lp-hide-xs" href="/">Entrar</a>
+      <a class="lp-btn lp-btn-primary" href="/">Começar grátis</a>
       <button type="button" class="lp-nav-toggle" id="lpMobileMenuBtn" aria-label="Menu" aria-expanded="false" aria-controls="lpMobileDrawer">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
@@ -62,14 +57,14 @@
 
   <div class="lp-mobile-drawer" id="lpMobileDrawer" hidden>
     <div class="lp-container lp-mobile-drawer-inner">
-      <a href="#ecossistema" data-i18n="landing.navEco">Ecossistema</a>
-      <a href="#modo-pessoal" data-i18n="landing.navPersonal">Modo Pessoal</a>
-      <a href="#boas-praticas" data-i18n="landing.navBestPractices">Boas Práticas</a>
-      <a href="#funcionalidades" data-i18n="landing.navFeatures">Funcionalidades</a>
+      <a href="#whatsapp">WhatsApp</a>
+      <a href="#seguranca">Segurança</a>
+      <a href="#manual">Manual</a>
       <a href="#planos" data-i18n="landing.navPlans">Planos</a>
+      <a href="mapa-do-site.html">Mapa do site</a>
       <div class="lp-mobile-drawer-ctas">
-        <a class="lp-btn lp-btn-ghost" href="/" data-i18n="landing.navLogin">Entrar</a>
-        <a class="lp-btn lp-btn-primary" href="/" data-i18n="landing.navTryNow">Testar Agora</a>
+        <a class="lp-btn lp-btn-ghost" href="/">Entrar</a>
+        <a class="lp-btn lp-btn-primary" href="/">Testar agora</a>
       </div>
     </div>
   </div>
@@ -77,59 +72,51 @@
 
 <main id="topo">
 
-  <!-- ==================== SEÇÃO 2: HERO SECTION ==================== -->
+  <!-- ==================== 1. APRESENTAÇÃO ==================== -->
   <section class="lp-section lp-hero">
     <div class="lp-hero-aura" aria-hidden="true"></div>
     <div class="lp-container">
       <div class="lp-hero-copy">
         <div class="lp-eyebrow-pill">
           <span class="lp-pill-dot" aria-hidden="true"></span>
-          <span data-i18n="landing.heroBadge">Gestão Profissional &amp; Vida Pessoal em um só lugar</span>
+          <span>Manual do Modo Profissional</span>
         </div>
 
-        <h1 data-i18n-html="landing.heroH1">Do planejamento estratégico à execução em campo: <em>toda a sua operação, cronogramas, viagens e decisões em um só lugar.</em></h1>
+        <h1>Sua operação inteira em um só lugar, <em>do plano à entrega, com o WhatsApp e a segurança que o seu time precisa.</em></h1>
 
-        <p class="lp-hero-sub" data-i18n-html="landing.heroSub">
-          Uma conta, <strong>dois modos isolados</strong>: gestão executiva robusta no <strong>Modo Profissional</strong>
-          (cronograma com caminho crítico, viagens, atas com IA, automações e BI) e organização completa da vida no
-          <strong>Modo Pessoal</strong> — sincronizados na mesma conta, com os dados sempre separados.
+        <p class="lp-hero-sub">
+          O Ziza reúne cronograma com caminho crítico, quadro de cartões, planejamento PM com RAID e decisões,
+          diagramas de processo, atas com IA e relatórios executivos. Tudo alimentado pela mesma base de dados:
+          um cartão criado no quadro aparece no Gantt, no calendário, no relatório e na conversa do WhatsApp.
         </p>
 
         <div class="lp-hero-ctas">
           <a class="lp-btn lp-btn-primary lp-btn-lg" href="/">
-            <span data-i18n="landing.heroCtaPrimary">Começar Agora</span>
+            <span>Começar agora</span>
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
           </a>
-          <a class="lp-btn lp-btn-secondary lp-btn-lg" href="/" data-i18n="landing.heroCtaSecondary">Acessar Minha Conta</a>
-          <a class="lp-btn lp-btn-ghost lp-btn-lg" href="#ecossistema" data-i18n="landing.heroCtaTertiary">Ver o ecossistema</a>
+          <a class="lp-btn lp-btn-secondary lp-btn-lg" href="#manual">Ver o manual</a>
+          <a class="lp-btn lp-btn-ghost lp-btn-lg" href="#whatsapp">Conhecer o WhatsApp</a>
         </div>
 
         <p class="lp-hero-trust">
-          <span class="lp-trust-badge"><svg class="lp-trust-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span data-i18n="landing.heroTrust1">Projeto de exemplo pronto (Férias Europa 2027)</span></span>
+          <span class="lp-trust-badge"><svg class="lp-trust-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Projeto de exemplo pronto para explorar</span></span>
           <span aria-hidden="true">·</span>
-          <span data-i18n="landing.heroTrust2">PWA Mobile-First</span>
+          <span>Funciona como app instalável</span>
           <span aria-hidden="true">·</span>
-          <span data-i18n="landing.heroTrust3">Acesso instantâneo gratuito</span>
+          <span>Dia e noite</span>
         </p>
       </div>
 
-      <!-- Visual Principal: Mockup Desktop Diurno + Smartphone Sobreposto -->
       <div class="lp-hero-stage">
         <figure class="lp-browser lp-hero-browser">
           <div class="lp-browser-bar" aria-hidden="true">
             <span class="lp-dots"><i></i><i></i><i></i></span>
             <span class="lp-url-pill">zizaplan.com</span>
-            <span class="lp-mode-chip" data-i18n="landing.heroModeChip">Quadro · Gantt com Caminho Crítico · Viagens · Dashboard BI</span>
+            <span class="lp-mode-chip">Quadro · Gantt com caminho crítico · Dashboard</span>
           </div>
           <div class="lp-shot-box" data-shot-box>
-            <img
-              src="/public/screenshots/hero-desktop.png?v=202"
-              alt="Ziza Light Mode Desktop"
-              width="1280"
-              height="800"
-              fetchpriority="high"
-              decoding="async"
-            >
+            <img src="/public/screenshots/hero-desktop.png?v=203" alt="Tela do Ziza no computador" width="1280" height="800" fetchpriority="high" decoding="async">
             <div class="lp-shot-fallback" aria-hidden="true">
               <div class="lp-fb-top"><span></span><span></span><span></span></div>
               <div class="lp-fb-grid">
@@ -141,27 +128,21 @@
                   <div class="lp-fb-bar is-amber" style="width:38%;margin-left:52%"></div>
                 </div>
               </div>
-              <span class="lp-fb-caption">Desktop · <code>/public/screenshots/hero-desktop.png</code></span>
+              <span class="lp-fb-caption">Desktop</span>
             </div>
           </div>
         </figure>
 
-        <figure class="lp-phone lp-hero-phone" aria-label="Ziza Mobile preview">
+        <figure class="lp-phone lp-hero-phone" aria-label="Visão no celular">
           <div class="lp-phone-notch" aria-hidden="true"></div>
           <div class="lp-shot-box is-phone" data-shot-box>
-            <img
-              src="/public/screenshots/mobile-cartao.png?v=202"
-              alt="Ziza Mobile-First Light Mode"
-              width="390"
-              height="844"
-              decoding="async"
-            >
+            <img src="/public/screenshots/mobile-cartao.png?v=203" alt="Cartão do Ziza no celular" width="390" height="844" decoding="async">
             <div class="lp-shot-fallback is-phone" aria-hidden="true">
               <div class="lp-fb-pill"></div>
               <div class="lp-fb-card"></div>
               <div class="lp-fb-card is-short"></div>
               <div class="lp-fb-card"></div>
-              <span class="lp-fb-caption"><code>mobile-cartao.png</code></span>
+              <span class="lp-fb-caption">Celular</span>
             </div>
           </div>
         </figure>
@@ -169,512 +150,640 @@
     </div>
   </section>
 
-  <!-- ==================== SEÇÃO 1: ECOSSISTEMA COMPLETO DE GESTÃO ==================== -->
-  <section class="lp-section" id="ecossistema">
+  <!-- ==================== ÍNDICE DO MANUAL ==================== -->
+  <section class="lp-section lp-section-alt" id="manual">
     <div class="lp-container">
       <div class="lp-section-head lp-reveal">
-        <span class="lp-kicker" data-i18n="landing.ecoKicker">Modo Profissional · Ecossistema Completo</span>
-        <h2 data-i18n-html="landing.ecoH2">Tudo o que uma operação séria exige — <em>em um único lugar, sem planilhas soltas</em></h2>
-        <p data-i18n="landing.ecoSub">Cronograma, viagens, decisões, automações e indicadores alimentados pela mesma base de dados. Um cartão criado no Quadro já aparece no Gantt, no Mapa, no Financeiro e no relatório executivo.</p>
+        <span class="lp-kicker">Manual</span>
+        <h2>Tudo o que o Modo Profissional faz, <em>capítulo por capítulo</em></h2>
+        <p>Escolha um tema. Cada capítulo explica o benefício, mostra como usar e aponta onde a função fica no app.</p>
+      </div>
+      <nav class="lp-manual-index lp-reveal" aria-label="Índice do manual">
+        <a href="#comecar"><strong>1.</strong> Começando em 5 minutos</a>
+        <a href="#whatsapp"><strong>2.</strong> Copiloto WhatsApp</a>
+        <a href="#seguranca"><strong>3.</strong> Segurança e privacidade</a>
+        <a href="#quadro"><strong>4.</strong> Quadro e cartões</a>
+        <a href="#cronograma"><strong>5.</strong> Cronograma, Gantt e calendário</a>
+        <a href="#pm"><strong>6.</strong> Planejamento PM, RAID e decisões</a>
+        <a href="#bizagi"><strong>7.</strong> Bizagi (diagramas de processo)</a>
+        <a href="#mapas-mentais"><strong>8.</strong> Mapas mentais</a>
+        <a href="#caderno"><strong>9.</strong> Caderno de reunião e atas</a>
+        <a href="#ia"><strong>10.</strong> Inteligência artificial</a>
+        <a href="#automacao"><strong>11.</strong> Automação e e-mail para cartão</a>
+        <a href="#relatorios"><strong>12.</strong> Relatórios e painel BI</a>
+        <a href="#equipe"><strong>13.</strong> Equipe, responsáveis e governança</a>
+        <a href="#integracoes"><strong>14.</strong> Integrações Google</a>
+        <a href="#produtividade"><strong>15.</strong> Produtividade no dia a dia</a>
+        <a href="#marca"><strong>16.</strong> Aparência, marca e idiomas</a>
+        <a href="#pessoal"><strong>17.</strong> Modo Pessoal (em breve)</a>
+        <a href="#faq"><strong>18.</strong> Perguntas frequentes</a>
+      </nav>
+    </div>
+  </section>
+
+  <!-- ==================== 2. COMEÇANDO ==================== -->
+  <section class="lp-section" id="comecar">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker">Capítulo 1</span>
+        <h2>Começando em <em>5 minutos</em></h2>
+        <p>Você não precisa montar nada do zero. Entre, abra o projeto de exemplo e veja como os cartões, o cronograma e os relatórios se conectam antes de criar o seu.</p>
+      </div>
+      <div class="lp-manual lp-reveal">
+        <h3>Como usar</h3>
+        <ol>
+          <li>Entre com sua conta Google ou com e-mail e senha. No primeiro acesso, o projeto de exemplo <strong>Férias Europa 2027</strong> já aparece pronto para você explorar.</li>
+          <li>Crie um projeto novo, escolha o modo <strong>Profissional</strong> e, se quiser, parta de um modelo pronto.</li>
+          <li>Adicione cartões no quadro. Defina prazo, responsável, prioridade e, se for o caso, um checklist.</li>
+          <li>Abra o cronograma: o cartão com data aparece no Gantt e no calendário anual sem você repetir nada.</li>
+          <li>Instale o Ziza no celular pelo navegador (opção "Instalar app") para usar como aplicativo.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 3. COPILOTO WHATSAPP (DESTAQUE) ==================== -->
+  <section class="lp-section lp-section-alt" id="whatsapp">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker is-emerald">Diferencial · Copiloto WhatsApp</span>
+        <h2>Seu projeto <em>conversa com você pelo WhatsApp</em></h2>
+        <p>Crie, consulte e ajuste cartões sem abrir o computador. Peça um resumo do dia, registre uma tarefa por mensagem ou mande um áudio com a reunião: o Copiloto entende, organiza e avisa o que foi feito.</p>
       </div>
 
+      <div class="lp-custom-grid lp-reveal">
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>
+          <h3>Conversa com os seus projetos</h3>
+          <p>Pergunte o status de um projeto, o que vence hoje ou quem está com cada tarefa. A resposta vem com os dados atuais do Ziza.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/></svg></span>
+          <h3>Cria e edita cartões</h3>
+          <p>"Cria uma tarefa para revisar o contrato até sexta, com a Ana." Pronto: o cartão aparece no quadro com prazo e responsável.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-amber" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg></span>
+          <h3>Mensagens viram cartões</h3>
+          <p>Texto, áudio, imagem ou PDF enviados ao número do projeto viram cartões automaticamente. Depois da reunião, mande o áudio e receba as ações prontas no quadro.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 7h6v6H9z"/><path d="M12 17h.01"/></svg></span>
+          <h3>Resumos e avisos</h3>
+          <p>Receba no seu WhatsApp o resumo diário, os prazos próximos e os cartões atrasados. Você escolhe o horário e a antecedência dos avisos.</p>
+        </article>
+      </div>
+
+      <div class="lp-manual lp-reveal">
+        <h3>Como vincular e usar</h3>
+        <ol>
+          <li>Abra <strong>Meu Perfil</strong> e informe seu WhatsApp com o DDI do seu país. A lista de países já vem pré-selecionada pelo idioma.</li>
+          <li>Você recebe um <strong>código de 6 dígitos</strong> no WhatsApp. Digite o código no Ziza para confirmar que o número é seu.</li>
+          <li>Para usar o <strong>chip exclusivo do projeto</strong>, abra <strong>Configurações do projeto</strong>, conecte um número dedicado lendo o QR Code e defina os <strong>telefones permitidos</strong>.</li>
+          <li>Ative as <strong>Notificações pelo WhatsApp</strong> para receber o resumo diário e os avisos de prazo.</li>
+          <li>As interações do WhatsApp descontam do mesmo saldo de créditos do app. O chip do projeto é recurso dos planos Pro e Team, ou pode ser contratado como complemento.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 4. SEGURANÇA (DESTAQUE) ==================== -->
+  <section class="lp-section" id="seguranca">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker is-indigo">Diferencial · Segurança e privacidade</span>
+        <h2>Seus dados protegidos <em>em cada camada</em></h2>
+        <p>Projetos de empresa têm informação sensível: contratos, decisões, orçamentos e pessoas. O Ziza foi construído para que essas informações fiquem guardadas com cuidado, do login ao backup.</p>
+      </div>
+
+      <div class="lp-custom-grid lp-reveal">
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+          <h3>Cofre criptografado</h3>
+          <p>Chaves de integração e segredos são guardados cifrados com AES-256-GCM. Eles não ficam escritos no código nem aparecem em registros.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
+          <h3>Sessões protegidas</h3>
+          <p>As sessões usam tokens armazenados em hash SHA-256 e cookies HttpOnly com SameSite. Um token roubado não vira uma sessão útil.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-amber" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+          <h3>Limite de tentativas</h3>
+          <p>Login, cadastro e redefinição de senha têm limite de tentativas. Isso reduz ataques de força bruta e abuso de formulários.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
+          <h3>Backups verificados</h3>
+          <p>Os backups são compactados e acompanham uma verificação SHA-256. Antes de restaurar, você sabe se o arquivo está íntegro.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 12 0v1"/><path d="M16 11l2 2 4-4"/></svg></span>
+          <h3>Dados separados por usuário</h3>
+          <p>Cada conta enxerga apenas os próprios projetos e os que foram compartilhados com ela. Permissões de equipe seguem as regras que você define.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 8h14M7 8l-3 6a3 3 0 0 0 6 0L7 8zM17 8l-3 6a3 3 0 0 0 6 0l-3-6z"/></svg></span>
+          <h3>Administração com controle</h3>
+          <p>Ações sensíveis, como o cofre de credenciais, testes de e-mail e backups, ficam restritas ao Super Admin da plataforma.</p>
+        </article>
+      </div>
+
+      <div class="lp-manual lp-reveal">
+        <h3>Boas práticas no seu dia a dia</h3>
+        <ol>
+          <li>Use uma senha forte e ative a verificação do seu e-mail ou conta Google.</li>
+          <li>Compartilhe projetos só com quem precisa. Revise a lista de membros e de telefones permitidos do WhatsApp com frequência.</li>
+          <li>Faça backups periódicos pela área de administração e guarde o arquivo em local seguro.</li>
+          <li>Ao sair de um computador compartilhado, encerre a sessão.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 5. QUADRO ==================== -->
+  <section class="lp-section lp-section-alt" id="quadro">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker">Capítulo 4</span>
+        <h2>Quadro e cartões: <em>o centro da sua operação</em></h2>
+        <p>Cada tarefa é um cartão. Ele tem prazo, responsável, prioridade, checklist, tags e anexos. O que você muda no quadro muda em todas as visões.</p>
+      </div>
+      <div class="lp-custom-grid lp-reveal">
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/></svg></span>
+          <h3>Colunas e arrastar</h3>
+          <p>Organize o fluxo em colunas e arraste os cartões entre elas. Use as colunas que o seu processo pede.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9"/></svg></span>
+          <h3>Checklist vinculado</h3>
+          <p>Itens de checklist com data entram no cronograma. Quando um item é concluído, o progresso do cartão atualiza sozinho.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-amber" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span>
+          <h3>Tags e filtros</h3>
+          <p>Marque cartões com tags de vários destinos e filtre o quadro por responsável, prioridade, tag ou período.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span>
+          <h3>Relacionar e unir cartões</h3>
+          <p>Ligue cartões que dependem um do outro ou una duplicados em um só, sem perder histórico nem anexos.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
+          <h3>Modo Condensado</h3>
+          <p>Mostre só o título dos cartões para enxergar muito mais tarefas numa tela. Ideal para revisões rápidas e para projetos grandes.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg></span>
+          <h3>Organizar completo</h3>
+          <p>Reorganize o projeto de uma vez: agrupe, ordene e una itens em um checklist vinculado, com uma prévia antes de confirmar.</p>
+        </article>
+      </div>
+      <div class="lp-manual lp-reveal">
+        <h3>Como usar</h3>
+        <ol>
+          <li>Clique em <strong>Novo cartão</strong> no quadro, dê um título e preencha o que importa agora.</li>
+          <li>Abra o cartão para definir responsável, prioridade, prazo, tags e checklist.</li>
+          <li>Arraste o cartão para a coluna seguinte quando a etapa mudar.</li>
+          <li>Use o botão <strong>Condensado</strong> no topo do quadro para ver mais cartões de uma vez.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 6. CRONOGRAMA ==================== -->
+  <section class="lp-section" id="cronograma">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker is-blue">Capítulo 5</span>
+        <h2>Cronograma, Gantt e calendário <em>sempre alinhados</em></h2>
+        <p>Um cartão com data é um item de cronograma. Você planeja uma vez e enxerga o projeto por três ângulos diferentes, sem reconciliar planilhas.</p>
+      </div>
       <div class="lp-custom-grid lp-reveal">
         <article class="lp-custom-card">
           <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="4" rx="1"/><rect x="10" y="10" width="9" height="4" rx="1"/><rect x="6" y="16" width="8" height="4" rx="1"/></svg></span>
-          <h3 data-i18n="landing.ecoC1T">Cronograma Avançado (Gantt, Linha do Tempo &amp; Calendário Anual)</h3>
-          <p data-i18n-html="landing.ecoC1D">Dependências <strong>cross-tipo e cross-lista</strong>, caminho crítico em vermelho vivo, linha de base (Baseline vs. Realizado) e visualização compacta para ver mais eventos por tela.</p>
+          <h3>Gantt com dependências</h3>
+          <p>Ligue tarefas entre listas e tipos diferentes. Dependências cross-tipo e cross-lista mantêm o plano coerente quando algo atrasa.</p>
         </article>
-
         <article class="lp-custom-card">
-          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg></span>
-          <h3 data-i18n="landing.ecoC2T">Gestão Operacional de Viagens &amp; Controle Financeiro</h3>
-          <p data-i18n-html="landing.ecoC2D">Roteiros multi-trecho, consolidação inteligente <strong>sem duplicar dias sobrepostos</strong>, cálculo automático de Diárias e GratRep e mapa interativo de deslocamentos.</p>
+          <span class="lp-custom-ico is-amber" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><circle cx="6" cy="12" r="2"/><circle cx="14" cy="12" r="2"/><circle cx="20" cy="12" r="2"/></svg></span>
+          <h3>Caminho crítico em destaque</h3>
+          <p>Veja em vermelho as tarefas que definem a data final do projeto. Se uma delas atrasar, você sabe o impacto de imediato.</p>
         </article>
-
         <article class="lp-custom-card">
-          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6"/><path d="M9 17h4"/></svg></span>
-          <h3 data-i18n="landing.ecoC3T">Atas Executivas &amp; Documentos Ricos com IA</h3>
-          <p data-i18n-html="landing.ecoC3D">Transcrição e estruturação inteligente de reuniões, <strong>geração automática de cartões a partir das decisões</strong> e exportação instantânea para Slides (.pptx) e PDF.</p>
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h12M3 18h7"/><path d="M19 15l2 2-2 2"/></svg></span>
+          <h3>Linha de base</h3>
+          <p>Salve o plano aprovado e compare com o realizado. Você mostra à diretoria o que mudou e por quê.</p>
         </article>
-
         <article class="lp-custom-card">
-          <span class="lp-custom-ico is-amber" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 16 8-16 8V4z"/><path d="M20 4v16"/></svg></span>
-          <h3 data-i18n="landing.ecoC4T">Automação Sem Código &amp; Email-to-Card</h3>
-          <p data-i18n-html="landing.ecoC4D">Um endereço de e-mail exclusivo por projeto transforma mensagens externas em tarefas, e regras <strong>“Se → Então”</strong> movem, atribuem e notificam sozinhas.</p>
+          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></span>
+          <h3>Calendário anual por semanas</h3>
+          <p>Visualize o ano inteiro com todos os marcos, entregas e capacidade da equipe em uma única tela.</p>
         </article>
+      </div>
+      <div class="lp-manual lp-reveal">
+        <h3>Como usar</h3>
+        <ol>
+          <li>Dê datas de início e fim aos cartões ou itens de checklist.</li>
+          <li>Abra o <strong>Gantt</strong> e arraste as barras para ajustar prazos. As dependências são atualizadas junto.</li>
+          <li>Ative o caminho crítico para destacar o que define a entrega.</li>
+          <li>Abra o <strong>Calendário anual</strong> para uma visão de longo prazo. Itens com data aparecem ali sem precisar de cartão separado.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
 
+  <!-- ==================== 7. PLANEJAMENTO PM ==================== -->
+  <section class="lp-section lp-section-alt" id="pm">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker is-indigo">Capítulo 6</span>
+        <h2>Planejamento PM: <em>governança sem planilhas paralelas</em></h2>
+        <p>O hub de projetos reúne dependências, capacidade, riscos, decisões e automações em um só painel, para o gestor enxergar o portfólio inteiro.</p>
+      </div>
+      <div class="lp-custom-grid lp-reveal">
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></span>
+          <h3>Hub de projetos</h3>
+          <p>Um painel com todos os projetos, seus marcos e o estado de cada um. Filtre e abra o que precisa de atenção.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-amber" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span>
+          <h3>RAID: riscos, premissas, questões e problemas</h3>
+          <p>Registre riscos com probabilidade e impacto, premissas, questões em aberto e problemas. Uma matriz mostra onde está a exposição.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9"/></svg></span>
+          <h3>Decisões rastreáveis</h3>
+          <p>Cada decisão fica registrada com contexto, data e responsáveis. Quando alguém perguntar "quem decidiu isso?", a resposta está no app.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3"/><circle cx="17" cy="17" r="3"/><path d="M9 10v4a3 3 0 0 0 3 3h2"/></svg></span>
+          <h3>Capacidade e conflitos</h3>
+          <p>Veja quando uma pessoa está sobrecarregada e quais tarefas competem pelo mesmo tempo. Ajuste antes de o atraso aparecer.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-amber" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l16 8-16 8V4z"/></svg></span>
+          <h3>Automações "Se → Então"</h3>
+          <p>Regras que movem cartões, atribuem responsáveis e avisam pessoas quando uma condição acontece, sem código.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
+          <h3>Modelos e auditoria</h3>
+          <p>Crie projetos a partir de modelos prontos. A auditoria registra quem alterou o quê, para revisões e prestação de contas.</p>
+        </article>
+      </div>
+      <div class="lp-manual lp-reveal">
+        <h3>Como usar</h3>
+        <ol>
+          <li>No <strong>hub</strong>, abra o projeto que precisa de atenção.</li>
+          <li>Na aba de riscos (RAID), registre o risco, a probabilidade e o impacto, e defina um responsável.</li>
+          <li>Registre cada decisão importante com o contexto. Ela pode gerar cartões de ação automaticamente.</li>
+          <li>Em <strong>Automações</strong>, crie uma regra simples, como "quando o cartão for para Concluído, avisar o gestor".</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 8. BIZAGI ==================== -->
+  <section class="lp-section" id="bizagi">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker is-emerald">Capítulo 7</span>
+        <h2>Bizagi: <em>processos desenhados e conectados ao trabalho</em></h2>
+        <p>Desenhe o fluxo de um processo com raias por responsável, tarefas e decisões. Depois, transforme os passos em cartões e acompanhe a execução no mesmo projeto.</p>
+      </div>
+      <div class="lp-custom-grid lp-reveal">
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M9 6h4a2 2 0 0 1 2 2v8"/></svg></span>
+          <h3>Raias, nós e conexões</h3>
+          <p>Cada raia representa um responsável ou área. Arraste tarefas, gateways e eventos e conecte-os para mostrar o caminho real do processo.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="4" rx="1"/><rect x="10" y="10" width="9" height="4" rx="1"/></svg></span>
+          <h3>Visão de Gantt do processo</h3>
+          <p>Veja a duração de cada etapa e identifique gargalos antes de executar.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-amber" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></span>
+          <h3>Do desenho para os cartões</h3>
+          <p>Gere cartões de execução a partir dos passos do diagrama. O que foi desenhado vira trabalho acompanhado.</p>
+        </article>
+      </div>
+      <div class="lp-manual lp-reveal">
+        <h3>Como usar</h3>
+        <ol>
+          <li>No cartão, use <strong>Criar Bizagi</strong>. O fluxograma nasce a partir do checklist e dos responsáveis do cartão.</li>
+          <li>Ajuste as raias, as etapas e as conexões. Depois, abra o fluxo sempre que quiser revisá-lo, sincronizado com o cartão.</li>
+          <li>Use a <strong>Simulação</strong> para testar o caminho, o tempo de cada etapa e os gargalos antes de executar.</li>
+          <li>Use <strong>Gerar cartões do fluxo</strong> para transformar as etapas em cartões de execução.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 9. MAPAS MENTAIS ==================== -->
+  <section class="lp-section lp-section-alt" id="mapas-mentais">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker">Capítulo 8</span>
+        <h2>Mapas mentais: <em>da ideia ao plano</em></h2>
+        <p>Brainstorm, escopo e estrutura do projeto podem começar num mapa visual e virar cartões com um clique.</p>
+      </div>
+      <div class="lp-custom-grid lp-reveal">
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="6" r="2"/><circle cx="20" cy="6" r="2"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="18" r="2"/><path d="M9.5 10.5 6 7.5M14.5 10.5 18 7.5M9.5 13.5 6 16.5M14.5 13.5 18 16.5"/></svg></span>
+          <h3>Ramos e subramos</h3>
+          <p>Crie o tema central e expanda ramificações com a rapidez de quem pensa em voz alta.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9"/></svg></span>
+          <h3>Ramo vira cartão</h3>
+          <p>Converta qualquer ramo em cartão do projeto, mantendo o vínculo entre o mapa e a execução.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 10. CADERNO E ATAS ==================== -->
+  <section class="lp-section" id="caderno">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker">Capítulo 9</span>
+        <h2>Caderno de reunião e atas <em>que se escrevem sozinhas</em></h2>
+        <p>Anote durante a reunião, grave o áudio e receba uma ata estruturada, com versões e decisões. As ações saem prontas para virar cartões.</p>
+      </div>
+      <div class="lp-custom-grid lp-reveal">
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+          <h3>Caderno com notas e áudio</h3>
+          <p>Escreva notas e grave o áudio da reunião no mesmo lugar. Nada se perde entre o bloco de notas e o gravador.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg></span>
+          <h3>Ata a partir de arquivos</h3>
+          <p>Envie documentos ou gravações já existentes e gere a ata a partir deles, com a estrutura de decisões e ações.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9"/></svg></span>
+          <h3>Versões e apresentação</h3>
+          <p>Cada versão da ata fica guardada. A ata pode ser exportada para PDF ou apresentação (.pptx) e compartilhada.</p>
+        </article>
+      </div>
+      <div class="lp-manual lp-reveal">
+        <h3>Como usar</h3>
+        <ol>
+          <li>Crie uma reunião no projeto e escolha <strong>Caderno</strong>.</li>
+          <li>Anote ou grave durante a reunião. Você também pode anexar arquivos já existentes.</li>
+          <li>Gere a ata, revise as decisões e confirme as ações.</li>
+          <li>Transforme as ações em cartões. Elas já entram com responsável e prazo, quando informados.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 11. IA ==================== -->
+  <section class="lp-section lp-section-alt" id="ia">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker is-amber">Capítulo 10</span>
+        <h2>Inteligência artificial <em>que trabalha por você</em></h2>
+        <p>A IA do Ziza não fica num chat separado. Ela preenche cartões a partir de fotos, tickets e áudios, e conversa sobre o projeto com dados reais.</p>
+      </div>
+      <div class="lp-custom-grid lp-reveal">
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-amber" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
+          <h3>Foto ou ticket vira atividade</h3>
+          <p>Fotografe um ticket, convite ou comprovante. A IA lê o conteúdo e preenche título, data, valor e local.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg></span>
+          <h3>Ditado por voz</h3>
+          <p>Dite títulos, descrições e notas nos campos do app. Ideal para quem está no carro, na rua ou com as mãos ocupadas.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+          <h3>Ziza Chat</h3>
+          <p>Pergunte em linguagem natural: "o que está atrasado no projeto X?". Ele busca, cria e edita cartões com você.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4"/></svg></span>
+          <h3>Anexos e contexto</h3>
+          <p>Anexe documentos ao cartão e peça à IA um resumo, uma lista de pendências ou uma resposta com base no conteúdo anexado.</p>
+        </article>
+      </div>
+      <div class="lp-manual lp-reveal">
+        <h3>Como usar</h3>
+        <ol>
+          <li>No cartão, use o botão de foto para enviar um ticket ou comprovante. Confira os campos preenchidos antes de salvar.</li>
+          <li>Para ditar, toque no ícone de microfone ao lado do campo.</li>
+          <li>Abra o <strong>Ziza Chat</strong> e faça perguntas sobre o projeto.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 12. AUTOMAÇÃO E E-MAIL ==================== -->
+  <section class="lp-section" id="automacao">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker is-amber">Capítulo 11</span>
+        <h2>Automação e e-mail que vira cartão</h2>
+        <p>Cada projeto tem um endereço de e-mail próprio. Mensagens enviadas para ele viram cartões no quadro, prontos para serem atribuídos.</p>
+      </div>
+      <div class="lp-custom-grid lp-reveal">
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-amber" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg></span>
+          <h3>E-mail do projeto</h3>
+          <p>Um endereço exclusivo por projeto. Encaminhe solicitações de clientes e fornecedores e veja-as virar tarefas.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l16 8-16 8V4z"/></svg></span>
+          <h3>Regras prontas para usar</h3>
+          <p>Combine gatilhos e ações para mover, atribuir e notificar sem intervenção manual.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 13. RELATÓRIOS ==================== -->
+  <section class="lp-section lp-section-alt" id="relatorios">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker is-blue">Capítulo 12</span>
+        <h2>Relatórios e painel BI <em>prontos para a diretoria</em></h2>
+        <p>Indicadores em tempo real, relatórios configuráveis e exportação em Word e PDF. A informação que você já tem vira material de decisão.</p>
+      </div>
+      <div class="lp-custom-grid lp-reveal">
         <article class="lp-custom-card">
           <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></span>
-          <h3 data-i18n="landing.ecoC5T">Dashboard BI &amp; Governança</h3>
-          <p data-i18n-html="landing.ecoC5D">Indicadores em tempo real, <strong>matriz de riscos e decisões (RAID)</strong>, portal executivo somente-leitura e controle granular de acessos e identidades unificadas.</p>
+          <h3>Painel BI</h3>
+          <p>Indicadores de prazo, custo, progresso e capacidade, atualizados com o que está no quadro.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v4H4zM4 12h7v8H4zM15 12h5v8h-5z"/></svg></span>
+          <h3>Estúdio de relatórios</h3>
+          <p>Monte o relatório escolhendo seções, indicadores e filtros. Salve o modelo e reutilize a cada ciclo.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
+          <h3>Word, PDF e slides</h3>
+          <p>Exporte em documento Word (.docx), PDF ou apresentação (.pptx), pronto para enviar ou imprimir.</p>
         </article>
       </div>
-    </div>
-  </section>
-
-  <!-- ==================== SEÇÃO 2: MODO PESSOAL INTEGRADO ==================== -->
-  <section class="lp-section lp-section-alt" id="modo-pessoal">
-    <div class="lp-container lp-feature-row lp-reveal">
-      <div class="lp-feature-copy">
-        <span class="lp-kicker is-emerald" data-i18n="landing.personalKicker">Modo Pessoal · Mesma conta, contextos separados</span>
-        <h2 data-i18n-html="landing.personalH2">Equilíbrio real: 1 clique troca de contexto — <em>sem misturar nada</em></h2>
-        <p data-i18n="landing.personalSub">O botão de modo alterna entre a operação da empresa e a sua vida pessoal. Os dados ficam 100% separados dos projetos profissionais, mas continuam na mesma conta, com o mesmo login e os mesmos atalhos.</p>
-        <ul class="lp-check-list">
-          <li data-i18n-html="landing.personalLi1"><strong>Viagens de férias e roteiros:</strong> voos, hospedagens, passeios e ingressos no mesmo cronograma visual.</li>
-          <li data-i18n-html="landing.personalLi2"><strong>Finanças pessoais:</strong> fluxo de caixa, recebimentos e despesas com previsto × liquidado.</li>
-          <li data-i18n-html="landing.personalLi3"><strong>Divisão de despesas entre amigos e família</strong> (estilo Splitwise, com Pix): quem pagou, quem deve e o acerto final.</li>
-          <li data-i18n-html="landing.personalLi4"><strong>Checklists e metas:</strong> listas de bagagem, documentos e objetivos pessoais com progresso.</li>
-          <li data-i18n-html="landing.personalLi5"><strong>Agenda Completa:</strong> quando quiser, veja Profissional + Pessoal lado a lado só para detectar conflitos de data.</li>
-        </ul>
-      </div>
-      <div class="lp-feature-media lp-modes-shell">
-        <div class="lp-mode-info">
-          <h3 data-i18n="landing.personalCardT">Isolamento de dados por padrão</h3>
-          <p data-i18n="landing.personalCardD">Cada modo tem seus próprios projetos, listas, tipos de cartão, filtros, relatórios e aparência. Nada do Modo Pessoal aparece em um relatório executivo — e vice-versa.</p>
-          <div class="lp-int-pills">
-            <span data-i18n="landing.personalPill1">Viagens &amp; Roteiros</span>
-            <span data-i18n="landing.personalPill2">Finanças Pessoais</span>
-            <span data-i18n="landing.personalPill3">Dividir Despesas</span>
-            <span data-i18n="landing.personalPill4">Checklists &amp; Metas</span>
-            <span data-i18n="landing.personalPill5">Mapa de Passeios</span>
-          </div>
-        </div>
+      <div class="lp-manual lp-reveal">
+        <h3>Como usar</h3>
+        <ol>
+          <li>Abra <strong>Relatórios</strong> no projeto e escolha um modelo, ou crie um novo.</li>
+          <li>Selecione seções e filtros e confira a prévia.</li>
+          <li>Exporte em Word, PDF ou slides e compartilhe com o time.</li>
+        </ol>
       </div>
     </div>
   </section>
 
-  <!-- ==================== SEÇÃO 3: BOAS PRÁTICAS DE GESTÃO NO FLUXO ==================== -->
-  <section class="lp-section" id="boas-praticas">
+  <!-- ==================== 14. EQUIPE ==================== -->
+  <section class="lp-section" id="equipe">
     <div class="lp-container">
       <div class="lp-section-head lp-reveal">
-        <span class="lp-kicker is-indigo" data-i18n="landing.bpKicker">Metodologia embutida · PMBOK · Ágil · GTD · Lean</span>
-        <h2 data-i18n-html="landing.bpH2">Boas práticas de gestão <em>incorporadas ao fluxo de trabalho</em></h2>
-        <p data-i18n="landing.bpSub">Você não precisa decorar framework nenhum: o próprio aplicativo conduz a disciplina que separa um plano bonito de um plano que se cumpre.</p>
+        <span class="lp-kicker is-indigo">Capítulo 13</span>
+        <h2>Equipe, responsáveis e <em>governança</em></h2>
+        <p>Associe pessoas aos cartões, controle quem vê o quê e mantenha um histórico confiável de quem fez cada alteração.</p>
       </div>
-
       <div class="lp-custom-grid lp-reveal">
         <article class="lp-custom-card">
-          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="m12 22 .01-10"/><path d="M4 7l8 5 8-5"/></svg></span>
-          <h3 data-i18n="landing.bp1T">1 · Planejamento por marcos e caminho crítico</h3>
-          <p data-i18n="landing.bp1D">As dependências mostram o que realmente trava a entrega. O caminho crítico em vermelho revela gargalos ocultos antes que eles virem atraso.</p>
+          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 12 0v1"/><path d="M16 4a4 4 0 0 1 0 8"/><path d="M22 21v-1a6 6 0 0 0-4-5.6"/></svg></span>
+          <h3>Responsáveis e associações</h3>
+          <p>Vincule usuários e responsáveis de forma unificada, para que a mesma pessoa não apareça duplicada no projeto.</p>
         </article>
-
         <article class="lp-custom-card">
-          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg></span>
-          <h3 data-i18n="landing.bp2T">2 · Rastreabilidade de decisões e ações adotadas</h3>
-          <p data-i18n="landing.bp2D">Cada ata vira cartão com responsável e prazo, e cada alteração fica registrada. Nada se perde entre uma reunião e a próxima.</p>
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+          <h3>Portal executivo somente leitura</h3>
+          <p>Compartilhe indicadores e cronograma com a diretoria sem liberar edição. Quem precisa ver, vê. Quem precisa mudar, muda.</p>
         </article>
-
         <article class="lp-custom-card">
-          <span class="lp-custom-ico is-amber" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg></span>
-          <h3 data-i18n="landing.bp3T">3 · Gestão de capacidade e conflitos</h3>
-          <p data-i18n="landing.bp3D">Visibilidade real da disponibilidade da equipe: quem está alocado, quem viaja e onde duas demandas disputam a mesma pessoa na mesma data.</p>
-        </article>
-
-        <article class="lp-custom-card">
-          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span>
-          <h3 data-i18n="landing.bp4T">4 · Single Source of Truth</h3>
-          <p data-i18n="landing.bp4D">Um dado é digitado uma única vez e alimenta quadro, cronograma, mapa, financeiro e relatórios executivos. Fim das versões divergentes da mesma planilha.</p>
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></span>
+          <h3>Histórico de alterações</h3>
+          <p>Cada mudança importante fica registrada. Ao revisar um prazo ou uma decisão, você sabe quem alterou e quando.</p>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- ==================== SEÇÃO 4: PROFISSIONAL VS. PESSOAL + CONFLITOS ==================== -->
-  <section class="lp-section lp-section-alt" id="modos">
+  <!-- ==================== 15. INTEGRAÇÕES GOOGLE ==================== -->
+  <section class="lp-section lp-section-alt" id="integracoes">
     <div class="lp-container">
       <div class="lp-section-head lp-reveal">
-        <span class="lp-kicker" data-i18n="landing.modesKicker">O Grande Diferencial</span>
-        <h2 data-i18n-html="landing.modesH2">Dois mundos completamente isolados.<br>Conectados apenas quando você precisa.</h2>
-        <p data-i18n-html="landing.modesSub">
-          Alterne entre o <strong>Modo Profissional</strong> e o <strong>Modo Pessoal</strong> com 1 clique.
-          Seus projetos de trabalho nunca contaminam suas férias — e quando quiser conferir a agenda completa, o Gantt revela conflitos na hora.
-        </p>
+        <span class="lp-kicker is-blue">Capítulo 14</span>
+        <h2>Integrações com o ecossistema Google</h2>
+        <p>Entre com sua conta Google e use as ferramentas que a sua equipe já usa, sem trocar de aplicativo a cada passo.</p>
       </div>
-
-      <div class="lp-modes-shell lp-reveal">
-        <div class="lp-tablist-wrap">
-          <div class="lp-tablist" id="lpModesTablist" role="tablist" aria-label="Compare Ziza modes">
-            <button type="button" role="tab" id="lpTabPro" data-lp-tab="pro" aria-selected="true" data-i18n="landing.tabPro"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg> Modo Profissional</button>
-            <button type="button" role="tab" id="lpTabPersonal" data-lp-tab="personal" aria-selected="false" data-i18n="landing.tabPersonal"> Modo Pessoal</button>
-            <button type="button" role="tab" id="lpTabConflicts" data-lp-tab="conflicts" aria-selected="false" data-i18n="landing.tabConflicts"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Visão de Conflitos</button>
-          </div>
-        </div>
-
-        <!-- TAB 1: MODO PROFISSIONAL -->
-        <div class="lp-mode-panel" id="lpPanelPro" role="tabpanel" aria-labelledby="lpTabPro">
-          <div class="lp-mode-grid">
-            <div class="lp-mode-info">
-              <span class="lp-badge-soft is-indigo" data-i18n="landing.proBadge">Para equipes, gestores e projetos complexos</span>
-              <h3 data-i18n="landing.proH3">Governança executiva com velocidade de produto SaaS</h3>
-              <p data-i18n="landing.proSub">Centralize entregas, reuniões, documentos e viagens corporativas em um workspace focado em prazos e clareza.</p>
-              <ul class="lp-check-list">
-                <li data-i18n-html="landing.proLi1"><strong>Quadros Kanban &amp; Controle:</strong> acompanhe etapas, responsáveis, prioridades, progresso e prazos.</li>
-                <li data-i18n-html="landing.proLi2"><strong>Atas de Reunião &amp; Google Meet:</strong> crie reuniões, grave áudios para gerar atas com histórico de versões e envie pelo WhatsApp.</li>
-                <li data-i18n-html="landing.proLi3"><strong>Google Drive sem duplicidade:</strong> sincronize anexos e pastas dedicadas com central organizada de documentos.</li>
-                <li data-i18n-html="landing.proLi4"><strong>Mapa &amp; Viagens Executivas:</strong> visualize cards coloridos por cidade e controle completo de deslocamentos da equipe.</li>
-              </ul>
-            </div>
-            <figure class="lp-browser">
-              <div class="lp-browser-bar" aria-hidden="true">
-                <span class="lp-dots"><i></i><i></i><i></i></span>
-                <span class="lp-url-pill" data-i18n="landing.tabPro"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg> Modo Profissional</span>
-              </div>
-              <div class="lp-shot-box" data-shot-box>
-                <img
-                  src="/public/screenshots/modo-profissional.png?v=202"
-                  alt="Ziza Professional Mode"
-                  width="1280"
-                  height="800"
-                  loading="lazy"
-                  decoding="async"
-                >
-                <div class="lp-shot-fallback" aria-hidden="true">
-                  <div class="lp-fb-cols"><span></span><span></span><span></span></div>
-                  <span class="lp-fb-caption"><code>/public/screenshots/modo-profissional.png</code></span>
-                </div>
-              </div>
-            </figure>
-          </div>
-        </div>
-
-        <!-- TAB 2: MODO PESSOAL -->
-        <div class="lp-mode-panel" id="lpPanelPersonal" role="tabpanel" aria-labelledby="lpTabPersonal" hidden>
-          <div class="lp-mode-grid">
-            <div class="lp-mode-info">
-              <span class="lp-badge-soft is-emerald" data-i18n="landing.personalBadge">Para férias, viagens em grupo e vida pessoal</span>
-              <h3 data-i18n="landing.personalH3">Cada detalhe da viagem — do voo à divisão no Pix</h3>
-              <p data-i18n="landing.personalSub">Um espaço leve, visual e completo para planejar viagens com família ou amigos sem planilhas espalhadas.</p>
-              <ul class="lp-check-list">
-                <li data-i18n-html="landing.personalLi1"><strong>Cartões adaptativos inteligentes:</strong> campos dedicados para <em>Avião</em> (companhia, voo, localizador) e <em>Carro</em> (rota automática, km e pedágios).</li>
-                <li data-i18n-html="landing.personalLi2"><strong>Mapa de viagens sincronizado:</strong> arcos curvos para voos e rotas terrestres do Google Maps com dias por cidade.</li>
-                <li data-i18n-html="landing.personalLi3"><strong>Dividir Despesas (Splitwise + Pix):</strong> lance custos do grupo, simplifique dívidas e gere QR Code Pix instantâneo.</li>
-                <li data-i18n-html="landing.personalLi4"><strong>Jornada da Viagem com IA:</strong> crie resumos visuais positivos prontos para Stories e WhatsApp, sem expor valores.</li>
-              </ul>
-            </div>
-            <figure class="lp-browser">
-              <div class="lp-browser-bar" aria-hidden="true">
-                <span class="lp-dots"><i></i><i></i><i></i></span>
-                <span class="lp-url-pill" data-i18n="landing.tabPersonal"> Modo Pessoal</span>
-              </div>
-              <div class="lp-shot-box" data-shot-box>
-                <img
-                  src="/public/screenshots/modo-pessoal.png?v=202"
-                  alt="Ziza Personal Mode"
-                  width="1280"
-                  height="800"
-                  fetchpriority="low"
-                  loading="lazy"
-                  decoding="async"
-                >
-                <div class="lp-shot-fallback" aria-hidden="true">
-                  <div class="lp-fb-cols"><span></span><span></span><span></span></div>
-                  <span class="lp-fb-caption"><code>/public/screenshots/modo-pessoal.png</code></span>
-                </div>
-              </div>
-            </figure>
-          </div>
-        </div>
-
-        <!-- TAB 3: VISÃO DE CONFLITOS -->
-        <div class="lp-mode-panel" id="lpPanelConflicts" role="tabpanel" aria-labelledby="lpTabConflicts" hidden>
-          <div class="lp-mode-grid">
-            <div class="lp-mode-info">
-              <span class="lp-badge-soft is-rose" data-i18n="landing.conflictsBadge">Regra de Ouro · Sobreposição sob demanda</span>
-              <h3 data-i18n="landing.conflictsH3">Nunca mais agende uma viagem pessoal em dia de entrega crítica</h3>
-              <p data-i18n-html="landing.conflictsSub">
-                No dia a dia, Trabalho e Vida Pessoal ficam 100% separados. Quando você ativa a <strong>Agenda Completa</strong> com 1 clique no Gantt,
-                o Ziza cruza os dois calendários temporariamente e destaca conflitos em vermelho.
-              </p>
-              <div class="lp-conflict-callout">
-                <span class="lp-conflict-dot" aria-hidden="true"></span>
-                <div>
-                  <strong data-i18n="landing.conflictsCalloutTitle">Detecção automática de sobreposição</strong>
-                  <span data-i18n="landing.conflictsCalloutDesc">Dias em que um compromisso profissional coincide com uma viagem pessoal ficam sinalizados em vermelho para ajuste imediato.</span>
-                </div>
-              </div>
-              <ul class="lp-check-list">
-                <li data-i18n-html="landing.conflictsLi1"><strong>Isolamento garantido:</strong> projetos de exemplo (<code>isExample</code>) e agendas não selecionadas jamais contaminam seus alertas.</li>
-                <li data-i18n-html="landing.conflictsLi2"><strong>Reagendamento direto:</strong> arraste a barra no Gantt para resolver o conflito em segundos.</li>
-              </ul>
-            </div>
-            <figure class="lp-browser">
-              <div class="lp-browser-bar" aria-hidden="true">
-                <span class="lp-dots"><i></i><i></i><i></i></span>
-                <span class="lp-url-pill" data-i18n="landing.tabConflicts"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Visão de Conflitos</span>
-              </div>
-              <div class="lp-shot-box" data-shot-box>
-                <img
-                  src="/public/screenshots/gantt-conflitos.png?v=202"
-                  alt="Ziza Unified Gantt Conflicts"
-                  width="1280"
-                  height="800"
-                  fetchpriority="low"
-                  loading="lazy"
-                  decoding="async"
-                >
-                <div class="lp-shot-fallback" aria-hidden="true">
-                  <div class="lp-fb-main" style="width:100%">
-                    <div class="lp-fb-bar is-blue" style="width:55%"></div>
-                    <div class="lp-fb-bar is-rose" style="width:36%;margin-left:28%"></div>
-                    <div class="lp-fb-bar is-emerald" style="width:48%;margin-left:42%"></div>
-                  </div>
-                  <span class="lp-fb-caption"><code>/public/screenshots/gantt-conflitos.png</code></span>
-                </div>
-              </div>
-            </figure>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== SEÇÃO 4: VITRINE COMPLETA DE FUNCIONALIDADES ==================== -->
-  <div id="funcionalidades">
-
-    <!-- Pilar 1: Cronograma, Gantt & Calendário Anual Executivo -->
-    <section class="lp-section">
-      <div class="lp-container lp-feature-row lp-reveal">
-        <div class="lp-feature-copy">
-          <span class="lp-kicker" data-i18n="landing.p1Kicker">Pilar 01 · Visão Temporal</span>
-          <h2 data-i18n-html="landing.p1H2">Cronograma, Gantt &amp; Calendário Anual Executivo</h2>
-          <p data-i18n="landing.p1Sub">Enxergue a semana, o mês ou o ano inteiro com clareza cirúrgica — sem barras encavaladas e pronto para apresentar à diretoria ou à família.</p>
-          <ul class="lp-check-list">
-            <li data-i18n-html="landing.p1Li1"><strong>3 visões sincronizadas:</strong> Gantt interativo, Linha do Tempo e <strong>Calendário Anual por Semanas</strong> com empacotamento inteligente (zero sobreposição).</li>
-            <li data-i18n-html="landing.p1Li2"><strong>Botão "Ajustar aos eventos":</strong> enquadra automaticamente apenas o período com atividades cadastradas, com respiro nas bordas.</li>
-            <li data-i18n-html="landing.p1Li3"><strong>Fluidez total no toque e clique:</strong> clique no espaço vazio para criar um evento na data exata e use <strong>zoom de pinça</strong> no celular.</li>
-            <li data-i18n-html="landing.p1Li4"><strong>Exportação ultra clean:</strong> baixe em <strong>PNG de alta resolução</strong> ou <strong>PDF Horizontal</strong> pronto para reuniões e impressão.</li>
-          </ul>
-        </div>
-        <figure class="lp-browser lp-feature-media">
-          <div class="lp-browser-bar" aria-hidden="true">
-            <span class="lp-dots"><i></i><i></i><i></i></span>
-            <span class="lp-url-pill" data-i18n="annual.title">Calendário Anual por Semanas</span>
-          </div>
-          <div class="lp-shot-box" data-shot-box>
-            <img
-              src="/public/screenshots/calendario-anual.png?v=202"
-              alt="Ziza Annual Weekly Calendar"
-              width="1280"
-              height="800"
-              loading="lazy"
-              decoding="async"
-            >
-            <div class="lp-shot-fallback" aria-hidden="true">
-              <div class="lp-fb-main" style="width:100%">
-                <div class="lp-fb-bar is-indigo" style="width:42%"></div>
-                <div class="lp-fb-bar is-blue" style="width:48%;margin-left:24%"></div>
-                <div class="lp-fb-bar is-emerald" style="width:35%;margin-left:55%"></div>
-              </div>
-              <span class="lp-fb-caption"><code>/public/screenshots/calendario-anual.png</code></span>
-            </div>
-          </div>
-        </figure>
-      </div>
-    </section>
-
-    <!-- Pilar 2: Mapas Inteligentes (Terra & Ar) -->
-    <section class="lp-section lp-section-alt">
-      <div class="lp-container lp-feature-row is-reversed lp-reveal">
-        <div class="lp-feature-copy">
-          <span class="lp-kicker" data-i18n="landing.p2Kicker">Pilar 02 · Geografia &amp; Rotas</span>
-          <h2 data-i18n-html="landing.p2H2">Mapas Inteligentes (Terra &amp; Ar)</h2>
-          <p data-i18n="landing.p2Sub">Transforme seu cronograma em um mapa vivo que combina voos internacionais e road trips de carro na mesma tela.</p>
-          <ul class="lp-check-list">
-            <li data-i18n-html="landing.p2Li1"><strong>Rotas terrestres automáticas:</strong> cálculo pelo Google Maps com quilometragem real, tempo de estrada, paradas e pedágios.</li>
-            <li data-i18n-html="landing.p2Li2"><strong>Arcos aéreos elegantes:</strong> trechos de avião ganham arcos curvos com ícone de aeronave conectando aeroportos e continentes.</li>
-            <li data-i18n-html="landing.p2Li3"><strong>Resumo lateral em tempo real:</strong> total de dias por cidade, distribuição mensal e filtros por locomoção ou destino sincronizados com o cronograma.</li>
-          </ul>
-        </div>
-        <figure class="lp-browser lp-feature-media">
-          <div class="lp-browser-bar" aria-hidden="true">
-            <span class="lp-dots"><i></i><i></i><i></i></span>
-            <span class="lp-url-pill" data-i18n-html="landing.p2H2">Mapas Inteligentes (Terra &amp; Ar)</span>
-          </div>
-          <div class="lp-shot-box" data-shot-box>
-            <img
-              src="/public/screenshots/mapa-viagem.png?v=202"
-              alt="Ziza Smart Travel Map"
-              width="1280"
-              height="800"
-              loading="lazy"
-              decoding="async"
-            >
-            <div class="lp-shot-fallback" aria-hidden="true">
-              <div class="lp-fb-map">
-                <span class="lp-fb-pin" style="left:20%;top:62%">1</span>
-                <span class="lp-fb-pin" style="left:52%;top:32%">2</span>
-                <span class="lp-fb-pin" style="left:78%;top:44%">3</span>
-              </div>
-              <span class="lp-fb-caption"><code>/public/screenshots/mapa-viagem.png</code></span>
-            </div>
-          </div>
-        </figure>
-      </div>
-    </section>
-
-    <!-- Pilar 3: Inteligência Artificial -->
-    <section class="lp-section" id="inteligencia-artificial">
-      <div class="lp-container lp-feature-row lp-reveal">
-        <div class="lp-feature-copy">
-          <span class="lp-kicker is-indigo" data-i18n="landing.p3Kicker">Pilar 03 · Inteligência Artificial Prática</span>
-          <h2 data-i18n="landing.p3H2">Inteligência Artificial que Realmente Trabalha por Você</h2>
-          <p data-i18n="landing.p3Sub">Nada de chatbot genérico. A IA do Ziza atua direto nos seus fluxos reais para economizar horas de digitação e gerar materiais prontos.</p>
-          <ul class="lp-check-list">
-            <li data-i18n-html="landing.p3Li1"><strong>Áudio → Ata Executiva:</strong> grave o áudio da reunião e receba uma ata completa, estruturada em tópicos, com histórico de versões e exportação em Word/PowerPoint.</li>
-            <li data-i18n-html="landing.p3Li2"><strong>Print, PDF ou Áudio → Cartão/Viagem:</strong> arraste uma passagem, reserva ou print e a IA extrai trechos, horários e localizadores <em>sem apagar o que você já escreveu</em>.</li>
-            <li data-i18n-html="landing.p3Li3"><strong>Jornada da Viagem com IA:</strong> transforme seu roteiro pessoal em um card inspirador estilo <em>Wrapped</em> (Stories 9:16 ou PDF horizontal) pronto para compartilhar — com privacidade total (zero valores financeiros).</li>
-          </ul>
-        </div>
-        <figure class="lp-browser lp-feature-media">
-          <div class="lp-browser-bar" aria-hidden="true">
-            <span class="lp-dots"><i></i><i></i><i></i></span>
-            <span class="lp-url-pill" data-i18n="journey.title"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg> Jornada da Viagem com IA</span>
-          </div>
-          <div class="lp-shot-box" data-shot-box>
-            <img
-              src="/public/screenshots/jornada-ia.png?v=202"
-              alt="Ziza AI Trip Journey"
-              width="1280"
-              height="800"
-              loading="lazy"
-              decoding="async"
-            >
-            <div class="lp-shot-fallback" aria-hidden="true">
-              <div class="lp-fb-sparkle"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg> </div>
-              <span class="lp-fb-caption"><code>/public/screenshots/jornada-ia.png</code></span>
-            </div>
-          </div>
-        </figure>
-      </div>
-    </section>
-
-    <!-- Pilar 4: Dividir Despesas -->
-    <section class="lp-section lp-section-alt" id="dividir-custos">
-      <div class="lp-container lp-feature-row is-reversed lp-reveal">
-        <div class="lp-feature-copy">
-          <span class="lp-kicker is-emerald" data-i18n="landing.p4Kicker">Pilar 04 · Finanças em Grupo (Modo Pessoal)</span>
-          <h2 data-i18n-html="landing.p4H2">Dividir Despesas Estilo Splitwise + QR Code Pix</h2>
-          <p data-i18n="landing.p4Sub">Esqueça planilhas confusas no fim da viagem. Acerte as contas do casal, família ou amigos com matemática exata em centavos.</p>
-          <ul class="lp-check-list">
-            <li data-i18n-html="landing.p4Li1"><strong>4 modos de divisão automática:</strong> divida <em>igualmente</em>, por <em>valores exatos</em>, <em>porcentagem (%)</em> ou <em>cotas</em>, ou importe despesas direto dos cartões do calendário.</li>
-            <li data-i18n-html="landing.p4Li2"><strong>Simplificação inteligente de dívidas:</strong> algoritmo determinístico calcula o menor número possível de transferências para quitar o grupo inteiro.</li>
-            <li data-i18n-html="landing.p4Li3"><strong>QR Code Pix + WhatsApp:</strong> gere QR Code Pix (Copia e Cola) na hora e envie convites para participantes lançarem gastos direto pelo celular.</li>
-          </ul>
-        </div>
-        <figure class="lp-browser lp-feature-media">
-          <div class="lp-browser-bar" aria-hidden="true">
-            <span class="lp-dots"><i></i><i></i><i></i></span>
-            <span class="lp-url-pill" data-i18n="splitwise.title"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.25a3.5 3.5 0 0 1 0 6.5"/></svg> Dividir Despesas</span>
-          </div>
-          <div class="lp-shot-box" data-shot-box>
-            <img
-              src="/public/screenshots/splitwise-pix.png?v=202"
-              alt="Ziza Split Expenses"
-              width="1280"
-              height="800"
-              loading="lazy"
-              decoding="async"
-            >
-            <div class="lp-shot-fallback" aria-hidden="true">
-              <div class="lp-fb-cols"><span></span><span></span></div>
-              <span class="lp-fb-caption"><code>/public/screenshots/splitwise-pix.png</code></span>
-            </div>
-          </div>
-        </figure>
-      </div>
-    </section>
-
-    <!-- Pilar 5: Produtividade Total & Integrações Nativas -->
-    <section class="lp-section">
-      <div class="lp-container lp-feature-row lp-reveal">
-        <div class="lp-feature-copy">
-          <span class="lp-kicker" data-i18n="landing.p5Kicker">Pilar 05 · Execução &amp; Ecossistema</span>
-          <h2 data-i18n-html="landing.p5H2">Produtividade Total &amp; Integrações Nativas</h2>
-          <p data-i18n="landing.p5Sub">Do checklist de malas ao convite da reunião corporativa, tudo conversa entre si sem retrabalho.</p>
-          <ul class="lp-check-list">
-            <li data-i18n-html="landing.p5Li1"><strong>Quadros Kanban com automação:</strong> marque o checkbox de concluído no cartão e mova-o automaticamente para a lista configurada.</li>
-            <li data-i18n-html="landing.p5Li2"><strong>Checklist Global:</strong> enxergue todos os itens de todos os cartões, arraste para priorizar ou <strong>transforme qualquer item em um novo cartão</strong> com 1 clique.</li>
-            <li data-i18n-html="landing.p5Li3"><strong>Ecossistema Google &amp; WhatsApp:</strong> criação de link <strong>Google Meet</strong>, bilhetes na <strong>Google Wallet (Carteira)</strong>, backup no <strong>Google Drive</strong>, busca <strong>Google Places</strong> e encaminhamento limpo no <strong>WhatsApp</strong>.</li>
-          </ul>
-          <div class="lp-int-pills" aria-label="Native integrations">
-            <span><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg> Google Meet</span>
-            <span><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg> Google Wallet</span>
-            <span> Google Drive</span>
-            <span><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg> Google Places</span>
-            <span><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg> Google Calendar</span>
-            <span><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg> WhatsApp</span>
-          </div>
-        </div>
-        <figure class="lp-browser lp-feature-media">
-          <div class="lp-browser-bar" aria-hidden="true">
-            <span class="lp-dots"><i></i><i></i><i></i></span>
-            <span class="lp-url-pill">Kanban · Checklist</span>
-          </div>
-          <div class="lp-shot-box" data-shot-box>
-            <img
-              src="/public/screenshots/quadros-kanban.png?v=202"
-              alt="Ziza Kanban Boards"
-              width="1280"
-              height="800"
-              loading="lazy"
-              decoding="async"
-            >
-            <div class="lp-shot-fallback" aria-hidden="true">
-              <div class="lp-fb-cols"><span></span><span></span><span></span></div>
-              <span class="lp-fb-caption"><code>/public/screenshots/quadros-kanban.png</code></span>
-            </div>
-          </div>
-        </figure>
-      </div>
-    </section>
-
-  </div>
-
-  <!-- ==================== SEÇÃO 5: FEITO DO SEU JEITO ==================== -->
-  <section class="lp-section lp-section-alt" id="personalizacao">
-    <div class="lp-container">
-      <div class="lp-section-head lp-reveal">
-        <span class="lp-kicker" data-i18n-html="landing.customKicker">Personalização &amp; Mobile-First</span>
-        <h2 data-i18n="landing.customH2">Feito do seu jeito — no monitor ultrawide ou na palma da mão</h2>
-        <p data-i18n="landing.customSub">Cada detalhe de aparência, navegação e ergonomia se adapta ao seu estilo de trabalho e à tela que você está usando.</p>
-      </div>
-
       <div class="lp-custom-grid lp-reveal">
         <article class="lp-custom-card">
-          <div class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg> </div>
-          <h3 data-i18n-html="landing.c1Title">Paletas Dia &amp; Noite + White-Label</h3>
-          <p data-i18n-html="landing.c1Desc">Escolha paletas prontas ou crie sua cor personalizada, alterne entre modo <strong>Compacto</strong> e <strong>Confortável</strong> e renomeie o app como preferir.</p>
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></span>
+          <h3>Google Meet</h3>
+          <p>Crie o link de uma reunião direto no cartão, com data e participantes.</p>
         </article>
-
         <article class="lp-custom-card">
-          <div class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg> </div>
-          <h3 data-i18n-html="landing.c2Title">Logos Customizáveis + Favicon</h3>
-          <p data-i18n-html="landing.c2Desc">Envie sua logo (PNG, SVG ou JPG) ou procure direto na internet — aplique em um único projeto ou no modo inteiro, atualizando o ícone da aba automaticamente.</p>
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.6 1.5A4 4 0 0 0 6.5 19z"/></svg></span>
+          <h3>Backup no Google Drive</h3>
+          <p>Mantenha uma cópia dos seus dados no seu próprio Drive, para ter sempre um arquivo à mão.</p>
         </article>
-
         <article class="lp-custom-card">
-          <div class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg> </div>
-          <h3 data-i18n-html="landing.c3Title">Menus &amp; Layout Configuráveis</h3>
-          <p data-i18n-html="landing.c3Desc">Use barra lateral esquerda, direita ou superior, ative o <strong>auto-recolher</strong> em gráficos pesados e reordene ou oculte qualquer aba do menu.</p>
-        </article>
-
-        <article class="lp-custom-card">
-          <div class="lp-custom-ico is-amber" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg> </div>
-          <h3 data-i18n="landing.c4Title">Ergonomia Mobile-First</h3>
-          <p data-i18n-html="landing.c4Desc">Cabeçalho limpo com busca rápida por lupa, <strong>Command Palette (<code>Ctrl+K</code>)</strong>, bottom-sheet de filtros, criação ágil no toque e zoom com pinça nos gráficos.</p>
+          <span class="lp-custom-ico is-amber" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>
+          <h3>Busca de locais</h3>
+          <p>Encontre endereços e locais com a busca do Google Places ao cadastrar reuniões, visitas e entregas.</p>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- ==================== PLANOS & PREÇOS (dados ao vivo do Super Admin) ==================== -->
+  <!-- ==================== 16. PRODUTIVIDADE ==================== -->
+  <section class="lp-section" id="produtividade">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker">Capítulo 15</span>
+        <h2>Produtividade no dia a dia</h2>
+        <p>Pequenos recursos que economizam minutos todos os dias e somam horas no fim da semana.</p>
+      </div>
+      <div class="lp-custom-grid lp-reveal">
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
+          <h3>Busca rápida (Ctrl+K)</h3>
+          <p>Encontre qualquer projeto, cartão ou ação digitando o nome, sem navegar pelos menus.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 13h4"/></svg></span>
+          <h3>Meu dia</h3>
+          <p>Uma visão só com o que é seu hoje: prazos, reuniões e pendências, em ordem de prioridade.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-amber" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></span>
+          <h3>Lixeira com recuperação</h3>
+          <p>Excluiu sem querer? Restaure o cartão, o projeto ou o item da lixeira.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></span>
+          <h3>Importar do Trello</h3>
+          <p>Traga quadros do Trello para o Ziza sem recadastrar cartões, listas e responsáveis.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg></span>
+          <h3>Instalado no celular</h3>
+          <p>Instale o Ziza na tela inicial do celular. Ele abre como aplicativo, com layout pensado para toque.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 17. APARÊNCIA E MARCA ==================== -->
+  <section class="lp-section lp-section-alt" id="marca">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker is-emerald">Capítulo 16</span>
+        <h2>Aparência, marca e idiomas</h2>
+        <p>Trabalhe no modo claro ou escuro, com a paleta e o logo da sua empresa, em qualquer idioma da equipe.</p>
+      </div>
+      <div class="lp-custom-grid lp-reveal">
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-emerald" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="8" cy="10" r="1.5"/><circle cx="8" cy="15" r="1.5"/><path d="M12 2a10 10 0 1 0 0 20 2 2 0 0 0 1.5-3.3 2 2 0 0 1 1.5-3.7H18a4 4 0 0 0 4-4C22 6 17.5 2 12 2z"/></svg></span>
+          <h3>Modo Dia e Noite</h3>
+          <p>Troque com um clique no cabeçalho. A escolha é lembrada no seu dispositivo.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-indigo" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></span>
+          <h3>Logo e paleta da sua marca</h3>
+          <p>Aplique o logo, a cor e o favicon da sua empresa nos projetos e nos documentos exportados.</p>
+        </article>
+        <article class="lp-custom-card">
+          <span class="lp-custom-ico is-blue" aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+          <h3>Sete idiomas</h3>
+          <p>Português, inglês, espanhol, francês, italiano, alemão e chinês. Cada pessoa escolhe o seu.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 18. MODO PESSOAL (AVISO) ==================== -->
+  <section class="lp-section" id="pessoal">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker">Em breve</span>
+        <h2>Modo Pessoal <em>tem manual próprio</em></h2>
+        <p>Viagens, divisão de despesas e a organização da vida pessoal ganham capítulos próprios em breve. Os dados do Modo Pessoal ficam sempre separados dos profissionais.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 19. PLANOS ==================== -->
   <section class="lp-section" id="planos">
     <div class="lp-container">
       <div class="lp-section-head lp-reveal">
-        <span class="lp-kicker is-indigo" data-i18n="landing.plansKicker">Planos &amp; Preços</span>
-        <h2 data-i18n="landing.plansH2">Comece grátis. Pague só quando precisar de mais.</h2>
-        <p data-i18n="landing.plansSub">Todas as visões do Ziza liberadas desde o primeiro dia. Os planos pagos ampliam IA, armazenamento, projetos e equipe.</p>
+        <span class="lp-kicker is-indigo">Planos e preços</span>
+        <h2>Comece grátis. <em>Pague só quando precisar de mais.</em></h2>
+        <p>Os valores abaixo vêm da configuração atual do Ziza. Os planos pagos ampliam IA, armazenamento, projetos e equipe.</p>
       </div>
       <div class="lp-pricing" id="lpPricing" aria-live="polite">
         <div class="lp-pricing-toolbar">
@@ -682,73 +791,89 @@
           <div class="lp-seg" role="group" data-lp-currency></div>
         </div>
         <div class="lp-founder" data-lp-founder hidden></div>
-        <div class="lp-price-grid" data-lp-plans><p class="lp-price-loading" data-i18n="billing.loading">Carregando...</p></div>
+        <div class="lp-price-grid" data-lp-plans><p class="lp-price-loading">Carregando...</p></div>
         <div class="lp-packs" data-lp-packs hidden></div>
         <p class="lp-price-note" data-lp-note></p>
       </div>
     </div>
   </section>
 
-  <!-- ==================== SEÇÃO 6: CTA FINAL DE CONVERSÃO ==================== -->
+  <!-- ==================== 20. PERGUNTAS FREQUENTES ==================== -->
+  <section class="lp-section" id="faq">
+    <div class="lp-container">
+      <div class="lp-section-head lp-reveal">
+        <span class="lp-kicker">Dúvidas</span>
+        <h2>Perguntas frequentes</h2>
+      </div>
+      <div class="lp-manual lp-reveal">
+        <h3>WhatsApp e segurança</h3>
+        <ol>
+          <li><strong>O chip do projeto responde a qualquer pessoa?</strong> Não. Só os telefones que você autorizar nas configurações do projeto conseguem falar com ele.</li>
+          <li><strong>Meus dados ficam guardados com segurança?</strong> Sim. Os segredos ficam cifrados, as sessões são protegidas e os acessos administrativos são restritos.</li>
+          <li><strong>Posso desconectar o WhatsApp?</strong> Sim. Você desconecta o chip nas configurações do projeto a qualquer momento.</li>
+        </ol>
+        <h3>Uso e conta</h3>
+        <ol>
+          <li><strong>Preciso de cartão de crédito para começar?</strong> Não. Você começa no plano gratuito e pode mudar de plano quando quiser.</li>
+          <li><strong>Posso exportar meus dados?</strong> Sim, em Word, PDF, slides e backup.</li>
+          <li><strong>Funciona no celular?</strong> Sim. O Ziza é um aplicativo web instalável e pensado para toque.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== CTA FINAL ==================== -->
   <section class="lp-section lp-cta-section">
     <div class="lp-container">
       <div class="lp-cta-card lp-reveal">
-        <div class="lp-cta-badge" data-i18n="landing.ctaBadge"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg> Teste completo sem configurar nada do zero</div>
-        <h2 data-i18n-html="landing.ctaH2">Abra agora e explore o projeto pronto <em>Férias Europa 2027</em></h2>
-        <p data-i18n="landing.ctaSub">
-          Sua conta já começa com um roteiro interativo completo (voos, road trips, mapa, checklist e Splitwise com Pix)
-          totalmente isolado e editável — além do Modo Profissional pronto para seus projetos reais.
-        </p>
+        <h2>Veja tudo isso <em>no seu projeto</em></h2>
+        <p>Abra o projeto de exemplo, teste o Copiloto e veja a segurança funcionando. Sem configurar nada do zero.</p>
         <div class="lp-cta-actions">
-          <a class="lp-btn lp-btn-secondary lp-btn-lg" href="/" data-i18n="landing.ctaBtnLogin">Acessar Minha Conta</a>
+          <a class="lp-btn lp-btn-secondary lp-btn-lg" href="/">Acessar minha conta</a>
           <a class="lp-btn lp-btn-primary lp-btn-lg" href="/">
-            <span data-i18n="landing.ctaBtn">Começar Agora — é grátis</span>
+            <span>Começar agora</span>
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
           </a>
         </div>
-        <span class="lp-cta-foot-note" data-i18n-html="landing.ctaFoot">100% Web &amp; PWA instalável · Modo Diurno e Noturno disponíveis dentro do app</span>
       </div>
     </div>
   </section>
 
 </main>
 
-<!-- ==================== RODAPÉ LIMPO ==================== -->
+<!-- ==================== RODAPÉ ==================== -->
 <footer class="lp-footer">
   <div class="lp-container lp-footer-inner">
     <div class="lp-footer-left">
       <a class="lp-brand" href="#topo">
         <span class="lp-brand-logo is-sm" aria-hidden="true">
-          <img src="/icons/icon.svg?v=202" alt="" width="26" height="26" loading="lazy">
+          <img src="/icons/icon.svg?v=203" alt="" width="26" height="26" loading="lazy">
         </span>
         <span class="lp-brand-name">Ziza</span>
       </a>
-      <p class="lp-footer-copy" data-i18n-html="landing.footerCopy"> <span id="lpYear">2026</span> Ziza · Planejador Inteligente Profissional &amp; Pessoal. Todos os direitos reservados.</p>
+      <p class="lp-footer-copy"><span id="lpYear">2026</span> Ziza · Planejador Inteligente Profissional &amp; Pessoal. Todos os direitos reservados.</p>
     </div>
     <div class="lp-footer-prefs">
-      <button type="button" class="lp-lang-btn" id="lpFooterLangBtn" data-i18n-lang-btn title="Change Language" aria-label="Language">
-        <span aria-hidden="true"><svg class="mp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> </span>
-        <span class="lp-lang-code" data-lang-code>EN</span>
-        <span class="lp-lang-caret" aria-hidden="true">▾</span>
-      </button>
       <button type="button" class="lp-theme-btn" id="lpThemeBtnFooter" data-i18n-title="landing.themeToggle" title="Alternar Modo Dia / Noite" aria-pressed="false">
         <span class="lp-theme-ico" aria-hidden="true"></span>
-        <span class="lp-theme-lbl" data-i18n="landing.themeToggle">Modo Dia / Noite</span>
+        <span class="lp-theme-lbl">Modo Dia / Noite</span>
       </button>
     </div>
-    <nav class="lp-footer-links" aria-label="Footer navigation">
-      <a href="#ecossistema" data-i18n="landing.navEco">Ecossistema</a>
-      <a href="#modo-pessoal" data-i18n="landing.navPersonal">Modo Pessoal</a>
-      <a href="#boas-praticas" data-i18n="landing.navBestPractices">Boas Práticas</a>
-      <a href="#funcionalidades" data-i18n="landing.navFeatures">Funcionalidades</a>
+    <nav class="lp-footer-links" aria-label="Navegação do rodapé">
+      <a href="#whatsapp">WhatsApp</a>
+      <a href="#seguranca">Segurança</a>
+      <a href="#manual">Manual</a>
       <a href="#planos" data-i18n="landing.navPlans">Planos</a>
-      <a href="/" data-i18n="landing.footerOpenApp">Acessar Aplicativo</a>
+      <a href="mapa-do-site.html">Mapa do site</a>
+      <a href="privacy.html">Privacidade</a>
+      <a href="terms.html">Termos</a>
+      <a href="/">Acessar aplicativo</a>
     </nav>
   </div>
 </footer>
 
-<script src="i18n.js?v=202"></script>
-<script src="sobre.js?v=202" defer></script>
-<script src="landing-pricing.js?v=202" defer></script>
+<script src="i18n.js?v=203"></script>
+<script src="sobre.js?v=203" defer></script>
+<script src="landing-pricing.js?v=203" defer></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 {
   "name": "my-plan",
-  "version": "202.0.0",
+  "version": "203.0.0",
   "description": "Ziza — Planejador inteligente Pessoal e Profissional com Quadro Kanban Trello, Gantt avançado, Fluxo de Caixa, Google Maps, Google Agenda, IA Gemini multimodal e Super Admin.",
   "private": true,
   "engines": {

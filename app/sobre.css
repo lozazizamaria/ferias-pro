@@ -1445,3 +1445,19 @@ html[data-theme="dark"] .i18n-lang-code { background: #0b1222; color: var(--lp-t
 .lp-packs p { margin: 10px 0 0; color: var(--lp-muted); font-size: 0.88rem; }
 .lp-founder[hidden], .lp-packs[hidden] { display: none; }
 .lp-price-card ul { align-content: start; }
+
+/* v203: manual Profissional — índice, passos e mapa do site */
+.lp-manual-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; min-width: 0; }
+.lp-manual-index a { display: block; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--lp-line, rgba(127,127,127,.22)); text-decoration: none; color: inherit; background: var(--lp-card, rgba(127,127,127,.06)); font-size: 15px; line-height: 1.35; transition: transform .15s ease, border-color .15s ease; }
+.lp-manual-index a:hover, .lp-manual-index a:focus-visible { transform: translateY(-2px); border-color: currentColor; }
+.lp-manual-index strong { opacity: .6; margin-right: 4px; }
+.lp-manual { margin-top: 28px; padding: 22px 24px; border-radius: 18px; border: 1px solid var(--lp-line, rgba(127,127,127,.22)); background: var(--lp-card, rgba(127,127,127,.05)); min-width: 0; }
+.lp-manual h3 { margin: 0 0 10px; font-size: 17px; }
+.lp-manual ol { margin: 0; padding-left: 22px; display: grid; gap: 8px; line-height: 1.55; }
+.lp-manual li { min-width: 0; overflow-wrap: anywhere; }
+.lp-sitemap { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px; min-width: 0; }
+.lp-sitemap > div { min-width: 0; padding: 18px; border-radius: 16px; border: 1px solid var(--lp-line, rgba(127,127,127,.22)); }
+.lp-sitemap h3 { margin: 0 0 8px; font-size: 16px; }
+.lp-sitemap ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.lp-sitemap a { overflow-wrap: anywhere; }
+@media (max-width: 480px) { .lp-manual { padding: 18px 16px; } }
