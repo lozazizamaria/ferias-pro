@@ -734,14 +734,41 @@ function install(ctx) {
       return w ? a.subtasks.findIndex(st => normTxt(st.text || st.title || "").includes(w)) : -1;
     };
     const list = v => (Array.isArray(v) ? v : v == null || v === "" ? [] : [v]).map(x => String(x).trim()).filter(Boolean);
+    // Datas do item do checklist (mesmo formato que o app usa: startDate / dueDate, AAAA-MM-DD)
+    const isIso = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+    const dateErrors = [];
+    const applyDates = (st, sd, dd, label) => {
+      const s = sd == null || sd === "" ? "" : String(sd).trim();
+      const d = dd == null || dd === "" ? "" : String(dd).trim();
+      if ((s && !isIso(s)) || (d && !isIso(d))) { dateErrors.push(`${label}: data inválida (use AAAA-MM-DD)`); return false; }
+      if (s && d && s > d) { dateErrors.push(`${label}: início depois do término`); return false; }
+      if (s) st.startDate = s; else if (sd === "") delete st.startDate;
+      if (d) st.dueDate = d; else if (dd === "") delete st.dueDate;
+      return true;
+    };
+    for (const it of (Array.isArray(args.add_items) ? args.add_items : [])) {
+      const text = String(it?.text || "").trim();
+      if (!text) continue;
+      const st = { id: ctx.uid("st_"), text: text.slice(0, 200), done: false };
+      if (applyDates(st, it.start_date, it.due_date, `+${text.slice(0, 40)}`)) { a.subtasks.push(st); done.push(`+${text}`); }
+    }
+    for (const up of (Array.isArray(args.update_items) ? args.update_items : [])) {
+      const i = pickIdx(up?.ref);
+      if (i < 0) { dateErrors.push(`item "${up?.ref}" não encontrado`); continue; }
+      const st = a.subtasks[i];
+      if (up.text != null && String(up.text).trim()) st.text = String(up.text).trim().slice(0, 200);
+      if (applyDates(st, up.start_date, up.due_date, `#${i + 1}`)) done.push(`~${i + 1}`);
+    }
     for (const text of list(args.add)) { a.subtasks.push({ id: ctx.uid("st_"), text: text.slice(0, 200), done: false }); done.push(`+${text}`); }
     for (const ref of list(args.check)) { const i = pickIdx(ref); if (i >= 0) { a.subtasks[i].done = true; done.push(`✓${i + 1}`); } }
     for (const ref of list(args.uncheck)) { const i = pickIdx(ref); if (i >= 0) { a.subtasks[i].done = false; done.push(`○${i + 1}`); } }
     const rmIdx = list(args.remove).map(pickIdx).filter(i => i >= 0).sort((x, y) => y - x);
     for (const i of [...new Set(rmIdx)]) { a.subtasks.splice(i, 1); done.push(`-${i + 1}`); }
-    if (!done.length) return { error: "NOTHING_TO_CHANGE", subtasks: cardView(trip, a).subtasks };
+    if (!done.length) return { error: dateErrors.length ? "INVALID_DATES" : "NOTHING_TO_CHANGE", details: dateErrors, subtasks: cardView(trip, a).subtasks };
     touch(trip, a);
-    return { ok: true, card: a.name, subtasks: cardView(trip, a).subtasks };
+    const out = { ok: true, card: a.name, subtasks: cardView(trip, a).subtasks };
+    if (dateErrors.length) out.date_warnings = dateErrors;
+    return out;
   }
   function trashCard(trip, cardId, from) {
     const acts = trip.data?.activities;
@@ -945,12 +972,14 @@ function install(ctx) {
       }
     },
     edit_subtasks: {
-      name: "edit_subtasks", description: "Add, check, uncheck or remove subtasks (checklist items) of a card. Refer to existing items by number (from get_card) or by part of their text.",
+      name: "edit_subtasks", description: "Add, check, uncheck, remove or date subtasks (checklist items) of a card. Checklist items HAVE their own start_date and due_date fields: put dates there (add_items / update_items), never in the item text. Refer to existing items by number (from get_card) or by part of their text. Dates are YYYY-MM-DD.",
       parameters: {
         type: "object",
         properties: {
           card_id: { type: "string" }, add: { type: "array", items: { type: "string" } }, check: { type: "array", items: { type: "string" } },
-          uncheck: { type: "array", items: { type: "string" } }, remove: { type: "array", items: { type: "string" } }
+          uncheck: { type: "array", items: { type: "string" } }, remove: { type: "array", items: { type: "string" } },
+          add_items: { type: "array", description: "New items with optional dates", items: { type: "object", properties: { text: { type: "string" }, start_date: { type: "string" }, due_date: { type: "string" } }, required: ["text"] } },
+          update_items: { type: "array", description: "Existing items (by number or text) to rename or re-date. Use start_date/due_date; empty string clears a date.", items: { type: "object", properties: { ref: { type: "string" }, text: { type: "string" }, start_date: { type: "string" }, due_date: { type: "string" } }, required: ["ref"] } }
         },
         required: ["card_id"]
       }
@@ -1110,7 +1139,7 @@ function install(ctx) {
       "CARD QUALITY: every card you create must be complete: a clear title, the best matching type from project_summary.card_types (e.g. a bus/flight/train ticket -> Viagem/Deslocamento/Transporte, a bill -> Financeiro/Pagamento, a meeting -> Reunião), 1-4 subject tags, dates and times, location, amount and the useful details (locator, seat, company, addresses, values) in notes. Read attached tickets/receipts carefully to fill these fields.",
       "QUOTED MESSAGES: text starting with [Replying to: \"...\"] means the user replied to that earlier message; use it to understand which card, file or item they mean.",
       "When the message is a list or table of several items (one per line, or blocks with labels such as Evento/Event, Fase/Phase, Categoria/Category, Responsável/Responsible, Marco/Milestone, Data/Date, Local/Location), call project_summary first, then create one card per item with create_card, filling the structured fields: Responsável -> assignee, Evento/Fase/Categoria/Marco -> type (pick from card_types), Data -> start_date/end_date, Local -> location, Prioridade -> priority, Valor -> amount. Put in notes only free text that fits no field; never copy the field labels nor the sender's phone number into notes.",
-      scope.allowCreate ? "You CAN do everything the app does with cards: edit any field (update_card), move between lists, complete or reopen, change dates, priority, progress, assignee, tags, notes, amount, manage subtasks (edit_subtasks), delete to the Trash (delete_card, restorable 30 days), restore (restore_card) and create/rename lists (manage_lists). Never say editing is not possible. First find the card with search_cards (use get_card for details); if several cards match, ask which one. You may call several tools to do bulk changes. After changing, confirm briefly what changed." : "",
+      scope.allowCreate ? "You CAN do everything the app does with cards: edit any field (update_card), move between lists, complete or reopen, change dates, priority, progress, assignee, tags, notes, amount, manage subtasks (edit_subtasks; checklist items have their own start/due dates, set them with add_items/update_items and never write dates in the item text), delete to the Trash (delete_card, restorable 30 days), restore (restore_card) and create/rename lists (manage_lists). Never say editing is not possible. First find the card with search_cards (use get_card for details); if several cards match, ask which one. You may call several tools to do bulk changes. After changing, confirm briefly what changed." : "",
       "Audio: transcribe and act on the request. Images/PDFs: read the content (tickets, receipts, documents) and use it.",
       "EXPORTS: you CAN generate and send files with export_file: calendar images (annual_calendar = annual calendar by type lanes, gantt = Gantt chart, monthly_calendar = month grid), a Word report, a CSV spreadsheet and an .ics file, for one project, several or all projects. When the user asks for \"the calendar\" without saying which, send annual_calendar of the current year with weeks only (show_days false). Turn every filter the user dictates (type, list, tag, assignee, priority, status, text, period) into export_file arguments; only show day numbers when asked. Never say you cannot access the app screen or that a calendar type or filter is not possible.",
       scope.user ? "NOTIFICATIONS: you CAN turn on proactive WhatsApp notifications (daily summary, deadlines, overdue, reminders before meetings/boardings with links and attachments) with notification_settings. They are also configurable in the app at My Profile > WhatsApp Copilot. Never say proactive notifications are not supported." : "",

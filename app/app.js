@@ -13356,7 +13356,8 @@ const CHK_MARKS_KEY = "myplan.ganttChecklistMarks";
 /* v199: itens do checklist com data como linhas próprias no Gantt Pro (com o nome de cada item) */
 const CHK_ROWS_KEY = "myplan.ganttChecklistRows";
 function isChecklistRowsOn() {
-  try { return localStorage.getItem(CHK_ROWS_KEY) === "1"; } catch { return false; }
+  // Padrão: ligado (itens do checklist com data aparecem no cronograma). Só fica desligado se o usuário desligou.
+  try { return localStorage.getItem(CHK_ROWS_KEY) !== "0"; } catch { return true; }
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest && ev.target.closest("[data-chk-rows-toggle]");

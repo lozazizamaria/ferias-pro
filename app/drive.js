@@ -136,6 +136,15 @@
         await onRefreshToken();
         continue;
       }
+      // Limite de uso do Google vem como 403 (userRateLimitExceeded / rateLimitExceeded): tenta de novo
+      if (res.status === 403 && attempt < maxAttempts) {
+        const body = await res.clone().json().catch(() => null);
+        const reason = String(body?.error?.errors?.[0]?.reason || "");
+        if (/rateLimit/i.test(reason)) {
+          await sleep(Math.min(15000, 2000 * (2 ** (attempt - 1))) + Math.floor(Math.random() * 500));
+          continue;
+        }
+      }
       if ((res.status === 429 || (res.status >= 500 && res.status <= 599)) && attempt < maxAttempts) {
         const retryAfter = parseInt(res.headers.get("Retry-After") || "0", 10);
         const backoff = retryAfter > 0
@@ -584,12 +593,16 @@
     let syncedCards = 0;
     let syncedFiles = 0;
     let failedFiles = 0;
+    let failedCards = 0;
+    let firstError = "";
 
     for (let i = 0; i < cards.length; i++) {
       const card = cards[i];
       if (!card || !card.id) continue;
       if (onProgress) onProgress({ step: i + 1, total: cards.length, cardName: card.name || "Cartão" });
 
+      // Um cartão com erro não interrompe os demais: registra a falha e segue
+      try {
       // 1. Pasta do cartão (zero duplicidade)
       const folderId = await findOrCreateCardFolder(token, cleanRootId, card);
       card.driveFolderId = folderId;
@@ -600,7 +613,8 @@
         columns: columns || trip.data?.columns || [],
         labels: labels || trip.data?.labels || []
       });
-      const txtBlob = new Blob([txtContent], { type: "text/plain; charset=utf-8" });
+      // BOM UTF-8: sem ele, o visualizador do Drive lê acentos como Latin-1 ("mediÃ§Ã£o")
+      const txtBlob = new Blob(["\uFEFF" + txtContent], { type: "text/plain; charset=utf-8" });
       const detailsFileId = await upsertDriveFile(token, folderId, {
         existingFileId: card.driveDetailsFileId || "",
         propKey: "myplanDetailsFor",
@@ -652,9 +666,15 @@
         }
       }
       syncedCards++;
+      } catch (err) {
+        failedCards++;
+        if (!firstError) firstError = err?.message || String(err);
+      }
     }
 
     return {
+      failedCards,
+      firstError,
       ok: true,
       rootFolderId: rootInfo.id,
       rootFolderName: rootInfo.name,

@@ -15597,7 +15597,8 @@
       if (pers) core.renderPersonalDriveParams?.();
       else renderProDriveParams(trip.data);
       const warnBit = result.failedFiles ? ` (${result.failedFiles} anexo(s) indisponível(is))` : "";
-      core.toast(`Google Drive atualizado com sucesso! (${result.syncedCards} ${result.syncedCards === 1 ? "cartão" : "cartões"}, ${result.syncedFiles} arquivos)${warnBit}`);
+      const cardBit = result.failedCards ? ` ${result.failedCards} cartão(ões) não sincronizado(s): ${result.firstError}` : "";
+      core.toast(`Google Drive atualizado! (${result.syncedCards} ${result.syncedCards === 1 ? "cartão" : "cartões"}, ${result.syncedFiles} arquivos)${warnBit}${cardBit}`);
     } catch (err) {
       core.toast("" + (err.message || "Falha ao sincronizar com o Google Drive."));
     } finally {
