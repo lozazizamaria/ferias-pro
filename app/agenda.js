@@ -1438,7 +1438,8 @@
         res = await root.FeriasApi.aiAudioToMinutes({ audio: { dataBase64, mimeType: R.mime || "audio/webm" }, ...meta });
       }
       if (res?.partsFailed) aiErr = T("minutes.detail.partsFailed", "{n} trecho(s) da reunião não puderam ser detalhados; estão marcados na ata. Gere de novo para completar.", { n: res.partsFailed });
-      html = String(res?.html || "");
+      // v218 (A-11): a ata da IA é limpa também no app (o servidor já limpa; isto cobre versões antigas)
+      html = root.MyPlanUtils?.sanitizeMinutesHtml ? root.MyPlanUtils.sanitizeMinutesHtml(String(res?.html || "")) : String(res?.html || "");
       details = String(res?.details || "").trim();
       if (!title && res?.title) title = String(res.title);
     } catch (err) {

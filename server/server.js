@@ -25,6 +25,8 @@ const WhatsApp = require("./whatsapp");
 const GcalSync = require("./gcal-sync");
 const CalendarImport = require("./calendar-import");
 const Identity = require("./identity");
+const HtmlSanitize = require("./html-sanitize"); // v218 (A-11/M-07)
+const Spf = require("./spf"); // v218 (C-13/A-10)
 const AssocUndo = require("./association-undo");
 const CardMerge = require("./card-merge");
 const ProjectMerge = require("../app/project-merge.js");
@@ -1709,6 +1711,16 @@ function isPrivateOrReservedIp(ip) {
     return false;
   }
   if (net.isIPv6(clean)) {
+    // v218 (A-10): IPv4 embutido em IPv6 (::ffff:7f00:1, ::7f00:1, 64:ff9b::/96, 2002::/16)
+    const h = Spf.expandIpv6(clean);
+    if (h) {
+      const v4 = (hi, lo) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+      const zeros5 = h.slice(0, 5).every(x => x === 0);
+      if (zeros5 && h[5] === 0xffff) return isPrivateOrReservedIp(v4(h[6], h[7]));
+      if (zeros5 && h[5] === 0 && !(h[6] === 0 && h[7] <= 1)) return isPrivateOrReservedIp(v4(h[6], h[7]));
+      if (h[0] === 0x64 && h[1] === 0xff9b && h.slice(2, 6).every(x => x === 0)) return isPrivateOrReservedIp(v4(h[6], h[7]));
+      if (h[0] === 0x2002) return isPrivateOrReservedIp(v4(h[1], h[2]));
+    }
     if (clean === "::1" || clean === "::" || clean.startsWith("fe80:") || clean.startsWith("fc") || clean.startsWith("fd") || clean.startsWith("ff")) {
       return true;
     }
@@ -3013,8 +3025,15 @@ function reconcileTripAttachments(trip, user) {
     const meta = db.attachments[attId];
     if (!meta || meta.tripId === trip.id) continue;
     const srcTrip = db.trips[meta.tripId];
-    if (srcTrip && !getTripAccess(srcTrip, user)) continue;
+    // v218 (A-14): só quem edita o projeto de origem leva o anexo (leitor não "rouba" arquivo)
+    const srcAccess = srcTrip ? getTripAccess(srcTrip, user) : null;
+    if (srcTrip && srcAccess !== "owner" && srcAccess !== "editor") continue;
     if (srcTrip && collectReferencedAttachmentIds(srcTrip.data || {}).has(attId)) continue;
+    // …e o arquivo passa a contar na cota do dono do projeto de destino
+    if (srcTrip && srcTrip.ownerId !== trip.ownerId) {
+      const destOwner = db.users[trip.ownerId] || null;
+      try { if (destOwner && getBilling().checkStorage(destOwner, Number(meta.size) || 0)) continue; } catch {}
+    }
     meta.tripId = trip.id;
     const owner = (Array.isArray(trip.data.activities) ? trip.data.activities : [])
       .find(a => a && collectReferencedAttachmentIds(a).has(attId));
@@ -3438,7 +3457,10 @@ async function sendSmtpEmail({ host, port, secure, user, pass, from, replyTo = "
         await cmd("STARTTLS", [220]);
         reader.detach();
         sock = await new Promise((resolve, reject) => {
-          const ts = tls.connect({ socket: sock, servername: host, rejectUnauthorized: false }, () => resolve(ts));
+          // v218 (A-15): com usuário/senha, o certificado do servidor SMTP é sempre conferido
+          // (SMTP_TLS_INSECURE=1 só para servidores internos com certificado próprio)
+          const verifyCert = Boolean(user && pass) && process.env.SMTP_TLS_INSECURE !== "1";
+          const ts = tls.connect({ socket: sock, servername: host, rejectUnauthorized: verifyCert }, () => resolve(ts));
           ts.setTimeout(connectTimeoutMs, () => ts.destroy(new Error("Tempo esgotado no STARTTLS.")));
           ts.once("error", reject);
         });
@@ -4504,6 +4526,22 @@ function loadInboundTlsCredentials() {
   return null;
 }
 
+/* v218 (C-13): SPF básico do domínio do remetente (cabeçalho From) contra o IP que entregou.
+   Só "fail" (registro com -all sem nenhum mecanismo casando) recusa a mensagem; softfail,
+   neutro, sem registro ou erro de DNS seguem o fluxo normal (sem perda de e-mail legítimo). */
+async function inboundSpfVerdict(parsed, rcptList, remoteIp) {
+  if (process.env.INBOUND_SPF_CHECK === "0" || Spf.isLoopbackOrPrivateIp(remoteIp)) return "skipped";
+  const trip = findTripForInboundRecipients(rcptList);
+  if (!trip) return "skipped";
+  const policy = INBOUND_SENDER_POLICIES.has(trip.inboundSenderPolicy) ? trip.inboundSenderPolicy : "members";
+  if (policy !== "members") return "skipped";
+  const fromAddr = extractEmailAddress(parsed?.from || "");
+  const domain = String(fromAddr.split("@")[1] || "").toLowerCase();
+  if (!domain || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain)) return "none";
+  const ip = String(remoteIp).replace(/^::ffff:/i, "");
+  try { return await Spf.spfCheck(domain, ip); } catch { return "neutral"; }
+}
+
 function startInboundSmtpServer(portToBind) {
   if (!Number.isInteger(portToBind) || portToBind < 0) return null;
   const MAX_SMTP_BYTES = 15 * 1024 * 1024;
@@ -4518,6 +4556,7 @@ function startInboundSmtpServer(portToBind) {
     let mailFrom = "";
     let rcptTo = [];
     let closed = false;
+    let rcptFailures = 0;
     const remoteIp = String(rawSocket.remoteAddress || "unknown");
 
     const sendLine = (line) => {
@@ -4564,10 +4603,24 @@ function startInboundSmtpServer(portToBind) {
         return;
       }
       if (upper.startsWith("RCPT TO:")) {
+        // v218 (C-13): limite a cada RCPT (não só por conexão) e corte após muitas tentativas erradas
+        const rcptRl = checkRateLimit(`smtp_rcpt:${remoteIp}`, 200, 10 * 60 * 1000);
+        if (!rcptRl.allowed || rcptTo.length >= 50) {
+          sendLine("452 4.5.3 Too many recipients, try again later");
+          return;
+        }
         const m = line.slice(8).match(/<([^>]*)>/);
         const addr = String(m ? m[1] : line.slice(8).trim().split(/\s+/)[0] || "").trim().toLowerCase();
         const matched = findTripForInboundRecipients([addr]);
         if (!matched || matched.inboundEmailEnabled === false) {
+          rcptFailures++;
+          const failRl = checkRateLimit(`smtp_rcpt_fail:${remoteIp}`, 30, 10 * 60 * 1000);
+          if (rcptFailures >= 10 || !failRl.allowed) {
+            sendLine("421 4.7.0 Too many invalid recipients, closing connection");
+            closed = true;
+            try { sock.end(); } catch {}
+            return;
+          }
           sendLine("550 5.1.1 Project email address not found or disabled");
           return;
         }
@@ -4578,6 +4631,13 @@ function startInboundSmtpServer(portToBind) {
       if (upper === "DATA") {
         if (!rcptTo.length) {
           sendLine("503 5.5.1 Need RCPT TO before DATA");
+          return;
+        }
+        const dataRl = checkRateLimit(`smtp_data:${remoteIp}`, 60, 10 * 60 * 1000);
+        if (!dataRl.allowed) {
+          sendLine("421 4.7.0 Too many messages, try again later");
+          closed = true;
+          try { sock.end(); } catch {}
           return;
         }
         inData = true;
@@ -4626,23 +4686,36 @@ function startInboundSmtpServer(portToBind) {
           const leftover = dataBuffer.slice(endIdx + termLen);
           inData = false;
           dataBuffer = "";
-          try {
-            const parsed = parseRawMimeEmail(rawMsg, rcptTo, mailFrom);
-            const res = processInboundEmailPayload(parsed, { envelopeFrom: mailFrom });
-            if (res.ok) {
-              sendLine(`250 2.0.0 OK queued as card ${res.card?.id || ""}`);
-            } else {
-              sendLine(`554 5.7.1 ${res.error || "Rejected"}`);
-            }
-          } catch (err) {
-            sendLine("451 4.3.0 Temporary processing error");
-          }
+          const msgRcpt = rcptTo.slice();
+          const msgFrom = mailFrom;
           mailFrom = "";
           rcptTo = [];
-          if (leftover) {
-            buffer += leftover;
-            drainCommandLines();
-          }
+          // v218 (C-13): a conferência de SPF é assíncrona — pausa a leitura até responder
+          const sockNow = sock;
+          try { sockNow.pause(); } catch {}
+          (async () => {
+            try {
+              const parsed = parseRawMimeEmail(rawMsg, msgRcpt, msgFrom);
+              const spf = await inboundSpfVerdict(parsed, msgRcpt, remoteIp);
+              if (spf === "fail") {
+                sendLine("550 5.7.23 SPF check failed for the sender domain");
+              } else {
+                const res = processInboundEmailPayload(parsed, { envelopeFrom: msgFrom });
+                if (res.ok) {
+                  sendLine(`250 2.0.0 OK queued as card ${res.card?.id || ""}`);
+                } else {
+                  sendLine(`554 5.7.1 ${res.error || "Rejected"}`);
+                }
+              }
+            } catch (err) {
+              sendLine("451 4.3.0 Temporary processing error");
+            }
+            try { sockNow.resume(); } catch {}
+            if (leftover) {
+              buffer += leftover;
+              drainCommandLines();
+            }
+          })();
         }
       } else {
         buffer += chunkStr;
@@ -5042,6 +5115,8 @@ async function discoverAvailableGeminiFlashModels(apiKey) {
    Dia e mês no horário de Brasília. */
 const AI_DEFAULT_DAILY_CALL_LIMIT = 1000;
 const AI_DEFAULT_MONTHLY_CALL_LIMIT = 15000;
+const AI_DEFAULT_DAILY_USD_LIMIT = 50;
+const AI_DEFAULT_MONTHLY_USD_LIMIT = 500;
 
 function aiUsagePeriodKeys(nowMs = Date.now()) {
   const brt = new Date(nowMs - 3 * 3600 * 1000).toISOString();
@@ -5059,7 +5134,20 @@ function aiCallLimits() {
   };
   const daily = pick("AI_DAILY_CALL_LIMIT", "aiDailyCallLimit", AI_DEFAULT_DAILY_CALL_LIMIT);
   const monthly = pick("AI_MONTHLY_CALL_LIMIT", "aiMonthlyCallLimit", AI_DEFAULT_MONTHLY_CALL_LIMIT);
-  return { daily: daily.value, monthly: monthly.value, dailySource: daily.source, monthlySource: monthly.source };
+  // v218 (A-13): teto financeiro real, em US$ (custo medido pelos tokens; 0 = sem limite)
+  const pickUsd = (envName, sysKey, def) => {
+    const envRaw = String(process.env[envName] ?? "").trim();
+    if (envRaw !== "" && Number.isFinite(Number(envRaw))) return { value: Math.max(0, Math.round(Number(envRaw) * 100) / 100), source: "env" };
+    const v = sys[sysKey];
+    if (v !== undefined && v !== null && v !== "" && Number.isFinite(Number(v))) return { value: Math.max(0, Math.round(Number(v) * 100) / 100), source: "vault" };
+    return { value: def, source: "default" };
+  };
+  const dailyUsd = pickUsd("AI_DAILY_USD_LIMIT", "aiDailyUsdLimit", AI_DEFAULT_DAILY_USD_LIMIT);
+  const monthlyUsd = pickUsd("AI_MONTHLY_USD_LIMIT", "aiMonthlyUsdLimit", AI_DEFAULT_MONTHLY_USD_LIMIT);
+  return {
+    daily: daily.value, monthly: monthly.value, dailySource: daily.source, monthlySource: monthly.source,
+    dailyUsd: dailyUsd.value, monthlyUsd: monthlyUsd.value, dailyUsdSource: dailyUsd.source, monthlyUsdSource: monthlyUsd.source
+  };
 }
 
 function aiUsageStore() {
@@ -5145,7 +5233,8 @@ function aiUsageSummary() {
     thisMonth: { calls: m.calls || 0, tokens: m.tokens || 0, blocked: m.blocked || 0, in: m.in || 0, out: m.out || 0, think: m.think || 0, usd: m.usd || 0, byAction: m.byAction || {} },
     months: Object.keys(u.months).sort().slice(-6).map(k => ({ month: k, calls: u.months[k].calls || 0, usd: u.months[k].usd || 0, in: u.months[k].in || 0, out: u.months[k].out || 0, think: u.months[k].think || 0 })),
     limits,
-    limitReachedToday: Boolean((limits.daily > 0 && (d.calls || 0) >= limits.daily) || (limits.monthly > 0 && (m.calls || 0) >= limits.monthly))
+    limitReachedToday: Boolean((limits.daily > 0 && (d.calls || 0) >= limits.daily) || (limits.monthly > 0 && (m.calls || 0) >= limits.monthly)
+      || (limits.dailyUsd > 0 && (d.usd || 0) >= limits.dailyUsd) || (limits.monthlyUsd > 0 && (m.usd || 0) >= limits.monthlyUsd))
   };
 }
 
@@ -5157,8 +5246,8 @@ function assertAiGlobalBudget(apiKey) {
   const d = aiUsageBucket(u.days, day);
   const m = aiUsageBucket(u.months, month);
   const limits = aiCallLimits();
-  const overDay = limits.daily > 0 && d.calls >= limits.daily;
-  const overMonth = limits.monthly > 0 && m.calls >= limits.monthly;
+  const overDay = (limits.daily > 0 && d.calls >= limits.daily) || (limits.dailyUsd > 0 && (d.usd || 0) >= limits.dailyUsd);
+  const overMonth = (limits.monthly > 0 && m.calls >= limits.monthly) || (limits.monthlyUsd > 0 && (m.usd || 0) >= limits.monthlyUsd);
   if (!overDay && !overMonth) return;
   d.blocked += 1;
   m.blocked += 1;
@@ -5188,16 +5277,25 @@ const AI_COST_PROFILES = {
 const AI_LONG_OUTPUT = new Set(["transcribe", "audio-to-minutes", "report-draft", "bizagi", "mindmap","generate-slides", "summarize-attachments", "plan-trip", "travel-journey", "card-presentation"]);
 /* v179: tarefas de IA em segundo plano (resultado guardado por 2 h, só para o dono) */
 const AI_JOBS = new Map();
-function startAiJob(userId, compute) {
+function startAiJob(userId, compute, req = null) {
   const now = Date.now();
   for (const [k, j] of AI_JOBS) if (now - j.createdAt > 2 * 3600 * 1000) AI_JOBS.delete(k);
   const id = "job_" + crypto.randomBytes(12).toString("hex");
   const job = { userId, status: "running", createdAt: now, code: 0, data: null };
   AI_JOBS.set(id, job);
+  // v218 (A-13): a vez de IA da conta (aiInflight) só é liberada quando a tarefa termina,
+  // não quando o servidor responde 202 — evita várias reuniões longas em paralelo.
+  const release = req && typeof req.__aiRelease === "function" ? req.__aiRelease : null;
+  if (release) req.__aiHoldForJob = true;
+  const safety = release ? setTimeout(release, 2 * 3600 * 1000) : null;
+  if (safety && safety.unref) safety.unref();
   Promise.resolve().then(compute).then(out => {
     job.status = "done"; job.code = out?.status || 500; job.data = out?.data || { ok: false, error: "Sem resposta." };
   }).catch(err => {
     job.status = "done"; job.code = 500; job.data = { ok: false, error: String(err?.message || err || "Falha na tarefa de IA.") };
+  }).finally(() => {
+    if (safety) clearTimeout(safety);
+    if (release) release();
   });
   return id;
 }
@@ -5206,6 +5304,7 @@ function startAiJob(userId, compute) {
 const MEDIA_UPLOAD_MAX = 2048 * 1024 * 1024; // v180: teto técnico; o plano define o limite por arquivo
 const MEDIA_CHUNK_MAX = 9 * 1024 * 1024;
 const MEDIA_UPLOADS = new Map();
+const MEDIA_UPLOADS_PER_USER = 4; // v218 (C-11): envios em andamento ao mesmo tempo, por pessoa
 const mediaUploadDir = () => path.join(DATA_DIR, "tmp-uploads");
 function cleanupMediaUploads() {
   const now = Date.now();
@@ -5376,6 +5475,8 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato: { "html": "${MINUTES_HTML_RUL
       audioPart
     ];
     for (let attempt = 0; attempt < 2; attempt++) {
+      // v218 (A-13): confere o saldo antes de cada bloco — reunião longa não passa do que a conta tem
+      try { if (getBilling().aiBudgetLeft && !getBilling().aiBudgetLeft()) return { ok: false, error: "Créditos de IA insuficientes para detalhar o restante da reunião." }; } catch {}
       try {
         const r = await withAiCallOpts({ maxOut: 65536, salvage: true }, () => callGeminiJSON(apiKey, parts, withAiLanguageDirective(segmentPrompt(a, b, isLast(i)), lang)));
         return { ok: true, html: String(r?.html || "").trim() };
@@ -5464,6 +5565,8 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato: { "html": "${MINUTES_HTML_RUL
     const names = g.map(t => `"${t.title}"${t.where ? ` (${t.where})` : ""}`).join(" e ");
     const parts = [{ text: `${ctx}${list ? `Assuntos da ata inteira (para manter os mesmos nomes):\n${list}\n\n` : ""}Escreva o desenvolvimento detalhado de: ${names}.` }, ...material];
     for (let attempt = 0; attempt < 2; attempt++) {
+      // v218 (A-13): saldo conferido antes de cada bloco
+      try { if (getBilling().aiBudgetLeft && !getBilling().aiBudgetLeft()) return { ok: false, error: "Créditos de IA insuficientes para detalhar o restante da ata." }; } catch {}
       try {
         const r = await withAiCallOpts({ maxOut: 65536, salvage: true }, () => callGeminiJSON(apiKey, parts, withAiLanguageDirective(segPrompt(names), lang)));
         return { ok: true, html: String(r?.html || "").trim() };
@@ -6420,7 +6523,13 @@ function getWhatsApp() {
       // v132: o Copiloto envia anexos do projeto pelo WhatsApp
       readAttachmentFile: meta => {
         const fp = attachmentFilePath(meta);
-        try { return fp ? fs.readFileSync(fp) : null; } catch { return null; }
+        try {
+          if (!fp) return null;
+          // v218 (M-09): confere o tamanho no disco antes de carregar na memória (limite do envio: 100 MB)
+          const st = fs.statSync(fp);
+          if (!st.isFile() || st.size > 100 * 1024 * 1024) return null;
+          return fs.readFileSync(fp);
+        } catch { return null; }
       },
       auditLog: (action, info) => auditLog(action, info),
       getBilling,
@@ -6539,8 +6648,11 @@ const server = http.createServer(async (req, res) => {
         aiInflight.add(aiUid);
         let released = false;
         const release = () => { if (!released) { released = true; aiInflight.delete(aiUid); } };
-        res.once("finish", release);
-        res.once("close", release);
+        // v218 (A-13): tarefa em segundo plano (HTTP 202) segura a vez até terminar de verdade
+        req.__aiRelease = release;
+        const releaseOnResponse = () => { if (!req.__aiHoldForJob) release(); };
+        res.once("finish", releaseOnResponse);
+        res.once("close", releaseOnResponse);
       }
       if ((pathname.startsWith("/api/billing/") || pathname.startsWith("/api/admin/billing")) && await getBilling().handle(req, res, pathname)) return;
       /* ---------- COPILOTO WHATSAPP (v126): Evolution API v2 ---------- */
@@ -7109,20 +7221,32 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const rawUrl = String(body?.url || "").trim();
       if (!rawUrl) return sendJson(res, 400, { ok: false, error: "Informe a URL da imagem." });
+      const logoRl = checkRateLimit(`logo_fetch:${auth.user.id}`, 30, 10 * 60 * 1000);
+      if (!logoRl.allowed) return sendJson(res, 429, { ok: false, error: "Muitas buscas de imagem. Aguarde alguns instantes." });
       try {
-        const parsed = await assertSafePublicUrl(rawUrl);
+        // v218 (A-10): cada redirecionamento é conferido ANTES de ser seguido (nada de 302 para a rede interna)
+        let current = await assertSafePublicUrl(rawUrl);
         const ac = new AbortController();
         const timer = setTimeout(() => ac.abort(), 10000);
-        const resp = await fetch(parsed.toString(), {
-          signal: ac.signal,
-          redirect: "follow",
-          headers: { "User-Agent": "MyPlan-LogoFetcher/1.0", Accept: "image/*,*/*;q=0.5" }
-        }).finally(() => clearTimeout(timer));
-        if (!resp.ok) {
-          return sendJson(res, 400, { ok: false, error: `Servidor da imagem retornou HTTP ${resp.status}.` });
-        }
-        if (resp.url && resp.url !== parsed.toString()) {
-          await assertSafePublicUrl(resp.url);
+        let resp = null;
+        try {
+          for (let hop = 0; hop <= 5; hop++) {
+            resp = await fetch(current.toString(), {
+              signal: ac.signal,
+              redirect: "manual",
+              headers: { "User-Agent": "MyPlan-LogoFetcher/1.0", Accept: "image/*,*/*;q=0.5" }
+            });
+            if (resp.status >= 300 && resp.status < 400 && resp.headers.get("location")) {
+              if (hop === 5) throw new Error("Redirecionamentos demais.");
+              try { await resp.body?.cancel(); } catch {}
+              current = await assertSafePublicUrl(new URL(resp.headers.get("location"), current).toString());
+              continue;
+            }
+            break;
+          }
+        } finally { clearTimeout(timer); }
+        if (!resp || !resp.ok) {
+          return sendJson(res, 400, { ok: false, error: `Servidor da imagem retornou HTTP ${resp ? resp.status : 0}.` });
         }
         const ab = await resp.arrayBuffer();
         if (ab.byteLength === 0 || ab.byteLength > 3 * 1024 * 1024) {
@@ -7134,11 +7258,7 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 400, { ok: false, error: "O link informado não é uma imagem PNG, JPG, WebP ou SVG válida." });
         }
         if (mime === "image/svg+xml") {
-          let svgText = buf.toString("utf8")
-            .replace(/<script[\s\S]*?<\/script>/gi, "")
-            .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
-            .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-            .replace(/javascript:/gi, "");
+          let svgText = HtmlSanitize.sanitizeSvgMarkup(buf.toString("utf8"));
           if (!/<svg[\s>]/i.test(svgText)) {
             return sendJson(res, 400, { ok: false, error: "SVG inválido ou inseguro." });
           }
@@ -7801,7 +7921,9 @@ const server = http.createServer(async (req, res) => {
           vaultHasStripeWebhookSecret: Boolean(raw.stripeWebhookSecretEnc),
           stripeWebhookUrl: `${getAppBaseUrl(req)}/api/billing/stripe/webhook`,
           aiDailyCallLimit: aiCallLimits().daily,
-          aiMonthlyCallLimit: aiCallLimits().monthly
+          aiMonthlyCallLimit: aiCallLimits().monthly,
+          aiDailyUsdLimit: aiCallLimits().dailyUsd,
+          aiMonthlyUsdLimit: aiCallLimits().monthlyUsd
         },
         aiUsage: aiUsageSummary(),
         sources: sys.sources
@@ -7834,6 +7956,17 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 400, { ok: false, error: "Limite de IA inválido: use um número inteiro de 0 a 10.000.000 (0 = sem limite)." });
         }
         aiLimitUpdates[field] = Math.floor(n);
+      }
+      // v218 (A-13): teto em US$ por dia/mês (0 = sem limite; vazio = padrão)
+      for (const field of ["aiDailyUsdLimit", "aiMonthlyUsdLimit"]) {
+        if (body[field] === undefined) continue;
+        const raw = String(body[field] ?? "").trim().replace(",", ".");
+        if (raw === "") { aiLimitUpdates[field] = null; continue; }
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n < 0 || n > 1000000) {
+          return sendJson(res, 400, { ok: false, error: "Teto de IA em US$ inválido: use um valor de 0 a 1.000.000 (0 = sem limite)." });
+        }
+        aiLimitUpdates[field] = Math.round(n * 100) / 100;
       }
       db.systemSettings = db.systemSettings || {};
       const sys = db.systemSettings;
@@ -8136,6 +8269,10 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (isAction && req.method === "POST") {
+        // v218 (A-08): limites próprios para alterações feitas sem login
+        const actRl = checkRateLimit(`swpub_act:${ip}`, 40, 10 * 60 * 1000);
+        const tripRl = actRl.allowed ? checkRateLimit(`swpub_trip:${matchedTrip.id}`, 300, 24 * 60 * 60 * 1000) : actRl;
+        if (!actRl.allowed || !tripRl.allowed) return sendJson(res, 429, { ok: false, error: "Muitas alterações por este link. Aguarde e tente de novo." });
         const body = await readBody(req);
         const kind = String(body.action || "");
         if (kind === "save_participant") {
@@ -8150,9 +8287,21 @@ const server = http.createServer(async (req, res) => {
             pixCity: String(p.pixCity || "").trim().slice(0, 15)
           };
           const idx = sw.participants.findIndex(x => x.id === clean.id);
-          if (idx >= 0) sw.participants[idx] = clean;
-          else sw.participants.push(clean);
+          if (idx >= 0) {
+            // v218 (A-08): pelo link público ninguém troca a chave PIX de quem já participa
+            const prev = sw.participants[idx];
+            const pixChanged = ["pixKey", "pixName", "pixCity"].some(k => String(prev[k] || "") !== clean[k]);
+            if (pixChanged) {
+              auditLog("splitwise.public_pix_change_blocked", { ip, detail: `${matchedTrip.id}:${prev.id}` });
+              return sendJson(res, 403, { ok: false, code: "PIX_LOCKED", error: "A chave PIX de um participante só pode ser alterada pelo organizador, dentro do app." });
+            }
+            sw.participants[idx] = { ...prev, name: clean.name };
+          } else {
+            if (sw.participants.length >= 60) return sendJson(res, 400, { ok: false, error: "Limite de participantes atingido." });
+            sw.participants.push(clean);
+          }
         } else if (kind === "save_expense") {
+          if (!body.expense?.id && sw.expenses.length >= 3000) return sendJson(res, 400, { ok: false, error: "Limite de despesas atingido." });
           const exp = body.expense || {};
           const desc = String(exp.desc || "").trim().slice(0, 120);
           const amountCents = Math.max(0, Math.round(Number(exp.amountCents) || 0));
@@ -8163,6 +8312,9 @@ const server = http.createServer(async (req, res) => {
             .map(py => ({ participantId: py.participantId, amountCents: Math.max(0, Math.round(Number(py.amountCents) || 0)) }))
             .filter(py => py.amountCents > 0);
           if (!payers.length) return sendJson(res, 400, { ok: false, error: "Informe quem pagou." });
+          // v218 (A-08): quem pagou precisa somar o valor da despesa (tolerância de arredondamento)
+          const paidSum = payers.reduce((s, py) => s + py.amountCents, 0);
+          if (Math.abs(paidSum - amountCents) > payers.length) return sendJson(res, 400, { ok: false, error: "A soma de quem pagou não bate com o valor da despesa." });
           const splitMode = ["equal", "exact", "percent", "shares"].includes(exp.splitMode) ? exp.splitMode : "equal";
           const shares = (Array.isArray(exp.shares) ? exp.shares : [])
             .filter(sh => sh && validPIds.has(sh.participantId))
@@ -8189,9 +8341,11 @@ const server = http.createServer(async (req, res) => {
         } else if (kind === "settle") {
           const s = body.settlement || {};
           const amountCents = Math.max(0, Math.round(Number(s.amountCents) || 0));
-          if (!s.fromId || !s.toId || amountCents <= 0) {
+          const knownP = new Set(sw.participants.map(x => x.id));
+          if (!s.fromId || !s.toId || amountCents <= 0 || s.fromId === s.toId || !knownP.has(String(s.fromId)) || !knownP.has(String(s.toId))) {
             return sendJson(res, 400, { ok: false, error: "Dados de quitação inválidos." });
           }
+          if (sw.settlements.length >= 3000) return sendJson(res, 400, { ok: false, error: "Limite de quitações atingido." });
           sw.settlements.unshift({
             id: uid("sws_"),
             fromId: String(s.fromId).slice(0, 48),
@@ -8331,6 +8485,15 @@ const server = http.createServer(async (req, res) => {
             if (prevDataSnapshot && Array.isArray(prevDataSnapshot[k])) body.data[k] = prevDataSnapshot[k];
             else delete body.data[k];
           });
+          // v218 (A-14): logo próprio do projeto só entra se o plano de quem salvou tiver o recurso
+          try {
+            const prevLogo = prevDataSnapshot?.params?.customLogo || "";
+            const nextLogo = body.data.params && typeof body.data.params === "object" ? (body.data.params.customLogo || "") : "";
+            if (nextLogo && nextLogo !== prevLogo && !getBilling().hasFeature(auth.user, "customLogo")) {
+              if (prevLogo) body.data.params.customLogo = prevLogo;
+              else delete body.data.params.customLogo;
+            }
+          } catch {}
           trip.data = body.data;
           canonicalizeTrip(trip);
           // v199: itens de checklist vinculados ↔ cartões arquivados (unidos em checklist)
@@ -8372,6 +8535,10 @@ const server = http.createServer(async (req, res) => {
       if (!access) return sendJson(res, 403, { ok: false, error: "Sem acesso a este planejamento." });
       if (access === "owner") {
         return sendJson(res, 400, { ok: false, error: "Você é o criador deste planejamento e pode excluí-lo diretamente." });
+      }
+      // v218 (A-09): só editor pede exclusão — quem só visualiza não agenda apagar o projeto
+      if (access !== "editor") {
+        return sendJson(res, 403, { ok: false, error: "Somente editores podem solicitar a exclusão deste planejamento." });
       }
       if (!Array.isArray(db.deletionRequests)) db.deletionRequests = [];
       const existing = db.deletionRequests.find(r => r && r.tripId === trip.id && r.status === "pending");
@@ -9204,6 +9371,22 @@ const server = http.createServer(async (req, res) => {
           if (getTripAccess(src, auth.user) !== "owner") return sendJson(res, 403, { ok: false, error: `Só quem criou o projeto "${src.name}" pode unificá-lo.` });
           if (getTripMode(src) !== mode) return sendJson(res, 400, { ok: false, error: "Só dá para unificar projetos do mesmo modo (Pessoal ou Profissional)." });
           sources.push(src);
+        }
+        // v218 (A-14): anexos que mudam de dono entram na cota de quem é dono do projeto de destino
+        {
+          const destOwner = db.users[trip.ownerId] || auth.user;
+          let movingBytes = 0;
+          for (const src of sources) {
+            if (src.ownerId === trip.ownerId) continue;
+            for (const att of Object.values(db.attachments || {})) {
+              if (att && att.tripId === src.id) movingBytes += Number(att.size) || 0;
+            }
+          }
+          const storeGate = movingBytes ? getBilling().checkStorage(destOwner, movingBytes) : null;
+          if (storeGate) {
+            if (destOwner.id !== auth.user.id) storeGate.body.paywall.ownerQuota = true;
+            return sendJson(res, storeGate.status, storeGate.body);
+          }
         }
         for (const src of sources) {
           addStats(ProjectMerge.mergeProjectData(trip.data, src.data || {}, { mode, sourceName: src.name, uid }));
@@ -10145,7 +10328,7 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato:
             ok: true,
             detail,
             title: out.title,
-            html: out.html,
+            html: HtmlSanitize.sanitizeMinutesHtml(out.html), // v218 (A-11): HTML da IA limpo no servidor
             summary: out.summary || "Ata Executiva gerada a partir do áudio!",
             // v169: resumo detalhado em texto para o campo Descrição / Escopo / Pauta do cartão
             details: out.details,
@@ -10160,7 +10343,7 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato:
       };
       // v179: reunião longa (1 h ou mais) leva mais de 1 minuto na IA — o proxy cortava a espera.
       // Com async, o servidor responde na hora com um número de tarefa e o app consulta até terminar.
-      if (body.async === true) return sendJson(res, 202, { ok: true, jobId: startAiJob(auth.user.id, compute) });
+      if (body.async === true) return sendJson(res, 202, { ok: true, jobId: startAiJob(auth.user.id, compute, req) });
       const out = await compute();
       return sendJson(res, out.status, out.data);
     }
@@ -10190,8 +10373,25 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato:
           if (storageOwner.id !== auth.user.id) gate.body.paywall.ownerQuota = true;
           return sendJson(res, gate.status, gate.body);
         }
+      } else {
+        // v218 (C-11): sem projeto, o arquivo conta na cota da própria pessoa
+        const gate = (purpose === "attachment" ? getBilling().checkFileSize(auth.user, size) : null) || getBilling().checkStorage(auth.user, size);
+        if (gate) return sendJson(res, gate.status, gate.body);
       }
       cleanupMediaUploads();
+      // v218 (C-11): limite de envios simultâneos por pessoa (evita encher o disco com uploads abertos)
+      {
+        let open = 0, openBytes = 0;
+        for (const u of MEDIA_UPLOADS.values()) {
+          if (!u || u.userId !== auth.user.id) continue;
+          openBytes += Number(u.size) || 0;
+          if ((u.received || 0) < (u.size || 0)) open++; // ainda chegando
+
+        }
+        if (open >= MEDIA_UPLOADS_PER_USER || openBytes + size > MEDIA_UPLOAD_MAX * 2) {
+          return sendJson(res, 429, { ok: false, code: "TOO_MANY_UPLOADS", error: "Há envios demais em andamento. Aguarde terminar e tente de novo." });
+        }
+      }
       fs.mkdirSync(mediaUploadDir(), { recursive: true });
       const id = "up_" + crypto.randomBytes(12).toString("hex");
       const p = path.join(mediaUploadDir(), id);
@@ -10517,7 +10717,7 @@ REGRAS INVIOLÁVEIS:
                 status: s.status || "pending"
               };
             });
-          const hasSplitwiseLink = Boolean(t.data?.splitwise?.publicInviteToken);
+          const hasSplitwiseLink = Boolean(t.splitwiseInviteToken || t.data?.splitwise?.publicInviteToken);
           const tParts = getTripParticipants(t);
           const tAssocs = Array.isArray(t.data?.userAssociations) ? t.data.userAssociations : [];
           const manualResponsibles = IdentityResolver.extractManualResponsibles(t.data || {}, tParts, tAssocs);
@@ -10633,11 +10833,13 @@ REGRAS INVIOLÁVEIS:
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const trip = db.trips[revokeSwMatch[1]];
       if (!trip || trip.ownerId !== auth.user.id) return sendJson(res, 403, { ok: false, error: "Sem permissão." });
-      if (trip.data?.splitwise) {
-        delete trip.data.splitwise.publicInviteToken;
-        trip.updatedAt = Date.now();
-        saveDb();
-      }
+      // v218 (A-07): o link público vive em trip.splitwiseInviteToken — revogar apaga de verdade
+      trip.splitwiseInviteToken = "";
+      trip.splitwiseInviteCreatedAt = 0;
+      if (trip.data?.splitwise) delete trip.data.splitwise.publicInviteToken;
+      trip.updatedAt = Date.now();
+      auditLog("splitwise.link_revoked", { userId: auth.user.id, email: auth.user.email, ip: getClientIp(req), detail: trip.id });
+      saveDb();
       return sendJson(res, 200, { ok: true });
     }
 
@@ -11448,8 +11650,19 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
 
     const calFeedMatch = pathname.match(/^\/api\/calendar\/([a-f0-9]{16,64})\.ics$/i);
     if (calFeedMatch && req.method === "GET") {
-      const token = calFeedMatch[1];
-      const trip = Object.values(db.trips).find(t => t.calToken === token);
+      const token = calFeedMatch[1].toLowerCase();
+      // v218 (C-14): limite por IP e comparação do token em tempo constante
+      const feedRl = checkRateLimit(`ics_feed:${getClientIp(req)}`, 120, 10 * 60 * 1000);
+      if (!feedRl.allowed) {
+        res.writeHead(429, { "Retry-After": String(feedRl.retryAfterSec || 60) });
+        return res.end("Too many requests");
+      }
+      const tokenBuf = Buffer.from(token);
+      const trip = Object.values(db.trips).find(t => {
+        if (!t || t.deletedAt || typeof t.calToken !== "string") return false;
+        const cand = Buffer.from(t.calToken.toLowerCase());
+        return cand.length === tokenBuf.length && crypto.timingSafeEqual(cand, tokenBuf);
+      });
       if (!trip) {
         res.writeHead(404);
         return res.end("Calendar not found");

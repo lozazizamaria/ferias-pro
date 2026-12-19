@@ -63,6 +63,7 @@
         ${fld("Logo próprio", `${b}.features.customLogo`, p.features.customLogo, "bool")}
         ${fld("Simulação Bizagi + gerar no Gantt", `${b}.features.bizagiSimulation`, p.features.bizagiSimulation, "bool")}
         ${fld("Chave própria do Gemini sem gastar créditos", `${b}.features.byok`, p.features.byok, "bool")}
+        ${fld("Assistente no WhatsApp (Chip QR)", `${b}.features.whatsappChip`, p.features.whatsappChip, "bool")}
       </div>
       <div class="bza-grid">
         ${fld("Frase do plano (vazio = texto padrão traduzido)", `${b}.tagline`, p.tagline, "str")}

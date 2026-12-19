@@ -22,11 +22,18 @@ const UNLIMITED = -1;
 // v180: teto técnico de um anexo (envio em partes); o plano define o limite abaixo disso
 const FILE_HARD_MAX_MB = 2048;
 
+/* v218 (C-06): o checkout simulado nasce DESLIGADO (inclusive no "restaurar padrão").
+   Só ambientes de desenvolvimento/teste podem ligá-lo por padrão com
+   BILLING_SIMULATED_CHECKOUT=1 (nunca com NODE_ENV=production). */
+function simulatedCheckoutDefault() {
+  return process.env.BILLING_SIMULATED_CHECKOUT === "1" && process.env.NODE_ENV !== "production";
+}
+
 /* ---------- Configuração padrão (valores da proposta comercial) ---------- */
 function defaultConfig() {
   return {
     version: 2,
-    simulatedCheckout: true,
+    simulatedCheckout: simulatedCheckoutDefault(),
     exemptSuperAdmin: true,
     welcomeCredits: 100,
     storageWarnPct: 70,
@@ -346,6 +353,17 @@ function install(ctx) {
     const t = now();
     if (!planById(acc.planId)) acc.planId = "free";
     const stripeGrace = acc.stripeSubscriptionId && !acc.cancelAtPeriodEnd && acc.status !== "trialing" ? STRIPE_GRACE_MS : 0;
+    /* v218 (C-07): assinatura sem pagamento definitivo volta para o Free na hora. */
+    if (acc.planId !== "free" && (acc.status === "unpaid" || acc.status === "incomplete_expired")) {
+      acc.planId = "free";
+      acc.status = "active";
+      acc.periodEnd = null;
+      acc.cancelAtPeriodEnd = false;
+      acc.lifetime = false;
+      acc.seats = 1;
+      acc.creditsResetAt = 0;
+      acc.stripeSubscriptionId = "";
+    }
     if (acc.planId !== "free" && !acc.lifetime && acc.periodEnd && t >= acc.periodEnd + stripeGrace) {
       const renewable = acc.status === "active" && !acc.cancelAtPeriodEnd && config().simulatedCheckout && acc.simulated;
       if (renewable) {
@@ -364,10 +382,17 @@ function install(ctx) {
       }
     }
     if (t >= (acc.creditsResetAt || 0)) {
-      const plan = planById(acc.planId) || freePlan();
-      const seats = plan.perSeat ? Math.max(plan.minSeats, acc.seats || 1) : 1;
-      acc.monthlyCredits = acc.status === "trialing" ? config().trial.credits : plan.limits.aiCreditsMonthly * seats;
-      acc.creditsResetAt = t + 30 * DAY;
+      /* v218 (C-07): só recarrega a cota mensal com a assinatura em dia (active/trialing).
+         Em atraso (past_due) a cota zera e é conferida de novo no dia seguinte. */
+      if (acc.status === "active" || acc.status === "trialing") {
+        const plan = planById(acc.planId) || freePlan();
+        const seats = plan.perSeat ? Math.max(plan.minSeats, acc.seats || 1) : 1;
+        acc.monthlyCredits = acc.status === "trialing" ? config().trial.credits : plan.limits.aiCreditsMonthly * seats;
+        acc.creditsResetAt = t + 30 * DAY;
+      } else {
+        acc.monthlyCredits = 0;
+        acc.creditsResetAt = t + DAY;
+      }
     }
   }
 
@@ -382,6 +407,9 @@ function install(ctx) {
   function teamOwnerFor(user) {
     const email = String(user?.email || "").toLowerCase();
     if (!email) return null;
+    /* v218 (A-14): assento do Team só para e-mail confirmado — quem cadastra o e-mail
+       de outra pessoa sem confirmá-lo não "herda" o plano pago da equipe. */
+    if (!(user.emailVerified === true || user.googleSub)) return null;
     const b = store();
     for (const acc of Object.values(b.accounts)) {
       if (acc.userId === user.id || !Array.isArray(acc.teamMembers) || !acc.teamMembers.includes(email)) continue;
@@ -603,6 +631,14 @@ function install(ctx) {
       if (b.ledger.length > LEDGER_MAX) b.ledger.splice(0, b.ledger.length - LEDGER_MAX);
     }
     saveDb();
+  }
+
+  /** v218 (A-13): a tarefa de IA em andamento ainda tem saldo para a próxima chamada?
+      (atas longas fazem várias chamadas; o débito é medido a cada resposta) */
+  function aiBudgetLeft() {
+    const p = als.getStore();
+    if (!p || p.exempt || p.byok || !(p.cost > 0)) return true;
+    return balanceOf(account(p.payerId)) > 0;
   }
 
   /** Débito direto (fora de uma requisição /api/ai, ex.: Copiloto WhatsApp). */
@@ -1063,6 +1099,11 @@ function install(ctx) {
       const co = store().checkouts[simMatch[1]];
       if (!co || co.userId !== user.id) return sendJson(res, 404, { ok: false, error: "Checkout não encontrado." }), true;
       if (!config().simulatedCheckout || co.mode !== "simulated") return sendJson(res, 403, { ok: false, error: "Simulação desativada." }), true;
+      /* v218 (C-06): com o Stripe configurado ninguém aprova pagamento simulado —
+         só o Super Admin, e apenas com chave de teste (sk_test_/rk_test_). */
+      if (gatewayReady() && !(isSuperAdminEmail(user.email) && !(ctx.gateway.liveMode && ctx.gateway.liveMode()))) {
+        return sendJson(res, 403, { ok: false, code: "SIMULATION_LOCKED", error: "Simulação desativada: pagamentos reais estão ativos." }), true;
+      }
       const body = await readBody(req);
       if (body.result === "declined") {
         co.status = "declined";
@@ -1128,7 +1169,7 @@ function install(ctx) {
 
   return {
     handle, aiPrecheck, onAiSuccess, onRegister, releaseWelcome, entitlement, account, meView, publicPricing,
-    balanceFor, costOf, chargeCredits, hasFeature, featurePaywall, costUsdOf, meteredCredits, addAiUsage, currentAction,
+    balanceFor, costOf, chargeCredits, hasFeature, aiBudgetLeft, featurePaywall, costUsdOf, meteredCredits, addAiUsage, currentAction,
     checkProjectCreate, checkCollaborator, checkStorage, checkFileSize, fileLimitMb, applyPaidCheckout, adminOverview, store
   };
 }

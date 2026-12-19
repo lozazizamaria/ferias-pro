@@ -524,6 +524,8 @@
     renderRouteOnMap,
     attachAutocomplete,
     resolvePlaceStandard,
+    // v218 (A-22): o Mapa Pessoal chama geocodeLocation (cidades fora da lista fixa)
+    geocodeLocation: resolvePlaceStandard,
     lookupBuiltinLocation,
     buildLegUrl,
     buildFullRouteUrl,

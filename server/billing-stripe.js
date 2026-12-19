@@ -17,7 +17,16 @@ const crypto = require("node:crypto");
 const API = "https://api.stripe.com/v1";
 const SIG_TOLERANCE_SEC = 300;
 const MAX_WEBHOOK_BYTES = 1024 * 1024;
-const EVENTS_KEEP = 500;
+/* v218 (M-06): guarda só eventos tratados, o bastante para cobrir a janela de
+   reenvio de 72h do Stripe com folga. */
+const EVENTS_KEEP = 5000;
+const HANDLED_EVENTS = new Set([
+  "checkout.session.completed", "checkout.session.async_payment_succeeded",
+  "checkout.session.async_payment_failed", "checkout.session.expired",
+  "invoice.paid", "invoice.payment_failed",
+  "customer.subscription.updated", "customer.subscription.deleted",
+  "charge.refunded", "charge.dispute.created"
+]);
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Codifica objetos aninhados no formato application/x-www-form-urlencoded do Stripe (a[b][0][c]=v). */
@@ -198,6 +207,7 @@ function create(opts = {}) {
       co.mode = "gateway";
       co.gateway = "stripe";
       co.stripeSession = s.id;
+      if (s.payment_intent) co.stripePaymentIntent = String(s.payment_intent);
       helpers.applyPaidCheckout(co);
       if (co.kind === "plan" && s.subscription) {
         acc.stripeSubscriptionId = String(s.subscription);
@@ -251,12 +261,52 @@ function create(opts = {}) {
         if (!acc) break;
         acc.cancelAtPeriodEnd = Boolean(obj.cancel_at_period_end);
         const end = periodEndOf(obj);
-        if (end) acc.periodEnd = end;
+        // v218 (C-07): o período só avança com a assinatura em dia
+        if (end && (obj.status === "active" || obj.status === "trialing")) acc.periodEnd = end;
         const qty = Number(obj.items?.data?.[0]?.quantity || 0);
         const plan = helpers.planById(acc.planId);
         if (qty > 0 && plan && plan.perSeat) acc.seats = qty;
         if (obj.status === "active" || obj.status === "trialing") acc.status = "active";
-        else if (obj.status === "past_due" || obj.status === "unpaid") acc.status = "past_due";
+        else if (obj.status === "past_due") acc.status = "past_due";
+        else if (obj.status === "unpaid" || obj.status === "incomplete_expired") {
+          /* v218 (C-07): sem pagamento definitivo → volta para o Free (sem cota nova) */
+          acc.planId = "free";
+          acc.status = "active";
+          acc.periodEnd = null;
+          acc.cancelAtPeriodEnd = false;
+          acc.seats = 1;
+          acc.creditsResetAt = 0;
+          acc.monthlyCredits = 0;
+          acc.stripeSubscriptionId = "";
+        }
+        changed = true;
+        break;
+      }
+      case "charge.refunded":
+      case "charge.dispute.created": {
+        /* v218 (M-06): estorno total ou contestação desfazem a compra avulsa/vitalícia. */
+        const charge = evt.type === "charge.dispute.created" ? null : obj;
+        if (charge && charge.refunded !== true) break; // estorno parcial: só registro manual
+        const pi = String((charge ? charge.payment_intent : obj.payment_intent) || "");
+        if (!pi) break;
+        const co = Object.values(b.checkouts || {}).find(c => c && c.stripePaymentIntent === pi);
+        if (!co || co.status === "refunded") break;
+        const acc = helpers.account(co.userId);
+        if (co.kind === "pack") {
+          acc.bonusCredits = Math.max(0, (acc.bonusCredits || 0) - (Number(co.credits) || 0));
+        } else if (co.kind === "founder" || (co.kind === "plan" && !acc.stripeSubscriptionId)) {
+          acc.planId = "free";
+          acc.status = "active";
+          acc.lifetime = false;
+          acc.periodEnd = null;
+          acc.cancelAtPeriodEnd = false;
+          acc.seats = 1;
+          acc.monthlyCredits = 0;
+          acc.creditsResetAt = 0;
+        }
+        co.status = "refunded";
+        co.refundedAt = helpers.now();
+        log("stripe.refund_applied", { coId: co.id, kind: co.kind, type: evt.type });
         changed = true;
         break;
       }
@@ -276,7 +326,7 @@ function create(opts = {}) {
       default:
         break;
     }
-    if (evt.id) {
+    if (evt.id && HANDLED_EVENTS.has(evt.type)) {
       b.stripeEvents.push(evt.id);
       if (b.stripeEvents.length > EVENTS_KEEP) b.stripeEvents.splice(0, b.stripeEvents.length - EVENTS_KEEP);
     }

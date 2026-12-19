@@ -354,6 +354,9 @@ function install(ctx) {
 
   async function handle(req, res, pathname, url) {
     if (!pathname.startsWith("/api/calendar/")) return false;
+    // v218 (C-14): a assinatura pública .ics (Google Agenda, Apple, Outlook) não tem login —
+    // fica com a rota do servidor, que confere o token em tempo constante e limita por IP.
+    if (/^\/api\/calendar\/[a-f0-9]{16,64}\.ics$/i.test(pathname)) return false;
     const send = (status, data) => (ctx.sendJson(res, status, data), true);
     const auth = ctx.getAuthUser(req);
     if (!auth) return send(401, { ok: false, error: "UNAUTHENTICATED" });

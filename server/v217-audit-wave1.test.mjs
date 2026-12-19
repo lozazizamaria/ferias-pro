@@ -61,18 +61,19 @@ test("OPSEC: .dockerignore, Dockerfile, nginx, IP e planilha fora do Git", () =>
 
 /* ---------------- Cache-busting e suítes (v217) ---------------- */
 
-test("v217: versão e cache-busting alinhados; todas as suítes no npm test", () => {
+test("v217+: versão e cache-busting alinhados; todas as suítes no npm test", () => {
   const pkg = JSON.parse(read("package.json"));
-  assert.equal(pkg.version, "217.0.0");
-  assert.ok(read("app/index.html").includes("?v=217"));
-  assert.ok(!read("app/index.html").includes("?v=216"));
-  assert.ok(read("app/como-usar.html").includes("?v=217"));
+  const v = pkg.version.split(".")[0];
+  assert.ok(Number(v) >= 217);
+  assert.ok(read("app/index.html").includes(`?v=${v}`));
+  assert.ok(!read("app/index.html").includes(`?v=${Number(v) - 1}"`));
+  assert.ok(read("app/como-usar.html").includes(`?v=${v}`));
   const sw = read("app/sw.js");
-  assert.match(sw, /const CACHE = "my-plan-v217";/);
-  assert.match(sw, /const DATA_CACHE = "my-plan-data-v217";/);
+  assert.ok(sw.includes(`const CACHE = "my-plan-v${v}";`));
+  assert.ok(sw.includes(`const DATA_CACHE = "my-plan-data-v${v}";`));
   assert.match(sw, /PURGE_USER_DATA/);
-  assert.ok(read("app/manifest.webmanifest").includes("?v=217"));
-  assert.match(read("app/i18n.js"), /const ASSET_VER = "217";/);
+  assert.ok(read("app/manifest.webmanifest").includes(`?v=${v}`));
+  assert.ok(read("app/i18n.js").includes(`const ASSET_VER = "${v}";`));
   const suites = fs.readdirSync(__dirname).filter(f => f.endsWith(".test.mjs"));
   for (const f of suites) assert.ok(pkg.scripts.test.includes(`server/${f}`), `suíte fora do npm test: ${f}`);
 });

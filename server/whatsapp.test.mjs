@@ -632,9 +632,17 @@ test("v134: editar cartão existente pelo WhatsApp (campos, mover, concluir, sub
   assert.equal(other.data.activities[0].name, "Alheio");
 
   // Lixeira e restauração (dependências voltam)
+  // v218 (C-12): a primeira chamada só registra o pedido; apaga depois do "sim" da pessoa
+  env.billing.account("u1").bonusCredits += 100; // a confirmação é um turno a mais
+  env.geminiQueue.push({ call: { name: "delete_card", args: { card_id: "a1" } } });
+  env.geminiQueue.push({ text: "Confirma a exclusão da Reunião SAAB?" });
+  await env.wa.processEvent(upsert("e6", "5561995885522", "apaga a reunião"));
+  assert.ok(trip.data.activities.some(a => a.id === "a1"), "sem confirmação nada é apagado");
+  const pendingResult = env.geminiCalls.at(-1).contents.at(-1).parts[0].functionResponse.response.result;
+  assert.equal(pendingResult.error, "CONFIRMATION_REQUIRED");
   env.geminiQueue.push({ call: { name: "delete_card", args: { card_id: "a1" } } });
   env.geminiQueue.push({ text: "Na lixeira." });
-  await env.wa.processEvent(upsert("e6", "5561995885522", "apaga a reunião"));
+  await env.wa.processEvent(upsert("e6b", "5561995885522", "sim, pode apagar"));
   assert.ok(!trip.data.activities.some(a => a.id === "a1"));
   assert.equal(trip.data.trash[0].card.id, "a1");
   assert.equal(trip.data.activities.find(a => a.id === "a2").deps.length, 0);

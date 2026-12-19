@@ -1,6 +1,8 @@
 /* ===== Integração Inteligente Google Agenda (Calendário Dedicado por Evento + Smart Diff Sync + .ics UID) — Ziza ===== */
 (function () {
-  const SCOPE = "https://www.googleapis.com/auth/calendar";
+  // v218 (A-23): mesmo escopo restrito da sincronização do servidor (gcal-sync.js) —
+  // só as agendas que o Ziza cria, sem o alerta de "app não verificado" do escopo amplo.
+  const SCOPE = "https://www.googleapis.com/auth/calendar.app.created";
   const CAL_EVENTS_URL = calId => `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId || "primary")}/events`;
   const CAL_MAP_KEY = "myplan_gcal_calmap_v1";
   let tokenClient = null;
@@ -277,6 +279,7 @@
     const targetSummary = getCalendarSummaryName(tripName, cleanMode);
     const marker = `[MyPlanCalendarId:${tripId}:${cleanMode}]`;
     const legacyMarker = `[MyPlanCalendarId:${tripId}]`;
+    const serverMarker = `[MyPlanTrip:${tripId}]`; // agenda criada pela sincronização do servidor
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo";
     const calMap = readCalMap();
     const cached = calMap[mapKey];
@@ -307,7 +310,7 @@
         const items = listRes.data?.items || [];
         found = items.find(c =>
           (c.accessRole === "owner" || c.accessRole === "writer") &&
-          ((c.description && (c.description.includes(marker) || c.description.includes(legacyMarker))) || c.summary === targetSummary)
+          ((c.description && (c.description.includes(marker) || c.description.includes(legacyMarker) || c.description.includes(serverMarker))) || c.summary === targetSummary)
         );
         if (found) break;
         pageToken = listRes.data?.nextPageToken || "";
@@ -340,9 +343,9 @@
         return { calendarId: created.data.id, summary: targetSummary, isDedicated: true, calendarCreated: true };
       }
     } catch {
-      // Fallback seguro para primary se o Google recusar criação de calendário secundário
+      // v218 (A-23): com o escopo calendar.app.created não há escrita na agenda principal
     }
-    return { calendarId: "primary", summary: "Agenda Principal", isDedicated: false };
+    throw new Error("Não foi possível criar a agenda do Ziza no Google Agenda. Tente de novo.");
   }
 
   async function listExistingTripEvents(token, calendarId, tripId) {

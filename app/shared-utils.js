@@ -3,8 +3,9 @@
    Browser (window.MyPlanUtils) + Node.js (module.exports p/ testes unitários)
    ========================================================================== */
 (function (root) {
+  // v218 (A-11): também escapa aspas simples (atributos entre ' ')
   function esc(s) {
-    return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
   function safeCmpIso(a, b) {
@@ -724,7 +725,7 @@
   }
 
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "217";
+  const APP_ASSET_VER = "218";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);
@@ -1028,7 +1029,33 @@
     else { delete st.prio; delete st.prioManual; }
   }
 
+  /* v218 (A-11): ata gerada pela IA — mesmas regras do servidor (server/html-sanitize.js):
+     só tags de texto e tabela, sem atributos além de colspan/rowspan. */
+  const MINUTES_TAGS = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "br", "hr", "ul", "ol", "li", "strong", "b", "em", "i", "u", "s",
+    "small", "sub", "sup", "blockquote", "code", "pre", "span", "div", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption", "mark"];
+  const MINUTES_TAG_SET = new Set(MINUTES_TAGS);
+  const MINUTES_DROP = "script|style|iframe|object|embed|svg|math|template|noscript|textarea|select|title|xmp|noembed|noframes";
+  const MINUTES_STRAY_LT = new RegExp(`<(?!\\/?(?:${MINUTES_TAGS.join("|")})(?:\\s[^<>]*)?>)`, "g");
+  function sanitizeMinutesHtml(html) {
+    let s = String(html || "");
+    s = s.replace(/<!--[\s\S]*?-->/g, "")
+      .replace(new RegExp(`<(${MINUTES_DROP})\\b[\\s\\S]*?<\\/\\1\\s*>`, "gi"), "")
+      .replace(new RegExp(`<(${MINUTES_DROP})\\b[^>]*>`, "gi"), "");
+    s = s.replace(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>/g, (m, close, tagRaw, attrs) => {
+      const tag = tagRaw.toLowerCase();
+      if (!MINUTES_TAG_SET.has(tag)) return "";
+      if (close) return `</${tag}>`;
+      const keep = [];
+      const re = /\b(colspan|rowspan)\s*=\s*["']?(\d{1,2})["']?/gi;
+      let a;
+      while ((a = re.exec(attrs))) keep.push(`${a[1].toLowerCase()}="${a[2]}"`);
+      return `<${tag}${keep.length ? " " + keep.join(" ") : ""}>`;
+    });
+    return s.replace(MINUTES_STRAY_LT, "&lt;");
+  }
+
   const api = {
+    sanitizeMinutesHtml,
     isChecklistPrioManual,
     checklistItemPrio,
     setChecklistItemPrio,

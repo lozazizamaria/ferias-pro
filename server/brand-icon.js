@@ -18,6 +18,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const { sanitizeSvgMarkup } = require("./html-sanitize"); // v218 (M-07)
 
 const PRESETS = [
   { id: "azul-prateado", name: "Azul prateado", from: "#22406e", to: "#7d9cc4", accent: "#dbe7f5" },
@@ -376,7 +377,8 @@ function applyBrand(dataDir, spec = {}, { by = "" } = {}) {
       png = buf;
     } else if (isSvgText(buf)) {
       if (!rsvg) return { ok: false, status: 422, error: "Este servidor não converte SVG (falta o rsvg-convert). Envie um PNG de 512×512." };
-      png = rasterize(buf.toString("utf8"), 512, 512);
+      // v218 (M-07): sem DOCTYPE/ENTITY (XXE), scripts nem referências externas antes do rsvg-convert
+      png = rasterize(sanitizeSvgMarkup(buf.toString("utf8")), 512, 512);
       if (!png) return { ok: false, status: 400, error: "Não foi possível ler este SVG." };
     } else {
       return { ok: false, status: 400, error: "Formato não suportado. Envie PNG ou SVG." };

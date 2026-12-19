@@ -3506,7 +3506,8 @@ const parseHM = s => {
   if (s.includes(":")) { const [h, m] = s.split(":"); return (+h || 0) * 60 + (+m || 0); }
   return Math.round(parseFloat(s.replace(",", ".")) * 60) || 0;
 };
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// v218 (A-11): também escapa aspas simples
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeCmpIso = (a, b) => String(a || "").localeCompare(String(b || ""));
 const isTravelType = t => ["Viagem", "Voo", "Trem", "Ônibus", "Navio"].includes(t);
 const isTransitOrShip = t => t === "Trem" || t === "Ônibus" || t === "Navio";
@@ -4271,7 +4272,7 @@ function refreshTagSelectors(extraActs = [], modalSelectedOverride = null) {
 function populateTypeSelectors() {
   const types = Object.values(window.ACTIVITY_TYPES);
   const fType = $("#f-type");
-  if (fType) fType.innerHTML = types.map(t => `<option value="${t.id}">${t.label}</option>`).join("");
+  if (fType) fType.innerHTML = types.map(t => `<option value="${esc(t.id)}">${esc(t.label)}</option>`).join("");
 
   const typeItems = types.map(t => ({ id: t.id, label: t.short, short: t.short, icon: t.icon }));
   if (!ganttFilterTypes || !ganttFilterTypes.size) {
@@ -11905,6 +11906,12 @@ async function loadAndRenderAdminVault() {
               <label>Teto de chamadas de IA por mês (0 = sem limite)
                 <input type="number" min="0" step="1" id="vlt-aiMonthlyCallLimit" value="${esc(String(s.aiMonthlyCallLimit ?? ""))}" ${aiU.limits?.monthlySource === "env" ? "disabled title=\"Definido no .env do servidor\"" : ""}>
               </label>
+              <label>Teto de gasto de IA por dia em US$ (0 = sem limite)
+                <input type="number" min="0" step="0.01" id="vlt-aiDailyUsdLimit" value="${esc(String(s.aiDailyUsdLimit ?? ""))}" ${aiU.limits?.dailyUsdSource === "env" ? "disabled title=\"Definido no .env do servidor\"" : ""}>
+              </label>
+              <label>Teto de gasto de IA por mês em US$ (0 = sem limite)
+                <input type="number" min="0" step="0.01" id="vlt-aiMonthlyUsdLimit" value="${esc(String(s.aiMonthlyUsdLimit ?? ""))}" ${aiU.limits?.monthlyUsdSource === "env" ? "disabled title=\"Definido no .env do servidor\"" : ""}>
+              </label>
               <div class="muted small" id="vlt-aiUsage">
                 Uso da chave do sistema — hoje: <b>${fmtInt(aiU.today?.calls)}</b>${aiU.limits?.daily ? ` de ${fmtInt(aiU.limits.daily)}` : ""} chamadas (${fmtInt(aiU.today?.tokens)} tokens) · mês: <b>${fmtInt(aiU.thisMonth?.calls)}</b>${aiU.limits?.monthly ? ` de ${fmtInt(aiU.limits.monthly)}` : ""} chamadas (${fmtInt(aiU.thisMonth?.tokens)} tokens)${aiU.limitReachedToday ? ` · <span class="pill warn">Limite atingido — ${fmtInt(aiU.today?.blocked)} pedidos bloqueados hoje</span>` : ""}
               </div>
@@ -12022,6 +12029,8 @@ async function loadAndRenderAdminVault() {
           appBaseUrl: $("#vlt-appBaseUrl").value.trim(),
           ...($("#vlt-aiDailyCallLimit")?.disabled ? {} : { aiDailyCallLimit: $("#vlt-aiDailyCallLimit")?.value.trim() ?? undefined }),
           ...($("#vlt-aiMonthlyCallLimit")?.disabled ? {} : { aiMonthlyCallLimit: $("#vlt-aiMonthlyCallLimit")?.value.trim() ?? undefined }),
+          ...($("#vlt-aiDailyUsdLimit")?.disabled ? {} : { aiDailyUsdLimit: $("#vlt-aiDailyUsdLimit")?.value.trim() ?? undefined }),
+          ...($("#vlt-aiMonthlyUsdLimit")?.disabled ? {} : { aiMonthlyUsdLimit: $("#vlt-aiMonthlyUsdLimit")?.value.trim() ?? undefined }),
           smtpHost: $("#vlt-smtpHost").value.trim(),
           smtpPort: $("#vlt-smtpPort").value.trim(),
           smtpSecure: $("#vlt-smtpSecure").value,
