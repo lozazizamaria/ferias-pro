@@ -1675,6 +1675,8 @@
       "onlyCriticalOn": "Affichage du chemin critique uniquement.",
       "allLinksOn": "Affichage de tous les liens, y compris entre types de cartes et listes différents.",
       "newLink": "+ Nouvelle dépendance",
+      "newLinkHint": "Le successeur ne peut commencer qu'une fois que le prédécesseur respecte la règle du type choisi (ex. : Fin → Début).",
+      "searchCards": "Rechercher une carte par nom…",
       "predecessor": "Prédécesseur",
       "successor": "Successeur",
       "linkBtn": "Lier",

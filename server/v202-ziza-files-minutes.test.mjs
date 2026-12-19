@@ -175,7 +175,8 @@ test("v202: ata a partir de documentos — média numa chamada; super completa a
 test("v202: app — botões de ata por arquivos, chat com clipe/microfone/ata e painel de aparência", () => {
   const html = read("app/index.html");
   for (const id of ["btnPmAudioFile", "btnProCardMinuteFiles", "btnPminFromFiles", "adminZizaLookHost", "adminBrandIconHost"]) assert.ok(html.includes(`id="${id}"`), id);
-  assert.match(html, /<script src="ziza-look-admin\.js\?v=\d+"><\/script>/);
+  // v220 (A-25): painel do Super Admin carregado sob demanda (loadLazyModule).
+  assert.ok(/<script src="ziza-look-admin\.js\?v=\d+"(?: defer)?><\/script>/.test(html) || /zizaLookAdmin: \["ziza-look-admin\.js",/.test(read("app/shared-utils.js")));
   assert.match(read("app/sw.js"), /"\/ziza-look-admin\.js\?v=\d+"/);
   const min = read("app/minutes.js");
   assert.ok(min.includes("function askMinuteSources(") && min.includes("async function generateFromSources("));
@@ -188,7 +189,9 @@ test("v202: app — botões de ata por arquivos, chat com clipe/microfone/ata e 
   assert.ok(js.includes("SpeechRecognition") && js.includes("MediaRecorder"), "ditado e gravação de reserva");
   assert.ok(js.includes('fetch("/api/ziza-look"'));
   assert.ok(read("app/ai-chat.css").includes("var(--zc-c2, #6a4bff)"), "cores configuráveis");
-  assert.ok(read("app/app.js").includes("window.MyPlanZizaLookAdmin.load("));
+  // v220 (A-25): o painel é aberto via lazyAdminModule("zizaLookAdmin") e o mesmo .load(host).
+  const appJs = read("app/app.js");
+  assert.ok(appJs.includes("window.MyPlanZizaLookAdmin.load(") || /lazyAdminModule\("zizaLookAdmin"\)\.then\(m => \{[^}]*m\.load\(\$\("#adminZizaLookHost"\)\)/.test(appJs));
   for (const l of LANGS) {
     const loc = JSON.parse(read(`app/locales/${l}.json`));
     for (const k of ["btn", "title", "lead", "sumName", "stdName", "cplName", "cplDesc", "go"]) assert.ok(loc[`minutes.af.${k}`], `${l} minutes.af.${k}`);

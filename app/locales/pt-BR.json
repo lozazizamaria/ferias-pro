@@ -1675,6 +1675,8 @@
       "onlyCriticalOn": "Exibindo somente o caminho crítico.",
       "allLinksOn": "Exibindo todas as ligações, inclusive entre tipos e listas diferentes.",
       "newLink": "+ Nova Dependência",
+      "newLinkHint": "O sucessor só pode começar depois que o predecessor cumprir a regra do tipo escolhido (ex.: Término → Início).",
+      "searchCards": "Buscar cartão pelo nome…",
       "predecessor": "Predecessor",
       "successor": "Sucessor",
       "linkBtn": "Vincular",

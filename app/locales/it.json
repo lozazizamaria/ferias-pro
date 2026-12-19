@@ -243,7 +243,7 @@
     "timeline": "Timeline",
     "annual": "Calendario Annuale",
     "calendarsShortcuts": "Calendari e Scorciatoie",
-    "unified": "Agenda Completa",
+    "unified": "Agenda completa",
     "today": "Oggi",
     "fitEvents": "Adatta agli eventi",
     "journeyBtn": "Diario di Viaggio IA",
@@ -255,7 +255,7 @@
     "weekOfYear": "Settimana {week} del {year}",
     "weekRange": "Settimana {week} ({start}–{end})",
     "cardsCol": "Schede",
-    "fullAgenda": "Agenda Completa",
+    "fullAgenda": "Agenda completa",
     "viewMode": "Visualizzazione",
     "grouping": "Raggruppamento",
     "groupChrono": "Crono",
@@ -1675,6 +1675,8 @@
       "onlyCriticalOn": "Visualizzazione del solo percorso critico.",
       "allLinksOn": "Visualizzazione di tutti i collegamenti, anche tra tipi e liste diversi.",
       "newLink": "+ Nuova dipendenza",
+      "newLinkHint": "Il successore può iniziare solo quando il predecessore rispetta la regola del tipo scelto (es.: Fine → Inizio).",
+      "searchCards": "Cerca scheda per nome…",
       "predecessor": "Predecessore",
       "successor": "Successore",
       "linkBtn": "Collega",
@@ -2709,7 +2711,7 @@
     },
     "title": "Bizagi Pro",
     "tpl": {
-      "builtin": "Pronto",
+      "builtin": "Predefinito",
       "deleteConfirm": "Eliminare il modello \"{name}\"?",
       "document": {
         "lane": {

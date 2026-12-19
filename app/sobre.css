@@ -1408,7 +1408,7 @@ html[data-theme="dark"] .i18n-lang-code { background: #0b1222; color: var(--lp-t
 .lp-seg { display: inline-flex; padding: 4px; border-radius: 999px; border: 1px solid var(--lp-border); background: var(--lp-surface); }
 .lp-seg button { border: 0; background: none; color: var(--lp-muted); padding: 8px 16px; border-radius: 999px; font: inherit; font-weight: 600; font-size: 0.9rem; cursor: pointer; }
 .lp-seg button.is-active { background: var(--lp-primary); color: #fff; }
-.lp-price-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; align-items: stretch; }
+.lp-price-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px; align-items: stretch; }
 .lp-price-card {
   position: relative; display: flex; flex-direction: column; gap: 10px; padding: 26px 22px 22px;
   border-radius: var(--lp-radius); border: 1px solid var(--lp-border); background: var(--lp-surface); box-shadow: var(--lp-shadow-sm);
@@ -1437,7 +1437,7 @@ html[data-theme="dark"] .i18n-lang-code { background: #0b1222; color: var(--lp-t
 .lp-founder span { color: var(--lp-muted); font-size: 0.92rem; }
 .lp-packs { padding: 20px 22px; border-radius: var(--lp-radius); border: 1px dashed var(--lp-border-strong); background: var(--lp-bg-alt); }
 .lp-packs h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 1.05rem; color: var(--lp-text); }
-.lp-packs-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.lp-packs-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 10px; }
 .lp-pack { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--lp-surface); border: 1px solid var(--lp-border); }
 .lp-pack strong { font-size: 1.3rem; color: var(--lp-text); }
 .lp-pack span { color: var(--lp-muted); }

@@ -221,8 +221,11 @@ function decryptSecret(payload) {
   const parts = raw.split(".");
   if (parts.length !== 4) return "";
   try {
-    const decipher = crypto.createDecipheriv("aes-256-gcm", loadMasterKey(), Buffer.from(parts[1], "base64url"));
-    decipher.setAuthTag(Buffer.from(parts[2], "base64url"));
+    // v220 (B-03): fixa a tag em 16 bytes — uma tag truncada não é aceita.
+    const tag = Buffer.from(parts[2], "base64url");
+    if (tag.length !== 16) return "";
+    const decipher = crypto.createDecipheriv("aes-256-gcm", loadMasterKey(), Buffer.from(parts[1], "base64url"), { authTagLength: 16 });
+    decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(Buffer.from(parts[3], "base64url")), decipher.final()]).toString("utf8");
   } catch {
     return "";
@@ -931,7 +934,8 @@ function parseCookies(req) {
     if (idx > 0) {
       const k = part.slice(0, idx).trim();
       const v = part.slice(idx + 1).trim();
-      out[k] = decodeURIComponent(v);
+      // v220 (B-03): um cookie malformado ("%E0%A4%A") não derruba a requisição.
+      try { out[k] = decodeURIComponent(v); } catch { out[k] = v; }
     }
   });
   return out;
@@ -963,16 +967,19 @@ function validateSameOriginMutation(req) {
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return true;
   const origin = String(req.headers.origin || "").trim();
   const referer = String(req.headers.referer || "").trim();
+  // v220 (B-03): navegadores modernos dizem de onde veio a requisição. Um POST vindo de
+  // outro site é recusado mesmo que Origin/Referer tenham sido omitidos.
+  // Webhooks servidor-a-servidor (Stripe, WhatsApp, e-mail) não enviam este cabeçalho.
+  const fetchSite = String(req.headers["sec-fetch-site"] || "").trim().toLowerCase();
+  if (fetchSite === "cross-site") return false;
   if (!origin && !referer) return true;
   if (origin === "null") return false;
 
+  // v220 (B-03): X-Forwarded-Host não entra mais na lista — o nginx já repassa o Host
+  // real ($host) e o cabeçalho encaminhado poderia ser injetado pelo cliente.
   const allowedHosts = new Set();
   const directHost = String(req.headers.host || "").split(",")[0].trim().toLowerCase();
   if (directHost) allowedHosts.add(directHost);
-  if (isTrustedProxyAddr(req?.socket?.remoteAddress)) {
-    const fwdHost = String(req.headers["x-forwarded-host"] || "").split(",")[0].trim().toLowerCase();
-    if (fwdHost) allowedHosts.add(fwdHost);
-  }
   try {
     const baseHost = new URL(getAppBaseUrl(req)).host.toLowerCase();
     if (baseHost) allowedHosts.add(baseHost);
@@ -1297,7 +1304,36 @@ function isAdminUser(user) {
   return user.emailVerified !== false || Boolean(user.googleSub);
 }
 
-function buildAdminUserSummary(u) {
+/* v220 (M-10 / LGPD): o Admin Delegado vê só o necessário para dar suporte. Documento,
+   endereço, CEP, contato de emergência, WhatsApp e dicas de chaves de API saem mascarados;
+   o Super Admin continua vendo tudo. */
+function maskPiiText(val, keepEnd = 2) {
+  const s = String(val ?? "").trim();
+  if (!s) return "";
+  if (s.length <= keepEnd + 1) return "•".repeat(Math.min(8, s.length));
+  return `${"•".repeat(Math.min(8, s.length - keepEnd))}${keepEnd > 0 ? s.slice(-keepEnd) : ""}`;
+}
+
+function maskAdminUserSummary(summary) {
+  const out = { ...summary, piiMasked: true };
+  out.doc = maskPiiText(summary.doc);
+  out.emergencyContact = summary.emergencyContact ? "••••" : "";
+  out.cep = maskPiiText(summary.cep, 0);
+  out.address = summary.address ? "••••" : "";
+  out.whatsappNumber = maskPiiText(summary.whatsappNumber);
+  out.whatsappFull = maskPiiText(summary.whatsappFull);
+  out.integrations = {
+    ...summary.integrations,
+    geminiHint: "",
+    gmapsHint: "",
+    googleClientId: "",
+    walletIssuerId: ""
+  };
+  return out;
+}
+
+function buildAdminUserSummary(u, opts) {
+  if (opts && opts.viewerIsSuper === false) return maskAdminUserSummary(buildAdminUserSummary(u));
   const creds = getEffectiveCredentials(u);
   const ownTrips = Object.values(db.trips).filter(t => t.ownerId === u.id);
   const sharedToUser = db.shares.filter(s => s.status === "accepted" && (s.targetUserId === u.id || s.targetEmail === u.email));
@@ -2484,7 +2520,9 @@ function publicUser(u) {
     i18n: sanitizeI18nPrefs(u.i18n),
     integrations: {
       hasGemini: Boolean(creds.geminiKey),
-      geminiHint: maskKeyHint(creds.geminiKey),
+      // v220 (B-04): a dica mascarada só aparece quando a chave é do próprio usuário;
+      // a chave global do servidor não tem nem os últimos dígitos expostos.
+      geminiHint: decryptSecret(u.integrations?.geminiKeyEnc || u.integrations?.geminiKey) ? maskKeyHint(creds.geminiKey) : "",
       hasMaps: Boolean(creds.gmapsKey),
       gmapsKey: creds.gmapsKey || "",
       googleClientId: creds.googleClientId || "",
@@ -2658,7 +2696,10 @@ function applySecurityHeaders(res, extraHeaders = {}) {
     "Permissions-Policy": "geolocation=(self), microphone=(self), camera=()",
     "Content-Security-Policy":
       "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https:; " +
-      "script-src 'self' 'unsafe-inline' https:; connect-src 'self' https:; font-src 'self' data: https:; " +
+      // v220 (B-02): scripts só do próprio app e dos domínios realmente usados —
+      // Google Identity (login/Agenda/Drive), Google Maps JS e SheetJS (Excel).
+      "script-src 'self' 'unsafe-inline' blob: https://accounts.google.com https://apis.google.com " +
+      "https://maps.googleapis.com https://*.googleapis.com https://*.gstatic.com https://www.google.com https://cdn.sheetjs.com; connect-src 'self' https:; font-src 'self' data: https:; " +
       "media-src 'self' blob: data:; frame-src 'self' https://accounts.google.com https://content.googleapis.com; frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
     ...extraHeaders
   };
@@ -3280,11 +3321,8 @@ function isEmailTransportConfigured() {
   return process.env.DISABLE_DIRECT_MX !== "1";
 }
 
-function extractEmailAddress(str) {
-  const s = String(str || "").trim();
-  const m = s.match(/<([^>\s]+)>/);
-  return (m ? m[1] : s).trim();
-}
+/* v220 (B-06): a cópia antiga de extractEmailAddress foi removida — em JS a declaração
+   posterior (seção de e-mail de entrada) já valia para o arquivo todo. */
 
 function encodeRfc2047(str) {
   return `=?UTF-8?B?${Buffer.from(String(str || ""), "utf8").toString("base64")}?=`;
@@ -7512,8 +7550,9 @@ const server = http.createServer(async (req, res) => {
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       if (!isAdminUser(auth.user)) return sendJson(res, 403, { ok: false, error: "Acesso restrito a administradores." });
 
+      const viewerIsSuperForUsers = isSuperAdminEmail(auth.user.email);
       const usersList = Object.values(db.users)
-        .map(buildAdminUserSummary)
+        .map(u => buildAdminUserSummary(u, { viewerIsSuper: viewerIsSuperForUsers }))
         .sort((a, b) => Number(b.isSuperAdmin) - Number(a.isSuperAdmin) || Number(b.isAdmin) - Number(a.isAdmin) || (b.lastLoginAt || 0) - (a.lastLoginAt || 0));
 
       const overviewIsSuper = isSuperAdminEmail(auth.user.email);
@@ -7630,17 +7669,23 @@ const server = http.createServer(async (req, res) => {
           target.avatar = av.slice(0, 2000);
         }
         if (typeof body.isDemo === "boolean" && !isSuperAdminEmail(target.email)) target.isDemo = body.isDemo;
+        let passwordReset = false;
         if (typeof body.newPassword === "string" && body.newPassword) {
           const pwCheck = validateStrongPassword(body.newPassword);
           if (!pwCheck.valid) return sendJson(res, 400, { ok: false, error: pwCheck.error });
           target.passwordHash = hashPassword(body.newPassword);
+          passwordReset = true;
         }
         const w = wa();
         if (w?.adminNotify) {
           if (body.notify && typeof body.notify === "object") w.adminNotify(target.id, { ...body.notify, ...(target.timezone && !body.notify.tz ? { tz: target.timezone } : {}) });
           else if (body.timezone) w.adminNotify(target.id, { tz: target.timezone });
         }
-        const revoked = body.revokeSessions === true ? revokeUserSessions(target.id) : 0;
+        // v220 (M-10): redefinir a senha pelo Admin encerra as sessões abertas da conta
+        // (quem estava logado com a senha antiga sai). A sessão do próprio Super Admin fica.
+        const revoked = (body.revokeSessions === true || passwordReset)
+          ? revokeUserSessions(target.id, target.id === auth.user.id ? auth.sidKey : null)
+          : 0;
         auditLog("admin.user_edit", { userId: auth.user.id, ip: getClientIp(req), detail: `Editou o perfil da conta ${target.id}` });
         saveDb();
         return sendJson(res, 200, { ok: true, profile: view(), revoked });
@@ -7721,7 +7766,7 @@ const server = http.createServer(async (req, res) => {
 
       return sendJson(res, 200, {
         ok: true,
-        user: buildAdminUserSummary(target),
+        user: buildAdminUserSummary(target, { viewerIsSuper }),
         ownTrips,
         sharedTrips
       });
@@ -11180,13 +11225,14 @@ REGRAS INVIOLÁVEIS:
       try {
         const { buffer, slidesCount } = buildPptxBuffer(body, buildZipBuffer);
         const baseName = exportFileName(body.fileName || body.title, "Apresentacao_Cartao", ".pptx");
-        res.writeHead(200, {
+        // v220 (B-05): o download leva os mesmos cabeçalhos de segurança das demais rotas.
+        res.writeHead(200, applySecurityHeaders(res, {
           "Content-Type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
           "Content-Disposition": buildContentDisposition("attachment", baseName),
           "Content-Length": buffer.length,
           "X-Slides-Count": String(slidesCount),
           "Cache-Control": "no-store"
-        });
+        }));
         return res.end(buffer);
       } catch (err) {
         return sendJson(res, 500, { ok: false, error: err.message || "Falha ao gerar apresentação PowerPoint (.pptx)." });

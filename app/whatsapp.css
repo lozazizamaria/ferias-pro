@@ -117,7 +117,7 @@ html[data-theme="light"] .wa-badge.ok { color: #15803d; }
 }
 .wa-notify input[type="number"] { width: 84px; }
 .wa-nf-projects { display: grid; gap: 6px; min-width: 0; }
-.wa-nf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; max-height: 180px; overflow: auto; }
+.wa-nf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 6px; max-height: 180px; overflow: auto; }
 .wa-nf-proj { display: flex; gap: 6px; align-items: center; font-size: 0.82rem; min-width: 0; }
 .wa-nf-proj span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* v199: filtro de responsáveis */

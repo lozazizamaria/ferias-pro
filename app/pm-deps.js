@@ -880,6 +880,8 @@
       </div>
       <div class="pm-menu-sec">
         <span class="gantt-pop-lbl">${esc(t("pm.deps.newLink", null, "+ Nova Dependência"))}</span>
+        <p class="muted small pm-newdep-hint">${esc(t("pm.deps.newLinkHint", null, "O sucessor só pode começar depois que o predecessor cumprir a regra do tipo escolhido (ex.: Término → Início)."))}</p>
+        <input type="search" class="pm-newdep-search" data-pm-new-search autocomplete="off" placeholder="${esc(t("pm.deps.searchCards", null, "Buscar cartão pelo nome…"))}" aria-label="${esc(t("pm.deps.searchCards", null, "Buscar cartão pelo nome…"))}">
         <div class="pm-row pm-newdep-row">
           <select data-pm-new-pred aria-label="${esc(t("pm.deps.predecessor", null, "Predecessor"))}"><option value="">${esc(t("pm.deps.predecessor", null, "Predecessor"))}…</option>${cardOpts}</select>
           <select data-pm-new-succ aria-label="${esc(t("pm.deps.successor", null, "Sucessor"))}"><option value="">${esc(t("pm.deps.successor", null, "Sucessor"))}…</option>${cardOpts}</select>
@@ -939,6 +941,23 @@
     pop.querySelectorAll("[data-pm-opt-inv]").forEach(inp => {
       inp.onchange = () => { setPmParam(data, inp.dataset.pmOptInv, !inp.checked); save(); rerender(); close(); };
     });
+    // v220 (M-05): a busca filtra os dois selects ao mesmo tempo, sem perder a
+    // escolha já feita (a opção selecionada continua visível).
+    const searchInp = pop.querySelector("[data-pm-new-search]");
+    if (searchInp) {
+      const fold = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      searchInp.oninput = () => {
+        const q = fold(searchInp.value.trim());
+        pop.querySelectorAll("[data-pm-new-pred], [data-pm-new-succ]").forEach(sel => {
+          Array.from(sel.options).forEach(opt => {
+            if (!opt.value) return;
+            const show = !q || opt.selected || fold(opt.textContent).includes(q);
+            opt.hidden = !show;
+            opt.disabled = !show && !opt.selected;
+          });
+        });
+      };
+    }
     pop.querySelector("[data-pm-new-go]").onclick = () => {
       const predId = pop.querySelector("[data-pm-new-pred]").value;
       const succId = pop.querySelector("[data-pm-new-succ]").value;

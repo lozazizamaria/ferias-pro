@@ -84,7 +84,7 @@ test("HTML: novos controles na sidebar, ocultos fora do desktop; v117 em todo o 
   const ver = JSON.parse(read("../package.json")).version.split(".")[0];
   assert.ok(Number(ver) >= 117);
   assert.match(html, new RegExp(`<link rel="stylesheet" href="desktop-sidebar\\.css\\?v=${ver}">`));
-  assert.match(html, new RegExp(`<script src="desktop-sidebar\\.js\\?v=${ver}"></script>`));
+  assert.match(html, new RegExp(`<script src="desktop-sidebar\\.js\\?v=${ver}"(?: defer)?></script>`));
   assert.ok(html.indexOf(`src="app.js?v=${ver}"`) < html.indexOf(`src="desktop-sidebar.js?v=${ver}"`), "carrega depois do app.js");
   assert.ok(!/\?v=116/.test(html));
 

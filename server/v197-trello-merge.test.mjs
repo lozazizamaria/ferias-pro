@@ -189,8 +189,8 @@ test("interface: menu, modal de novo projeto, scripts e i18n nos 7 idiomas", () 
   assert.match(html, /id="btnImportTrello" data-i18n="nav\.menu\.importTrello"/);
   assert.match(html, /id="btnMergeProjects" data-i18n="nav\.menu\.mergeProjects"/);
   assert.match(html, /id="nt-trelloBtn"/);
-  assert.match(html, /<script src="trello-import\.js\?v=\d+"><\/script>/);
-  assert.match(html, /<script src="project-merge\.js\?v=\d+"><\/script>/);
+  assert.match(html, /<script src="trello-import\.js\?v=\d+"(?: defer)?><\/script>/);
+  assert.match(html, /<script src="project-merge\.js\?v=\d+"(?: defer)?><\/script>/);
   const app = read("app/app.js");
   for (const fn of ["openTrelloImportDialog", "openMergeProjectsDialog", "writableProjectList"]) assert.match(app, new RegExp(`function ${fn}\\(`));
   assert.match(app, /isTrelloBoard\(raw\)\) return openTrelloImportDialog/);

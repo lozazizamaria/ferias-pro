@@ -8718,7 +8718,7 @@
     });
 
     const wb = XLSX.utils.book_new();
-    const san = core.sanitizeSheetRows || (x => x);
+    const san = core.sanitizeSheetRows || window.MyPlanUtils?.safeSheetRows || (x => x);
     const ws = XLSX.utils.json_to_sheet(san(cleanRows));
     XLSX.utils.book_append_sheet(wb, ws, "Controle Viagens");
     const safeTitle = (rep.title || "Controle_Viagens").replace(/[\\/:*?"<>|\s\u0000-\u001f]+/g, "_");
@@ -13127,7 +13127,7 @@
     const cards = getProSortedActivities();
     const cols = getMergedColumns();
     const colMap = new Map(cols.map(c => [c.id, c.title]));
-    const san = core.sanitizeSheetRows;
+    const san = core.sanitizeSheetRows || window.MyPlanUtils?.safeSheetRows || (x => x);
 
     const rows = cards.map((a, i) => ({
       "#": i + 1,

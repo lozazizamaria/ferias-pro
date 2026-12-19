@@ -3608,6 +3608,18 @@ function stateBridgeSnapshot() {
   if (!params.logoDataUrl && typeof params.customLogo === "string") params.logoDataUrl = params.customLogo;
   return { mode: appMode, cards, activities: cards, proColumns, columns: proColumns, params, tripId: activeTrip?.id || "", tripName: activeTrip?.name || "" };
 }
+/* v220 (A-25): módulos exclusivos do Super Admin carregados sob demanda. */
+function lazyAdminModule(name) {
+  const U = window.MyPlanUtils;
+  if (!U || typeof U.loadLazyModule !== "function") return Promise.resolve(null);
+  return U.loadLazyModule(name).catch(() => null);
+}
+function ensureQtModules() {
+  if (window.MyPlanQtPlanningEngine && window.MyPlanQtF39) return Promise.resolve(true);
+  // o motor precisa estar pronto antes da tela F-39
+  return lazyAdminModule("qtEngine").then(eng => (eng ? lazyAdminModule("qtF39") : null)).then(Boolean);
+}
+
 window.MyPlanStateBridge = {
   getState: stateBridgeSnapshot,
   getRawState: () => state,
@@ -9824,6 +9836,8 @@ function download(name, blob) {
 }
 
 function sanitizeSpreadsheetCell(val) {
+  // v220 (M-12): helper único em MyPlanUtils.safeSheetCell; o corpo abaixo é o fallback.
+  if (window.MyPlanUtils?.safeSheetCell) return window.MyPlanUtils.safeSheetCell(val);
   if (val === null || val === undefined || typeof val === "number" || typeof val === "boolean") return val;
   const s = String(val);
   return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
@@ -11442,9 +11456,14 @@ function switchProView(viewId) {
     window.MyPlanPro.markViewRendered?.("pro-map");
     window.MyPlanPro.renderProMap();
   }
-  else if (viewId === "pro-qt-f39" && isSuperAdminProMode()) window.MyPlanQtF39?.mountAndRender?.();
+  else if (viewId === "pro-qt-f39" && isSuperAdminProMode()) ensureQtModules().then(ok => { if (ok) window.MyPlanQtF39?.mountAndRender?.(); });
   else if (viewId === "pro-agenda") openAgendaView("pro-agenda");
-  else if (viewId === "pro-reports") window.MyPlanReportStudio?.mountAndRender?.({ host: "view-pro-reports" });
+  else if (viewId === "pro-reports") {
+    // v220 (A-25): cenários QT do Estúdio de Relatórios só existem para o Super Admin (módulo sob demanda)
+    const mountReports = () => window.MyPlanReportStudio?.mountAndRender?.({ host: "view-pro-reports" });
+    if (isSuperAdminProMode() && !window.MyPlanQtF39) ensureQtModules().finally(mountReports);
+    else mountReports();
+  }
   closeAllGanttPopovers();
   closeAllUnifiedCalMenus();
   $("#appMainScroll")?.scrollTo?.(0, 0);
@@ -11847,11 +11866,12 @@ function renderAdminSubView(precomputedOv) {
   } else if (adminSubTab === "vault") {
     loadAndRenderAdminVault();
   } else if (adminSubTab === "billing") {
-    if (window.MyPlanBillingAdmin) window.MyPlanBillingAdmin.load($("#adminTab-billing"));
+    // v220 (A-25): módulos do Super Admin carregam sob demanda
+    lazyAdminModule("billingAdmin").then(m => { if (m && adminSubTab === "billing") m.load($("#adminTab-billing")); });
   } else if (adminSubTab === "brand") {
-    if (window.MyPlanBrandAdmin) window.MyPlanBrandAdmin.load($("#adminBrandIconHost") || $("#adminTab-brand"));
+    lazyAdminModule("brandAdmin").then(m => { if (m && adminSubTab === "brand") m.load($("#adminBrandIconHost") || $("#adminTab-brand")); });
     // v202: aparência da Ziza (a IA do app)
-    if (window.MyPlanZizaLookAdmin && $("#adminZizaLookHost")) window.MyPlanZizaLookAdmin.load($("#adminZizaLookHost"));
+    lazyAdminModule("zizaLookAdmin").then(m => { if (m && adminSubTab === "brand" && $("#adminZizaLookHost")) m.load($("#adminZizaLookHost")); });
   }
 }
 

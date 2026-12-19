@@ -19,7 +19,7 @@ test("v174: ditado por voz nos campos dos cartões Profissional e Pessoal e em A
   assert.ok(js.includes("aiImproveText("));
   assert.ok(js.includes('dlg.className = "fd-full"'), "ampliar o campo em tela grande");
   const html = read("app/index.html");
-  assert.ok(/<script src="field-dictation\.js\?v=\d+"><\/script>/.test(html));
+  assert.ok(/<script src="field-dictation\.js\?v=\d+"(?: defer)?><\/script>/.test(html));
   assert.ok(/<link rel="stylesheet" href="field-dictation\.css\?v=\d+">/.test(html));
   assert.ok(/"\/field-dictation\.js\?v=\d+"/.test(read("app/sw.js")));
 });

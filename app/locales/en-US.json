@@ -1675,6 +1675,8 @@
       "onlyCriticalOn": "Showing only the critical path.",
       "allLinksOn": "Showing every link, including across different card types and lists.",
       "newLink": "+ New dependency",
+      "newLinkHint": "The successor can only start once the predecessor meets the chosen type's rule (e.g. Finish → Start).",
+      "searchCards": "Search cards by name…",
       "predecessor": "Predecessor",
       "successor": "Successor",
       "linkBtn": "Link",

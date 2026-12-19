@@ -1675,6 +1675,8 @@
       "onlyCriticalOn": "Es wird nur der kritische Pfad angezeigt.",
       "allLinksOn": "Alle Verknüpfungen werden angezeigt, auch zwischen verschiedenen Kartentypen und Listen.",
       "newLink": "+ Neue Abhängigkeit",
+      "newLinkHint": "Der Nachfolger kann erst beginnen, wenn der Vorgänger die Regel des gewählten Typs erfüllt (z. B. Ende → Anfang).",
+      "searchCards": "Karte nach Namen suchen…",
       "predecessor": "Vorgänger",
       "successor": "Nachfolger",
       "linkBtn": "Verknüpfen",

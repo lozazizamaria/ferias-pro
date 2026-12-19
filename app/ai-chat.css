@@ -167,3 +167,8 @@ body:has(#pwaInstallBanner:not([hidden])) .zc-fab { display: none; }
 .zla-prev.is-left .zla-prev-fab { right: auto; left: 14px; }
 @media (max-width: 860px) { .zla-grid { grid-template-columns: minmax(0, 1fr); } .zla-side { position: static; } }
 @media (max-width: 480px) { .zla-row { grid-template-columns: minmax(0, 1fr); } }
+
+/* v220 (M-05): com o teclado virtual aberto, o botão flutuante do Chat IA sai de cena
+   para não cobrir o campo em edição (html.kb-open vem de mobile-shell.js). */
+html.kb-open .zc-fab,
+html.kb-open .ai-chat-fab { display: none !important; }

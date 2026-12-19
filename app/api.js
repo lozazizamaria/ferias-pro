@@ -1230,6 +1230,10 @@
   }
 
   async function downloadBinaryExport(endpoint, payload, fallbackFileName) {
+    // v220 (B-04): imagens WebP viram PNG antes de chegar ao gerador .docx/.pptx.
+    if (window.MyPlanUtils?.convertWebpImagesForOoxml) {
+      try { await window.MyPlanUtils.convertWebpImagesForOoxml(payload); } catch {}
+    }
     const fetcher = window.MyPlanUtils?.fetchWithTimeout || ((u, o) => fetch(u, o));
     const res = await fetcher(endpoint, {
       method: "POST",

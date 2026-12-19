@@ -225,7 +225,8 @@ test("app, Super Admin e landing: pontos de integração, ícones e 7 idiomas", 
   const ver = JSON.parse(read("package.json")).version.split(".")[0];
   assert.ok(Number(ver) >= 119, "versão >= 119");
   assert.ok(html.indexOf(`src="api.js?v=${ver}"`) < html.indexOf(`src="billing.js?v=${ver}"`), "billing.js depois do api.js");
-  assert.ok(html.includes(`src="billing-admin.js?v=${ver}"`));
+  // v220 (A-25): o painel de cobrança do Super Admin é carregado sob demanda (loadLazyModule).
+  assert.ok(html.includes(`src="billing-admin.js?v=${ver}"`) || /billingAdmin: \["billing-admin\.js", "MyPlanBillingAdmin"\]/.test(fs.readFileSync(path.join(__dirname, "..", "app", "shared-utils.js"), "utf8")));
   assert.ok(html.includes(`href="billing.css?v=${ver}"`));
   assert.match(html, /id="btnMenuPlans"[^>]*>.*data-i18n="billing\.menu"/);
   assert.match(html, /data-admtab="billing" id="admTabBtnBilling" hidden/);

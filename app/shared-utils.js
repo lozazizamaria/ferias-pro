@@ -724,8 +724,64 @@
     return xlsxPromise;
   }
 
+  /** v220 (M-12): neutraliza Formula Injection em planilhas (.xlsx/.csv) — um texto
+   *  vindo de e-mail/WhatsApp que começa com = + - @ TAB ou CR vira texto literal. */
+  function safeSheetCell(val) {
+    if (val === null || val === undefined || typeof val === "number" || typeof val === "boolean") return val;
+    if (val instanceof Date) return val;
+    const s = String(val);
+    return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  }
+  function safeSheetRows(list) {
+    return (Array.isArray(list) ? list : []).map(row => {
+      if (Array.isArray(row)) return row.map(safeSheetCell);
+      const out = {};
+      for (const [k, v] of Object.entries(row || {})) out[k] = safeSheetCell(v);
+      return out;
+    });
+  }
+
+  /** v220 (B-04): Word/PowerPoint só aceitam PNG/JPG com segurança. Antes de enviar
+   *  um relatório ao gerador OOXML, toda imagem data:image/webp vira PNG via <canvas>. */
+  const WEBP_DATA_URL = /^data:image\/webp;base64,/i;
+  function webpDataUrlToPng(dataUrl) {
+    if (typeof document === "undefined" || typeof Image === "undefined") return Promise.resolve(dataUrl);
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const c = document.createElement("canvas");
+          c.width = img.naturalWidth || img.width || 1;
+          c.height = img.naturalHeight || img.height || 1;
+          c.getContext("2d").drawImage(img, 0, 0);
+          resolve(c.toDataURL("image/png"));
+        } catch { resolve(dataUrl); }
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+  }
+  async function convertWebpImagesForOoxml(payload) {
+    const seen = new WeakSet();
+    async function walk(node, depth) {
+      if (!node || typeof node !== "object" || depth > 12 || seen.has(node)) return;
+      seen.add(node);
+      const keys = Array.isArray(node) ? node.keys() : Object.keys(node);
+      for (const k of keys) {
+        const v = node[k];
+        if (typeof v === "string") {
+          if (WEBP_DATA_URL.test(v)) node[k] = await webpDataUrlToPng(v);
+        } else if (v && typeof v === "object") {
+          await walk(v, depth + 1);
+        }
+      }
+    }
+    await walk(payload, 0);
+    return payload;
+  }
+
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "219";
+  const APP_ASSET_VER = "220";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);
@@ -746,6 +802,12 @@
   const LAZY_MODULES = {
     cardPresentation: ["card-presentation.js", "MyPlanCardPresentation"],
     qtExport: ["qt-planning-export.js", "MyPlanQtPlanningExport"],
+    // v220 (A-25): módulos exclusivos do Super Admin saem do carregamento inicial
+    qtEngine: ["qt-planning-engine.js", "MyPlanQtPlanningEngine"],
+    qtF39: ["qt-planning-f39.js", "MyPlanQtF39"],
+    billingAdmin: ["billing-admin.js", "MyPlanBillingAdmin"],
+    brandAdmin: ["brand-admin.js", "MyPlanBrandAdmin"],
+    zizaLookAdmin: ["ziza-look-admin.js", "MyPlanZizaLookAdmin"],
     mobileShell: ["mobile-shell.js", "MyPlanMobileShell"],
     hub: ["pm-hub.js", "MyPlanHub"],
     hubFilters: ["pm-hub-filters.js", "MyPlanHubFilters"],
@@ -1169,6 +1231,9 @@
     loadScriptOnce,
     loadLazyModule,
     ensureXlsx,
+    safeSheetCell,
+    safeSheetRows,
+    convertWebpImagesForOoxml,
     toIsoTimestamp,
     safeDownloadName,
     safeCmpIso,

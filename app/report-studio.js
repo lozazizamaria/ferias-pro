@@ -1652,6 +1652,8 @@
     render();
     try {
       const spec = buildSpec();
+      // v220 (B-04): WebP vira PNG para o Word exibir a imagem.
+      try { await window.MyPlanUtils?.convertWebpImagesForOoxml?.(spec); } catch {}
       const res = await fetch("/api/reports/generate-docx", {
         method: "POST",
         credentials: "include",

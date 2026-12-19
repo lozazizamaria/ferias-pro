@@ -116,7 +116,7 @@ test("Ziza no app: botão flutuante, painel, links que abrem no app e 7 idiomas"
   const js = read("app/ai-chat.js");
   const html = read("app/index.html");
   assert.match(html, /<link rel="stylesheet" href="ai-chat\.css\?v=\d+">/);
-  assert.match(html, /<script src="ai-chat\.js\?v=\d+"><\/script>/);
+  assert.match(html, /<script src="ai-chat\.js\?v=\d+"(?: defer)?><\/script>/);
   assert.match(read("app/sw.js"), /"\/ai-chat\.js\?v=\d+"/);
   assert.match(js, /fetch\("\/api\/whatsapp\/app-chat"/);
   assert.match(js, /data-zc-open=/, "links do app viram botões");

@@ -88,7 +88,7 @@ test("v170: Agenda, Caderno e aba Ata usam a fonte escolhida; textos nos 7 idiom
   assert.ok(mn.includes("AS.open(srcMode || AS.pref()"));
   assert.ok(mn.includes("await AS.choose("));
   const html = read("app/index.html");
-  assert.ok(/<script src="audio-source\.js\?v=\d+"><\/script>/.test(html));
+  assert.ok(/<script src="audio-source\.js\?v=\d+"(?: defer)?><\/script>/.test(html));
   assert.ok(/"\/audio-source\.js\?v=\d+"/.test(read("app/sw.js")));
   const keys = ["title", "mic", "both", "sys", "hMic", "hBoth", "hSys", "hHow", "hConsent", "noAudio", "cancel", "fail", "micOnly", "ended", "endedSys", "cancelBtn"];
   for (const l of ["pt-BR", "en-US", "es", "fr", "it", "de", "zh-CN"]) {

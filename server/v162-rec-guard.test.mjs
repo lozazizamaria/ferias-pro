@@ -97,7 +97,7 @@ test("Agenda e Ata: áudio só sai do aparelho depois de virar ata; recuperaçã
 });
 
 test("rec-guard: carregado no app, no cache e traduzido nos 7 idiomas", () => {
-  assert.match(read("app/index.html"), /<script src="rec-guard\.js\?v=\d+"><\/script>/);
+  assert.match(read("app/index.html"), /<script src="rec-guard\.js\?v=\d+"(?: defer)?><\/script>/);
   assert.match(read("app/sw.js"), /"\/rec-guard\.js\?v=\d+"/);
   const keys = ["hint", "cut", "title", "sub", "info", "minute", "download", "discard", "later", "confirmDiscard", "working", "noAgenda", "busy"];
   for (const code of ["pt-BR", "en-US", "es", "fr", "it", "de", "zh-CN"]) {

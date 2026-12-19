@@ -17,7 +17,8 @@
   const say = msg => {
     if (typeof root.showToast === "function") root.showToast(msg);
     else if (typeof root.toast === "function") root.toast(msg);
-    else console.log(msg);
+    else if (typeof root.MyPlanUtils?.toast === "function") root.MyPlanUtils.toast(msg);
+    else if (typeof root.MyPlanStateBridge?.toast === "function") root.MyPlanStateBridge.toast(msg);
   };
   const fmtDate = iso => {
     const d = new Date(iso);
