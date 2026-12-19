@@ -1,0 +1,126 @@
+name: CI & Deploy VPS (Ziza)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        description: "Branch ou tag para publicar na VPS (ex.: main ou v216-pre-audit para rollback)"
+        required: false
+        default: "main"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ziza-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'vps-production' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: Sintaxe, Espelhamento & Testes (Node 22)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.target_ref || '' }}
+
+      - name: Configurar Node.js 22 (SQLite WAL nativo)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validar espelhamento GEMINI.md == CLAUDE.md
+        run: |
+          if ! cmp -s GEMINI.md CLAUDE.md; then
+            echo "::error::GEMINI.md e CLAUDE.md estao divergentes! Ambos devem ser 100% identicos."
+            exit 1
+          fi
+          echo "OK: GEMINI.md e CLAUDE.md 100% identicos."
+
+      - name: Verificar sintaxe (npm run check)
+        run: npm run check
+
+      - name: Executar suíte de testes isolada (npm test)
+        run: npm test
+
+  deploy:
+    name: Publicar na VPS (zizaplan.com)
+    needs: verify
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Publicar via SSH na VPS Hostinger com Auto-Rollback
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          TARGET_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.target_ref || 'main' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${VPS_HOST}" ] || [ -z "${VPS_SSH_KEY}" ]; then
+            echo "::error::Secrets VPS_HOST e/ou VPS_SSH_KEY nao configurados no GitHub."
+            exit 1
+          fi
+          if [[ ! "${TARGET_REF}" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+            echo "::error::target_ref invalido: ${TARGET_REF}"
+            exit 1
+          fi
+
+          KEY_FILE="${RUNNER_TEMP}/ziza_vps_ed25519"
+          KNOWN_FILE="${RUNNER_TEMP}/ziza_known_hosts"
+          printf '%s\n' "${VPS_SSH_KEY}" | tr -d '\r' > "${KEY_FILE}"
+          chmod 600 "${KEY_FILE}"
+          ssh-keyscan -T 10 -H "${VPS_HOST}" > "${KNOWN_FILE}" 2>/dev/null
+
+          ssh -i "${KEY_FILE}" \
+              -o BatchMode=yes \
+              -o ConnectTimeout=15 \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="${KNOWN_FILE}" \
+              "root@${VPS_HOST}" "TARGET_REF='${TARGET_REF}' bash -s" <<'EOF'
+          set -euo pipefail
+          cd /var/www/MyPlan
+          BEFORE_SHA="$(git rev-parse --short HEAD)"
+          echo "Commit anterior na VPS: ${BEFORE_SHA}"
+          git fetch origin --tags --prune
+          if [ "${TARGET_REF}" = "main" ]; then
+            git checkout main
+            git pull --ff-only origin main
+          else
+            git checkout "${TARGET_REF}"
+          fi
+          systemctl restart myplan
+          sleep 3
+          if ! systemctl is-active --quiet myplan; then
+            echo "ERRO: myplan nao iniciou! Revertendo automaticamente para ${BEFORE_SHA}..."
+            git checkout "${BEFORE_SHA}" || true
+            systemctl restart myplan || true
+            exit 1
+          fi
+          HEALTH="$(curl -fsS --max-time 15 http://127.0.0.1:3080/api/health)"
+          AFTER_SHA="$(git rev-parse --short HEAD)"
+          VER="$(grep -m1 '"version"' package.json | sed 's/[^0-9.]//g')"
+          echo "OK: Servico myplan ativo em ${AFTER_SHA} (v${VER})"
+          echo "Health local: ${HEALTH}"
+          EOF
+
+      - name: Conferir domínio público HTTPS (zizaplan.com)
+        run: |
+          set -euo pipefail
+          PUB_HEALTH="$(curl -fsS --retry 3 --retry-delay 2 --max-time 20 https://zizaplan.com/api/health)"
+          SW_CACHE="$(curl -fsS --retry 3 --retry-delay 2 --max-time 20 https://zizaplan.com/sw.js | grep -m1 'const CACHE =' || true)"
+          echo "OK publico https://zizaplan.com/api/health -> ${PUB_HEALTH}"
+          echo "Service Worker ativo -> ${SW_CACHE}"
+
+      - name: Limpar chave temporária do runner
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/ziza_vps_ed25519" "${RUNNER_TEMP}/ziza_known_hosts"
