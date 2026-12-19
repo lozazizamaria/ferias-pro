@@ -4014,7 +4014,7 @@
     "mergeNewName": "Nom de la nouvelle carte",
     "mergeNewPlaceholder": "Ex. : Checklist de l’événement",
     "mergeNewNeedName": "Donnez un nom à la nouvelle carte.",
-    "mergeItemsOnly": "Afficher seulement les éléments dans le calendrier (sans la barre de la carte principale)",
+    "mergeItemsOnly": "Dans le planning, n'afficher que les éléments (la carte principale n'apparaît ni dans le Gantt ni dans le Calendrier annuel)",
     "mergeLead": "Choisissez la carte principale. Les autres deviennent des éléments de sa checklist, avec les mêmes dates, responsable et note, et restent archivées et liées : terminer ou modifier l'élément modifie aussi la carte. Vous pouvez annuler.",
     "mergePrincipal": "Carte principale",
     "mergeSubs": "{n} élément(s) propres",
@@ -4039,8 +4039,7 @@
     "linkOpenPrincipal": "Ouvrir la carte principale",
     "fAddChk": "Ajouter un élément de checklist",
     "fPrefix": "Préfixe du titre",
-    "fReplace": "Remplacer dans le titre",
-    "mergeItemsOnly": "Dans le planning, n'afficher que les éléments (la carte principale n'apparaît ni dans le Gantt ni dans le Calendrier annuel)"
+    "fReplace": "Remplacer dans le titre"
   },
   "pwa": {
     "title": "Installer Ziza",
@@ -5410,5 +5409,12 @@
     "k325": "Carte Ziza sur mobile",
     "k326": "Index du manuel",
     "k327": "Navigation du pied de page"
+  },
+  "secfix": {
+    "emailChangeTitle": "Confirmer le changement d'e-mail",
+    "currentPasswordLabel": "Mot de passe actuel",
+    "confirm": "Confirmer",
+    "emailChangeNeedsPassword": "Pour changer d'e-mail, confirmez votre mot de passe actuel.",
+    "emailChangedVerify": "E-mail modifié. Nous avons envoyé un lien de confirmation à la nouvelle adresse."
   }
 }

@@ -4014,7 +4014,7 @@
     "mergeNewName": "Nome do novo cartão",
     "mergeNewPlaceholder": "Ex.: Checklist do evento",
     "mergeNewNeedName": "Dê um nome ao novo cartão.",
-    "mergeItemsOnly": "Mostrar só os itens no cronograma (sem a barra do cartão principal)",
+    "mergeItemsOnly": "No cronograma, mostrar só os itens (o cartão principal não aparece no Gantt nem no Calendário Anual)",
     "mergeLead": "Escolha o cartão principal. Os outros viram itens do checklist dele, com as mesmas datas, responsável e observação, e ficam arquivados e vinculados: concluir ou mudar o item também muda o cartão. Dá para desfazer.",
     "mergePrincipal": "Cartão principal",
     "mergeSubs": "{n} item(ns) próprios",
@@ -4039,8 +4039,7 @@
     "linkOpenPrincipal": "Abrir cartão principal",
     "fAddChk": "Adicionar item de checklist",
     "fPrefix": "Prefixo no título",
-    "fReplace": "Substituir no título",
-    "mergeItemsOnly": "No cronograma, mostrar só os itens (o cartão principal não aparece no Gantt nem no Calendário Anual)"
+    "fReplace": "Substituir no título"
   },
   "pwa": {
     "title": "Instalar o Ziza",
@@ -5410,5 +5409,12 @@
     "k325": "Cartão do Ziza no celular",
     "k326": "Índice do manual",
     "k327": "Navegação do rodapé"
+  },
+  "secfix": {
+    "emailChangeTitle": "Confirmar troca de e-mail",
+    "currentPasswordLabel": "Senha atual",
+    "confirm": "Confirmar",
+    "emailChangeNeedsPassword": "Para alterar o e-mail, confirme sua senha atual.",
+    "emailChangedVerify": "E-mail alterado. Enviamos um link de confirmação para o novo endereço."
   }
 }

@@ -4014,7 +4014,7 @@
     "mergeNewName": "New card name",
     "mergeNewPlaceholder": "E.g. Event checklist",
     "mergeNewNeedName": "Give the new card a name.",
-    "mergeItemsOnly": "Show only the items in the timeline (without the main card bar)",
+    "mergeItemsOnly": "In the schedule, show only the items (the main card does not appear in the Gantt or the Annual Calendar)",
     "mergeLead": "Choose the main card. The others become items of its checklist, with the same dates, assignee and notes, and stay archived and linked: completing or changing the item also changes the card. You can undo it.",
     "mergePrincipal": "Main card",
     "mergeSubs": "{n} own item(s)",
@@ -4039,8 +4039,7 @@
     "linkOpenPrincipal": "Open main card",
     "fAddChk": "Add checklist item",
     "fPrefix": "Title prefix",
-    "fReplace": "Replace in title",
-    "mergeItemsOnly": "In the schedule, show only the items (the main card does not appear in the Gantt or the Annual Calendar)"
+    "fReplace": "Replace in title"
   },
   "pwa": {
     "title": "Install Ziza",
@@ -5410,5 +5409,12 @@
     "k325": "Ziza card on mobile",
     "k326": "Manual index",
     "k327": "Footer navigation"
+  },
+  "secfix": {
+    "emailChangeTitle": "Confirm email change",
+    "currentPasswordLabel": "Current password",
+    "confirm": "Confirm",
+    "emailChangeNeedsPassword": "To change your email, confirm your current password.",
+    "emailChangedVerify": "Email changed. We sent a confirmation link to the new address."
   }
 }

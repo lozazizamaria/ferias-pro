@@ -68,6 +68,8 @@ const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
 const BACKUPS_DIR = path.join(DATA_DIR, "backups");
 const MAIL_LOGS_DIR = path.join(DATA_DIR, "logs", "mail");
 const STATIC_DIR = process.env.STATIC_DIR || path.resolve(__dirname, "..", "app");
+/* v217: raiz do repositório (fallback de /public/screenshots — antes ReferenceError/500) */
+const ROOT_DIR = path.resolve(__dirname, "..");
 const SERVE_STATIC = process.env.SERVE_STATIC !== "0";
 const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || "").trim()
   || (process.env.DISABLE_DEFAULT_GOOGLE_CLIENT_ID === "1" ? "" : DEFAULT_GOOGLE_CLIENT_ID);
@@ -173,18 +175,27 @@ function loadMasterKey() {
     cachedMasterKey = crypto.createHash("sha256").update(envKey, "utf8").digest();
     return cachedMasterKey;
   }
+  if (envKey) console.warn("[master-key] MASTER_KEY no .env tem menos de 32 caracteres e foi ignorada; usando DATA_DIR/.master.key.");
   const keyFile = path.join(DATA_DIR, ".master.key");
-  try {
-    if (fs.existsSync(keyFile)) {
-      const hex = fs.readFileSync(keyFile, "utf8").trim();
-      if (/^[a-f0-9]{64}$/i.test(hex)) {
-        cachedMasterKey = Buffer.from(hex, "hex");
-        return cachedMasterKey;
-      }
+  /* v217 (A-04): se o arquivo EXISTE mas não pôde ser lido ou está corrompido,
+     NUNCA gerar outra chave por cima (todos os segredos cifrados seriam perdidos
+     para sempre). O servidor para com erro claro para o operador corrigir. */
+  if (fs.existsSync(keyFile)) {
+    let hex = "";
+    try {
+      hex = fs.readFileSync(keyFile, "utf8").trim();
+    } catch (err) {
+      throw new Error(`[master-key] ${keyFile} existe mas não pôde ser lido (${err?.code || err?.message || err}). Corrija a permissão do arquivo — ele NÃO foi sobrescrito.`);
     }
-  } catch {}
+    if (!/^[a-f0-9]{64}$/i.test(hex)) {
+      throw new Error(`[master-key] ${keyFile} existe mas está em formato inválido. Restaure a cópia de segurança — ele NÃO foi sobrescrito.`);
+    }
+    try { fs.chmodSync(keyFile, 0o600); } catch {}
+    cachedMasterKey = Buffer.from(hex, "hex");
+    return cachedMasterKey;
+  }
   const fresh = crypto.randomBytes(32);
-  fs.writeFileSync(keyFile, fresh.toString("hex"), { mode: 0o600 });
+  fs.writeFileSync(keyFile, fresh.toString("hex"), { mode: 0o600, flag: "wx" });
   cachedMasterKey = fresh;
   return cachedMasterKey;
 }
@@ -818,13 +829,21 @@ function purgeUserAccount(target, actor, ip) {
 }
 
 function hashPassword(password) {
+  if (isPasswordTooLong(password)) throw new Error("Senha muito longa.");
   const salt = crypto.randomBytes(16).toString("hex");
   const derived = crypto.scryptSync(password, salt, 64).toString("hex");
   return `${salt}:${derived}`;
 }
 
+/* v217 (A-03): teto de tamanho ANTES do scryptSync — senha de vários MB travaria o event loop. */
+const MAX_PASSWORD_BYTES = 256;
+function isPasswordTooLong(password) {
+  return Buffer.byteLength(String(password ?? ""), "utf8") > MAX_PASSWORD_BYTES;
+}
+
 function verifyPassword(password, storedHash) {
   if (!storedHash || !storedHash.includes(":")) return false;
+  if (typeof password !== "string" || isPasswordTooLong(password)) return false;
   const [salt, hex] = storedHash.split(":");
   const expected = Buffer.from(hex, "hex");
   const actual = crypto.scryptSync(password, salt, 64);
@@ -841,6 +860,9 @@ function validateStrongPassword(password) {
     number: /[0-9]/.test(pw),
     special: /[^A-Za-zÀ-ÿ0-9\s]/.test(pw)
   };
+  if (isPasswordTooLong(pw)) {
+    return { valid: false, checks, error: `Senha muito longa: use no máximo ${MAX_PASSWORD_BYTES} caracteres.` };
+  }
   const missing = [];
   if (!checks.length) missing.push("mínimo 8 caracteres");
   if (!checks.upper) missing.push("1 letra maiúscula");
@@ -1009,9 +1031,14 @@ function getAuthUser(req) {
   const sidHash = hashSessionToken(sid);
   let sessKey = sidHash;
   let sess = db.sessions[sidHash];
-  if (!sess && db.sessions[sid]) {
+  /* v217 (A-01): nunca aceitar o próprio hash SHA-256 (64 hex) como cookie
+     ("pass-the-hash"). Só um token bruto legado (96 hex, gravado antes do hash)
+     é aceito — e migrado na hora para a chave com hash. */
+  if (!sess && /^[a-f0-9]{96}$/i.test(sid) && db.sessions[sid]) {
     sess = db.sessions[sid];
-    sessKey = sid;
+    delete db.sessions[sid];
+    db.sessions[sidHash] = sess;
+    saveDb();
   }
   const now = Date.now();
   if (!sess || sess.expiresAt < now) {
@@ -1063,18 +1090,21 @@ function clearRateLimit(bucketKey) {
   rateLimitBuckets.delete(bucketKey);
 }
 
-function auditLog(action, { userId = "", email = "", ip = "", detail = "" } = {}) {
+function auditLog(action, { userId = "", email = "", ip = "", detail = "", actorId = "", actorEmail = "", impersonatorId = "" } = {}) {
   try {
     if (!Array.isArray(db.auditLogs)) db.auditLogs = [];
-    db.auditLogs.unshift({
+    const entry = {
       id: uid("aud_"),
       ts: Date.now(),
       action: String(action || "").slice(0, 64),
-      userId: String(userId || "").slice(0, 64),
-      email: String(email || "").slice(0, 120),
+      /* v217: chamadas antigas passavam actorId/actorEmail (antes descartados) */
+      userId: String(userId || actorId || "").slice(0, 64),
+      email: String(email || actorEmail || "").slice(0, 120),
       ip: String(ip || "").slice(0, 64),
       detail: String(detail || "").slice(0, 240)
-    });
+    };
+    if (impersonatorId) entry.impersonatorId = String(impersonatorId).slice(0, 64);
+    db.auditLogs.unshift(entry);
     if (db.auditLogs.length > 1000) db.auditLogs.length = 1000;
   } catch {}
 }
@@ -1190,9 +1220,8 @@ function getGlobalConfig() {
 
 function getServerGoogleClientId() {
   const sys = getGlobalConfig();
-  if (sys.googleClientId) return sys.googleClientId;
-  const u = Object.values(db.users).find(usr => usr?.integrations?.googleClientId);
-  return u ? String(u.integrations.googleClientId || "").trim() : "";
+  /* v217 (A-02): nunca usar o Client ID gravado por um usuário comum como "aud" do login. */
+  return sys.googleClientId ? String(sys.googleClientId).trim() : "";
 }
 
 function getEffectiveCredentials(user) {
@@ -1240,7 +1269,10 @@ function isSuperAdminEmail(email) {
 function isAdminUser(user) {
   if (!user) return false;
   const email = String(user.email || "").trim().toLowerCase();
-  return isSuperAdminEmail(email) || (Array.isArray(db.admins) && db.admins.includes(email));
+  if (isSuperAdminEmail(email)) return true;
+  if (!(Array.isArray(db.admins) && db.admins.includes(email))) return false;
+  /* v217 (C-02): Admin Delegado só vale com e-mail confirmado (ou login Google). */
+  return user.emailVerified !== false || Boolean(user.googleSub);
 }
 
 function buildAdminUserSummary(u) {
@@ -1780,7 +1812,56 @@ function findUserByAnyEmail(email) {
   return users.find(u => u && Array.isArray(u.secondaryEmails) && u.secondaryEmails.some(se => se && se.verified && String(se.email || "").trim().toLowerCase() === low)) || null;
 }
 
-function getAllGlobalAssociationsForTrip(trip) {
+/**
+ * v217 (C-04): devolve SOMENTE os vínculos globais que alcançam (direta ou
+ * transitivamente) as pessoas daquele projeto — dono, convidados e, se
+ * informado, o próprio usuário. Antes o parâmetro `trip` era ignorado e o JSON
+ * de qualquer projeto carregava os e-mails secundários de todos os clientes.
+ */
+function getAllGlobalAssociationsForTrip(trip, extraUser = null) {
+  const all = collectAllGlobalAssociations();
+  const ids = new Set();
+  const emails = new Set();
+  const addUser = u => {
+    if (!u) return;
+    if (u.id) ids.add(String(u.id));
+    getUserVerifiedEmails(u).forEach(e => emails.add(e));
+  };
+  if (trip) {
+    addUser(db.users[trip.ownerId]);
+    (db.shares || []).forEach(s => {
+      if (!s || s.tripId !== trip.id || s.status === "declined" || s.status === "revoked") return;
+      if (s.targetUserId) addUser(db.users[s.targetUserId]);
+      const em = String(s.targetEmail || "").trim().toLowerCase();
+      if (em) {
+        emails.add(em);
+        addUser(findUserByAnyEmail(em));
+      }
+    });
+  }
+  addUser(extraUser);
+  if (!ids.size && !emails.size) return [];
+  const out = [];
+  const taken = new Set();
+  for (let guard = 0, grew = true; grew && guard < 12; guard++) {
+    grew = false;
+    all.forEach((a, idx) => {
+      if (taken.has(idx) || !a) return;
+      const pId = String(a.primaryUserId || ""), lId = String(a.linkedUserIdOrLocalId || "");
+      const pEm = String(a.primaryEmail || "").trim().toLowerCase(), lEm = String(a.linkedEmail || "").trim().toLowerCase();
+      const hit = (pId && ids.has(pId)) || (lId && ids.has(lId)) || (pEm && emails.has(pEm)) || (lEm && emails.has(lEm));
+      if (!hit) return;
+      taken.add(idx);
+      out.push(a);
+      grew = true;
+      [pId, lId].forEach(v => { if (v && !v.includes("@")) { ids.add(v); addUser(db.users[v]); } });
+      [pEm, lEm, lId.includes("@") ? lId.toLowerCase() : ""].forEach(v => { if (v) emails.add(v); });
+    });
+  }
+  return out;
+}
+
+function collectAllGlobalAssociations() {
   const globalList = Array.isArray(db.userAssociations) ? db.userAssociations : [];
   const secLinks = [];
   Object.values(db.users || {}).forEach(u => {
@@ -1817,7 +1898,7 @@ function getLinkedUserIdentitySet(user, trip = null) {
   getUserVerifiedEmails(user).forEach(e => emails.add(e));
 
   const assocs = [
-    ...getAllGlobalAssociationsForTrip(trip),
+    ...getAllGlobalAssociationsForTrip(trip, user),
     ...(Array.isArray(trip?.data?.userAssociations) ? trip.data.userAssociations : [])
   ];
 
@@ -2118,7 +2199,22 @@ function buildTripAssociationPayload(trip, user) {
   };
 }
 
-function resolveCandidateFromPayload(trip, key, type) {
+/**
+ * v217 (C-03): fora dos participantes do projeto, uma CONTA só pode ser
+ * associada se for do próprio dono do projeto ou do próprio usuário que está
+ * associando (mesma pessoa: id ou e-mail verificado). Nunca a conta de um terceiro.
+ */
+function canReferenceAccountOutsideTrip(trip, actorUser, foundU) {
+  if (!foundU) return false;
+  if (foundU.id === trip?.ownerId) return true;
+  if (!actorUser) return false;
+  if (isSuperAdminEmail(actorUser.email)) return true;
+  if (foundU.id === actorUser.id) return true;
+  const mine = new Set(getUserVerifiedEmails(actorUser));
+  return getUserVerifiedEmails(foundU).some(em => mine.has(em));
+}
+
+function resolveCandidateFromPayload(trip, key, type, actorUser = null) {
   const participants = getTripParticipants(trip);
   const cleanKey = String(key || "").trim();
   const normKey = IdentityResolver.normalizeText(cleanKey);
@@ -2139,7 +2235,7 @@ function resolveCandidateFromPayload(trip, key, type) {
       };
     }
     const foundU = db.users[cleanKey] || findUserByAnyEmail(cleanKey);
-    if (foundU) {
+    if (foundU && canReferenceAccountOutsideTrip(trip, actorUser, foundU)) {
       return {
         type: "account",
         userId: foundU.id,
@@ -2209,8 +2305,8 @@ function executeTripAssociation(trip, actorUser, { sourceKey, sourceType, target
   if (!trip || !trip.data) return { ok: false, status: 404, error: "Planejamento não encontrado." };
   const oriented = orientAccountAssociation(
     trip,
-    resolveCandidateFromPayload(trip, sourceKey, sourceType || "local_responsible"),
-    resolveCandidateFromPayload(trip, targetKey, targetType || "account")
+    resolveCandidateFromPayload(trip, sourceKey, sourceType || "local_responsible", actorUser),
+    resolveCandidateFromPayload(trip, targetKey, targetType || "account", actorUser)
   );
   const { src, tgt } = oriented;
   if (!src || !tgt) {
@@ -2377,7 +2473,24 @@ function publicUser(u) {
 function isValidTimeZone(tz) {
   try { new Intl.DateTimeFormat("en-US", { timeZone: String(tz) }); return true; } catch { return false; }
 }
-function applyProfileFields(u, body) {
+/**
+ * v217 (C-02): o e-mail principal só troca com a senha atual (autoatendimento),
+ * nunca para o do Super Admin, nunca para um e-mail já confirmado em outra conta,
+ * e a conta volta a "e-mail não confirmado" até o novo link ser clicado — só então
+ * os convites pendentes desse endereço são vinculados (linkSharesForUser).
+ * opts.selfService = true no PUT /api/auth/profile; o Super Admin (rota admin) não passa por isso.
+ */
+function isEmailTakenByAnotherAccount(userId, email) {
+  const em = String(email || "").trim().toLowerCase();
+  return Object.values(db.users).some(other => {
+    if (!other || other.id === userId) return false;
+    if (String(other.email || "").trim().toLowerCase() === em) return true;
+    return Array.isArray(other.secondaryEmails)
+      && other.secondaryEmails.some(se => se && se.verified && String(se.email || "").trim().toLowerCase() === em);
+  });
+}
+
+function applyProfileFields(u, body, opts = {}) {
   if (typeof body.name === "string" && body.name.trim()) u.name = body.name.trim().slice(0, 80);
   if (body.nickname !== undefined) {
     // Conta unificada: o apelido é compartilhado — alterar em uma conta
@@ -2394,10 +2507,34 @@ function applyProfileFields(u, body) {
   if (typeof body.email === "string") {
     const nextEmail = body.email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) return { status: 400, error: "Informe um e-mail válido." };
-    const conflict = Object.values(db.users).find(other => other.id !== u.id && other.email === nextEmail);
-    if (conflict) return { status: 409, error: "Este e-mail já está em uso por outra conta." };
-    u.email = nextEmail;
-    linkSharesForUser(u);
+    const currentEmail = String(u.email || "").trim().toLowerCase();
+    if (nextEmail !== currentEmail) {
+      if (opts.selfService) {
+        if (opts.impersonated) {
+          return { status: 403, code: "IMPERSONATION_FORBIDDEN", error: "Durante o suporte (entrar como usuário) não é possível alterar o e-mail da conta." };
+        }
+        if (isSuperAdminEmail(currentEmail)) {
+          return { status: 403, code: "SUPER_ADMIN_EMAIL_LOCKED", error: "O e-mail do Super Admin não pode ser alterado." };
+        }
+        if (u.passwordHash) {
+          const pw = typeof body.currentPassword === "string" ? body.currentPassword : "";
+          if (!pw) return { status: 403, code: "PASSWORD_REQUIRED", error: "Confirme sua senha atual para alterar o e-mail." };
+          if (!verifyPassword(pw, u.passwordHash)) return { status: 403, code: "PASSWORD_INVALID", error: "Senha atual incorreta. O e-mail não foi alterado." };
+        }
+      }
+      if (isSuperAdminEmail(nextEmail)) return { status: 409, error: "Este e-mail já está em uso por outra conta." };
+      if (isEmailTakenByAnotherAccount(u.id, nextEmail)) return { status: 409, error: "Este e-mail já está em uso por outra conta." };
+      const ownVerifiedSecondary = Array.isArray(u.secondaryEmails)
+        && u.secondaryEmails.some(se => se && se.verified && String(se.email || "").trim().toLowerCase() === nextEmail);
+      u.email = nextEmail;
+      if (opts.selfService && !ownVerifiedSecondary) {
+        u.emailVerified = false;
+        u.emailChangedAt = Date.now();
+        if (opts.result) opts.result.emailVerificationRequired = true;
+      } else {
+        linkSharesForUser(u);
+      }
+    }
   }
   if (body.age !== undefined) {
     const rawAge = String(body.age ?? "").trim();
@@ -2540,6 +2677,23 @@ async function translateBrandShareToEnglish(pt) {
   return BrandIcon.shareText(out, "en");
 }
 
+/* v217 (C-15): stream de arquivo com tratamento de erro — um erro de leitura
+   no meio do envio não derruba mais o processo Node inteiro. */
+function pipeFileSafe(filePath, res) {
+  const stream = fs.createReadStream(filePath);
+  stream.on("error", err => {
+    console.error("[stream] falha ao ler arquivo:", err?.code || err?.message || err);
+    if (!res.headersSent) {
+      try { sendJson(res, 500, { ok: false, error: "Falha ao ler o arquivo." }); } catch { try { res.destroy(); } catch {} }
+    } else {
+      try { res.destroy(); } catch {}
+    }
+  });
+  res.on("close", () => { try { stream.destroy(); } catch {} });
+  stream.pipe(res);
+  return undefined;
+}
+
 function serveStaticFile(req, res, reqPath) {
   let cleanPath = reqPath === "/" ? "/index.html" : reqPath;
   if (cleanPath === "/sobre" || cleanPath === "/como-usar" || cleanPath === "/saiba-mais") {
@@ -2615,7 +2769,7 @@ function serveStaticFile(req, res, reqPath) {
     "ETag": etag,
     "Last-Modified": stat.mtime.toUTCString()
   }));
-  fs.createReadStream(resolved).pipe(res);
+  pipeFileSafe(resolved, res);
 }
 
 const SAFE_FILENAME_MAX = 120;
@@ -2779,6 +2933,9 @@ async function verifyGoogleIdToken(credential) {
   if (!resp.ok) throw new Error("GOOGLE_TOKEN_INVALID");
   const info = await resp.json();
   if (!cids.includes(info.aud)) throw new Error("GOOGLE_AUD_MISMATCH");
+  /* v217 (A-02): emissor oficial do Google e assunto (sub) presente. */
+  if (info.iss !== "accounts.google.com" && info.iss !== "https://accounts.google.com") throw new Error("GOOGLE_ISS_MISMATCH");
+  if (!info.sub) throw new Error("GOOGLE_SUB_MISSING");
   if (info.email_verified !== "true" && info.email_verified !== true) throw new Error("GOOGLE_EMAIL_UNVERIFIED");
   return info;
 }
@@ -4799,8 +4956,11 @@ function markEmailVerified(user) {
   delete user.welcomeHold;
   delete user.emailVerifyTokenHash;
   delete user.emailVerifyExpiresAt;
+  delete user.emailChangedAt;
   let released = 0;
   try { released = getBilling().releaseWelcome(user); } catch {}
+  /* v217: convites pendentes do endereço só são vinculados depois da confirmação. */
+  try { linkSharesForUser(user); } catch {}
   saveDb();
   return released;
 }
@@ -6568,6 +6728,12 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === "/api/auth/google" && req.method === "POST") {
       const ip = getClientIp(req);
+      /* v217 (A-02): rate limit por IP também no login Google. */
+      const gRl = checkRateLimit(`google_login:${ip}`, 30, 10 * 60 * 1000);
+      if (!gRl.allowed) {
+        res.setHeader("Retry-After", String(gRl.retryAfterSec));
+        return sendJson(res, 429, { ok: false, error: `Muitas tentativas de login. Aguarde ${Math.ceil(gRl.retryAfterSec / 60)} min e tente novamente.` });
+      }
       const body = await readBody(req);
       if (!body.credential) return sendJson(res, 400, { ok: false, error: "Token do Google ausente." });
       let info;
@@ -6599,6 +6765,20 @@ const server = http.createServer(async (req, res) => {
         db.users[userId] = user;
         try { getBilling().onRegister(user, body.ref); } catch {}
       } else {
+        /* v217 (A-02): o googleSub de uma conta nunca troca de dono. */
+        if (user.googleSub && user.googleSub !== info.sub) {
+          auditLog("auth.google_sub_mismatch", { userId: user.id, email: user.email, ip, detail: "Login Google com outro 'sub' para a mesma conta — recusado" });
+          saveDb();
+          return sendJson(res, 409, { ok: false, error: "Esta conta já está vinculada a outro login Google." });
+        }
+        /* v217 (A-02): anti "pre-account takeover" — se alguém cadastrou este e-mail
+           com senha e nunca confirmou, o dono real (provado pelo Google) assume a conta:
+           a senha do pré-cadastro é apagada e as sessões antigas são encerradas. */
+        if (!user.googleSub && user.emailVerified === false) {
+          if (user.passwordHash) delete user.passwordHash;
+          try { revokeUserSessions(user.id, null); } catch {}
+          auditLog("auth.google_takeover_guard", { userId: user.id, email: user.email, ip, detail: "Conta não confirmada assumida via Google: senha antiga removida e sessões encerradas" });
+        }
         user.googleSub = info.sub;
         if (!user.avatar && info.picture) user.avatar = info.picture;
         user.lastLoginAt = now;
@@ -6656,7 +6836,8 @@ const server = http.createServer(async (req, res) => {
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const now = Date.now();
       const sessions = Object.entries(db.sessions || {})
-        .filter(([, s]) => s && s.userId === auth.user.id && s.expiresAt > now)
+        /* v217 (A-05): sessões de suporte (Super Admin "entrou como" o usuário) não aparecem — nem o IP do Super Admin. */
+        .filter(([k, s]) => s && s.userId === auth.user.id && s.expiresAt > now && (!s.impersonatorId || k === auth.sidKey))
         .map(([k, s]) => ({
           id: k.slice(0, 16),
           current: k === auth.sidKey,
@@ -6699,6 +6880,15 @@ const server = http.createServer(async (req, res) => {
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const u = auth.user;
+      /* v217 (A-05): sessão de suporte (personificação) nunca troca credenciais da conta. */
+      if (auth.impersonatorId) {
+        return sendJson(res, 403, { ok: false, code: "IMPERSONATION_FORBIDDEN", error: "Durante o suporte (entrar como usuário) não é possível alterar a senha da conta." });
+      }
+      const pwRl = checkRateLimit(`pw_change:${u.id}`, 10, 15 * 60 * 1000);
+      if (!pwRl.allowed) {
+        res.setHeader("Retry-After", String(pwRl.retryAfterSec));
+        return sendJson(res, 429, { ok: false, error: `Muitas tentativas. Aguarde ${Math.ceil(pwRl.retryAfterSec / 60)} min.` });
+      }
       const body = await readBody(req);
       const newPassword = String(body.newPassword || "");
       const oldPassword = String(body.oldPassword || "");
@@ -6840,10 +7030,20 @@ const server = http.createServer(async (req, res) => {
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const body = await readBody(req);
       const u = auth.user;
-      const perr = applyProfileFields(u, body || {});
-      if (perr) return sendJson(res, perr.status, { ok: false, error: perr.error });
+      const profResult = {};
+      const perr = applyProfileFields(u, body || {}, { selfService: true, impersonated: Boolean(auth.impersonatorId), result: profResult });
+      if (perr) return sendJson(res, perr.status, { ok: false, code: perr.code, error: perr.error });
+      if (auth.impersonatorId) {
+        auditLog("profile.updated_by_support", { userId: u.id, email: u.email, ip: getClientIp(req), impersonatorId: auth.impersonatorId, detail: "Perfil alterado durante sessão de suporte" });
+      }
+      if (profResult.emailVerificationRequired) {
+        auditLog("auth.email_changed", { userId: u.id, email: u.email, ip: getClientIp(req), detail: "E-mail principal alterado — aguardando confirmação" });
+        if (isEmailTransportConfigured()) {
+          sendEmailVerification(req, u).catch(err => console.error("[verify-email] falha no envio:", err?.message || err));
+        }
+      }
       saveDb();
-      return sendJson(res, 200, { ok: true, user: publicUser(u) });
+      return sendJson(res, 200, { ok: true, user: publicUser(u), emailVerificationRequired: Boolean(profResult.emailVerificationRequired) });
     }
 
     if (pathname === "/api/auth/preferences" && req.method === "PUT") {
@@ -6954,6 +7154,9 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/api/integrations" && req.method === "PUT") {
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      if (auth.impersonatorId) {
+        return sendJson(res, 403, { ok: false, code: "IMPERSONATION_FORBIDDEN", error: "Durante o suporte (entrar como usuário) não é possível alterar as credenciais da conta." });
+      }
       const body = await readBody(req);
       const u = auth.user;
       u.integrations = u.integrations || {};
@@ -7350,6 +7553,9 @@ const server = http.createServer(async (req, res) => {
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const me = db.users[auth.user.id];
       if (!me) return sendJson(res, 404, { ok: false, error: "Usuário não encontrado." });
+      if (auth.impersonatorId) {
+        return sendJson(res, 403, { ok: false, code: "IMPERSONATION_FORBIDDEN", error: "Durante o suporte (entrar como usuário) não é possível excluir a conta." });
+      }
       if (isSuperAdminEmail(me.email)) {
         return sendJson(res, 400, { ok: false, error: "A conta do Super Admin principal não pode ser excluída por aqui." });
       }
@@ -7775,7 +7981,7 @@ const server = http.createServer(async (req, res) => {
         "Content-Length": stat.size,
         "Cache-Control": "no-store"
       }));
-      return fs.createReadStream(found.resolved).pipe(res);
+      return pipeFileSafe(found.resolved, res);
     }
 
     if (pathname === "/api/crossings" && req.method === "GET") {
@@ -8596,8 +8802,8 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const { src, tgt, swapped } = orientAccountAssociation(
         trip,
-        resolveCandidateFromPayload(trip, body.sourceKey, body.sourceType || "local_responsible"),
-        resolveCandidateFromPayload(trip, body.targetKey, body.targetType || "account")
+        resolveCandidateFromPayload(trip, body.sourceKey, body.sourceType || "local_responsible", auth.user),
+        resolveCandidateFromPayload(trip, body.targetKey, body.targetType || "account", auth.user)
       );
       if (!src || !tgt) {
         return sendJson(res, 400, { ok: false, error: "Selecione origem e destino válidos." });
@@ -8804,6 +9010,13 @@ const server = http.createServer(async (req, res) => {
       if (secEmail === String(u.email || "").trim().toLowerCase()) {
         return sendJson(res, 400, { ok: false, error: "Este já é o seu e-mail principal." });
       }
+      /* v217 (C-01): rate limit por conta e por IP — impede esgotar a cota de envio. */
+      const secRl = checkRateLimit(`sec_email:${u.id}`, 6, 60 * 60 * 1000);
+      const secRlIp = secRl.allowed ? checkRateLimit(`sec_email_ip:${getClientIp(req)}`, 20, 60 * 60 * 1000) : secRl;
+      if (!secRl.allowed || !secRlIp.allowed) {
+        res.setHeader("Retry-After", String((secRl.allowed ? secRlIp : secRl).retryAfterSec));
+        return sendJson(res, 429, { ok: false, error: "Muitos pedidos de confirmação. Aguarde alguns minutos e tente novamente." });
+      }
       if (!Array.isArray(u.secondaryEmails)) u.secondaryEmails = [];
       const existingEntry = u.secondaryEmails.find(se => se && String(se.email || "").toLowerCase() === secEmail);
       if (existingEntry && existingEntry.verified) {
@@ -8839,6 +9052,23 @@ const server = http.createServer(async (req, res) => {
       } catch (err) {
         emailStatus = { status: "failed", error: String(err?.message || err) };
       }
+      /* v217 (C-01): o token NUNCA volta na resposta HTTP. Se o e-mail não saiu,
+         a pendência é desfeita (só quem lê a caixa postal pode confirmar).
+         Exceção exclusiva da suíte automatizada: ZIZA_TEST_MODE=1 fora de produção. */
+      const exposeForTests = process.env.ZIZA_TEST_MODE === "1" && process.env.NODE_ENV !== "production";
+      if (emailStatus.status !== "sent" && !exposeForTests) {
+        delete db.emailVerifications[tokenHash];
+        if (!existingEntry) {
+          u.secondaryEmails = u.secondaryEmails.filter(se => !(se && String(se.email || "").toLowerCase() === secEmail && !se.verified));
+        }
+        saveDb();
+        return sendJson(res, 503, {
+          ok: false,
+          code: "EMAIL_NOT_SENT",
+          emailStatus: { status: emailStatus.status },
+          error: "Não foi possível enviar o e-mail de confirmação agora. Tente novamente mais tarde."
+        });
+      }
       auditLog("profile.secondary_email_added", { actorId: u.id, actorEmail: u.email, detail: `Pendente confirmação: ${secEmail}` });
       saveDb();
       return sendJson(res, 201, {
@@ -8846,7 +9076,7 @@ const server = http.createServer(async (req, res) => {
         email: secEmail,
         verified: false,
         emailStatus,
-        verificationToken: emailStatus.status !== "sent" ? rawToken : undefined,
+        verificationToken: exposeForTests && emailStatus.status !== "sent" ? rawToken : undefined,
         secondaryEmails: publicUser(u).secondaryEmails
       });
     }
@@ -8854,7 +9084,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/api/profile/secondary-emails/confirm" && (req.method === "POST" || req.method === "GET")) {
       let rawToken = "";
       if (req.method === "GET") {
-        rawToken = String(urlObj.searchParams.get("token") || "").trim();
+        rawToken = String(url.searchParams.get("token") || "").trim();
       } else {
         const body = await readBody(req);
         rawToken = String(body.token || "").trim();
@@ -8895,7 +9125,7 @@ const server = http.createServer(async (req, res) => {
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const body = await readBody(req);
-      const secEmail = String(body.email || urlObj.searchParams.get("email") || "").trim().toLowerCase();
+      const secEmail = String(body.email || url.searchParams.get("email") || "").trim().toLowerCase();
       if (!secEmail) return sendJson(res, 400, { ok: false, error: "Informe o e-mail para remover." });
       const u = auth.user;
       if (Array.isArray(u.secondaryEmails)) {
@@ -9135,7 +9365,7 @@ const server = http.createServer(async (req, res) => {
           attHeaders["Content-Security-Policy"] = "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox";
         }
         res.writeHead(200, attHeaders);
-        return fs.createReadStream(filePath).pipe(res);
+        return pipeFileSafe(filePath, res);
       }
 
       if (req.method === "PATCH") {
@@ -10417,7 +10647,10 @@ REGRAS INVIOLÁVEIS:
       if (!isSuperAdminEmail(auth.user.email)) {
         return sendJson(res, 403, { ok: false, error: "Acesso exclusivo ao Super Admin principal." });
       }
-      return sendJson(res, 200, { ok: true, qtPlanningF39: db.qtPlanningF39 || null });
+      /* v217 (OPSEC/LGPD): dados-semente privados só saem por aqui, após a checagem de Super Admin. */
+      let qtDefaults = null;
+      try { qtDefaults = require("./qt-planning-defaults.js"); } catch { qtDefaults = null; }
+      return sendJson(res, 200, { ok: true, qtPlanningF39: db.qtPlanningF39 || null, defaults: qtDefaults });
     }
 
     if (pathname === "/api/admin/qt-planning" && req.method === "PUT") {
@@ -11250,6 +11483,18 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
     if (err?.code === "AI_GLOBAL_LIMIT" || err?.code === "AI_KEY_UNAVAILABLE") {
       return sendJson(res, 503, { ok: false, code: err.code, error: err.message });
     }
+    /* v217 (C-15): erros de corpo viram 413/400 e nada é escrito se a resposta já começou. */
+    if (res.headersSent || res.writableEnded) {
+      console.error("Erro API após início da resposta:", err?.message || err);
+      try { res.end(); } catch {}
+      return;
+    }
+    if (err?.message === "PAYLOAD_TOO_LARGE") {
+      return sendJson(res, 413, { ok: false, code: "PAYLOAD_TOO_LARGE", error: "Conteúdo grande demais para esta operação." });
+    }
+    if (err?.message === "INVALID_JSON") {
+      return sendJson(res, 400, { ok: false, code: "INVALID_JSON", error: "Requisição inválida (JSON malformado)." });
+    }
     console.error("Erro API:", err);
     auditLog("system.error", { ip: getClientIp(req), detail: String(err?.message || err).slice(0, 180) });
     sendJson(res, 500, { ok: false, error: "Erro interno no servidor." });
@@ -11294,16 +11539,47 @@ function runSchedulerTick() {
 schedulerTimer = setInterval(runSchedulerTick, SCHEDULER_TICK_MS);
 if (typeof schedulerTimer.unref === "function") schedulerTimer.unref();
 
+/* v217 (C-09): ordem correta no deploy/restart — primeiro para de aceitar
+   conexões e drena as requisições em voo, depois espera a escrita assíncrona
+   em andamento, grava o que faltou e SÓ ENTÃO fecha o banco. Antes o banco
+   era fechado primeiro e as gravações da drenagem (que já tinham respondido
+   200 OK) eram descartadas em silêncio. */
+let shuttingDown = false;
+let shutdownFinished = false;
+function finishShutdown() {
+  if (shutdownFinished) return;
+  shutdownFinished = true;
+  Promise.resolve(dbWriteInFlight).catch(() => {}).finally(() => {
+    if (dbDirty) { try { saveDbSync(); } catch (err) { console.error("[shutdown] falha ao gravar:", err?.message || err); } }
+    if (storage && typeof storage.close === "function") { try { storage.close(); } catch {} }
+    process.exit(0);
+  });
+}
 const gracefulShutdown = () => {
+  if (shuttingDown) return;
+  shuttingDown = true;
   if (schedulerTimer) { clearInterval(schedulerTimer); schedulerTimer = null; }
   if (inboundSmtpServer) { try { inboundSmtpServer.close(); } catch {} inboundSmtpServer = null; }
-  if (dbDirty) { try { saveDbSync(); } catch {} }
-  if (storage && typeof storage.close === "function") { try { storage.close(); } catch {} }
-  server.close(() => process.exit(0));
-  setTimeout(() => process.exit(0), 3000).unref();
+  for (const set of notificationStreams.values()) {
+    for (const r of set) { try { r.end(); } catch {} }
+  }
+  notificationStreams.clear();
+  try { server.close(() => finishShutdown()); } catch { finishShutdown(); }
+  try { if (typeof server.closeIdleConnections === "function") server.closeIdleConnections(); } catch {}
+  setTimeout(finishShutdown, 3000).unref();
 };
 process.on("SIGINT", gracefulShutdown);
 process.on("SIGTERM", gracefulShutdown);
+/* v217 (C-15): erro não tratado → grava o que estiver pendente antes de sair (systemd reinicia). */
+process.on("uncaughtException", err => {
+  console.error("[fatal] uncaughtException:", err);
+  if (dbDirty) { try { saveDbSync(); } catch {} }
+  if (storage && typeof storage.close === "function") { try { storage.close(); } catch {} }
+  process.exit(1);
+});
+process.on("unhandledRejection", reason => {
+  console.error("[warn] unhandledRejection:", reason?.message || reason);
+});
 process.on("beforeExit", () => {
   if (dbDirty) { try { saveDbSync(); } catch {} }
   if (storage && typeof storage.close === "function") { try { storage.close(); } catch {} }

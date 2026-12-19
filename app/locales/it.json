@@ -4014,7 +4014,7 @@
     "mergeNewName": "Nome della nuova scheda",
     "mergeNewPlaceholder": "Es.: Checklist dell’evento",
     "mergeNewNeedName": "Dai un nome alla nuova scheda.",
-    "mergeItemsOnly": "Mostra solo gli elementi nel cronoprogramma (senza la barra della scheda principale)",
+    "mergeItemsOnly": "Nel cronoprogramma, mostra solo le voci (la scheda principale non compare nel Gantt né nel Calendario annuale)",
     "mergeLead": "Scegli la scheda principale. Le altre diventano voci della sua checklist, con le stesse date, responsabile e nota, e restano archiviate e collegate: completare o modificare la voce cambia anche la scheda. Si può annullare.",
     "mergePrincipal": "Scheda principale",
     "mergeSubs": "{n} voce/i proprie",
@@ -4039,8 +4039,7 @@
     "linkOpenPrincipal": "Apri la scheda principale",
     "fAddChk": "Aggiungi voce di checklist",
     "fPrefix": "Prefisso nel titolo",
-    "fReplace": "Sostituisci nel titolo",
-    "mergeItemsOnly": "Nel cronoprogramma, mostra solo le voci (la scheda principale non compare nel Gantt né nel Calendario annuale)"
+    "fReplace": "Sostituisci nel titolo"
   },
   "pwa": {
     "title": "Installa Ziza",
@@ -5410,5 +5409,12 @@
     "k325": "Scheda di Ziza su cellulare",
     "k326": "Indice del manuale",
     "k327": "Navigazione del piè di pagina"
+  },
+  "secfix": {
+    "emailChangeTitle": "Conferma cambio email",
+    "currentPasswordLabel": "Password attuale",
+    "confirm": "Conferma",
+    "emailChangeNeedsPassword": "Per cambiare l'email, conferma la password attuale.",
+    "emailChangedVerify": "Email modificata. Abbiamo inviato un link di conferma al nuovo indirizzo."
   }
 }

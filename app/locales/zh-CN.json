@@ -4014,7 +4014,7 @@
     "mergeNewName": "新卡片名称",
     "mergeNewPlaceholder": "例如：活动清单",
     "mergeNewNeedName": "请为新卡片命名。",
-    "mergeItemsOnly": "仅在时间线中显示项目（不显示主卡片条）",
+    "mergeItemsOnly": "在日程中只显示项目（主卡片不在甘特图和年历中显示）",
     "mergeLead": "选择主卡片。其他卡片会成为其清单项目，保留相同的日期、负责人和备注，并保持归档和关联：完成或修改项目也会修改卡片。可以撤销。",
     "mergePrincipal": "主卡片",
     "mergeSubs": "{n} 个自有项目",
@@ -4039,8 +4039,7 @@
     "linkOpenPrincipal": "打开主卡片",
     "fAddChk": "添加清单项目",
     "fPrefix": "标题前缀",
-    "fReplace": "替换标题文字",
-    "mergeItemsOnly": "在日程中只显示项目（主卡片不在甘特图和年历中显示）"
+    "fReplace": "替换标题文字"
   },
   "pwa": {
     "title": "安装 Ziza",
@@ -5410,5 +5409,12 @@
     "k325": "手机上的 Ziza 卡片",
     "k326": "手册索引",
     "k327": "页脚导航"
+  },
+  "secfix": {
+    "emailChangeTitle": "确认更改邮箱",
+    "currentPasswordLabel": "当前密码",
+    "confirm": "确认",
+    "emailChangeNeedsPassword": "要更改邮箱，请确认当前密码。",
+    "emailChangedVerify": "邮箱已更改。我们已向新地址发送确认链接。"
   }
 }

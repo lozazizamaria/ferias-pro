@@ -466,7 +466,8 @@ function saveTripRecord(targetTrip, msg, skipRender = false) {
     if (!activeTrip || tr.id === activeTrip.id) {
       window.FeriasApi.schedulePush(tr.id, payloadFn);
     } else {
-      window.FeriasApi.updateTrip(tr.id, payloadFn()).catch(() => {});
+      // v217 (C-10): projeto secundário usa a mesma fila offline (antes o erro sumia em silêncio)
+      window.FeriasApi.schedulePush(tr.id, payloadFn, 0, err => toast(err?.message || "Erro ao salvar."));
     }
   }
   if (!skipRender) render();
@@ -15912,7 +15913,22 @@ async function saveProfileAndCredentials() {
   const check = window.FeriasCountries.validateWhatsApp(dial, rawWa);
   if (!check.valid) return profFieldError(`Telefone / WhatsApp: ${check.error}`, "#prof-waNumber");
 
-  await window.FeriasApi.updateProfile({
+  /* v217: trocar o e-mail principal exige a senha atual (contas com senha) e uma nova confirmação. */
+  const tr = (k, fb) => (window.MyPlanI18n?.t ? window.MyPlanI18n.t(k, null, fb) : fb);
+  const prevUser = window.FeriasApi.getUser ? window.FeriasApi.getUser() : null;
+  const emailChanged = Boolean(prevUser && prevUser.email && String(prevUser.email).toLowerCase() !== email);
+  let currentPassword;
+  if (emailChanged && prevUser.hasPassword && typeof window.myplanPromptDialog === "function") {
+    currentPassword = await window.myplanPromptDialog({
+      title: tr("secfix.emailChangeTitle", "Confirmar troca de e-mail"),
+      label: tr("secfix.currentPasswordLabel", "Senha atual"),
+      inputType: "password",
+      submitLabel: tr("secfix.confirm", "Confirmar")
+    });
+    if (!currentPassword) return profFieldError(tr("secfix.emailChangeNeedsPassword", "Para alterar o e-mail, confirme sua senha atual."), "#prof-email");
+  }
+  const profRes = await window.FeriasApi.updateProfile({
+    ...(currentPassword ? { currentPassword } : {}),
     name,
     nickname: $("#prof-nickname")?.value?.trim() || "",
     email,
@@ -15926,6 +15942,9 @@ async function saveProfileAndCredentials() {
     city: $("#prof-city")?.value?.trim() || "",
     address: $("#prof-address")?.value?.trim() || ""
   });
+  if (profRes && profRes.emailVerificationRequired) {
+    toast(tr("secfix.emailChangedVerify", "E-mail alterado. Enviamos um link de confirmação para o novo endereço."));
+  }
   const gk = $("#prof-geminiKey").value.trim();
   if (gk) {
     await window.FeriasApi.saveIntegrations({ geminiKey: gk });

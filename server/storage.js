@@ -9,8 +9,25 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
+/* v217 (A-24): chaves de topo gravadas em tabelas próprias; TODAS as demais
+   chaves de topo do banco vão para kv_store (inclusive gcalSync, icsFeeds,
+   aiUsage, aiKeyHealth e qualquer coleção futura) — nada some no restart. */
+const TABLE_BACKED_KEYS = new Set(["users", "trips", "shares", "attachments", "sessions", "passwordResets", "auditLogs"]);
+
+/* v217 (A-24): backups gravam o envelope { version: 2, createdAt, db: {...} }.
+   Restaurar esse arquivo como db.json antes zerava o banco; agora é desembrulhado. */
+function unwrapBackupEnvelope(raw) {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)
+    && raw.db && typeof raw.db === "object" && !Array.isArray(raw.db)
+    && raw.version !== undefined
+    && !raw.users && (raw.db.users || raw.db.trips)) {
+    return raw.db;
+  }
+  return raw;
+}
+
 function normalizeLoadedDb(raw, emptyDb) {
-  const merged = Object.assign(emptyDb(), raw || {});
+  const merged = Object.assign(emptyDb(), unwrapBackupEnvelope(raw) || {});
   if (!merged.users || typeof merged.users !== "object") merged.users = {};
   if (!merged.sessions || typeof merged.sessions !== "object") merged.sessions = {};
   if (!merged.trips || typeof merged.trips !== "object") merged.trips = {};
@@ -31,6 +48,11 @@ function normalizeLoadedDb(raw, emptyDb) {
   if (!merged.diagramShares || typeof merged.diagramShares !== "object" || Array.isArray(merged.diagramShares)) merged.diagramShares = {};
   return merged;
 }
+
+const EXPLICIT_KV_KEYS = new Set([
+  "admins", "deletionRequests", "notifications", "systemSettings", "meta", "qtPlanningF39",
+  "userAssociations", "emailVerifications", "billing", "whatsapp", "diagramShares"
+]);
 
 function tryLoadNodeSqlite() {
   try {
@@ -90,6 +112,12 @@ function createJsonStorage({ dbFile, emptyDb }) {
 function createSqliteStorage({ sqliteFile, dbFile, emptyDb, DatabaseSync }) {
   fs.mkdirSync(path.dirname(sqliteFile), { recursive: true });
   const conn = new DatabaseSync(sqliteFile);
+  /* v217 (A-24): banco SQLite legível só pelo dono do processo (como o db.json). */
+  const tightenPerms = () => {
+    for (const suffix of ["", "-wal", "-shm"]) {
+      try { if (fs.existsSync(sqliteFile + suffix)) fs.chmodSync(sqliteFile + suffix, 0o600); } catch {}
+    }
+  };
   conn.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA synchronous = NORMAL;
@@ -172,6 +200,8 @@ function createSqliteStorage({ sqliteFile, dbFile, emptyDb, DatabaseSync }) {
   const stmtInsAudit = conn.prepare("INSERT INTO audit_logs (ts, data_json) VALUES (?, ?)");
   const stmtUpsertKv = conn.prepare("INSERT INTO kv_store (key, value_json) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json");
   const stmtGetKv = conn.prepare("SELECT value_json FROM kv_store WHERE key = ?");
+
+  tightenPerms();
 
   const AUDIT_RETENTION_ROWS = Math.max(1000, Number(process.env.AUDIT_RETENTION_ROWS) || 50000);
   const AUDIT_LOAD_ROWS = 1000;
@@ -314,6 +344,13 @@ function createSqliteStorage({ sqliteFile, dbFile, emptyDb, DatabaseSync }) {
       upsertKv("billing", JSON.stringify(db.billing || {}));
       upsertKv("whatsapp", JSON.stringify(db.whatsapp || {}));
       upsertKv("diagramShares", JSON.stringify(db.diagramShares || {}));
+      /* v217 (C-08): qualquer outra chave de topo (gcalSync, icsFeeds, aiUsage, aiKeyHealth…) */
+      for (const key of Object.keys(db || {})) {
+        if (TABLE_BACKED_KEYS.has(key) || key.startsWith("__") || EXPLICIT_KV_KEYS.has(key)) continue;
+        const val = db[key];
+        if (val === undefined || typeof val === "function") continue;
+        upsertKv(key, JSON.stringify(val));
+      }
       upsertKv("__initialized", "1");
 
       conn.exec("COMMIT");
@@ -387,6 +424,10 @@ function createSqliteStorage({ sqliteFile, dbFile, emptyDb, DatabaseSync }) {
       else if (row.key === "billing") { try { out.billing = JSON.parse(row.value_json); } catch {} }
       else if (row.key === "whatsapp") { try { out.whatsapp = JSON.parse(row.value_json); } catch {} }
       else if (row.key === "diagramShares") { try { out.diagramShares = JSON.parse(row.value_json); } catch {} }
+      else if (!row.key.startsWith("__") && !TABLE_BACKED_KEYS.has(row.key)) {
+        /* v217 (C-08): chaves genéricas (gcalSync, icsFeeds, aiUsage, aiKeyHealth…) */
+        try { out[row.key] = JSON.parse(row.value_json); } catch {}
+      }
     }
     primeCachesFromDisk();
     return normalizeLoadedDb(out, emptyDb);
@@ -397,6 +438,7 @@ function createSqliteStorage({ sqliteFile, dbFile, emptyDb, DatabaseSync }) {
     closed = true;
     try { conn.exec("PRAGMA wal_checkpoint(TRUNCATE);"); } catch {}
     try { conn.close(); } catch {}
+    tightenPerms();
   }
 
   return {

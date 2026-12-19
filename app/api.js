@@ -54,6 +54,25 @@
     return { ok: res.ok, status: res.status, offlineCached: isOfflineCached, data };
   }
 
+  /* v217 (A-20): ao sair (ou sessão expirada) apaga o cache de leituras da conta
+     no navegador — o próximo usuário do mesmo aparelho não vê dados do anterior. */
+  async function purgeUserDataCaches() {
+    try {
+      if (typeof caches !== "undefined" && caches.keys) {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter(k => /^my-plan-data-/.test(k)).map(k => caches.delete(k).catch(() => false)));
+      }
+    } catch {}
+    try { navigator.serviceWorker?.controller?.postMessage({ type: "PURGE_USER_DATA" }); } catch {}
+  }
+
+  /* v217 (C-10): a fila offline pausa em 401 e retoma assim que a pessoa entra de novo. */
+  let syncPausedForAuth = false;
+  function resumeSyncAfterAuth() {
+    syncPausedForAuth = false;
+    setTimeout(() => { try { flushPendingSaves(); } catch {} }, 800);
+  }
+
   async function initServer() {
     try {
       const r = await req("/api/auth/config");
@@ -73,6 +92,7 @@
       } else {
         currentUser = null;
         status = "unauth";
+        if (me.status === 401) purgeUserDataCaches();
       }
       notify();
       return { serverAvailable: true, googleClientId, user: currentUser, caps: serverCaps };
@@ -90,6 +110,7 @@
     currentUser = r.data.user;
     status = "synced";
     notify();
+    resumeSyncAfterAuth();
     return r.data;
   }
 
@@ -124,6 +145,7 @@
     currentUser = r.data.user;
     status = "synced";
     notify();
+    resumeSyncAfterAuth();
     return r.data;
   }
 
@@ -133,6 +155,7 @@
     currentUser = r.data.user;
     status = "synced";
     notify();
+    resumeSyncAfterAuth();
     return r.data;
   }
 
@@ -169,6 +192,7 @@
     currentUser = r.data.user;
     status = "synced";
     notify();
+    resumeSyncAfterAuth();
     return r.data;
   }
 
@@ -295,6 +319,7 @@
     currentUser = null;
     status = serverAvailable ? "unauth" : "local_only";
     clearInterval(pollTimer);
+    await purgeUserDataCaches();
     notify();
   }
 
@@ -391,11 +416,15 @@
       changes: prev?.changes && changes
         ? { cards: mergeIds(prev.changes.cards, changes.cards), deleted: mergeIds(prev.changes.deleted, changes.deleted), keys: mergeIds(prev.changes.keys, changes.keys) }
         : (changes || prev?.changes || null),
-      queuedAt: Date.now()
+      queuedAt: Date.now(),
+      ownerId: currentUser?.id || prev?.ownerId || ""
     };
     writePending(p);
   }
   let remoteUpdateHandler = null;
+  /* v217 (C-10): 401 (sessão expirou), 408, 429 e 5xx são temporários — a alteração
+     fica na fila em vez de ser descartada. Só 400/403/404/409/413… descartam. */
+  const isRetryableStatus = st => st === 401 || st === 408 || st === 429 || (Number(st) >= 500 && Number(st) <= 599);
   const isNetworkFailure = err => !err || err.name === "TypeError" || err.name === "AbortError" || /Failed to fetch|NetworkError|network|Load failed|timeout/i.test(String(err.message || ""));
 
   async function sendTripPut(tripId, payload, diff) {
@@ -422,7 +451,7 @@
 
   let flushing = false;
   async function flushPendingSaves() {
-    if (flushing || !serverAvailable || !currentUser) return;
+    if (flushing || !serverAvailable || !currentUser || syncPausedForAuth) return;
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
     const p = readPending();
     const ids = Object.keys(p);
@@ -431,13 +460,16 @@
     try {
       for (const tripId of ids) {
         const item = p[tripId];
+        // Alterações feitas por outra conta neste aparelho esperam o dono entrar de novo.
+        if (item?.ownerId && currentUser?.id && item.ownerId !== currentUser.id) continue;
         try {
           const diff = item.changes ? { baseRevision: item.baseRevision, changes: item.changes } : diffAgainstBase(tripId, item.payload?.data);
           await sendTripPut(tripId, item.payload, diff);
           const cur = readPending();
           if (cur[tripId] && cur[tripId].queuedAt === item.queuedAt) { delete cur[tripId]; writePending(cur); }
         } catch (err) {
-          if (isNetworkFailure(err) || [502, 503, 504].includes(err.httpStatus)) break;
+          if (err.httpStatus === 401) { syncPausedForAuth = true; break; }
+          if (isNetworkFailure(err) || isRetryableStatus(err.httpStatus)) break;
           // Recusado de vez (sem permissão, projeto apagado): não fica tentando para sempre.
           const cur = readPending();
           delete cur[tripId];
@@ -487,8 +519,9 @@
       notify();
       return out;
     } catch (err) {
-      if (isNetworkFailure(err) || [502, 503, 504].includes(err.httpStatus)) {
+      if (isNetworkFailure(err) || isRetryableStatus(err.httpStatus)) {
         queueSave(tripId, payload, diff);
+        if (err.httpStatus === 401) syncPausedForAuth = true;
         status = "offline";
         notify();
         return { ok: true, queued: true };
@@ -1310,11 +1343,19 @@
     return { ownTrips, sharedTrips: [], pendingShares: [] };
   }
 
-  function schedulePush(tripId, getPayload, delayMs = 450) {
+  /* v217 (C-10): um temporizador por projeto — salvar um projeto secundário não
+     cancela mais o envio pendente do projeto ativo, e os dois usam a fila offline. */
+  const pushTimers = new Map();
+  function schedulePush(tripId, getPayload, delayMs = 450, onError) {
+    clearTimeout(pushTimers.get(tripId));
     clearTimeout(pushTimer);
-    pushTimer = setTimeout(() => {
-      updateTrip(tripId, getPayload()).catch(() => {});
-    }, delayMs);
+    pushTimers.set(tripId, setTimeout(() => {
+      pushTimers.delete(tripId);
+      updateTrip(tripId, getPayload()).catch(err => {
+        console.warn("[sync] falha ao salvar:", tripId, err?.message || err);
+        if (typeof onError === "function") { try { onError(err); } catch {} }
+      });
+    }, delayMs));
   }
 
   function startPolling(getActiveTripId, onRemoteTripUpdate, onPendingSharesChange) {
@@ -1496,6 +1537,7 @@
     syncNow: () => (pollCheck ? pollCheck() : Promise.resolve()),
     onStatus,
     flushPendingSaves,
+    purgeUserDataCaches,
     /** v161: busca a versão atual do projeto no servidor e aplica na tela. */
     refreshTrip: async tripId => {
       await flushPendingSaves();

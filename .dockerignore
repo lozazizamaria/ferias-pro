@@ -1,0 +1,20 @@
+# v217: nada de segredos, banco, backups ou arquivos pessoais dentro da imagem Docker
+.git
+.github
+.claude
+.agents
+.env
+.env.*
+!.env.example
+server/data
+data
+backups
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.master.key
+*.master.key
+*.json.gz
+*.xlsx
+*.log
+node_modules
