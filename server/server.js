@@ -11,6 +11,8 @@ const crypto = require("node:crypto");
 const AI_CALL_OPTS = new (require("node:async_hooks").AsyncLocalStorage)();
 const { execFile } = require("node:child_process");
 const { buildDocxBuffer, buildPptxBuffer } = require("./ooxml");
+const OoxmlReader = require("./ooxml");
+const TripMerge = require("./trip-merge");
 const { buildReportDocx, extractAcronyms } = require("./docx-builder");
 const { createStorage } = require("./storage");
 const IdentityResolver = require("../app/user-identity-resolver.js");
@@ -25,6 +27,8 @@ const WhatsApp = require("./whatsapp");
 const GcalSync = require("./gcal-sync");
 const CalendarImport = require("./calendar-import");
 const Identity = require("./identity");
+const HtmlSanitize = require("./html-sanitize"); // v218 (A-11/M-07)
+const Spf = require("./spf"); // v218 (C-13/A-10)
 const AssocUndo = require("./association-undo");
 const CardMerge = require("./card-merge");
 const ProjectMerge = require("../app/project-merge.js");
@@ -68,6 +72,8 @@ const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
 const BACKUPS_DIR = path.join(DATA_DIR, "backups");
 const MAIL_LOGS_DIR = path.join(DATA_DIR, "logs", "mail");
 const STATIC_DIR = process.env.STATIC_DIR || path.resolve(__dirname, "..", "app");
+/* v217: raiz do repositório (fallback de /public/screenshots — antes ReferenceError/500) */
+const ROOT_DIR = path.resolve(__dirname, "..");
 const SERVE_STATIC = process.env.SERVE_STATIC !== "0";
 const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || "").trim()
   || (process.env.DISABLE_DEFAULT_GOOGLE_CLIENT_ID === "1" ? "" : DEFAULT_GOOGLE_CLIENT_ID);
@@ -173,18 +179,27 @@ function loadMasterKey() {
     cachedMasterKey = crypto.createHash("sha256").update(envKey, "utf8").digest();
     return cachedMasterKey;
   }
+  if (envKey) console.warn("[master-key] MASTER_KEY no .env tem menos de 32 caracteres e foi ignorada; usando DATA_DIR/.master.key.");
   const keyFile = path.join(DATA_DIR, ".master.key");
-  try {
-    if (fs.existsSync(keyFile)) {
-      const hex = fs.readFileSync(keyFile, "utf8").trim();
-      if (/^[a-f0-9]{64}$/i.test(hex)) {
-        cachedMasterKey = Buffer.from(hex, "hex");
-        return cachedMasterKey;
-      }
+  /* v217 (A-04): se o arquivo EXISTE mas não pôde ser lido ou está corrompido,
+     NUNCA gerar outra chave por cima (todos os segredos cifrados seriam perdidos
+     para sempre). O servidor para com erro claro para o operador corrigir. */
+  if (fs.existsSync(keyFile)) {
+    let hex = "";
+    try {
+      hex = fs.readFileSync(keyFile, "utf8").trim();
+    } catch (err) {
+      throw new Error(`[master-key] ${keyFile} existe mas não pôde ser lido (${err?.code || err?.message || err}). Corrija a permissão do arquivo — ele NÃO foi sobrescrito.`);
     }
-  } catch {}
+    if (!/^[a-f0-9]{64}$/i.test(hex)) {
+      throw new Error(`[master-key] ${keyFile} existe mas está em formato inválido. Restaure a cópia de segurança — ele NÃO foi sobrescrito.`);
+    }
+    try { fs.chmodSync(keyFile, 0o600); } catch {}
+    cachedMasterKey = Buffer.from(hex, "hex");
+    return cachedMasterKey;
+  }
   const fresh = crypto.randomBytes(32);
-  fs.writeFileSync(keyFile, fresh.toString("hex"), { mode: 0o600 });
+  fs.writeFileSync(keyFile, fresh.toString("hex"), { mode: 0o600, flag: "wx" });
   cachedMasterKey = fresh;
   return cachedMasterKey;
 }
@@ -206,8 +221,11 @@ function decryptSecret(payload) {
   const parts = raw.split(".");
   if (parts.length !== 4) return "";
   try {
-    const decipher = crypto.createDecipheriv("aes-256-gcm", loadMasterKey(), Buffer.from(parts[1], "base64url"));
-    decipher.setAuthTag(Buffer.from(parts[2], "base64url"));
+    // v220 (B-03): fixa a tag em 16 bytes — uma tag truncada não é aceita.
+    const tag = Buffer.from(parts[2], "base64url");
+    if (tag.length !== 16) return "";
+    const decipher = crypto.createDecipheriv("aes-256-gcm", loadMasterKey(), Buffer.from(parts[1], "base64url"), { authTagLength: 16 });
+    decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(Buffer.from(parts[3], "base64url")), decipher.final()]).toString("utf8");
   } catch {
     return "";
@@ -360,6 +378,8 @@ function pushNotificationToUser(userId, payload) {
     readAt: null,
     createdAt: payload.createdAt || now
   };
+  // v219 (M-13): contagem usada em {count} (lote de cartões, associações) — antes se perdia
+  if (Number.isFinite(Number(payload.extraCount)) && payload.extraCount !== "" && payload.extraCount !== null) notif.extraCount = Math.max(0, Math.round(Number(payload.extraCount)));
   db.notifications.unshift(notif);
   if (db.notifications.length > 2000) db.notifications.length = 2000;
   // E4: avisa em tempo real as abas conectadas por SSE (depois que o save atual concluir)
@@ -680,8 +700,23 @@ function diffAndNotifySharedTrip(trip, prevData, nextData, actorUser) {
     }
   }
 
-  // Limitar a 3 eventos mais relevantes por salvamento para não inundar o sininho
-  events.slice(0, 3).forEach(ev => {
+  // Limitar a 3 eventos mais relevantes por salvamento para não inundar o sininho.
+  // v219 (M-13): edição em lote vira 2 avisos + 1 resumo com o total (antes os demais sumiam).
+  let toSend = events.slice(0, 3);
+  if (events.length > 3) {
+    const cardEvents = events.filter(ev => ev.entityType === "card");
+    toSend = events.slice(0, 2);
+    toSend.push({
+      actionKey: "cards_bulk_updated",
+      entityTitle: projectTitle,
+      extraCount: cardEvents.length || events.length,
+      targetTab: mode === "professional" ? "pro-board" : "gantt",
+      entityType: "project",
+      entityId: "",
+      section: "cards"
+    });
+  }
+  toSend.forEach(ev => {
     recipients.forEach(uid => {
       pushNotificationToUser(uid, {
         kind: "share",
@@ -695,7 +730,8 @@ function diffAndNotifySharedTrip(trip, prevData, nextData, actorUser) {
         targetTab: ev.targetTab,
         entityType: ev.entityType,
         entityId: ev.entityId,
-        section: ev.section
+        section: ev.section,
+        ...(ev.extraCount !== undefined ? { extraCount: ev.extraCount } : {})
       });
     });
   });
@@ -818,13 +854,21 @@ function purgeUserAccount(target, actor, ip) {
 }
 
 function hashPassword(password) {
+  if (isPasswordTooLong(password)) throw new Error("Senha muito longa.");
   const salt = crypto.randomBytes(16).toString("hex");
   const derived = crypto.scryptSync(password, salt, 64).toString("hex");
   return `${salt}:${derived}`;
 }
 
+/* v217 (A-03): teto de tamanho ANTES do scryptSync — senha de vários MB travaria o event loop. */
+const MAX_PASSWORD_BYTES = 256;
+function isPasswordTooLong(password) {
+  return Buffer.byteLength(String(password ?? ""), "utf8") > MAX_PASSWORD_BYTES;
+}
+
 function verifyPassword(password, storedHash) {
   if (!storedHash || !storedHash.includes(":")) return false;
+  if (typeof password !== "string" || isPasswordTooLong(password)) return false;
   const [salt, hex] = storedHash.split(":");
   const expected = Buffer.from(hex, "hex");
   const actual = crypto.scryptSync(password, salt, 64);
@@ -841,6 +885,9 @@ function validateStrongPassword(password) {
     number: /[0-9]/.test(pw),
     special: /[^A-Za-zÀ-ÿ0-9\s]/.test(pw)
   };
+  if (isPasswordTooLong(pw)) {
+    return { valid: false, checks, error: `Senha muito longa: use no máximo ${MAX_PASSWORD_BYTES} caracteres.` };
+  }
   const missing = [];
   if (!checks.length) missing.push("mínimo 8 caracteres");
   if (!checks.upper) missing.push("1 letra maiúscula");
@@ -887,7 +934,8 @@ function parseCookies(req) {
     if (idx > 0) {
       const k = part.slice(0, idx).trim();
       const v = part.slice(idx + 1).trim();
-      out[k] = decodeURIComponent(v);
+      // v220 (B-03): um cookie malformado ("%E0%A4%A") não derruba a requisição.
+      try { out[k] = decodeURIComponent(v); } catch { out[k] = v; }
     }
   });
   return out;
@@ -919,16 +967,19 @@ function validateSameOriginMutation(req) {
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return true;
   const origin = String(req.headers.origin || "").trim();
   const referer = String(req.headers.referer || "").trim();
+  // v220 (B-03): navegadores modernos dizem de onde veio a requisição. Um POST vindo de
+  // outro site é recusado mesmo que Origin/Referer tenham sido omitidos.
+  // Webhooks servidor-a-servidor (Stripe, WhatsApp, e-mail) não enviam este cabeçalho.
+  const fetchSite = String(req.headers["sec-fetch-site"] || "").trim().toLowerCase();
+  if (fetchSite === "cross-site") return false;
   if (!origin && !referer) return true;
   if (origin === "null") return false;
 
+  // v220 (B-03): X-Forwarded-Host não entra mais na lista — o nginx já repassa o Host
+  // real ($host) e o cabeçalho encaminhado poderia ser injetado pelo cliente.
   const allowedHosts = new Set();
   const directHost = String(req.headers.host || "").split(",")[0].trim().toLowerCase();
   if (directHost) allowedHosts.add(directHost);
-  if (isTrustedProxyAddr(req?.socket?.remoteAddress)) {
-    const fwdHost = String(req.headers["x-forwarded-host"] || "").split(",")[0].trim().toLowerCase();
-    if (fwdHost) allowedHosts.add(fwdHost);
-  }
   try {
     const baseHost = new URL(getAppBaseUrl(req)).host.toLowerCase();
     if (baseHost) allowedHosts.add(baseHost);
@@ -1009,9 +1060,14 @@ function getAuthUser(req) {
   const sidHash = hashSessionToken(sid);
   let sessKey = sidHash;
   let sess = db.sessions[sidHash];
-  if (!sess && db.sessions[sid]) {
+  /* v217 (A-01): nunca aceitar o próprio hash SHA-256 (64 hex) como cookie
+     ("pass-the-hash"). Só um token bruto legado (96 hex, gravado antes do hash)
+     é aceito — e migrado na hora para a chave com hash. */
+  if (!sess && /^[a-f0-9]{96}$/i.test(sid) && db.sessions[sid]) {
     sess = db.sessions[sid];
-    sessKey = sid;
+    delete db.sessions[sid];
+    db.sessions[sidHash] = sess;
+    saveDb();
   }
   const now = Date.now();
   if (!sess || sess.expiresAt < now) {
@@ -1063,18 +1119,21 @@ function clearRateLimit(bucketKey) {
   rateLimitBuckets.delete(bucketKey);
 }
 
-function auditLog(action, { userId = "", email = "", ip = "", detail = "" } = {}) {
+function auditLog(action, { userId = "", email = "", ip = "", detail = "", actorId = "", actorEmail = "", impersonatorId = "" } = {}) {
   try {
     if (!Array.isArray(db.auditLogs)) db.auditLogs = [];
-    db.auditLogs.unshift({
+    const entry = {
       id: uid("aud_"),
       ts: Date.now(),
       action: String(action || "").slice(0, 64),
-      userId: String(userId || "").slice(0, 64),
-      email: String(email || "").slice(0, 120),
+      /* v217: chamadas antigas passavam actorId/actorEmail (antes descartados) */
+      userId: String(userId || actorId || "").slice(0, 64),
+      email: String(email || actorEmail || "").slice(0, 120),
       ip: String(ip || "").slice(0, 64),
       detail: String(detail || "").slice(0, 240)
-    });
+    };
+    if (impersonatorId) entry.impersonatorId = String(impersonatorId).slice(0, 64);
+    db.auditLogs.unshift(entry);
     if (db.auditLogs.length > 1000) db.auditLogs.length = 1000;
   } catch {}
 }
@@ -1190,9 +1249,8 @@ function getGlobalConfig() {
 
 function getServerGoogleClientId() {
   const sys = getGlobalConfig();
-  if (sys.googleClientId) return sys.googleClientId;
-  const u = Object.values(db.users).find(usr => usr?.integrations?.googleClientId);
-  return u ? String(u.integrations.googleClientId || "").trim() : "";
+  /* v217 (A-02): nunca usar o Client ID gravado por um usuário comum como "aud" do login. */
+  return sys.googleClientId ? String(sys.googleClientId).trim() : "";
 }
 
 function getEffectiveCredentials(user) {
@@ -1240,10 +1298,42 @@ function isSuperAdminEmail(email) {
 function isAdminUser(user) {
   if (!user) return false;
   const email = String(user.email || "").trim().toLowerCase();
-  return isSuperAdminEmail(email) || (Array.isArray(db.admins) && db.admins.includes(email));
+  if (isSuperAdminEmail(email)) return true;
+  if (!(Array.isArray(db.admins) && db.admins.includes(email))) return false;
+  /* v217 (C-02): Admin Delegado só vale com e-mail confirmado (ou login Google). */
+  return user.emailVerified !== false || Boolean(user.googleSub);
 }
 
-function buildAdminUserSummary(u) {
+/* v220 (M-10 / LGPD): o Admin Delegado vê só o necessário para dar suporte. Documento,
+   endereço, CEP, contato de emergência, WhatsApp e dicas de chaves de API saem mascarados;
+   o Super Admin continua vendo tudo. */
+function maskPiiText(val, keepEnd = 2) {
+  const s = String(val ?? "").trim();
+  if (!s) return "";
+  if (s.length <= keepEnd + 1) return "•".repeat(Math.min(8, s.length));
+  return `${"•".repeat(Math.min(8, s.length - keepEnd))}${keepEnd > 0 ? s.slice(-keepEnd) : ""}`;
+}
+
+function maskAdminUserSummary(summary) {
+  const out = { ...summary, piiMasked: true };
+  out.doc = maskPiiText(summary.doc);
+  out.emergencyContact = summary.emergencyContact ? "••••" : "";
+  out.cep = maskPiiText(summary.cep, 0);
+  out.address = summary.address ? "••••" : "";
+  out.whatsappNumber = maskPiiText(summary.whatsappNumber);
+  out.whatsappFull = maskPiiText(summary.whatsappFull);
+  out.integrations = {
+    ...summary.integrations,
+    geminiHint: "",
+    gmapsHint: "",
+    googleClientId: "",
+    walletIssuerId: ""
+  };
+  return out;
+}
+
+function buildAdminUserSummary(u, opts) {
+  if (opts && opts.viewerIsSuper === false) return maskAdminUserSummary(buildAdminUserSummary(u));
   const creds = getEffectiveCredentials(u);
   const ownTrips = Object.values(db.trips).filter(t => t.ownerId === u.id);
   const sharedToUser = db.shares.filter(s => s.status === "accepted" && (s.targetUserId === u.id || s.targetEmail === u.email));
@@ -1677,6 +1767,16 @@ function isPrivateOrReservedIp(ip) {
     return false;
   }
   if (net.isIPv6(clean)) {
+    // v218 (A-10): IPv4 embutido em IPv6 (::ffff:7f00:1, ::7f00:1, 64:ff9b::/96, 2002::/16)
+    const h = Spf.expandIpv6(clean);
+    if (h) {
+      const v4 = (hi, lo) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+      const zeros5 = h.slice(0, 5).every(x => x === 0);
+      if (zeros5 && h[5] === 0xffff) return isPrivateOrReservedIp(v4(h[6], h[7]));
+      if (zeros5 && h[5] === 0 && !(h[6] === 0 && h[7] <= 1)) return isPrivateOrReservedIp(v4(h[6], h[7]));
+      if (h[0] === 0x64 && h[1] === 0xff9b && h.slice(2, 6).every(x => x === 0)) return isPrivateOrReservedIp(v4(h[6], h[7]));
+      if (h[0] === 0x2002) return isPrivateOrReservedIp(v4(h[1], h[2]));
+    }
     if (clean === "::1" || clean === "::" || clean.startsWith("fe80:") || clean.startsWith("fc") || clean.startsWith("fd") || clean.startsWith("ff")) {
       return true;
     }
@@ -1780,7 +1880,56 @@ function findUserByAnyEmail(email) {
   return users.find(u => u && Array.isArray(u.secondaryEmails) && u.secondaryEmails.some(se => se && se.verified && String(se.email || "").trim().toLowerCase() === low)) || null;
 }
 
-function getAllGlobalAssociationsForTrip(trip) {
+/**
+ * v217 (C-04): devolve SOMENTE os vínculos globais que alcançam (direta ou
+ * transitivamente) as pessoas daquele projeto — dono, convidados e, se
+ * informado, o próprio usuário. Antes o parâmetro `trip` era ignorado e o JSON
+ * de qualquer projeto carregava os e-mails secundários de todos os clientes.
+ */
+function getAllGlobalAssociationsForTrip(trip, extraUser = null) {
+  const all = collectAllGlobalAssociations();
+  const ids = new Set();
+  const emails = new Set();
+  const addUser = u => {
+    if (!u) return;
+    if (u.id) ids.add(String(u.id));
+    getUserVerifiedEmails(u).forEach(e => emails.add(e));
+  };
+  if (trip) {
+    addUser(db.users[trip.ownerId]);
+    (db.shares || []).forEach(s => {
+      if (!s || s.tripId !== trip.id || s.status === "declined" || s.status === "revoked") return;
+      if (s.targetUserId) addUser(db.users[s.targetUserId]);
+      const em = String(s.targetEmail || "").trim().toLowerCase();
+      if (em) {
+        emails.add(em);
+        addUser(findUserByAnyEmail(em));
+      }
+    });
+  }
+  addUser(extraUser);
+  if (!ids.size && !emails.size) return [];
+  const out = [];
+  const taken = new Set();
+  for (let guard = 0, grew = true; grew && guard < 12; guard++) {
+    grew = false;
+    all.forEach((a, idx) => {
+      if (taken.has(idx) || !a) return;
+      const pId = String(a.primaryUserId || ""), lId = String(a.linkedUserIdOrLocalId || "");
+      const pEm = String(a.primaryEmail || "").trim().toLowerCase(), lEm = String(a.linkedEmail || "").trim().toLowerCase();
+      const hit = (pId && ids.has(pId)) || (lId && ids.has(lId)) || (pEm && emails.has(pEm)) || (lEm && emails.has(lEm));
+      if (!hit) return;
+      taken.add(idx);
+      out.push(a);
+      grew = true;
+      [pId, lId].forEach(v => { if (v && !v.includes("@")) { ids.add(v); addUser(db.users[v]); } });
+      [pEm, lEm, lId.includes("@") ? lId.toLowerCase() : ""].forEach(v => { if (v) emails.add(v); });
+    });
+  }
+  return out;
+}
+
+function collectAllGlobalAssociations() {
   const globalList = Array.isArray(db.userAssociations) ? db.userAssociations : [];
   const secLinks = [];
   Object.values(db.users || {}).forEach(u => {
@@ -1817,7 +1966,7 @@ function getLinkedUserIdentitySet(user, trip = null) {
   getUserVerifiedEmails(user).forEach(e => emails.add(e));
 
   const assocs = [
-    ...getAllGlobalAssociationsForTrip(trip),
+    ...getAllGlobalAssociationsForTrip(trip, user),
     ...(Array.isArray(trip?.data?.userAssociations) ? trip.data.userAssociations : [])
   ];
 
@@ -2118,7 +2267,22 @@ function buildTripAssociationPayload(trip, user) {
   };
 }
 
-function resolveCandidateFromPayload(trip, key, type) {
+/**
+ * v217 (C-03): fora dos participantes do projeto, uma CONTA só pode ser
+ * associada se for do próprio dono do projeto ou do próprio usuário que está
+ * associando (mesma pessoa: id ou e-mail verificado). Nunca a conta de um terceiro.
+ */
+function canReferenceAccountOutsideTrip(trip, actorUser, foundU) {
+  if (!foundU) return false;
+  if (foundU.id === trip?.ownerId) return true;
+  if (!actorUser) return false;
+  if (isSuperAdminEmail(actorUser.email)) return true;
+  if (foundU.id === actorUser.id) return true;
+  const mine = new Set(getUserVerifiedEmails(actorUser));
+  return getUserVerifiedEmails(foundU).some(em => mine.has(em));
+}
+
+function resolveCandidateFromPayload(trip, key, type, actorUser = null) {
   const participants = getTripParticipants(trip);
   const cleanKey = String(key || "").trim();
   const normKey = IdentityResolver.normalizeText(cleanKey);
@@ -2139,7 +2303,7 @@ function resolveCandidateFromPayload(trip, key, type) {
       };
     }
     const foundU = db.users[cleanKey] || findUserByAnyEmail(cleanKey);
-    if (foundU) {
+    if (foundU && canReferenceAccountOutsideTrip(trip, actorUser, foundU)) {
       return {
         type: "account",
         userId: foundU.id,
@@ -2209,8 +2373,8 @@ function executeTripAssociation(trip, actorUser, { sourceKey, sourceType, target
   if (!trip || !trip.data) return { ok: false, status: 404, error: "Planejamento não encontrado." };
   const oriented = orientAccountAssociation(
     trip,
-    resolveCandidateFromPayload(trip, sourceKey, sourceType || "local_responsible"),
-    resolveCandidateFromPayload(trip, targetKey, targetType || "account")
+    resolveCandidateFromPayload(trip, sourceKey, sourceType || "local_responsible", actorUser),
+    resolveCandidateFromPayload(trip, targetKey, targetType || "account", actorUser)
   );
   const { src, tgt } = oriented;
   if (!src || !tgt) {
@@ -2356,7 +2520,9 @@ function publicUser(u) {
     i18n: sanitizeI18nPrefs(u.i18n),
     integrations: {
       hasGemini: Boolean(creds.geminiKey),
-      geminiHint: maskKeyHint(creds.geminiKey),
+      // v220 (B-04): a dica mascarada só aparece quando a chave é do próprio usuário;
+      // a chave global do servidor não tem nem os últimos dígitos expostos.
+      geminiHint: decryptSecret(u.integrations?.geminiKeyEnc || u.integrations?.geminiKey) ? maskKeyHint(creds.geminiKey) : "",
       hasMaps: Boolean(creds.gmapsKey),
       gmapsKey: creds.gmapsKey || "",
       googleClientId: creds.googleClientId || "",
@@ -2377,7 +2543,24 @@ function publicUser(u) {
 function isValidTimeZone(tz) {
   try { new Intl.DateTimeFormat("en-US", { timeZone: String(tz) }); return true; } catch { return false; }
 }
-function applyProfileFields(u, body) {
+/**
+ * v217 (C-02): o e-mail principal só troca com a senha atual (autoatendimento),
+ * nunca para o do Super Admin, nunca para um e-mail já confirmado em outra conta,
+ * e a conta volta a "e-mail não confirmado" até o novo link ser clicado — só então
+ * os convites pendentes desse endereço são vinculados (linkSharesForUser).
+ * opts.selfService = true no PUT /api/auth/profile; o Super Admin (rota admin) não passa por isso.
+ */
+function isEmailTakenByAnotherAccount(userId, email) {
+  const em = String(email || "").trim().toLowerCase();
+  return Object.values(db.users).some(other => {
+    if (!other || other.id === userId) return false;
+    if (String(other.email || "").trim().toLowerCase() === em) return true;
+    return Array.isArray(other.secondaryEmails)
+      && other.secondaryEmails.some(se => se && se.verified && String(se.email || "").trim().toLowerCase() === em);
+  });
+}
+
+function applyProfileFields(u, body, opts = {}) {
   if (typeof body.name === "string" && body.name.trim()) u.name = body.name.trim().slice(0, 80);
   if (body.nickname !== undefined) {
     // Conta unificada: o apelido é compartilhado — alterar em uma conta
@@ -2394,10 +2577,34 @@ function applyProfileFields(u, body) {
   if (typeof body.email === "string") {
     const nextEmail = body.email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) return { status: 400, error: "Informe um e-mail válido." };
-    const conflict = Object.values(db.users).find(other => other.id !== u.id && other.email === nextEmail);
-    if (conflict) return { status: 409, error: "Este e-mail já está em uso por outra conta." };
-    u.email = nextEmail;
-    linkSharesForUser(u);
+    const currentEmail = String(u.email || "").trim().toLowerCase();
+    if (nextEmail !== currentEmail) {
+      if (opts.selfService) {
+        if (opts.impersonated) {
+          return { status: 403, code: "IMPERSONATION_FORBIDDEN", error: "Durante o suporte (entrar como usuário) não é possível alterar o e-mail da conta." };
+        }
+        if (isSuperAdminEmail(currentEmail)) {
+          return { status: 403, code: "SUPER_ADMIN_EMAIL_LOCKED", error: "O e-mail do Super Admin não pode ser alterado." };
+        }
+        if (u.passwordHash) {
+          const pw = typeof body.currentPassword === "string" ? body.currentPassword : "";
+          if (!pw) return { status: 403, code: "PASSWORD_REQUIRED", error: "Confirme sua senha atual para alterar o e-mail." };
+          if (!verifyPassword(pw, u.passwordHash)) return { status: 403, code: "PASSWORD_INVALID", error: "Senha atual incorreta. O e-mail não foi alterado." };
+        }
+      }
+      if (isSuperAdminEmail(nextEmail)) return { status: 409, error: "Este e-mail já está em uso por outra conta." };
+      if (isEmailTakenByAnotherAccount(u.id, nextEmail)) return { status: 409, error: "Este e-mail já está em uso por outra conta." };
+      const ownVerifiedSecondary = Array.isArray(u.secondaryEmails)
+        && u.secondaryEmails.some(se => se && se.verified && String(se.email || "").trim().toLowerCase() === nextEmail);
+      u.email = nextEmail;
+      if (opts.selfService && !ownVerifiedSecondary) {
+        u.emailVerified = false;
+        u.emailChangedAt = Date.now();
+        if (opts.result) opts.result.emailVerificationRequired = true;
+      } else {
+        linkSharesForUser(u);
+      }
+    }
   }
   if (body.age !== undefined) {
     const rawAge = String(body.age ?? "").trim();
@@ -2460,6 +2667,14 @@ function getLegacyMigrationData() {
   return null;
 }
 
+/** v219 (M-11): dono legítimo — o próprio dono ou a mesma pessoa por conta unificada
+ *  (e-mails secundários confirmados), exatamente como getTripAccess decide "owner". */
+function isTripOwnerUser(trip, user) {
+  if (!trip || !user) return false;
+  if (trip.ownerId === user.id) return true;
+  return getTripAccess(trip, user) === "owner";
+}
+
 function getTripAccess(trip, user) {
   if (!trip || !user) return null;
   if (trip.ownerId === user.id) return "owner";
@@ -2481,7 +2696,10 @@ function applySecurityHeaders(res, extraHeaders = {}) {
     "Permissions-Policy": "geolocation=(self), microphone=(self), camera=()",
     "Content-Security-Policy":
       "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https:; " +
-      "script-src 'self' 'unsafe-inline' https:; connect-src 'self' https:; font-src 'self' data: https:; " +
+      // v220 (B-02): scripts só do próprio app e dos domínios realmente usados —
+      // Google Identity (login/Agenda/Drive), Google Maps JS e SheetJS (Excel).
+      "script-src 'self' 'unsafe-inline' blob: https://accounts.google.com https://apis.google.com " +
+      "https://maps.googleapis.com https://*.googleapis.com https://*.gstatic.com https://www.google.com https://cdn.sheetjs.com; connect-src 'self' https:; font-src 'self' data: https:; " +
       "media-src 'self' blob: data:; frame-src 'self' https://accounts.google.com https://content.googleapis.com; frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
     ...extraHeaders
   };
@@ -2538,6 +2756,23 @@ async function translateBrandShareToEnglish(pt) {
   const out = await callGeminiJSON(key, [{ text: JSON.stringify(BrandIcon.shareText(pt, "pt")) }], sys);
   if (!out || typeof out !== "object") throw new Error("resposta inválida da tradução");
   return BrandIcon.shareText(out, "en");
+}
+
+/* v217 (C-15): stream de arquivo com tratamento de erro — um erro de leitura
+   no meio do envio não derruba mais o processo Node inteiro. */
+function pipeFileSafe(filePath, res) {
+  const stream = fs.createReadStream(filePath);
+  stream.on("error", err => {
+    console.error("[stream] falha ao ler arquivo:", err?.code || err?.message || err);
+    if (!res.headersSent) {
+      try { sendJson(res, 500, { ok: false, error: "Falha ao ler o arquivo." }); } catch { try { res.destroy(); } catch {} }
+    } else {
+      try { res.destroy(); } catch {}
+    }
+  });
+  res.on("close", () => { try { stream.destroy(); } catch {} });
+  stream.pipe(res);
+  return undefined;
 }
 
 function serveStaticFile(req, res, reqPath) {
@@ -2615,7 +2850,7 @@ function serveStaticFile(req, res, reqPath) {
     "ETag": etag,
     "Last-Modified": stat.mtime.toUTCString()
   }));
-  fs.createReadStream(resolved).pipe(res);
+  pipeFileSafe(resolved, res);
 }
 
 const SAFE_FILENAME_MAX = 120;
@@ -2779,6 +3014,9 @@ async function verifyGoogleIdToken(credential) {
   if (!resp.ok) throw new Error("GOOGLE_TOKEN_INVALID");
   const info = await resp.json();
   if (!cids.includes(info.aud)) throw new Error("GOOGLE_AUD_MISMATCH");
+  /* v217 (A-02): emissor oficial do Google e assunto (sub) presente. */
+  if (info.iss !== "accounts.google.com" && info.iss !== "https://accounts.google.com") throw new Error("GOOGLE_ISS_MISMATCH");
+  if (!info.sub) throw new Error("GOOGLE_SUB_MISSING");
   if (info.email_verified !== "true" && info.email_verified !== true) throw new Error("GOOGLE_EMAIL_UNVERIFIED");
   return info;
 }
@@ -2797,7 +3035,12 @@ function escapeHtml(str) {
 function collectReferencedAttachmentIds(data, out = new Set()) {
   const stack = [data];
   let guard = 0;
-  while (stack.length && guard++ < 400000) {
+  while (stack.length) {
+    if (guard++ >= 400000) {
+      // v219 (M-12): estrutura grande demais — avisa quem chamou que a coleta ficou incompleta
+      out.truncated = true;
+      break;
+    }
     const v = stack.pop();
     if (!v || typeof v !== "object") continue;
     if (Array.isArray(v)) {
@@ -2836,10 +3079,12 @@ function isAttachmentReferencedElsewhere(attId, { exceptTripId = "", exceptCardI
     const acts = Array.isArray(t.data.activities) ? t.data.activities : [];
     for (const a of acts) {
       if (!a || (exceptCardId && a.id === exceptCardId)) continue;
-      if (collectReferencedAttachmentIds(a).has(attId)) return true;
+      const r = collectReferencedAttachmentIds(a);
+      if (r.truncated || r.has(attId)) return true; // v219 (M-12): na dúvida, o anexo fica
     }
     const { activities, ...rest } = t.data;
-    if (collectReferencedAttachmentIds(rest).has(attId)) return true;
+    const rr = collectReferencedAttachmentIds(rest);
+    if (rr.truncated || rr.has(attId)) return true;
   }
   return false;
 }
@@ -2856,8 +3101,15 @@ function reconcileTripAttachments(trip, user) {
     const meta = db.attachments[attId];
     if (!meta || meta.tripId === trip.id) continue;
     const srcTrip = db.trips[meta.tripId];
-    if (srcTrip && !getTripAccess(srcTrip, user)) continue;
+    // v218 (A-14): só quem edita o projeto de origem leva o anexo (leitor não "rouba" arquivo)
+    const srcAccess = srcTrip ? getTripAccess(srcTrip, user) : null;
+    if (srcTrip && srcAccess !== "owner" && srcAccess !== "editor") continue;
     if (srcTrip && collectReferencedAttachmentIds(srcTrip.data || {}).has(attId)) continue;
+    // …e o arquivo passa a contar na cota do dono do projeto de destino
+    if (srcTrip && srcTrip.ownerId !== trip.ownerId) {
+      const destOwner = db.users[trip.ownerId] || null;
+      try { if (destOwner && getBilling().checkStorage(destOwner, Number(meta.size) || 0)) continue; } catch {}
+    }
     meta.tripId = trip.id;
     const owner = (Array.isArray(trip.data.activities) ? trip.data.activities : [])
       .find(a => a && collectReferencedAttachmentIds(a).has(attId));
@@ -2866,7 +3118,8 @@ function reconcileTripAttachments(trip, user) {
   }
 
   // Segunda passada: anexos deste projeto que ele não usa mais
-  const unreferenced = Object.values(db.attachments || {}).filter(m => m && m.tripId === trip.id && !refs.has(m.id));
+  // v219 (M-12): se a varredura bateu no teto, a lista de referências pode estar incompleta — não apaga nada
+  const unreferenced = refs.truncated ? [] : Object.values(db.attachments || {}).filter(m => m && m.tripId === trip.id && !refs.has(m.id));
   if (unreferenced.length) {
     let otherRefs = null;
     const now = Date.now();
@@ -2875,9 +3128,12 @@ function reconcileTripAttachments(trip, user) {
         otherRefs = new Map();
         for (const t of Object.values(db.trips || {})) {
           if (!t || t.id === trip.id) continue;
-          collectReferencedAttachmentIds(t.data || {}).forEach(id => { if (!otherRefs.has(id)) otherRefs.set(id, t.id); });
+          const r = collectReferencedAttachmentIds(t.data || {});
+          if (r.truncated) otherRefs.truncated = true;
+          r.forEach(id => { if (!otherRefs.has(id)) otherRefs.set(id, t.id); });
         }
       }
+      if (otherRefs.truncated) break;
       if (otherRefs.has(meta.id)) {
         // Cartão foi movido para outro projeto (que salvou antes da origem): o anexo acompanha o cartão
         meta.tripId = otherRefs.get(meta.id);
@@ -3065,11 +3321,8 @@ function isEmailTransportConfigured() {
   return process.env.DISABLE_DIRECT_MX !== "1";
 }
 
-function extractEmailAddress(str) {
-  const s = String(str || "").trim();
-  const m = s.match(/<([^>\s]+)>/);
-  return (m ? m[1] : s).trim();
-}
+/* v220 (B-06): a cópia antiga de extractEmailAddress foi removida — em JS a declaração
+   posterior (seção de e-mail de entrada) já valia para o arquivo todo. */
 
 function encodeRfc2047(str) {
   return `=?UTF-8?B?${Buffer.from(String(str || ""), "utf8").toString("base64")}?=`;
@@ -3281,7 +3534,10 @@ async function sendSmtpEmail({ host, port, secure, user, pass, from, replyTo = "
         await cmd("STARTTLS", [220]);
         reader.detach();
         sock = await new Promise((resolve, reject) => {
-          const ts = tls.connect({ socket: sock, servername: host, rejectUnauthorized: false }, () => resolve(ts));
+          // v218 (A-15): com usuário/senha, o certificado do servidor SMTP é sempre conferido
+          // (SMTP_TLS_INSECURE=1 só para servidores internos com certificado próprio)
+          const verifyCert = Boolean(user && pass) && process.env.SMTP_TLS_INSECURE !== "1";
+          const ts = tls.connect({ socket: sock, servername: host, rejectUnauthorized: verifyCert }, () => resolve(ts));
           ts.setTimeout(connectTimeoutMs, () => ts.destroy(new Error("Tempo esgotado no STARTTLS.")));
           ts.once("error", reject);
         });
@@ -4347,6 +4603,22 @@ function loadInboundTlsCredentials() {
   return null;
 }
 
+/* v218 (C-13): SPF básico do domínio do remetente (cabeçalho From) contra o IP que entregou.
+   Só "fail" (registro com -all sem nenhum mecanismo casando) recusa a mensagem; softfail,
+   neutro, sem registro ou erro de DNS seguem o fluxo normal (sem perda de e-mail legítimo). */
+async function inboundSpfVerdict(parsed, rcptList, remoteIp) {
+  if (process.env.INBOUND_SPF_CHECK === "0" || Spf.isLoopbackOrPrivateIp(remoteIp)) return "skipped";
+  const trip = findTripForInboundRecipients(rcptList);
+  if (!trip) return "skipped";
+  const policy = INBOUND_SENDER_POLICIES.has(trip.inboundSenderPolicy) ? trip.inboundSenderPolicy : "members";
+  if (policy !== "members") return "skipped";
+  const fromAddr = extractEmailAddress(parsed?.from || "");
+  const domain = String(fromAddr.split("@")[1] || "").toLowerCase();
+  if (!domain || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain)) return "none";
+  const ip = String(remoteIp).replace(/^::ffff:/i, "");
+  try { return await Spf.spfCheck(domain, ip); } catch { return "neutral"; }
+}
+
 function startInboundSmtpServer(portToBind) {
   if (!Number.isInteger(portToBind) || portToBind < 0) return null;
   const MAX_SMTP_BYTES = 15 * 1024 * 1024;
@@ -4361,6 +4633,7 @@ function startInboundSmtpServer(portToBind) {
     let mailFrom = "";
     let rcptTo = [];
     let closed = false;
+    let rcptFailures = 0;
     const remoteIp = String(rawSocket.remoteAddress || "unknown");
 
     const sendLine = (line) => {
@@ -4407,10 +4680,24 @@ function startInboundSmtpServer(portToBind) {
         return;
       }
       if (upper.startsWith("RCPT TO:")) {
+        // v218 (C-13): limite a cada RCPT (não só por conexão) e corte após muitas tentativas erradas
+        const rcptRl = checkRateLimit(`smtp_rcpt:${remoteIp}`, 200, 10 * 60 * 1000);
+        if (!rcptRl.allowed || rcptTo.length >= 50) {
+          sendLine("452 4.5.3 Too many recipients, try again later");
+          return;
+        }
         const m = line.slice(8).match(/<([^>]*)>/);
         const addr = String(m ? m[1] : line.slice(8).trim().split(/\s+/)[0] || "").trim().toLowerCase();
         const matched = findTripForInboundRecipients([addr]);
         if (!matched || matched.inboundEmailEnabled === false) {
+          rcptFailures++;
+          const failRl = checkRateLimit(`smtp_rcpt_fail:${remoteIp}`, 30, 10 * 60 * 1000);
+          if (rcptFailures >= 10 || !failRl.allowed) {
+            sendLine("421 4.7.0 Too many invalid recipients, closing connection");
+            closed = true;
+            try { sock.end(); } catch {}
+            return;
+          }
           sendLine("550 5.1.1 Project email address not found or disabled");
           return;
         }
@@ -4421,6 +4708,13 @@ function startInboundSmtpServer(portToBind) {
       if (upper === "DATA") {
         if (!rcptTo.length) {
           sendLine("503 5.5.1 Need RCPT TO before DATA");
+          return;
+        }
+        const dataRl = checkRateLimit(`smtp_data:${remoteIp}`, 60, 10 * 60 * 1000);
+        if (!dataRl.allowed) {
+          sendLine("421 4.7.0 Too many messages, try again later");
+          closed = true;
+          try { sock.end(); } catch {}
           return;
         }
         inData = true;
@@ -4469,23 +4763,36 @@ function startInboundSmtpServer(portToBind) {
           const leftover = dataBuffer.slice(endIdx + termLen);
           inData = false;
           dataBuffer = "";
-          try {
-            const parsed = parseRawMimeEmail(rawMsg, rcptTo, mailFrom);
-            const res = processInboundEmailPayload(parsed, { envelopeFrom: mailFrom });
-            if (res.ok) {
-              sendLine(`250 2.0.0 OK queued as card ${res.card?.id || ""}`);
-            } else {
-              sendLine(`554 5.7.1 ${res.error || "Rejected"}`);
-            }
-          } catch (err) {
-            sendLine("451 4.3.0 Temporary processing error");
-          }
+          const msgRcpt = rcptTo.slice();
+          const msgFrom = mailFrom;
           mailFrom = "";
           rcptTo = [];
-          if (leftover) {
-            buffer += leftover;
-            drainCommandLines();
-          }
+          // v218 (C-13): a conferência de SPF é assíncrona — pausa a leitura até responder
+          const sockNow = sock;
+          try { sockNow.pause(); } catch {}
+          (async () => {
+            try {
+              const parsed = parseRawMimeEmail(rawMsg, msgRcpt, msgFrom);
+              const spf = await inboundSpfVerdict(parsed, msgRcpt, remoteIp);
+              if (spf === "fail") {
+                sendLine("550 5.7.23 SPF check failed for the sender domain");
+              } else {
+                const res = processInboundEmailPayload(parsed, { envelopeFrom: msgFrom });
+                if (res.ok) {
+                  sendLine(`250 2.0.0 OK queued as card ${res.card?.id || ""}`);
+                } else {
+                  sendLine(`554 5.7.1 ${res.error || "Rejected"}`);
+                }
+              }
+            } catch (err) {
+              sendLine("451 4.3.0 Temporary processing error");
+            }
+            try { sockNow.resume(); } catch {}
+            if (leftover) {
+              buffer += leftover;
+              drainCommandLines();
+            }
+          })();
         }
       } else {
         buffer += chunkStr;
@@ -4799,8 +5106,11 @@ function markEmailVerified(user) {
   delete user.welcomeHold;
   delete user.emailVerifyTokenHash;
   delete user.emailVerifyExpiresAt;
+  delete user.emailChangedAt;
   let released = 0;
   try { released = getBilling().releaseWelcome(user); } catch {}
+  /* v217: convites pendentes do endereço só são vinculados depois da confirmação. */
+  try { linkSharesForUser(user); } catch {}
   saveDb();
   return released;
 }
@@ -4882,6 +5192,8 @@ async function discoverAvailableGeminiFlashModels(apiKey) {
    Dia e mês no horário de Brasília. */
 const AI_DEFAULT_DAILY_CALL_LIMIT = 1000;
 const AI_DEFAULT_MONTHLY_CALL_LIMIT = 15000;
+const AI_DEFAULT_DAILY_USD_LIMIT = 50;
+const AI_DEFAULT_MONTHLY_USD_LIMIT = 500;
 
 function aiUsagePeriodKeys(nowMs = Date.now()) {
   const brt = new Date(nowMs - 3 * 3600 * 1000).toISOString();
@@ -4899,7 +5211,20 @@ function aiCallLimits() {
   };
   const daily = pick("AI_DAILY_CALL_LIMIT", "aiDailyCallLimit", AI_DEFAULT_DAILY_CALL_LIMIT);
   const monthly = pick("AI_MONTHLY_CALL_LIMIT", "aiMonthlyCallLimit", AI_DEFAULT_MONTHLY_CALL_LIMIT);
-  return { daily: daily.value, monthly: monthly.value, dailySource: daily.source, monthlySource: monthly.source };
+  // v218 (A-13): teto financeiro real, em US$ (custo medido pelos tokens; 0 = sem limite)
+  const pickUsd = (envName, sysKey, def) => {
+    const envRaw = String(process.env[envName] ?? "").trim();
+    if (envRaw !== "" && Number.isFinite(Number(envRaw))) return { value: Math.max(0, Math.round(Number(envRaw) * 100) / 100), source: "env" };
+    const v = sys[sysKey];
+    if (v !== undefined && v !== null && v !== "" && Number.isFinite(Number(v))) return { value: Math.max(0, Math.round(Number(v) * 100) / 100), source: "vault" };
+    return { value: def, source: "default" };
+  };
+  const dailyUsd = pickUsd("AI_DAILY_USD_LIMIT", "aiDailyUsdLimit", AI_DEFAULT_DAILY_USD_LIMIT);
+  const monthlyUsd = pickUsd("AI_MONTHLY_USD_LIMIT", "aiMonthlyUsdLimit", AI_DEFAULT_MONTHLY_USD_LIMIT);
+  return {
+    daily: daily.value, monthly: monthly.value, dailySource: daily.source, monthlySource: monthly.source,
+    dailyUsd: dailyUsd.value, monthlyUsd: monthlyUsd.value, dailyUsdSource: dailyUsd.source, monthlyUsdSource: monthlyUsd.source
+  };
 }
 
 function aiUsageStore() {
@@ -4985,7 +5310,8 @@ function aiUsageSummary() {
     thisMonth: { calls: m.calls || 0, tokens: m.tokens || 0, blocked: m.blocked || 0, in: m.in || 0, out: m.out || 0, think: m.think || 0, usd: m.usd || 0, byAction: m.byAction || {} },
     months: Object.keys(u.months).sort().slice(-6).map(k => ({ month: k, calls: u.months[k].calls || 0, usd: u.months[k].usd || 0, in: u.months[k].in || 0, out: u.months[k].out || 0, think: u.months[k].think || 0 })),
     limits,
-    limitReachedToday: Boolean((limits.daily > 0 && (d.calls || 0) >= limits.daily) || (limits.monthly > 0 && (m.calls || 0) >= limits.monthly))
+    limitReachedToday: Boolean((limits.daily > 0 && (d.calls || 0) >= limits.daily) || (limits.monthly > 0 && (m.calls || 0) >= limits.monthly)
+      || (limits.dailyUsd > 0 && (d.usd || 0) >= limits.dailyUsd) || (limits.monthlyUsd > 0 && (m.usd || 0) >= limits.monthlyUsd))
   };
 }
 
@@ -4997,8 +5323,8 @@ function assertAiGlobalBudget(apiKey) {
   const d = aiUsageBucket(u.days, day);
   const m = aiUsageBucket(u.months, month);
   const limits = aiCallLimits();
-  const overDay = limits.daily > 0 && d.calls >= limits.daily;
-  const overMonth = limits.monthly > 0 && m.calls >= limits.monthly;
+  const overDay = (limits.daily > 0 && d.calls >= limits.daily) || (limits.dailyUsd > 0 && (d.usd || 0) >= limits.dailyUsd);
+  const overMonth = (limits.monthly > 0 && m.calls >= limits.monthly) || (limits.monthlyUsd > 0 && (m.usd || 0) >= limits.monthlyUsd);
   if (!overDay && !overMonth) return;
   d.blocked += 1;
   m.blocked += 1;
@@ -5028,16 +5354,25 @@ const AI_COST_PROFILES = {
 const AI_LONG_OUTPUT = new Set(["transcribe", "audio-to-minutes", "report-draft", "bizagi", "mindmap","generate-slides", "summarize-attachments", "plan-trip", "travel-journey", "card-presentation"]);
 /* v179: tarefas de IA em segundo plano (resultado guardado por 2 h, só para o dono) */
 const AI_JOBS = new Map();
-function startAiJob(userId, compute) {
+function startAiJob(userId, compute, req = null) {
   const now = Date.now();
   for (const [k, j] of AI_JOBS) if (now - j.createdAt > 2 * 3600 * 1000) AI_JOBS.delete(k);
   const id = "job_" + crypto.randomBytes(12).toString("hex");
   const job = { userId, status: "running", createdAt: now, code: 0, data: null };
   AI_JOBS.set(id, job);
+  // v218 (A-13): a vez de IA da conta (aiInflight) só é liberada quando a tarefa termina,
+  // não quando o servidor responde 202 — evita várias reuniões longas em paralelo.
+  const release = req && typeof req.__aiRelease === "function" ? req.__aiRelease : null;
+  if (release) req.__aiHoldForJob = true;
+  const safety = release ? setTimeout(release, 2 * 3600 * 1000) : null;
+  if (safety && safety.unref) safety.unref();
   Promise.resolve().then(compute).then(out => {
     job.status = "done"; job.code = out?.status || 500; job.data = out?.data || { ok: false, error: "Sem resposta." };
   }).catch(err => {
     job.status = "done"; job.code = 500; job.data = { ok: false, error: String(err?.message || err || "Falha na tarefa de IA.") };
+  }).finally(() => {
+    if (safety) clearTimeout(safety);
+    if (release) release();
   });
   return id;
 }
@@ -5046,12 +5381,42 @@ function startAiJob(userId, compute) {
 const MEDIA_UPLOAD_MAX = 2048 * 1024 * 1024; // v180: teto técnico; o plano define o limite por arquivo
 const MEDIA_CHUNK_MAX = 9 * 1024 * 1024;
 const MEDIA_UPLOADS = new Map();
+const MEDIA_UPLOADS_PER_USER = 4; // v218 (C-11): envios em andamento ao mesmo tempo, por pessoa
 const mediaUploadDir = () => path.join(DATA_DIR, "tmp-uploads");
 function cleanupMediaUploads() {
   const now = Date.now();
   for (const [id, u] of MEDIA_UPLOADS) {
     if (now - u.createdAt > 12 * 3600 * 1000) { try { fs.unlinkSync(u.path); } catch {} MEDIA_UPLOADS.delete(id); }
   }
+}
+/* v219 (A-16): varre o disco — depois de um reinício o Map em memória some e os
+   arquivos de DATA_DIR/tmp-uploads ficavam para sempre (inclusive os "keep"). */
+function sweepTmpUploadsDir(now = Date.now(), maxAgeMs = 12 * 3600 * 1000) {
+  cleanupMediaUploads();
+  const live = new Set([...MEDIA_UPLOADS.values()].map(u => path.resolve(u.path)));
+  let removed = 0;
+  let names = [];
+  try { names = fs.readdirSync(mediaUploadDir()); } catch { return 0; }
+  for (const name of names) {
+    const fp = path.join(mediaUploadDir(), name);
+    if (live.has(path.resolve(fp))) continue;
+    try {
+      const st = fs.statSync(fp);
+      if (st.isFile() && now - st.mtimeMs > maxAgeMs) { fs.unlinkSync(fp); removed++; }
+    } catch {}
+  }
+  return removed;
+}
+/* v219 (M-14): coleções temporárias que só cresciam (confirmações de e-mail vencidas
+   e resultados de tarefas de IA). */
+function pruneExpiredCollections(now = Date.now()) {
+  let dirty = false;
+  for (const [k, v] of Object.entries(db.emailVerifications || {})) {
+    const exp = Number(v?.expiresAt) || 0;
+    if (!v || (exp && exp <= now) || (!exp && now - (Number(v.createdAt) || 0) > 7 * 86400000)) { delete db.emailVerifications[k]; dirty = true; }
+  }
+  for (const [k, j] of AI_JOBS) if (now - j.createdAt > 2 * 3600 * 1000 && j.status !== "running") AI_JOBS.delete(k);
+  return dirty;
 }
 function getMediaUpload(id, userId) {
   const u = MEDIA_UPLOADS.get(String(id || ""));
@@ -5068,10 +5433,14 @@ function readRawBody(req, max) {
 /* Gemini: até ~14 MB vai junto na chamada (como antes); acima disso usa o envio de arquivos grandes
    do Gemini (aceita horas de áudio) e apaga o arquivo de lá no fim. */
 async function geminiMediaFromUpload(apiKey, up) {
-  const size = fs.statSync(up.path).size;
+  const size = (await fs.promises.stat(up.path)).size;
   if (size <= 14 * 1024 * 1024) {
-    return { part: { inlineData: { mimeType: up.mimeType, data: fs.readFileSync(up.path).toString("base64") } }, cleanup: async () => {} };
+    return { part: { inlineData: { mimeType: up.mimeType, data: (await fs.promises.readFile(up.path)).toString("base64") } }, cleanup: async () => {} };
   }
+  if (size > MEDIA_UPLOAD_MAX) throw new Error("Arquivo grande demais para a IA.");
+  /* v219 (A-16): áudios grandes vão do disco direto para a IA (Blob lido sob demanda),
+     sem carregar o arquivo inteiro na memória do servidor. */
+  const uploadBody = typeof fs.openAsBlob === "function" ? await fs.openAsBlob(up.path) : await fs.promises.readFile(up.path);
   const base = "https://generativelanguage.googleapis.com";
   const start = await fetchWithTimeout(`${base}/upload/v1beta/files`, {
     method: "POST",
@@ -5083,7 +5452,7 @@ async function geminiMediaFromUpload(apiKey, up) {
   const sent = await fetchWithTimeout(upUrl, {
     method: "POST",
     headers: { "Content-Length": String(size), "X-Goog-Upload-Offset": "0", "X-Goog-Upload-Command": "upload, finalize" },
-    body: fs.readFileSync(up.path)
+    body: uploadBody
   }, 900000);
   const sj = await sent.json().catch(() => null);
   let file = sj?.file;
@@ -5216,6 +5585,8 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato: { "html": "${MINUTES_HTML_RUL
       audioPart
     ];
     for (let attempt = 0; attempt < 2; attempt++) {
+      // v218 (A-13): confere o saldo antes de cada bloco — reunião longa não passa do que a conta tem
+      try { if (getBilling().aiBudgetLeft && !getBilling().aiBudgetLeft()) return { ok: false, error: "Créditos de IA insuficientes para detalhar o restante da reunião." }; } catch {}
       try {
         const r = await withAiCallOpts({ maxOut: 65536, salvage: true }, () => callGeminiJSON(apiKey, parts, withAiLanguageDirective(segmentPrompt(a, b, isLast(i)), lang)));
         return { ok: true, html: String(r?.html || "").trim() };
@@ -5304,6 +5675,8 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato: { "html": "${MINUTES_HTML_RUL
     const names = g.map(t => `"${t.title}"${t.where ? ` (${t.where})` : ""}`).join(" e ");
     const parts = [{ text: `${ctx}${list ? `Assuntos da ata inteira (para manter os mesmos nomes):\n${list}\n\n` : ""}Escreva o desenvolvimento detalhado de: ${names}.` }, ...material];
     for (let attempt = 0; attempt < 2; attempt++) {
+      // v218 (A-13): saldo conferido antes de cada bloco
+      try { if (getBilling().aiBudgetLeft && !getBilling().aiBudgetLeft()) return { ok: false, error: "Créditos de IA insuficientes para detalhar o restante da ata." }; } catch {}
       try {
         const r = await withAiCallOpts({ maxOut: 65536, salvage: true }, () => callGeminiJSON(apiKey, parts, withAiLanguageDirective(segPrompt(names), lang)));
         return { ok: true, html: String(r?.html || "").trim() };
@@ -5419,6 +5792,8 @@ function mergeTripDataByCard(serverData, clientData, changes) {
     }
   }
   out.activities = acts;
+  // v219 (A-20): coleções que não são cartões também juntam item a item (com exclusões)
+  if (changes.items && typeof changes.items === "object") TripMerge.mergeCollections(out, serverData || {}, clientData, changes.items);
   return out;
 }
 
@@ -5570,6 +5945,8 @@ function buildGoogleWalletSaveUrl(issuerId, saJsonStr, activity, tripName, origi
   if (!sa.client_email || !sa.private_key) {
     throw new Error("Service Account precisa conter client_email e private_key.");
   }
+  // v219 (M-08): chave colada com "\n" literal (comum em variáveis de ambiente) vira PEM válido
+  sa.private_key = String(sa.private_key).replace(/\\n/g, "\n");
   const act = activity && typeof activity === "object" ? activity : {};
   const suffix = crypto.createHash("md5").update(`${act.id || act.name || "pass"}-${act.start || ""}`).digest("hex").slice(0, 12);
   const classId = `${issuerId}.ferias_pro_pass_v1`;
@@ -6260,7 +6637,13 @@ function getWhatsApp() {
       // v132: o Copiloto envia anexos do projeto pelo WhatsApp
       readAttachmentFile: meta => {
         const fp = attachmentFilePath(meta);
-        try { return fp ? fs.readFileSync(fp) : null; } catch { return null; }
+        try {
+          if (!fp) return null;
+          // v218 (M-09): confere o tamanho no disco antes de carregar na memória (limite do envio: 100 MB)
+          const st = fs.statSync(fp);
+          if (!st.isFile() || st.size > 100 * 1024 * 1024) return null;
+          return fs.readFileSync(fp);
+        } catch { return null; }
       },
       auditLog: (action, info) => auditLog(action, info),
       getBilling,
@@ -6379,8 +6762,11 @@ const server = http.createServer(async (req, res) => {
         aiInflight.add(aiUid);
         let released = false;
         const release = () => { if (!released) { released = true; aiInflight.delete(aiUid); } };
-        res.once("finish", release);
-        res.once("close", release);
+        // v218 (A-13): tarefa em segundo plano (HTTP 202) segura a vez até terminar de verdade
+        req.__aiRelease = release;
+        const releaseOnResponse = () => { if (!req.__aiHoldForJob) release(); };
+        res.once("finish", releaseOnResponse);
+        res.once("close", releaseOnResponse);
       }
       if ((pathname.startsWith("/api/billing/") || pathname.startsWith("/api/admin/billing")) && await getBilling().handle(req, res, pathname)) return;
       /* ---------- COPILOTO WHATSAPP (v126): Evolution API v2 ---------- */
@@ -6568,6 +6954,12 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === "/api/auth/google" && req.method === "POST") {
       const ip = getClientIp(req);
+      /* v217 (A-02): rate limit por IP também no login Google. */
+      const gRl = checkRateLimit(`google_login:${ip}`, 30, 10 * 60 * 1000);
+      if (!gRl.allowed) {
+        res.setHeader("Retry-After", String(gRl.retryAfterSec));
+        return sendJson(res, 429, { ok: false, error: `Muitas tentativas de login. Aguarde ${Math.ceil(gRl.retryAfterSec / 60)} min e tente novamente.` });
+      }
       const body = await readBody(req);
       if (!body.credential) return sendJson(res, 400, { ok: false, error: "Token do Google ausente." });
       let info;
@@ -6599,6 +6991,20 @@ const server = http.createServer(async (req, res) => {
         db.users[userId] = user;
         try { getBilling().onRegister(user, body.ref); } catch {}
       } else {
+        /* v217 (A-02): o googleSub de uma conta nunca troca de dono. */
+        if (user.googleSub && user.googleSub !== info.sub) {
+          auditLog("auth.google_sub_mismatch", { userId: user.id, email: user.email, ip, detail: "Login Google com outro 'sub' para a mesma conta — recusado" });
+          saveDb();
+          return sendJson(res, 409, { ok: false, error: "Esta conta já está vinculada a outro login Google." });
+        }
+        /* v217 (A-02): anti "pre-account takeover" — se alguém cadastrou este e-mail
+           com senha e nunca confirmou, o dono real (provado pelo Google) assume a conta:
+           a senha do pré-cadastro é apagada e as sessões antigas são encerradas. */
+        if (!user.googleSub && user.emailVerified === false) {
+          if (user.passwordHash) delete user.passwordHash;
+          try { revokeUserSessions(user.id, null); } catch {}
+          auditLog("auth.google_takeover_guard", { userId: user.id, email: user.email, ip, detail: "Conta não confirmada assumida via Google: senha antiga removida e sessões encerradas" });
+        }
         user.googleSub = info.sub;
         if (!user.avatar && info.picture) user.avatar = info.picture;
         user.lastLoginAt = now;
@@ -6656,7 +7062,8 @@ const server = http.createServer(async (req, res) => {
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const now = Date.now();
       const sessions = Object.entries(db.sessions || {})
-        .filter(([, s]) => s && s.userId === auth.user.id && s.expiresAt > now)
+        /* v217 (A-05): sessões de suporte (Super Admin "entrou como" o usuário) não aparecem — nem o IP do Super Admin. */
+        .filter(([k, s]) => s && s.userId === auth.user.id && s.expiresAt > now && (!s.impersonatorId || k === auth.sidKey))
         .map(([k, s]) => ({
           id: k.slice(0, 16),
           current: k === auth.sidKey,
@@ -6699,6 +7106,15 @@ const server = http.createServer(async (req, res) => {
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const u = auth.user;
+      /* v217 (A-05): sessão de suporte (personificação) nunca troca credenciais da conta. */
+      if (auth.impersonatorId) {
+        return sendJson(res, 403, { ok: false, code: "IMPERSONATION_FORBIDDEN", error: "Durante o suporte (entrar como usuário) não é possível alterar a senha da conta." });
+      }
+      const pwRl = checkRateLimit(`pw_change:${u.id}`, 10, 15 * 60 * 1000);
+      if (!pwRl.allowed) {
+        res.setHeader("Retry-After", String(pwRl.retryAfterSec));
+        return sendJson(res, 429, { ok: false, error: `Muitas tentativas. Aguarde ${Math.ceil(pwRl.retryAfterSec / 60)} min.` });
+      }
       const body = await readBody(req);
       const newPassword = String(body.newPassword || "");
       const oldPassword = String(body.oldPassword || "");
@@ -6840,10 +7256,20 @@ const server = http.createServer(async (req, res) => {
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const body = await readBody(req);
       const u = auth.user;
-      const perr = applyProfileFields(u, body || {});
-      if (perr) return sendJson(res, perr.status, { ok: false, error: perr.error });
+      const profResult = {};
+      const perr = applyProfileFields(u, body || {}, { selfService: true, impersonated: Boolean(auth.impersonatorId), result: profResult });
+      if (perr) return sendJson(res, perr.status, { ok: false, code: perr.code, error: perr.error });
+      if (auth.impersonatorId) {
+        auditLog("profile.updated_by_support", { userId: u.id, email: u.email, ip: getClientIp(req), impersonatorId: auth.impersonatorId, detail: "Perfil alterado durante sessão de suporte" });
+      }
+      if (profResult.emailVerificationRequired) {
+        auditLog("auth.email_changed", { userId: u.id, email: u.email, ip: getClientIp(req), detail: "E-mail principal alterado — aguardando confirmação" });
+        if (isEmailTransportConfigured()) {
+          sendEmailVerification(req, u).catch(err => console.error("[verify-email] falha no envio:", err?.message || err));
+        }
+      }
       saveDb();
-      return sendJson(res, 200, { ok: true, user: publicUser(u) });
+      return sendJson(res, 200, { ok: true, user: publicUser(u), emailVerificationRequired: Boolean(profResult.emailVerificationRequired) });
     }
 
     if (pathname === "/api/auth/preferences" && req.method === "PUT") {
@@ -6909,20 +7335,32 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const rawUrl = String(body?.url || "").trim();
       if (!rawUrl) return sendJson(res, 400, { ok: false, error: "Informe a URL da imagem." });
+      const logoRl = checkRateLimit(`logo_fetch:${auth.user.id}`, 30, 10 * 60 * 1000);
+      if (!logoRl.allowed) return sendJson(res, 429, { ok: false, error: "Muitas buscas de imagem. Aguarde alguns instantes." });
       try {
-        const parsed = await assertSafePublicUrl(rawUrl);
+        // v218 (A-10): cada redirecionamento é conferido ANTES de ser seguido (nada de 302 para a rede interna)
+        let current = await assertSafePublicUrl(rawUrl);
         const ac = new AbortController();
         const timer = setTimeout(() => ac.abort(), 10000);
-        const resp = await fetch(parsed.toString(), {
-          signal: ac.signal,
-          redirect: "follow",
-          headers: { "User-Agent": "MyPlan-LogoFetcher/1.0", Accept: "image/*,*/*;q=0.5" }
-        }).finally(() => clearTimeout(timer));
-        if (!resp.ok) {
-          return sendJson(res, 400, { ok: false, error: `Servidor da imagem retornou HTTP ${resp.status}.` });
-        }
-        if (resp.url && resp.url !== parsed.toString()) {
-          await assertSafePublicUrl(resp.url);
+        let resp = null;
+        try {
+          for (let hop = 0; hop <= 5; hop++) {
+            resp = await fetch(current.toString(), {
+              signal: ac.signal,
+              redirect: "manual",
+              headers: { "User-Agent": "MyPlan-LogoFetcher/1.0", Accept: "image/*,*/*;q=0.5" }
+            });
+            if (resp.status >= 300 && resp.status < 400 && resp.headers.get("location")) {
+              if (hop === 5) throw new Error("Redirecionamentos demais.");
+              try { await resp.body?.cancel(); } catch {}
+              current = await assertSafePublicUrl(new URL(resp.headers.get("location"), current).toString());
+              continue;
+            }
+            break;
+          }
+        } finally { clearTimeout(timer); }
+        if (!resp || !resp.ok) {
+          return sendJson(res, 400, { ok: false, error: `Servidor da imagem retornou HTTP ${resp ? resp.status : 0}.` });
         }
         const ab = await resp.arrayBuffer();
         if (ab.byteLength === 0 || ab.byteLength > 3 * 1024 * 1024) {
@@ -6934,11 +7372,7 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 400, { ok: false, error: "O link informado não é uma imagem PNG, JPG, WebP ou SVG válida." });
         }
         if (mime === "image/svg+xml") {
-          let svgText = buf.toString("utf8")
-            .replace(/<script[\s\S]*?<\/script>/gi, "")
-            .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
-            .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-            .replace(/javascript:/gi, "");
+          let svgText = HtmlSanitize.sanitizeSvgMarkup(buf.toString("utf8"));
           if (!/<svg[\s>]/i.test(svgText)) {
             return sendJson(res, 400, { ok: false, error: "SVG inválido ou inseguro." });
           }
@@ -6954,6 +7388,9 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/api/integrations" && req.method === "PUT") {
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
+      if (auth.impersonatorId) {
+        return sendJson(res, 403, { ok: false, code: "IMPERSONATION_FORBIDDEN", error: "Durante o suporte (entrar como usuário) não é possível alterar as credenciais da conta." });
+      }
       const body = await readBody(req);
       const u = auth.user;
       u.integrations = u.integrations || {};
@@ -7113,8 +7550,9 @@ const server = http.createServer(async (req, res) => {
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       if (!isAdminUser(auth.user)) return sendJson(res, 403, { ok: false, error: "Acesso restrito a administradores." });
 
+      const viewerIsSuperForUsers = isSuperAdminEmail(auth.user.email);
       const usersList = Object.values(db.users)
-        .map(buildAdminUserSummary)
+        .map(u => buildAdminUserSummary(u, { viewerIsSuper: viewerIsSuperForUsers }))
         .sort((a, b) => Number(b.isSuperAdmin) - Number(a.isSuperAdmin) || Number(b.isAdmin) - Number(a.isAdmin) || (b.lastLoginAt || 0) - (a.lastLoginAt || 0));
 
       const overviewIsSuper = isSuperAdminEmail(auth.user.email);
@@ -7231,17 +7669,23 @@ const server = http.createServer(async (req, res) => {
           target.avatar = av.slice(0, 2000);
         }
         if (typeof body.isDemo === "boolean" && !isSuperAdminEmail(target.email)) target.isDemo = body.isDemo;
+        let passwordReset = false;
         if (typeof body.newPassword === "string" && body.newPassword) {
           const pwCheck = validateStrongPassword(body.newPassword);
           if (!pwCheck.valid) return sendJson(res, 400, { ok: false, error: pwCheck.error });
           target.passwordHash = hashPassword(body.newPassword);
+          passwordReset = true;
         }
         const w = wa();
         if (w?.adminNotify) {
           if (body.notify && typeof body.notify === "object") w.adminNotify(target.id, { ...body.notify, ...(target.timezone && !body.notify.tz ? { tz: target.timezone } : {}) });
           else if (body.timezone) w.adminNotify(target.id, { tz: target.timezone });
         }
-        const revoked = body.revokeSessions === true ? revokeUserSessions(target.id) : 0;
+        // v220 (M-10): redefinir a senha pelo Admin encerra as sessões abertas da conta
+        // (quem estava logado com a senha antiga sai). A sessão do próprio Super Admin fica.
+        const revoked = (body.revokeSessions === true || passwordReset)
+          ? revokeUserSessions(target.id, target.id === auth.user.id ? auth.sidKey : null)
+          : 0;
         auditLog("admin.user_edit", { userId: auth.user.id, ip: getClientIp(req), detail: `Editou o perfil da conta ${target.id}` });
         saveDb();
         return sendJson(res, 200, { ok: true, profile: view(), revoked });
@@ -7322,7 +7766,7 @@ const server = http.createServer(async (req, res) => {
 
       return sendJson(res, 200, {
         ok: true,
-        user: buildAdminUserSummary(target),
+        user: buildAdminUserSummary(target, { viewerIsSuper }),
         ownTrips,
         sharedTrips
       });
@@ -7350,6 +7794,9 @@ const server = http.createServer(async (req, res) => {
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const me = db.users[auth.user.id];
       if (!me) return sendJson(res, 404, { ok: false, error: "Usuário não encontrado." });
+      if (auth.impersonatorId) {
+        return sendJson(res, 403, { ok: false, code: "IMPERSONATION_FORBIDDEN", error: "Durante o suporte (entrar como usuário) não é possível excluir a conta." });
+      }
       if (isSuperAdminEmail(me.email)) {
         return sendJson(res, 400, { ok: false, error: "A conta do Super Admin principal não pode ser excluída por aqui." });
       }
@@ -7595,7 +8042,9 @@ const server = http.createServer(async (req, res) => {
           vaultHasStripeWebhookSecret: Boolean(raw.stripeWebhookSecretEnc),
           stripeWebhookUrl: `${getAppBaseUrl(req)}/api/billing/stripe/webhook`,
           aiDailyCallLimit: aiCallLimits().daily,
-          aiMonthlyCallLimit: aiCallLimits().monthly
+          aiMonthlyCallLimit: aiCallLimits().monthly,
+          aiDailyUsdLimit: aiCallLimits().dailyUsd,
+          aiMonthlyUsdLimit: aiCallLimits().monthlyUsd
         },
         aiUsage: aiUsageSummary(),
         sources: sys.sources
@@ -7628,6 +8077,17 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 400, { ok: false, error: "Limite de IA inválido: use um número inteiro de 0 a 10.000.000 (0 = sem limite)." });
         }
         aiLimitUpdates[field] = Math.floor(n);
+      }
+      // v218 (A-13): teto em US$ por dia/mês (0 = sem limite; vazio = padrão)
+      for (const field of ["aiDailyUsdLimit", "aiMonthlyUsdLimit"]) {
+        if (body[field] === undefined) continue;
+        const raw = String(body[field] ?? "").trim().replace(",", ".");
+        if (raw === "") { aiLimitUpdates[field] = null; continue; }
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n < 0 || n > 1000000) {
+          return sendJson(res, 400, { ok: false, error: "Teto de IA em US$ inválido: use um valor de 0 a 1.000.000 (0 = sem limite)." });
+        }
+        aiLimitUpdates[field] = Math.round(n * 100) / 100;
       }
       db.systemSettings = db.systemSettings || {};
       const sys = db.systemSettings;
@@ -7775,7 +8235,7 @@ const server = http.createServer(async (req, res) => {
         "Content-Length": stat.size,
         "Cache-Control": "no-store"
       }));
-      return fs.createReadStream(found.resolved).pipe(res);
+      return pipeFileSafe(found.resolved, res);
     }
 
     if (pathname === "/api/crossings" && req.method === "GET") {
@@ -7930,6 +8390,10 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (isAction && req.method === "POST") {
+        // v218 (A-08): limites próprios para alterações feitas sem login
+        const actRl = checkRateLimit(`swpub_act:${ip}`, 40, 10 * 60 * 1000);
+        const tripRl = actRl.allowed ? checkRateLimit(`swpub_trip:${matchedTrip.id}`, 300, 24 * 60 * 60 * 1000) : actRl;
+        if (!actRl.allowed || !tripRl.allowed) return sendJson(res, 429, { ok: false, error: "Muitas alterações por este link. Aguarde e tente de novo." });
         const body = await readBody(req);
         const kind = String(body.action || "");
         if (kind === "save_participant") {
@@ -7944,9 +8408,21 @@ const server = http.createServer(async (req, res) => {
             pixCity: String(p.pixCity || "").trim().slice(0, 15)
           };
           const idx = sw.participants.findIndex(x => x.id === clean.id);
-          if (idx >= 0) sw.participants[idx] = clean;
-          else sw.participants.push(clean);
+          if (idx >= 0) {
+            // v218 (A-08): pelo link público ninguém troca a chave PIX de quem já participa
+            const prev = sw.participants[idx];
+            const pixChanged = ["pixKey", "pixName", "pixCity"].some(k => String(prev[k] || "") !== clean[k]);
+            if (pixChanged) {
+              auditLog("splitwise.public_pix_change_blocked", { ip, detail: `${matchedTrip.id}:${prev.id}` });
+              return sendJson(res, 403, { ok: false, code: "PIX_LOCKED", error: "A chave PIX de um participante só pode ser alterada pelo organizador, dentro do app." });
+            }
+            sw.participants[idx] = { ...prev, name: clean.name };
+          } else {
+            if (sw.participants.length >= 60) return sendJson(res, 400, { ok: false, error: "Limite de participantes atingido." });
+            sw.participants.push(clean);
+          }
         } else if (kind === "save_expense") {
+          if (!body.expense?.id && sw.expenses.length >= 3000) return sendJson(res, 400, { ok: false, error: "Limite de despesas atingido." });
           const exp = body.expense || {};
           const desc = String(exp.desc || "").trim().slice(0, 120);
           const amountCents = Math.max(0, Math.round(Number(exp.amountCents) || 0));
@@ -7957,6 +8433,9 @@ const server = http.createServer(async (req, res) => {
             .map(py => ({ participantId: py.participantId, amountCents: Math.max(0, Math.round(Number(py.amountCents) || 0)) }))
             .filter(py => py.amountCents > 0);
           if (!payers.length) return sendJson(res, 400, { ok: false, error: "Informe quem pagou." });
+          // v218 (A-08): quem pagou precisa somar o valor da despesa (tolerância de arredondamento)
+          const paidSum = payers.reduce((s, py) => s + py.amountCents, 0);
+          if (Math.abs(paidSum - amountCents) > payers.length) return sendJson(res, 400, { ok: false, error: "A soma de quem pagou não bate com o valor da despesa." });
           const splitMode = ["equal", "exact", "percent", "shares"].includes(exp.splitMode) ? exp.splitMode : "equal";
           const shares = (Array.isArray(exp.shares) ? exp.shares : [])
             .filter(sh => sh && validPIds.has(sh.participantId))
@@ -7983,9 +8462,11 @@ const server = http.createServer(async (req, res) => {
         } else if (kind === "settle") {
           const s = body.settlement || {};
           const amountCents = Math.max(0, Math.round(Number(s.amountCents) || 0));
-          if (!s.fromId || !s.toId || amountCents <= 0) {
+          const knownP = new Set(sw.participants.map(x => x.id));
+          if (!s.fromId || !s.toId || amountCents <= 0 || s.fromId === s.toId || !knownP.has(String(s.fromId)) || !knownP.has(String(s.toId))) {
             return sendJson(res, 400, { ok: false, error: "Dados de quitação inválidos." });
           }
+          if (sw.settlements.length >= 3000) return sendJson(res, 400, { ok: false, error: "Limite de quitações atingido." });
           sw.settlements.unshift({
             id: uid("sws_"),
             fromId: String(s.fromId).slice(0, 48),
@@ -8125,6 +8606,15 @@ const server = http.createServer(async (req, res) => {
             if (prevDataSnapshot && Array.isArray(prevDataSnapshot[k])) body.data[k] = prevDataSnapshot[k];
             else delete body.data[k];
           });
+          // v218 (A-14): logo próprio do projeto só entra se o plano de quem salvou tiver o recurso
+          try {
+            const prevLogo = prevDataSnapshot?.params?.customLogo || "";
+            const nextLogo = body.data.params && typeof body.data.params === "object" ? (body.data.params.customLogo || "") : "";
+            if (nextLogo && nextLogo !== prevLogo && !getBilling().hasFeature(auth.user, "customLogo")) {
+              if (prevLogo) body.data.params.customLogo = prevLogo;
+              else delete body.data.params.customLogo;
+            }
+          } catch {}
           trip.data = body.data;
           canonicalizeTrip(trip);
           // v199: itens de checklist vinculados ↔ cartões arquivados (unidos em checklist)
@@ -8166,6 +8656,10 @@ const server = http.createServer(async (req, res) => {
       if (!access) return sendJson(res, 403, { ok: false, error: "Sem acesso a este planejamento." });
       if (access === "owner") {
         return sendJson(res, 400, { ok: false, error: "Você é o criador deste planejamento e pode excluí-lo diretamente." });
+      }
+      // v218 (A-09): só editor pede exclusão — quem só visualiza não agenda apagar o projeto
+      if (access !== "editor") {
+        return sendJson(res, 403, { ok: false, error: "Somente editores podem solicitar a exclusão deste planejamento." });
       }
       if (!Array.isArray(db.deletionRequests)) db.deletionRequests = [];
       const existing = db.deletionRequests.find(r => r && r.tripId === trip.id && r.status === "pending");
@@ -8289,7 +8783,7 @@ const server = http.createServer(async (req, res) => {
       const list = Array.isArray(db.deletionRequests) ? db.deletionRequests : [];
       const entry = list.find(r => r && r.id === delReqRespondMatch[1]);
       if (!entry) return sendJson(res, 404, { ok: false, error: "Solicitação não encontrada." });
-      if (entry.ownerId !== auth.user.id) {
+      if (entry.ownerId !== auth.user.id && !isTripOwnerUser(db.trips[entry.tripId], auth.user)) {
         return sendJson(res, 403, { ok: false, error: "Apenas o criador do planejamento pode responder a esta solicitação." });
       }
       if (entry.status !== "pending") {
@@ -8340,7 +8834,7 @@ const server = http.createServer(async (req, res) => {
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const trip = db.trips[shareCreateMatch[1]];
       if (!trip) return sendJson(res, 404, { ok: false, error: "Viagem não encontrada." });
-      if (trip.ownerId !== auth.user.id) {
+      if (!isTripOwnerUser(trip, auth.user)) {
         return sendJson(res, 403, { ok: false, error: "Apenas o dono da viagem pode compartilhar." });
       }
       const body = await readBody(req);
@@ -8374,7 +8868,7 @@ const server = http.createServer(async (req, res) => {
       const share = {
         id: uid("sh_"),
         tripId: trip.id,
-        ownerId: auth.user.id,
+        ownerId: trip.ownerId || auth.user.id,
         targetEmail,
         targetUserId: recipient ? recipient.id : null,
         role,
@@ -8396,7 +8890,7 @@ const server = http.createServer(async (req, res) => {
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const trip = db.trips[shareResendMatch[1]];
       if (!trip) return sendJson(res, 404, { ok: false, error: "Planejamento não encontrado." });
-      if (trip.ownerId !== auth.user.id) {
+      if (!isTripOwnerUser(trip, auth.user)) {
         return sendJson(res, 403, { ok: false, error: "Apenas o criador pode reenviar convites." });
       }
       const share = db.shares.find(s => s.id === shareResendMatch[2] && s.tripId === trip.id);
@@ -8419,10 +8913,13 @@ const server = http.createServer(async (req, res) => {
       const idx = db.shares.findIndex(s => s.id === shareDeleteMatch[2] && s.tripId === trip.id);
       if (idx === -1) return sendJson(res, 404, { ok: false, error: "Compartilhamento não encontrado." });
       const sh = db.shares[idx];
-      if (trip.ownerId !== auth.user.id && sh.targetEmail !== auth.user.email) {
+      const isOwnerHere = isTripOwnerUser(trip, auth.user);
+      const isShareTarget = sh.targetUserId === auth.user.id
+        || getUserVerifiedEmails(auth.user).includes(String(sh.targetEmail || "").trim().toLowerCase());
+      if (!isOwnerHere && !isShareTarget) {
         return sendJson(res, 403, { ok: false, error: "Sem permissão." });
       }
-      const leftByCollaborator = trip.ownerId !== auth.user.id;
+      const leftByCollaborator = !isOwnerHere;
       db.shares.splice(idx, 1);
       if (leftByCollaborator && trip.ownerId) {
         const mode = getTripMode(trip);
@@ -8596,8 +9093,8 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const { src, tgt, swapped } = orientAccountAssociation(
         trip,
-        resolveCandidateFromPayload(trip, body.sourceKey, body.sourceType || "local_responsible"),
-        resolveCandidateFromPayload(trip, body.targetKey, body.targetType || "account")
+        resolveCandidateFromPayload(trip, body.sourceKey, body.sourceType || "local_responsible", auth.user),
+        resolveCandidateFromPayload(trip, body.targetKey, body.targetType || "account", auth.user)
       );
       if (!src || !tgt) {
         return sendJson(res, 400, { ok: false, error: "Selecione origem e destino válidos." });
@@ -8804,6 +9301,13 @@ const server = http.createServer(async (req, res) => {
       if (secEmail === String(u.email || "").trim().toLowerCase()) {
         return sendJson(res, 400, { ok: false, error: "Este já é o seu e-mail principal." });
       }
+      /* v217 (C-01): rate limit por conta e por IP — impede esgotar a cota de envio. */
+      const secRl = checkRateLimit(`sec_email:${u.id}`, 6, 60 * 60 * 1000);
+      const secRlIp = secRl.allowed ? checkRateLimit(`sec_email_ip:${getClientIp(req)}`, 20, 60 * 60 * 1000) : secRl;
+      if (!secRl.allowed || !secRlIp.allowed) {
+        res.setHeader("Retry-After", String((secRl.allowed ? secRlIp : secRl).retryAfterSec));
+        return sendJson(res, 429, { ok: false, error: "Muitos pedidos de confirmação. Aguarde alguns minutos e tente novamente." });
+      }
       if (!Array.isArray(u.secondaryEmails)) u.secondaryEmails = [];
       const existingEntry = u.secondaryEmails.find(se => se && String(se.email || "").toLowerCase() === secEmail);
       if (existingEntry && existingEntry.verified) {
@@ -8839,6 +9343,23 @@ const server = http.createServer(async (req, res) => {
       } catch (err) {
         emailStatus = { status: "failed", error: String(err?.message || err) };
       }
+      /* v217 (C-01): o token NUNCA volta na resposta HTTP. Se o e-mail não saiu,
+         a pendência é desfeita (só quem lê a caixa postal pode confirmar).
+         Exceção exclusiva da suíte automatizada: ZIZA_TEST_MODE=1 fora de produção. */
+      const exposeForTests = process.env.ZIZA_TEST_MODE === "1" && process.env.NODE_ENV !== "production";
+      if (emailStatus.status !== "sent" && !exposeForTests) {
+        delete db.emailVerifications[tokenHash];
+        if (!existingEntry) {
+          u.secondaryEmails = u.secondaryEmails.filter(se => !(se && String(se.email || "").toLowerCase() === secEmail && !se.verified));
+        }
+        saveDb();
+        return sendJson(res, 503, {
+          ok: false,
+          code: "EMAIL_NOT_SENT",
+          emailStatus: { status: emailStatus.status },
+          error: "Não foi possível enviar o e-mail de confirmação agora. Tente novamente mais tarde."
+        });
+      }
       auditLog("profile.secondary_email_added", { actorId: u.id, actorEmail: u.email, detail: `Pendente confirmação: ${secEmail}` });
       saveDb();
       return sendJson(res, 201, {
@@ -8846,7 +9367,7 @@ const server = http.createServer(async (req, res) => {
         email: secEmail,
         verified: false,
         emailStatus,
-        verificationToken: emailStatus.status !== "sent" ? rawToken : undefined,
+        verificationToken: exposeForTests && emailStatus.status !== "sent" ? rawToken : undefined,
         secondaryEmails: publicUser(u).secondaryEmails
       });
     }
@@ -8854,7 +9375,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/api/profile/secondary-emails/confirm" && (req.method === "POST" || req.method === "GET")) {
       let rawToken = "";
       if (req.method === "GET") {
-        rawToken = String(urlObj.searchParams.get("token") || "").trim();
+        rawToken = String(url.searchParams.get("token") || "").trim();
       } else {
         const body = await readBody(req);
         rawToken = String(body.token || "").trim();
@@ -8895,7 +9416,7 @@ const server = http.createServer(async (req, res) => {
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const body = await readBody(req);
-      const secEmail = String(body.email || urlObj.searchParams.get("email") || "").trim().toLowerCase();
+      const secEmail = String(body.email || url.searchParams.get("email") || "").trim().toLowerCase();
       if (!secEmail) return sendJson(res, 400, { ok: false, error: "Informe o e-mail para remover." });
       const u = auth.user;
       if (Array.isArray(u.secondaryEmails)) {
@@ -8974,6 +9495,22 @@ const server = http.createServer(async (req, res) => {
           if (getTripAccess(src, auth.user) !== "owner") return sendJson(res, 403, { ok: false, error: `Só quem criou o projeto "${src.name}" pode unificá-lo.` });
           if (getTripMode(src) !== mode) return sendJson(res, 400, { ok: false, error: "Só dá para unificar projetos do mesmo modo (Pessoal ou Profissional)." });
           sources.push(src);
+        }
+        // v218 (A-14): anexos que mudam de dono entram na cota de quem é dono do projeto de destino
+        {
+          const destOwner = db.users[trip.ownerId] || auth.user;
+          let movingBytes = 0;
+          for (const src of sources) {
+            if (src.ownerId === trip.ownerId) continue;
+            for (const att of Object.values(db.attachments || {})) {
+              if (att && att.tripId === src.id) movingBytes += Number(att.size) || 0;
+            }
+          }
+          const storeGate = movingBytes ? getBilling().checkStorage(destOwner, movingBytes) : null;
+          if (storeGate) {
+            if (destOwner.id !== auth.user.id) storeGate.body.paywall.ownerQuota = true;
+            return sendJson(res, storeGate.status, storeGate.body);
+          }
         }
         for (const src of sources) {
           addStats(ProjectMerge.mergeProjectData(trip.data, src.data || {}, { mode, sourceName: src.name, uid }));
@@ -9135,7 +9672,7 @@ const server = http.createServer(async (req, res) => {
           attHeaders["Content-Security-Policy"] = "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox";
         }
         res.writeHead(200, attHeaders);
-        return fs.createReadStream(filePath).pipe(res);
+        return pipeFileSafe(filePath, res);
       }
 
       if (req.method === "PATCH") {
@@ -9630,60 +10167,9 @@ Regras importantes:
         return sendJson(res, 400, { ok: false, error: "Nenhum anexo informado para leitura." });
       }
 
-      const extractOoxmlText = buf => {
-        const MAX_XML_ENTRIES = 40;
-        const MAX_ENTRY_RAW_BYTES = 4 * 1024 * 1024;
-        const MAX_ENTRY_OUT_BYTES = 2 * 1024 * 1024;
-        const MAX_TOTAL_OUT_BYTES = 6 * 1024 * 1024;
-        try {
-          const texts = [];
-          let pos = 0;
-          let xmlEntriesRead = 0;
-          let totalOutBytes = 0;
-          while (pos + 30 < buf.length && xmlEntriesRead < MAX_XML_ENTRIES && totalOutBytes < MAX_TOTAL_OUT_BYTES) {
-            const sig = buf.readUInt32LE(pos);
-            if (sig !== 0x04034b50) break;
-            const method = buf.readUInt16LE(pos + 8);
-            const compSize = buf.readUInt32LE(pos + 18);
-            const nameLen = buf.readUInt16LE(pos + 26);
-            const extraLen = buf.readUInt16LE(pos + 28);
-            const nameStart = pos + 30;
-            const name = buf.toString("utf8", nameStart, nameStart + nameLen);
-            const dataStart = nameStart + nameLen + extraLen;
-            const dataEnd = dataStart + compSize;
-            if (
-              compSize > 0
-              && compSize <= MAX_ENTRY_RAW_BYTES
-              && dataEnd <= buf.length
-              && /\.xml$/i.test(name)
-              && /(word\/document|ppt\/slides\/slide|xl\/sharedStrings|xl\/worksheets\/sheet)/i.test(name)
-            ) {
-              xmlEntriesRead++;
-              const rawEntry = buf.subarray(dataStart, dataEnd);
-              let outBuf = null;
-              if (method === 0) outBuf = rawEntry.subarray(0, MAX_ENTRY_OUT_BYTES);
-              else if (method === 8) outBuf = zlib.inflateRawSync(rawEntry, { maxOutputLength: MAX_ENTRY_OUT_BYTES });
-              if (outBuf && outBuf.length) {
-                totalOutBytes += outBuf.length;
-                const xmlStr = outBuf.toString("utf8");
-                const cleaned = xmlStr
-                  .replace(/<\/(w:p|a:p|row|si|tr)>/gi, "\n")
-                  .replace(/<[^>]+>/g, " ")
-                  .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-                  .replace(/[ \t]+/g, " ")
-                  .replace(/\n{3,}/g, "\n\n")
-                  .trim();
-                if (cleaned) texts.push(cleaned);
-              }
-            }
-            if (compSize === 0 && (buf.readUInt16LE(pos + 6) & 0x08)) break;
-            pos = dataEnd;
-          }
-          return texts.join("\n\n").slice(0, 28000);
-        } catch {
-          return "";
-        }
-      };
+      // v219 (A-19): leitor OOXML único pelo Central Directory (server/ooxml.js)
+      const extractOoxmlText = buf => OoxmlReader.extractOoxmlText(buf, { maxChars: 28000, maxXmlEntries: 40 });
+      const SUMMARIZE_MAX_FILE_BYTES = 40 * 1024 * 1024;
 
       const parts = [];
       let totalInlineBytes = 0;
@@ -9712,7 +10198,13 @@ Regras importantes:
           if (access || isSuperAdminEmail(auth.user.email)) {
             const filePath = attachmentFilePath(attMeta);
             if (filePath && filePath.startsWith(uploadsBase) && fs.existsSync(filePath)) {
-              buf = fs.readFileSync(filePath);
+              // v219 (A-16): confere o tamanho antes de carregar na memória
+              const st = await fs.promises.stat(filePath).catch(() => null);
+              if (!st || st.size > SUMMARIZE_MAX_FILE_BYTES) {
+                parts.push({ text: `[Arquivo anexo grande demais para leitura direta: ${fName}]` });
+                continue;
+              }
+              buf = await fs.promises.readFile(filePath);
               mime = String(attMeta.mimeType || mime || "").toLowerCase();
             }
           }
@@ -9915,7 +10407,7 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato:
             ok: true,
             detail,
             title: out.title,
-            html: out.html,
+            html: HtmlSanitize.sanitizeMinutesHtml(out.html), // v218 (A-11): HTML da IA limpo no servidor
             summary: out.summary || "Ata Executiva gerada a partir do áudio!",
             // v169: resumo detalhado em texto para o campo Descrição / Escopo / Pauta do cartão
             details: out.details,
@@ -9930,7 +10422,7 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato:
       };
       // v179: reunião longa (1 h ou mais) leva mais de 1 minuto na IA — o proxy cortava a espera.
       // Com async, o servidor responde na hora com um número de tarefa e o app consulta até terminar.
-      if (body.async === true) return sendJson(res, 202, { ok: true, jobId: startAiJob(auth.user.id, compute) });
+      if (body.async === true) return sendJson(res, 202, { ok: true, jobId: startAiJob(auth.user.id, compute, req) });
       const out = await compute();
       return sendJson(res, out.status, out.data);
     }
@@ -9960,8 +10452,25 @@ Retorne EXCLUSIVAMENTE um JSON válido no formato:
           if (storageOwner.id !== auth.user.id) gate.body.paywall.ownerQuota = true;
           return sendJson(res, gate.status, gate.body);
         }
+      } else {
+        // v218 (C-11): sem projeto, o arquivo conta na cota da própria pessoa
+        const gate = (purpose === "attachment" ? getBilling().checkFileSize(auth.user, size) : null) || getBilling().checkStorage(auth.user, size);
+        if (gate) return sendJson(res, gate.status, gate.body);
       }
       cleanupMediaUploads();
+      // v218 (C-11): limite de envios simultâneos por pessoa (evita encher o disco com uploads abertos)
+      {
+        let open = 0, openBytes = 0;
+        for (const u of MEDIA_UPLOADS.values()) {
+          if (!u || u.userId !== auth.user.id) continue;
+          openBytes += Number(u.size) || 0;
+          if ((u.received || 0) < (u.size || 0)) open++; // ainda chegando
+
+        }
+        if (open >= MEDIA_UPLOADS_PER_USER || openBytes + size > MEDIA_UPLOAD_MAX * 2) {
+          return sendJson(res, 429, { ok: false, code: "TOO_MANY_UPLOADS", error: "Há envios demais em andamento. Aguarde terminar e tente de novo." });
+        }
+      }
       fs.mkdirSync(mediaUploadDir(), { recursive: true });
       const id = "up_" + crypto.randomBytes(12).toString("hex");
       const p = path.join(mediaUploadDir(), id);
@@ -10287,7 +10796,7 @@ REGRAS INVIOLÁVEIS:
                 status: s.status || "pending"
               };
             });
-          const hasSplitwiseLink = Boolean(t.data?.splitwise?.publicInviteToken);
+          const hasSplitwiseLink = Boolean(t.splitwiseInviteToken || t.data?.splitwise?.publicInviteToken);
           const tParts = getTripParticipants(t);
           const tAssocs = Array.isArray(t.data?.userAssociations) ? t.data.userAssociations : [];
           const manualResponsibles = IdentityResolver.extractManualResponsibles(t.data || {}, tParts, tAssocs);
@@ -10325,10 +10834,11 @@ REGRAS INVIOLÁVEIS:
       // 3. Solicitações de Exclusão Pendentes (10 dias) onde sou criador ou solicitante
       const now = Date.now();
       const pendingDeletions = (db.deletionRequests || [])
-        .filter(r => r && r.status === "pending" && (r.ownerId === me.id || r.requesterId === me.id))
+        // v219 (M-14): o pedido grava requestedById/requestedAt (requesterId/createdAt ficam como legado)
+        .filter(r => r && r.status === "pending" && (r.ownerId === me.id || (r.requestedById || r.requesterId) === me.id))
         .map(r => {
           const t = db.trips[r.tripId];
-          const reqUser = resolvePerson(r.requesterId, r.requesterEmail);
+          const reqUser = resolvePerson(r.requestedById || r.requesterId, r.requestedByEmail || r.requesterEmail);
           const ownUser = resolvePerson(r.ownerId, "");
           const daysRemaining = Math.max(0, Math.ceil(((r.expiresAt || now) - now) / (24 * 60 * 60 * 1000)));
           return {
@@ -10340,7 +10850,7 @@ REGRAS INVIOLÁVEIS:
             requesterEmail: reqUser.email,
             ownerName: ownUser.displayName,
             daysRemaining,
-            createdAt: r.createdAt
+            createdAt: r.requestedAt || r.createdAt
           };
         });
 
@@ -10369,8 +10879,9 @@ REGRAS INVIOLÁVEIS:
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const sid = leaveShareMatch[1];
-      const myEmailLow = String(auth.user.email || "").trim().toLowerCase();
-      const idx = (db.shares || []).findIndex(s => s && s.id === sid && (s.targetUserId === auth.user.id || String(s.targetEmail || "").toLowerCase() === myEmailLow));
+      // v219 (M-11): convite aceito pelo e-mail secundário confirmado também pode ser deixado
+      const myEmails = getUserVerifiedEmails(auth.user);
+      const idx = (db.shares || []).findIndex(s => s && s.id === sid && (s.targetUserId === auth.user.id || myEmails.includes(String(s.targetEmail || "").trim().toLowerCase())));
       if (idx === -1) return sendJson(res, 404, { ok: false, error: "Compartilhamento não encontrado." });
       const sh = db.shares[idx];
       db.shares.splice(idx, 1);
@@ -10402,12 +10913,14 @@ REGRAS INVIOLÁVEIS:
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const trip = db.trips[revokeSwMatch[1]];
-      if (!trip || trip.ownerId !== auth.user.id) return sendJson(res, 403, { ok: false, error: "Sem permissão." });
-      if (trip.data?.splitwise) {
-        delete trip.data.splitwise.publicInviteToken;
-        trip.updatedAt = Date.now();
-        saveDb();
-      }
+      if (!trip || !isTripOwnerUser(trip, auth.user)) return sendJson(res, 403, { ok: false, error: "Sem permissão." });
+      // v218 (A-07): o link público vive em trip.splitwiseInviteToken — revogar apaga de verdade
+      trip.splitwiseInviteToken = "";
+      trip.splitwiseInviteCreatedAt = 0;
+      if (trip.data?.splitwise) delete trip.data.splitwise.publicInviteToken;
+      trip.updatedAt = Date.now();
+      auditLog("splitwise.link_revoked", { userId: auth.user.id, email: auth.user.email, ip: getClientIp(req), detail: trip.id });
+      saveDb();
       return sendJson(res, 200, { ok: true });
     }
 
@@ -10417,7 +10930,10 @@ REGRAS INVIOLÁVEIS:
       if (!isSuperAdminEmail(auth.user.email)) {
         return sendJson(res, 403, { ok: false, error: "Acesso exclusivo ao Super Admin principal." });
       }
-      return sendJson(res, 200, { ok: true, qtPlanningF39: db.qtPlanningF39 || null });
+      /* v217 (OPSEC/LGPD): dados-semente privados só saem por aqui, após a checagem de Super Admin. */
+      let qtDefaults = null;
+      try { qtDefaults = require("./qt-planning-defaults.js"); } catch { qtDefaults = null; }
+      return sendJson(res, 200, { ok: true, qtPlanningF39: db.qtPlanningF39 || null, defaults: qtDefaults });
     }
 
     if (pathname === "/api/admin/qt-planning" && req.method === "PUT") {
@@ -10709,13 +11225,14 @@ REGRAS INVIOLÁVEIS:
       try {
         const { buffer, slidesCount } = buildPptxBuffer(body, buildZipBuffer);
         const baseName = exportFileName(body.fileName || body.title, "Apresentacao_Cartao", ".pptx");
-        res.writeHead(200, {
+        // v220 (B-05): o download leva os mesmos cabeçalhos de segurança das demais rotas.
+        res.writeHead(200, applySecurityHeaders(res, {
           "Content-Type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
           "Content-Disposition": buildContentDisposition("attachment", baseName),
           "Content-Length": buffer.length,
           "X-Slides-Count": String(slidesCount),
           "Cache-Control": "no-store"
-        });
+        }));
         return res.end(buffer);
       } catch (err) {
         return sendJson(res, 500, { ok: false, error: err.message || "Falha ao gerar apresentação PowerPoint (.pptx)." });
@@ -10926,8 +11443,10 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
         return sendJson(res, 200, { ok: true, available: false });
       }
       try {
-        const markers = stops.map((p, i) => `markers=color:${i === 0 ? "green" : (i === stops.length - 1 ? "red" : "blue")}|label:${i + 1}|${encodeURIComponent(p + ", Brasil")}`).join("&");
-        const pathParam = "path=color:0x0284c7ff|weight:4|" + stops.map(p => encodeURIComponent(p + ", Brasil")).join("|");
+        // v219 (M-08): region=BR já prefere o Brasil; o sufixo forçado levava "Paris" para cá
+        const place = p => String(p || "").trim().slice(0, 200);
+        const markers = stops.map((p, i) => `markers=color:${i === 0 ? "green" : (i === stops.length - 1 ? "red" : "blue")}|label:${i + 1}|${encodeURIComponent(place(p))}`).join("&");
+        const pathParam = "path=color:0x0284c7ff|weight:4|" + stops.map(p => encodeURIComponent(place(p))).join("|");
         const mapUrl = `https://maps.googleapis.com/maps/api/staticmap?size=640x250&scale=2&language=pt-BR&region=BR&${markers}&${pathParam}&key=${encodeURIComponent(key)}`;
         const mRes = await fetchWithTimeout(mapUrl, {}, 12000);
         const ct = mRes.headers.get("content-type") || "";
@@ -11207,7 +11726,7 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const trip = db.trips[calTokenRotateMatch[1]];
       if (!trip) return sendJson(res, 404, { ok: false, error: "Viagem não encontrada." });
-      if (trip.ownerId !== auth.user.id) return sendJson(res, 403, { ok: false, error: "Sem permissão." });
+      if (!isTripOwnerUser(trip, auth.user)) return sendJson(res, 403, { ok: false, error: "Sem permissão." });
       trip.calToken = crypto.randomBytes(18).toString("hex");
       saveDb();
       return sendJson(res, 200, { ok: true, calToken: trip.calToken });
@@ -11215,8 +11734,19 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
 
     const calFeedMatch = pathname.match(/^\/api\/calendar\/([a-f0-9]{16,64})\.ics$/i);
     if (calFeedMatch && req.method === "GET") {
-      const token = calFeedMatch[1];
-      const trip = Object.values(db.trips).find(t => t.calToken === token);
+      const token = calFeedMatch[1].toLowerCase();
+      // v218 (C-14): limite por IP e comparação do token em tempo constante
+      const feedRl = checkRateLimit(`ics_feed:${getClientIp(req)}`, 120, 10 * 60 * 1000);
+      if (!feedRl.allowed) {
+        res.writeHead(429, { "Retry-After": String(feedRl.retryAfterSec || 60) });
+        return res.end("Too many requests");
+      }
+      const tokenBuf = Buffer.from(token);
+      const trip = Object.values(db.trips).find(t => {
+        if (!t || t.deletedAt || typeof t.calToken !== "string") return false;
+        const cand = Buffer.from(t.calToken.toLowerCase());
+        return cand.length === tokenBuf.length && crypto.timingSafeEqual(cand, tokenBuf);
+      });
       if (!trip) {
         res.writeHead(404);
         return res.end("Calendar not found");
@@ -11250,6 +11780,18 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
     if (err?.code === "AI_GLOBAL_LIMIT" || err?.code === "AI_KEY_UNAVAILABLE") {
       return sendJson(res, 503, { ok: false, code: err.code, error: err.message });
     }
+    /* v217 (C-15): erros de corpo viram 413/400 e nada é escrito se a resposta já começou. */
+    if (res.headersSent || res.writableEnded) {
+      console.error("Erro API após início da resposta:", err?.message || err);
+      try { res.end(); } catch {}
+      return;
+    }
+    if (err?.message === "PAYLOAD_TOO_LARGE") {
+      return sendJson(res, 413, { ok: false, code: "PAYLOAD_TOO_LARGE", error: "Conteúdo grande demais para esta operação." });
+    }
+    if (err?.message === "INVALID_JSON") {
+      return sendJson(res, 400, { ok: false, code: "INVALID_JSON", error: "Requisição inválida (JSON malformado)." });
+    }
     console.error("Erro API:", err);
     auditLog("system.error", { ip: getClientIp(req), detail: String(err?.message || err).slice(0, 180) });
     sendJson(res, 500, { ok: false, error: "Erro interno no servidor." });
@@ -11272,6 +11814,10 @@ function runSchedulerTick() {
       if (!v || v.expiresAt <= now) walletPassTokens.delete(tk);
     }
     pruneRateLimits();
+    // v219 (A-16/M-14): arquivos temporários esquecidos e coleções vencidas
+    try { if (pruneExpiredCollections(now)) dirty = true; } catch {}
+    try { sweepTmpUploadsDir(now); } catch {}
+    try { if (whatsAppRoutes && typeof whatsAppRoutes.sweepSpool === "function") whatsAppRoutes.sweepSpool(3 * 3600 * 1000); } catch {}
     if (dirty) saveDb();
 
     // v136: notificações proativas pelo WhatsApp e sincronização automática com o Google Agenda
@@ -11294,16 +11840,47 @@ function runSchedulerTick() {
 schedulerTimer = setInterval(runSchedulerTick, SCHEDULER_TICK_MS);
 if (typeof schedulerTimer.unref === "function") schedulerTimer.unref();
 
+/* v217 (C-09): ordem correta no deploy/restart — primeiro para de aceitar
+   conexões e drena as requisições em voo, depois espera a escrita assíncrona
+   em andamento, grava o que faltou e SÓ ENTÃO fecha o banco. Antes o banco
+   era fechado primeiro e as gravações da drenagem (que já tinham respondido
+   200 OK) eram descartadas em silêncio. */
+let shuttingDown = false;
+let shutdownFinished = false;
+function finishShutdown() {
+  if (shutdownFinished) return;
+  shutdownFinished = true;
+  Promise.resolve(dbWriteInFlight).catch(() => {}).finally(() => {
+    if (dbDirty) { try { saveDbSync(); } catch (err) { console.error("[shutdown] falha ao gravar:", err?.message || err); } }
+    if (storage && typeof storage.close === "function") { try { storage.close(); } catch {} }
+    process.exit(0);
+  });
+}
 const gracefulShutdown = () => {
+  if (shuttingDown) return;
+  shuttingDown = true;
   if (schedulerTimer) { clearInterval(schedulerTimer); schedulerTimer = null; }
   if (inboundSmtpServer) { try { inboundSmtpServer.close(); } catch {} inboundSmtpServer = null; }
-  if (dbDirty) { try { saveDbSync(); } catch {} }
-  if (storage && typeof storage.close === "function") { try { storage.close(); } catch {} }
-  server.close(() => process.exit(0));
-  setTimeout(() => process.exit(0), 3000).unref();
+  for (const set of notificationStreams.values()) {
+    for (const r of set) { try { r.end(); } catch {} }
+  }
+  notificationStreams.clear();
+  try { server.close(() => finishShutdown()); } catch { finishShutdown(); }
+  try { if (typeof server.closeIdleConnections === "function") server.closeIdleConnections(); } catch {}
+  setTimeout(finishShutdown, 3000).unref();
 };
 process.on("SIGINT", gracefulShutdown);
 process.on("SIGTERM", gracefulShutdown);
+/* v217 (C-15): erro não tratado → grava o que estiver pendente antes de sair (systemd reinicia). */
+process.on("uncaughtException", err => {
+  console.error("[fatal] uncaughtException:", err);
+  if (dbDirty) { try { saveDbSync(); } catch {} }
+  if (storage && typeof storage.close === "function") { try { storage.close(); } catch {} }
+  process.exit(1);
+});
+process.on("unhandledRejection", reason => {
+  console.error("[warn] unhandledRejection:", reason?.message || reason);
+});
 process.on("beforeExit", () => {
   if (dbDirty) { try { saveDbSync(); } catch {} }
   if (storage && typeof storage.close === "function") { try { storage.close(); } catch {} }
@@ -11335,6 +11912,11 @@ try {
 } catch (err) {
   console.warn("Prévia de links: falha ao regenerar as imagens —", err.message);
 }
+
+/* v219 (M-14): keep-alive maior que o do Nginx (60 s) evita 502 por conexão reaproveitada
+   que o Node já fechou; headersTimeout precisa ser maior que o keepAliveTimeout. */
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
 
 server.listen(PORT, HOST, () => {
   const sys = getGlobalConfig();

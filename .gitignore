@@ -13,3 +13,8 @@ backups/
 *.log
 .DS_Store
 Thumbs.db
+
+# v217: planilhas pessoais na raiz nunca entram no repositorio
+/*.xlsx
+.claude/*.local.json
+*.tmp

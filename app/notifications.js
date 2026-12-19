@@ -118,7 +118,8 @@
       user_associated: t("notif.act_user_associated", "{actor} associou {count} cartões/registros existentes à sua conta no projeto {project}"),
       merge_suggestion: t("notif.act_merge_suggestion", "{actor} entrou no projeto {project}. Encontramos o responsável {entity} ({count} cartões). Clique para associar."),
       diagram_received: t("notif.act_diagram_received", "{actor} enviou para você uma cópia de {entity}. Abra para importar no seu projeto."),
-      settings_updated: t("notif.act_settings_updated", "{actor} alterou configurações do planejamento {project}")
+      settings_updated: t("notif.act_settings_updated", "{actor} alterou configurações do planejamento {project}"),
+      cards_bulk_updated: t("notif.act_cards_bulk_updated", "{actor} atualizou {count} cartões de uma vez no projeto {project}")
     };
     const tpl = map[n.actionKey] || t("notif.act_generic", "{actor} atualizou o planejamento {project}");
     return tpl

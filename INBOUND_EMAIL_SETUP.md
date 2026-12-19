@@ -11,7 +11,7 @@ O **Ziza (v92)** possui **Servidor SMTP de Entrada Nativo (porta 25) + Parser MI
      - `operacaoartemis@myplan.digitalinpulse.com.br`
      - Em caso de nome repetido: `operacaoartemis20261204@myplan.digitalinpulse.com.br`
 2. **Roteamento DNS automático (RFC 5321):**
-   - Como `myplan.digitalinpulse.com.br` já possui registro `A` apontando diretamente para o IP da VPS (`2.25.100.179`), qualquer servidor de e-mail externo (Gmail, Outlook, corporativo) entrega os e-mails enviados para `*@myplan.digitalinpulse.com.br` diretamente na **porta 25** da VPS.
+   - Como `myplan.digitalinpulse.com.br` já possui registro `A` apontando diretamente para o IP da VPS (`<IP_DA_VPS>`), qualquer servidor de e-mail externo (Gmail, Outlook, corporativo) entrega os e-mails enviados para `*@myplan.digitalinpulse.com.br` diretamente na **porta 25** da VPS.
 3. **Conversão instantânea em Cartão:**
    - O servidor nativo valida se o destinatário pertence a um projeto ativo, decodifica `Assunto` (UTF-8), `Corpo` (texto/HTML), salva todos os `Anexos` (PDF, imagens, planilhas) e cria imediatamente um cartão do tipo **`Tarefa`** na lista escolhida nas Configurações, disparando aviso no **Sininho**.
 

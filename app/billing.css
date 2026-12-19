@@ -83,7 +83,7 @@
 }
 
 /* ---------- Cards de plano ---------- */
-.mpb-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.mpb-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
 .mpb-plan {
   position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0;
   padding: 18px 16px 16px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface);
@@ -131,7 +131,7 @@
 @media (max-width: 480px) { .mpb-ref-link input { flex: 1 1 100%; } }
 
 /* ---------- Pacotes ---------- */
-.mpb-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.mpb-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; }
 .mpb-pack { display: grid; gap: 8px; padding: 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); }
 .mpb-pack-n { display: flex; align-items: center; gap: 6px; }
 .mpb-pack-n strong { font-size: 1.4rem; }
@@ -193,7 +193,7 @@
 .bza-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
 .bza-top h3 { margin: 0 0 4px; }
 .bza-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.bza-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.bza-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; }
 .bza-stat { display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); }
 .bza-stat span { font-size: 0.78rem; color: var(--muted); }
 .bza-stat strong { font-size: 1rem; }
@@ -202,7 +202,7 @@
 .bza h5 { margin: 12px 0 6px; font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .bza-sec-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
 .bza-sec-head h4 { margin: 0; }
-.bza-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; align-items: end; }
+.bza-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 10px; align-items: end; }
 .bza-row { padding: 10px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 8px; }
 .bza-fld { display: grid; gap: 4px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
 .bza-fld input, .bza-fld select, .bza-fld textarea {

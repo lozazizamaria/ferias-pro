@@ -243,7 +243,7 @@
     "timeline": "Línea de Tiempo",
     "annual": "Calendario Anual",
     "calendarsShortcuts": "Calendarios y Atajos",
-    "unified": "Agenda Completa",
+    "unified": "Agenda completa",
     "today": "Hoy",
     "fitEvents": "Ajustar a eventos",
     "journeyBtn": "Viaje con IA",
@@ -255,7 +255,7 @@
     "weekOfYear": "Semana {week} de {year}",
     "weekRange": "Semana {week} ({start}–{end})",
     "cardsCol": "Tarjetas",
-    "fullAgenda": "Agenda Completa",
+    "fullAgenda": "Agenda completa",
     "viewMode": "Visualización",
     "grouping": "Agrupación",
     "groupChrono": "Crono",
@@ -1085,6 +1085,7 @@
   "notif.time_days": "hace {n} d",
   "notif.act_card_created": "{actor} creó la tarjeta {entity}",
   "notif.act_card_edited": "{actor} editó la tarjeta {entity}",
+  "notif.act_cards_bulk_updated": "{actor} actualizó {count} tarjetas a la vez en el proyecto {project}",
   "notif.act_card_deleted": "{actor} eliminó la tarjeta {entity}",
   "notif.act_card_moved": "{actor} movió la tarjeta {entity}",
   "notif.act_card_completed": "{actor} completó la tarjeta {entity}",
@@ -1674,6 +1675,8 @@
       "onlyCriticalOn": "Mostrando solo la ruta crítica.",
       "allLinksOn": "Mostrando todos los vínculos, incluso entre tipos y listas diferentes.",
       "newLink": "+ Nueva dependencia",
+      "newLinkHint": "El sucesor solo puede empezar cuando el predecesor cumpla la regla del tipo elegido (p. ej., Fin → Inicio).",
+      "searchCards": "Buscar tarjeta por nombre…",
       "predecessor": "Predecesor",
       "successor": "Sucesor",
       "linkBtn": "Vincular",
@@ -4014,7 +4017,7 @@
     "mergeNewName": "Nombre de la nueva tarjeta",
     "mergeNewPlaceholder": "Ej.: Checklist del evento",
     "mergeNewNeedName": "Ponle un nombre a la nueva tarjeta.",
-    "mergeItemsOnly": "Mostrar solo los elementos en el cronograma (sin la barra de la tarjeta principal)",
+    "mergeItemsOnly": "En el cronograma, mostrar solo los elementos (la tarjeta principal no aparece en el Gantt ni en el Calendario Anual)",
     "mergeLead": "Elige la tarjeta principal. Las demás se convierten en elementos de su checklist, con las mismas fechas, responsable y nota, y quedan archivadas y vinculadas: completar o cambiar el elemento también cambia la tarjeta. Se puede deshacer.",
     "mergePrincipal": "Tarjeta principal",
     "mergeSubs": "{n} elemento(s) propios",
@@ -4039,8 +4042,7 @@
     "linkOpenPrincipal": "Abrir tarjeta principal",
     "fAddChk": "Añadir elemento de checklist",
     "fPrefix": "Prefijo en el título",
-    "fReplace": "Reemplazar en el título",
-    "mergeItemsOnly": "En el cronograma, mostrar solo los elementos (la tarjeta principal no aparece en el Gantt ni en el Calendario Anual)"
+    "fReplace": "Reemplazar en el título"
   },
   "pwa": {
     "title": "Instalar Ziza",
@@ -5410,5 +5412,12 @@
     "k325": "Tarjeta de Ziza en el celular",
     "k326": "Índice del manual",
     "k327": "Navegación del pie de página"
+  },
+  "secfix": {
+    "emailChangeTitle": "Confirmar cambio de correo",
+    "currentPasswordLabel": "Contraseña actual",
+    "confirm": "Confirmar",
+    "emailChangeNeedsPassword": "Para cambiar el correo, confirma tu contraseña actual.",
+    "emailChangedVerify": "Correo cambiado. Enviamos un enlace de confirmación a la nueva dirección."
   }
 }

@@ -46,7 +46,7 @@ test("seletor ligado ao checklist nos dois modos e na tela de Checklists", () =>
   assert.match(read("app/pro.js"), /window\.MyPlanDateRange\.open\(\{ anchor: btn, start: st\.startDate/);
   assert.match(read("app/app.js"), /window\.MyPlanDateRange\.open\(\{ anchor: btn, start: st\.startDate/);
   assert.match(read("app/checklists.js"), /data-chk-date-btn/);
-  assert.match(read("app/index.html"), /<script src="date-range-picker\.js\?v=\d+"><\/script>/);
+  assert.match(read("app/index.html"), /<script src="date-range-picker\.js\?v=\d+"(?: defer)?><\/script>/);
   assert.match(read("app/sw.js"), /"\/date-range-picker\.js\?v=\d+"/);
   assert.match(read("app/pro.js"), /startDate: String\(st\.startDate\)\.slice\(0, 10\)/, "o período sobrevive à normalização do cartão");
 });

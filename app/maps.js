@@ -78,8 +78,10 @@
     if (typeof textOrPlace !== "string") return textOrPlace;
     const t = textOrPlace.trim();
     if (!t) return "";
-    if (/,|\bbrasil\b|\bbrazil\b/i.test(t)) return t;
-    return `${t}, Brasil`;
+    /* v219 (M-08): sem sufixo ", Brasil" forçado — destinos internacionais ("Paris",
+       "Lisboa") eram levados para o Brasil. As rotas já pedem region: "br", que dá
+       preferência ao Brasil sem impedir o resto do mundo. */
+    return t;
   }
 
   function mapEmissionType(powertrain) {
@@ -524,6 +526,8 @@
     renderRouteOnMap,
     attachAutocomplete,
     resolvePlaceStandard,
+    // v218 (A-22): o Mapa Pessoal chama geocodeLocation (cidades fora da lista fixa)
+    geocodeLocation: resolvePlaceStandard,
     lookupBuiltinLocation,
     buildLegUrl,
     buildFullRouteUrl,

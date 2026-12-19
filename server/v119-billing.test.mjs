@@ -33,6 +33,8 @@ function makeCtx({ superEmail = "boss@example.test", ownKeys = {} } = {}) {
     now: () => clock
   };
   const api = Billing.install(ctx);
+  // v218 (C-06): a simulação nasce desligada; estes testes exercitam o modo de desenvolvimento
+  api.store().config.simulatedCheckout = true;
   return { db, api, setAuth: u => { authUser = u; }, advance: ms => { clock += ms; }, now: () => clock };
 }
 const user = (db, id, email) => (db.users[id] = { id, email, name: id });
@@ -41,7 +43,7 @@ test("config: valores padrão, sanitização e plano Free sempre presente", () =
   const def = Billing.defaultConfig();
   assert.deepEqual(def.plans.map(p => p.id), ["free", "plus", "pro", "team"]);
   assert.equal(def.welcomeCredits, 100, "v150: escala ×10");
-  assert.equal(def.simulatedCheckout, true);
+  assert.equal(def.simulatedCheckout, false, "v218: simulação só com BILLING_SIMULATED_CHECKOUT=1 fora de produção");
   const s = Billing.sanitizeConfig({
     plans: [{ id: "PLUS!", name: "<b>Plus</b>", prices: { BRL: { month: "19.9", year: -5 } }, limits: { storageMb: "abc" } }],
     packs: [{ id: "x", credits: 50, prices: { BRL: 5 } }],
@@ -177,6 +179,7 @@ test("equipe: membro usa plano e créditos do dono; indicação credita os dois"
   const { db, api, setAuth } = makeCtx();
   const owner = user(db, "o1", "owner@example.test");
   const member = user(db, "m1", "member@example.test");
+  member.emailVerified = true; // v218 (A-14): assento só com e-mail confirmado
   const acc = api.account("o1");
   acc.planId = "team"; acc.seats = 3; acc.status = "active"; acc.periodEnd = Date.now() + 30 * 864e5; acc.creditsResetAt = 0;
   acc.teamMembers = ["member@example.test"];
@@ -222,7 +225,8 @@ test("app, Super Admin e landing: pontos de integração, ícones e 7 idiomas", 
   const ver = JSON.parse(read("package.json")).version.split(".")[0];
   assert.ok(Number(ver) >= 119, "versão >= 119");
   assert.ok(html.indexOf(`src="api.js?v=${ver}"`) < html.indexOf(`src="billing.js?v=${ver}"`), "billing.js depois do api.js");
-  assert.ok(html.includes(`src="billing-admin.js?v=${ver}"`));
+  // v220 (A-25): o painel de cobrança do Super Admin é carregado sob demanda (loadLazyModule).
+  assert.ok(html.includes(`src="billing-admin.js?v=${ver}"`) || /billingAdmin: \["billing-admin\.js", "MyPlanBillingAdmin"\]/.test(fs.readFileSync(path.join(__dirname, "..", "app", "shared-utils.js"), "utf8")));
   assert.ok(html.includes(`href="billing.css?v=${ver}"`));
   assert.match(html, /id="btnMenuPlans"[^>]*>.*data-i18n="billing\.menu"/);
   assert.match(html, /data-admtab="billing" id="admTabBtnBilling" hidden/);
@@ -302,7 +306,7 @@ test("API: preços públicos, limite de projetos 402, checkout simulado libera, 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "myplan-test-v119-"));
   const port = await getFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
-  const env = { ...process.env, WELCOME_REQUIRES_EMAIL_VERIFICATION: "0", SKIP_DOTENV: "1", PORT: String(port), HOST: "127.0.0.1", DATA_DIR: tmpDir, MASTER_KEY: "test_master_key_32_chars_minimum_ok!!", INBOUND_SMTP_PORT: "", GEMINI_API_KEY: "" };
+  const env = { ...process.env, BILLING_SIMULATED_CHECKOUT: "1", NODE_ENV: "test", WELCOME_REQUIRES_EMAIL_VERIFICATION: "0", SKIP_DOTENV: "1", PORT: String(port), HOST: "127.0.0.1", DATA_DIR: tmpDir, MASTER_KEY: "test_master_key_32_chars_minimum_ok!!", INBOUND_SMTP_PORT: "", GEMINI_API_KEY: "" };
   const start = () => spawn(process.execPath, [path.join(ROOT_DIR, "server", "server.js")], { cwd: ROOT_DIR, env, stdio: ["ignore", "pipe", "pipe"] });
   const stop = async (c) => {
     if (c.exitCode !== null) return;

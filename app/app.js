@@ -377,8 +377,8 @@ function convertPersonalActivityToProCard(a, targetTrip) {
     startTime: a.startTime || "",
     endTime: a.endTime || "",
     priority: "Média",
-    progress: a.done ? 100 : 0,
-    completed: Boolean(a.done),
+    progress: (a.completed || a.done) ? 100 : 0,
+    completed: Boolean(a.completed || a.done), // v219 (M-02): Pessoal grava a.completed
     client: tgtData?.params?.clientDefault || "",
     assignee: "",
     location: a.location || (a.from && a.to ? `${a.from} ➔ ${a.to}` : (a.to || a.from || "")),
@@ -466,7 +466,8 @@ function saveTripRecord(targetTrip, msg, skipRender = false) {
     if (!activeTrip || tr.id === activeTrip.id) {
       window.FeriasApi.schedulePush(tr.id, payloadFn);
     } else {
-      window.FeriasApi.updateTrip(tr.id, payloadFn()).catch(() => {});
+      // v217 (C-10): projeto secundário usa a mesma fila offline (antes o erro sumia em silêncio)
+      window.FeriasApi.schedulePush(tr.id, payloadFn, 0, err => toast(err?.message || "Erro ao salvar."));
     }
   }
   if (!skipRender) render();
@@ -3505,7 +3506,8 @@ const parseHM = s => {
   if (s.includes(":")) { const [h, m] = s.split(":"); return (+h || 0) * 60 + (+m || 0); }
   return Math.round(parseFloat(s.replace(",", ".")) * 60) || 0;
 };
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// v218 (A-11): também escapa aspas simples
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeCmpIso = (a, b) => String(a || "").localeCompare(String(b || ""));
 const isTravelType = t => ["Viagem", "Voo", "Trem", "Ônibus", "Navio"].includes(t);
 const isTransitOrShip = t => t === "Trem" || t === "Ônibus" || t === "Navio";
@@ -3552,6 +3554,80 @@ function toast(m) {
   clearTimeout(t._t);
   t._t = setTimeout(() => t.classList.remove("show"), 2600);
 }
+
+/* v219 (A-17): ponte oficial de estado para módulos independentes (Estúdio de
+   Relatórios e afins). Entrega os cartões ativos (sem arquivados nem Lixeira) já
+   no formato que os relatórios esperam, as listas do projeto e a logo. */
+function stateBridgeAssigneeNames(a) {
+  const out = [];
+  (Array.isArray(a?.assigneesList) ? a.assigneesList : []).forEach(it => {
+    const n = String((it && typeof it === "object" ? it.name : it) || "").trim();
+    if (n && !out.some(x => x.toLowerCase() === n.toLowerCase())) out.push(n);
+  });
+  if (!out.length && a?.assignee) out.push(String(a.assignee).trim());
+  return out.filter(Boolean);
+}
+function stateBridgeSnapshot() {
+  const isPro = appMode === "professional";
+  let trips = [];
+  try { trips = getSelectedTrips(); } catch { trips = []; }
+  const sources = trips.length ? trips.map(tr => ({ trip: tr, data: tr?.data || null })) : [];
+  if (!sources.some(s => s.data === state)) sources.unshift({ trip: activeTrip, data: state });
+  const proColumns = Array.isArray(state?.columns) && state.columns.length ? state.columns : (window.PRO_DEFAULT_COLUMNS || []);
+  const seen = new Set();
+  const cards = [];
+  sources.forEach(({ trip, data }) => {
+    if (!data) return;
+    const cols = isPro
+      ? (Array.isArray(data.columns) && data.columns.length ? data.columns : proColumns)
+      : (Array.isArray(data.personalColumns) ? data.personalColumns : []);
+    const colTitle = new Map(cols.map(c => [String(c.id), String(c.title || c.name || "")]));
+    (Array.isArray(data.activities) ? data.activities : []).forEach(a => {
+      if (!a || !a.id || seen.has(a.id) || a.archived || a.deletedAt) return;
+      seen.add(a.id);
+      const names = stateBridgeAssigneeNames(a);
+      const colId = String((isPro ? a.columnId : (a.personalColId || a.columnId)) || "");
+      const listTitle = colTitle.get(colId) || "";
+      const done = Boolean(a.completed || a.done);
+      cards.push({
+        ...a,
+        title: String(a.name || a.title || ""),
+        stage: listTitle,
+        list: listTitle,
+        status: done ? "Concluído" : listTitle,
+        owner: names.join(", "),
+        responsible: names.join(", "),
+        assigneesList: Array.isArray(a.assigneesList) ? a.assigneesList : [],
+        startDate: a.start || "",
+        tripId: trip?.id || activeTrip?.id || "",
+        tripName: trip?.name || activeTrip?.name || ""
+      });
+    });
+  });
+  const params = { ...(state?.params || {}) };
+  if (!params.logoDataUrl && typeof params.customLogo === "string") params.logoDataUrl = params.customLogo;
+  return { mode: appMode, cards, activities: cards, proColumns, columns: proColumns, params, tripId: activeTrip?.id || "", tripName: activeTrip?.name || "" };
+}
+/* v220 (A-25): módulos exclusivos do Super Admin carregados sob demanda. */
+function lazyAdminModule(name) {
+  const U = window.MyPlanUtils;
+  if (!U || typeof U.loadLazyModule !== "function") return Promise.resolve(null);
+  return U.loadLazyModule(name).catch(() => null);
+}
+function ensureQtModules() {
+  if (window.MyPlanQtPlanningEngine && window.MyPlanQtF39) return Promise.resolve(true);
+  // o motor precisa estar pronto antes da tela F-39
+  return lazyAdminModule("qtEngine").then(eng => (eng ? lazyAdminModule("qtF39") : null)).then(Boolean);
+}
+
+window.MyPlanStateBridge = {
+  getState: stateBridgeSnapshot,
+  getRawState: () => state,
+  getActiveTrip: () => activeTrip,
+  toast: msg => toast(msg)
+};
+// Alias retrocompatível usado pelo Estúdio de Relatórios
+if (!window.FeriasApp) window.FeriasApp = window.MyPlanStateBridge;
 
 function computeAutoStops(driveMinutes) {
   const intervalMin = Math.max(30, (Number(state.params.stopIntervalHours) || 4) * 60);
@@ -4270,7 +4346,7 @@ function refreshTagSelectors(extraActs = [], modalSelectedOverride = null) {
 function populateTypeSelectors() {
   const types = Object.values(window.ACTIVITY_TYPES);
   const fType = $("#f-type");
-  if (fType) fType.innerHTML = types.map(t => `<option value="${t.id}">${t.label}</option>`).join("");
+  if (fType) fType.innerHTML = types.map(t => `<option value="${esc(t.id)}">${esc(t.label)}</option>`).join("");
 
   const typeItems = types.map(t => ({ id: t.id, label: t.short, short: t.short, icon: t.icon }));
   if (!ganttFilterTypes || !ganttFilterTypes.size) {
@@ -9146,9 +9222,14 @@ function delActivity(id) {
   if (ctx.trip?.role === "viewer") return toast("Viagem compartilhada somente para visualização.");
   const tgtData = ctx.data || state;
   // v102: exclusão reversível (Lixeira por 30 dias)
-  if (!window.MyPlanUtils?.moveCardToTrash?.(tgtData, id, window.FeriasApi?.getUser?.()?.name || "")) {
-    tgtData.activities = tgtData.activities.filter(x => x.id !== id);
+  const trashed = window.MyPlanUtils?.moveCardToTrash?.(tgtData, id, window.FeriasApi?.getUser?.()?.name || "");
+  if (trashed) {
+    /* v219 (M-01): na Lixeira os vínculos com outros cartões ficam ocultos e as despesas
+       do Splitwise viajam na entrada da Lixeira — tudo volta ao restaurar. */
+    saveTripRecord(ctx.trip, "Excluído");
+    return;
   }
+  tgtData.activities = tgtData.activities.filter(x => x.id !== id);
   if (window.MyPlanCardRelations?.removeCardFromAllRelations) {
     const allTripsPersonal = [...new Set([ctx.trip, ...getSelectedTrips()].filter(Boolean))];
     allTripsPersonal.forEach(tr => {
@@ -9755,6 +9836,8 @@ function download(name, blob) {
 }
 
 function sanitizeSpreadsheetCell(val) {
+  // v220 (M-12): helper único em MyPlanUtils.safeSheetCell; o corpo abaixo é o fallback.
+  if (window.MyPlanUtils?.safeSheetCell) return window.MyPlanUtils.safeSheetCell(val);
   if (val === null || val === undefined || typeof val === "number" || typeof val === "boolean") return val;
   const s = String(val);
   return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
@@ -11373,9 +11456,14 @@ function switchProView(viewId) {
     window.MyPlanPro.markViewRendered?.("pro-map");
     window.MyPlanPro.renderProMap();
   }
-  else if (viewId === "pro-qt-f39" && isSuperAdminProMode()) window.MyPlanQtF39?.mountAndRender?.();
+  else if (viewId === "pro-qt-f39" && isSuperAdminProMode()) ensureQtModules().then(ok => { if (ok) window.MyPlanQtF39?.mountAndRender?.(); });
   else if (viewId === "pro-agenda") openAgendaView("pro-agenda");
-  else if (viewId === "pro-reports") window.MyPlanReportStudio?.mountAndRender?.({ host: "view-pro-reports" });
+  else if (viewId === "pro-reports") {
+    // v220 (A-25): cenários QT do Estúdio de Relatórios só existem para o Super Admin (módulo sob demanda)
+    const mountReports = () => window.MyPlanReportStudio?.mountAndRender?.({ host: "view-pro-reports" });
+    if (isSuperAdminProMode() && !window.MyPlanQtF39) ensureQtModules().finally(mountReports);
+    else mountReports();
+  }
   closeAllGanttPopovers();
   closeAllUnifiedCalMenus();
   $("#appMainScroll")?.scrollTo?.(0, 0);
@@ -11778,11 +11866,12 @@ function renderAdminSubView(precomputedOv) {
   } else if (adminSubTab === "vault") {
     loadAndRenderAdminVault();
   } else if (adminSubTab === "billing") {
-    if (window.MyPlanBillingAdmin) window.MyPlanBillingAdmin.load($("#adminTab-billing"));
+    // v220 (A-25): módulos do Super Admin carregam sob demanda
+    lazyAdminModule("billingAdmin").then(m => { if (m && adminSubTab === "billing") m.load($("#adminTab-billing")); });
   } else if (adminSubTab === "brand") {
-    if (window.MyPlanBrandAdmin) window.MyPlanBrandAdmin.load($("#adminBrandIconHost") || $("#adminTab-brand"));
+    lazyAdminModule("brandAdmin").then(m => { if (m && adminSubTab === "brand") m.load($("#adminBrandIconHost") || $("#adminTab-brand")); });
     // v202: aparência da Ziza (a IA do app)
-    if (window.MyPlanZizaLookAdmin && $("#adminZizaLookHost")) window.MyPlanZizaLookAdmin.load($("#adminZizaLookHost"));
+    lazyAdminModule("zizaLookAdmin").then(m => { if (m && adminSubTab === "brand" && $("#adminZizaLookHost")) m.load($("#adminZizaLookHost")); });
   }
 }
 
@@ -11904,6 +11993,12 @@ async function loadAndRenderAdminVault() {
               <label>Teto de chamadas de IA por mês (0 = sem limite)
                 <input type="number" min="0" step="1" id="vlt-aiMonthlyCallLimit" value="${esc(String(s.aiMonthlyCallLimit ?? ""))}" ${aiU.limits?.monthlySource === "env" ? "disabled title=\"Definido no .env do servidor\"" : ""}>
               </label>
+              <label>Teto de gasto de IA por dia em US$ (0 = sem limite)
+                <input type="number" min="0" step="0.01" id="vlt-aiDailyUsdLimit" value="${esc(String(s.aiDailyUsdLimit ?? ""))}" ${aiU.limits?.dailyUsdSource === "env" ? "disabled title=\"Definido no .env do servidor\"" : ""}>
+              </label>
+              <label>Teto de gasto de IA por mês em US$ (0 = sem limite)
+                <input type="number" min="0" step="0.01" id="vlt-aiMonthlyUsdLimit" value="${esc(String(s.aiMonthlyUsdLimit ?? ""))}" ${aiU.limits?.monthlyUsdSource === "env" ? "disabled title=\"Definido no .env do servidor\"" : ""}>
+              </label>
               <div class="muted small" id="vlt-aiUsage">
                 Uso da chave do sistema — hoje: <b>${fmtInt(aiU.today?.calls)}</b>${aiU.limits?.daily ? ` de ${fmtInt(aiU.limits.daily)}` : ""} chamadas (${fmtInt(aiU.today?.tokens)} tokens) · mês: <b>${fmtInt(aiU.thisMonth?.calls)}</b>${aiU.limits?.monthly ? ` de ${fmtInt(aiU.limits.monthly)}` : ""} chamadas (${fmtInt(aiU.thisMonth?.tokens)} tokens)${aiU.limitReachedToday ? ` · <span class="pill warn">Limite atingido — ${fmtInt(aiU.today?.blocked)} pedidos bloqueados hoje</span>` : ""}
               </div>
@@ -12021,6 +12116,8 @@ async function loadAndRenderAdminVault() {
           appBaseUrl: $("#vlt-appBaseUrl").value.trim(),
           ...($("#vlt-aiDailyCallLimit")?.disabled ? {} : { aiDailyCallLimit: $("#vlt-aiDailyCallLimit")?.value.trim() ?? undefined }),
           ...($("#vlt-aiMonthlyCallLimit")?.disabled ? {} : { aiMonthlyCallLimit: $("#vlt-aiMonthlyCallLimit")?.value.trim() ?? undefined }),
+          ...($("#vlt-aiDailyUsdLimit")?.disabled ? {} : { aiDailyUsdLimit: $("#vlt-aiDailyUsdLimit")?.value.trim() ?? undefined }),
+          ...($("#vlt-aiMonthlyUsdLimit")?.disabled ? {} : { aiMonthlyUsdLimit: $("#vlt-aiMonthlyUsdLimit")?.value.trim() ?? undefined }),
           smtpHost: $("#vlt-smtpHost").value.trim(),
           smtpPort: $("#vlt-smtpPort").value.trim(),
           smtpSecure: $("#vlt-smtpSecure").value,
@@ -15912,7 +16009,22 @@ async function saveProfileAndCredentials() {
   const check = window.FeriasCountries.validateWhatsApp(dial, rawWa);
   if (!check.valid) return profFieldError(`Telefone / WhatsApp: ${check.error}`, "#prof-waNumber");
 
-  await window.FeriasApi.updateProfile({
+  /* v217: trocar o e-mail principal exige a senha atual (contas com senha) e uma nova confirmação. */
+  const tr = (k, fb) => (window.MyPlanI18n?.t ? window.MyPlanI18n.t(k, null, fb) : fb);
+  const prevUser = window.FeriasApi.getUser ? window.FeriasApi.getUser() : null;
+  const emailChanged = Boolean(prevUser && prevUser.email && String(prevUser.email).toLowerCase() !== email);
+  let currentPassword;
+  if (emailChanged && prevUser.hasPassword && typeof window.myplanPromptDialog === "function") {
+    currentPassword = await window.myplanPromptDialog({
+      title: tr("secfix.emailChangeTitle", "Confirmar troca de e-mail"),
+      label: tr("secfix.currentPasswordLabel", "Senha atual"),
+      inputType: "password",
+      submitLabel: tr("secfix.confirm", "Confirmar")
+    });
+    if (!currentPassword) return profFieldError(tr("secfix.emailChangeNeedsPassword", "Para alterar o e-mail, confirme sua senha atual."), "#prof-email");
+  }
+  const profRes = await window.FeriasApi.updateProfile({
+    ...(currentPassword ? { currentPassword } : {}),
     name,
     nickname: $("#prof-nickname")?.value?.trim() || "",
     email,
@@ -15926,6 +16038,9 @@ async function saveProfileAndCredentials() {
     city: $("#prof-city")?.value?.trim() || "",
     address: $("#prof-address")?.value?.trim() || ""
   });
+  if (profRes && profRes.emailVerificationRequired) {
+    toast(tr("secfix.emailChangedVerify", "E-mail alterado. Enviamos um link de confirmação para o novo endereço."));
+  }
   const gk = $("#prof-geminiKey").value.trim();
   if (gk) {
     await window.FeriasApi.saveIntegrations({ geminiKey: gk });

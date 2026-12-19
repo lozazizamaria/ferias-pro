@@ -1438,7 +1438,8 @@
         res = await root.FeriasApi.aiAudioToMinutes({ audio: { dataBase64, mimeType: R.mime || "audio/webm" }, ...meta });
       }
       if (res?.partsFailed) aiErr = T("minutes.detail.partsFailed", "{n} trecho(s) da reunião não puderam ser detalhados; estão marcados na ata. Gere de novo para completar.", { n: res.partsFailed });
-      html = String(res?.html || "");
+      // v218 (A-11): a ata da IA é limpa também no app (o servidor já limpa; isto cobre versões antigas)
+      html = root.MyPlanUtils?.sanitizeMinutesHtml ? root.MyPlanUtils.sanitizeMinutesHtml(String(res?.html || "")) : String(res?.html || "");
       details = String(res?.details || "").trim();
       if (!title && res?.title) title = String(res.title);
     } catch (err) {
@@ -1504,9 +1505,14 @@
     // v166: etiquetas do caderno viram destino real (Decisão → registro do projeto; Pendência → sugestão de tarefa)
     const tagOut = tagDestinations(ctx.trip, a, day, hhmm, min.title);
     a.updatedAt = new Date().toISOString();
-    H().save?.(ctx.trip, "");
-    // v162: o áudio só sai do aparelho depois de virar ata ou ficar anexado ao cartão
-    const kept = Boolean(html) || attOk;
+    const savePromise = H().save?.(ctx.trip, "");
+    // v162: o áudio só sai do aparelho depois de virar ata ou ficar anexado ao cartão.
+    // v219 (M-03): sem ata (IA falhou), só libera depois que o cartão com o anexo foi salvo.
+    let cardSaved = true;
+    if (!html && attOk) {
+      try { cardSaved = (await savePromise) !== false; } catch { cardSaved = false; }
+    }
+    const kept = Boolean(html) || (attOk && cardSaved);
     if (R.guard) {
       if (kept) R.guard.done();
       else { R.guard.keep(); setTimeout(() => root.MyPlanRecGuard?.offer(), 4000); }

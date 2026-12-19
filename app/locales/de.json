@@ -1085,6 +1085,7 @@
   "notif.time_days": "vor {n} T.",
   "notif.act_card_created": "{actor} hat die Karte {entity} erstellt",
   "notif.act_card_edited": "{actor} hat die Karte {entity} bearbeitet",
+  "notif.act_cards_bulk_updated": "{actor} hat {count} Karten auf einmal im Projekt {project} aktualisiert",
   "notif.act_card_deleted": "{actor} hat die Karte {entity} gelöscht",
   "notif.act_card_moved": "{actor} hat die Karte {entity} verschoben",
   "notif.act_card_completed": "{actor} hat die Karte {entity} abgeschlossen",
@@ -1674,6 +1675,8 @@
       "onlyCriticalOn": "Es wird nur der kritische Pfad angezeigt.",
       "allLinksOn": "Alle Verknüpfungen werden angezeigt, auch zwischen verschiedenen Kartentypen und Listen.",
       "newLink": "+ Neue Abhängigkeit",
+      "newLinkHint": "Der Nachfolger kann erst beginnen, wenn der Vorgänger die Regel des gewählten Typs erfüllt (z. B. Ende → Anfang).",
+      "searchCards": "Karte nach Namen suchen…",
       "predecessor": "Vorgänger",
       "successor": "Nachfolger",
       "linkBtn": "Verknüpfen",
@@ -4014,7 +4017,7 @@
     "mergeNewName": "Name der neuen Karte",
     "mergeNewPlaceholder": "z. B. Checkliste der Veranstaltung",
     "mergeNewNeedName": "Gib der neuen Karte einen Namen.",
-    "mergeItemsOnly": "Nur die Einträge im Zeitplan anzeigen (ohne Balken der Hauptkarte)",
+    "mergeItemsOnly": "Im Zeitplan nur die Einträge zeigen (die Hauptkarte erscheint weder im Gantt noch im Jahreskalender)",
     "mergeLead": "Wählen Sie die Hauptkarte. Die anderen werden Einträge ihrer Checkliste, mit denselben Daten, Verantwortlichen und Notizen, und bleiben archiviert und verknüpft: Erledigen oder Ändern des Eintrags ändert auch die Karte. Rückgängig machen ist möglich.",
     "mergePrincipal": "Hauptkarte",
     "mergeSubs": "{n} eigene Einträge",
@@ -4039,8 +4042,7 @@
     "linkOpenPrincipal": "Hauptkarte öffnen",
     "fAddChk": "Checklisten-Eintrag hinzufügen",
     "fPrefix": "Titelpräfix",
-    "fReplace": "Im Titel ersetzen",
-    "mergeItemsOnly": "Im Zeitplan nur die Einträge zeigen (die Hauptkarte erscheint weder im Gantt noch im Jahreskalender)"
+    "fReplace": "Im Titel ersetzen"
   },
   "pwa": {
     "title": "Ziza installieren",
@@ -5410,5 +5412,12 @@
     "k325": "Ziza-Karte auf dem Handy",
     "k326": "Handbuch-Index",
     "k327": "Fußzeilen-Navigation"
+  },
+  "secfix": {
+    "emailChangeTitle": "E-Mail-Änderung bestätigen",
+    "currentPasswordLabel": "Aktuelles Passwort",
+    "confirm": "Bestätigen",
+    "emailChangeNeedsPassword": "Um die E-Mail zu ändern, bestätige dein aktuelles Passwort.",
+    "emailChangedVerify": "E-Mail geändert. Wir haben einen Bestätigungslink an die neue Adresse gesendet."
   }
 }

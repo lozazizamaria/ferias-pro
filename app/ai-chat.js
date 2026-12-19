@@ -410,7 +410,7 @@
     if (fab) return;
     fab = doc.createElement("button");
     fab.type = "button";
-    fab.className = "zc-fab";
+    fab.className = "zc-fab ai-chat-fab";
     fab.hidden = true;
     fab.onclick = () => toggle(true);
     doc.body.appendChild(fab);

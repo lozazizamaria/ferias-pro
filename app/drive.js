@@ -248,18 +248,68 @@
     }
   }
 
-  async function findOrCreateCardFolder(token, rootFolderId, card) {
-    const targetName = sanitizeDriveName(card.name, `Cartao_${card.id || "sem_titulo"}`);
+  /* v218 (A-22): identificador estável da conta Google conectada (sem e-mail) —
+     cada colaborador guarda a SUA pasta no cartão, sem sobrescrever a dos outros. */
+  async function driveAccountKey(token) {
+    try {
+      const r = await driveFetchJson("https://www.googleapis.com/drive/v3/about?fields=user(permissionId)", token);
+      const id = String(r.data?.user?.permissionId || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+      return id || "default";
+    } catch { return "default"; }
+  }
 
-    // 1. Verificar por driveFolderId salvo no cartão
-    if (card.driveFolderId) {
-      const existing = await verifyFolder(token, card.driveFolderId);
+  /* v218 (A-22): uma subpasta por projeto dentro da pasta raiz do Ziza (antes todos os
+     cartões de todos os projetos caíam na mesma pasta). */
+  async function ensureProjectFolder(token, rootFolderId, trip) {
+    const tripId = String(trip?.id || "");
+    const targetName = sanitizeDriveName(trip?.name || trip?.data?.title, `Projeto_${tripId || "sem_titulo"}`);
+    if (!tripId) return rootFolderId;
+    const q = [
+      `'${escapeDriveQuery(rootFolderId)}' in parents`,
+      "mimeType='application/vnd.google-apps.folder'",
+      "trashed=false",
+      `appProperties has { key='myplanTripId' and value='${escapeDriveQuery(tripId)}' }`
+    ].join(" and ");
+    const qs = new URLSearchParams({ q, fields: "files(id,name)", pageSize: "5", includeItemsFromAllDrives: "true", supportsAllDrives: "true" });
+    const found = await driveFetchJson(`${DRIVE_API}?${qs}`, token);
+    if (found.data?.files?.length) {
+      const f = found.data.files[0];
+      if (f.name !== targetName) {
+        await driveFetchJson(`${DRIVE_API}/${encodeURIComponent(f.id)}?supportsAllDrives=true`, token, { method: "PATCH", body: JSON.stringify({ name: targetName }) }).catch(() => {});
+      }
+      return f.id;
+    }
+    const created = await driveFetchJson(`${DRIVE_API}?supportsAllDrives=true&fields=id,name`, token, {
+      method: "POST",
+      body: JSON.stringify({
+        name: targetName,
+        mimeType: "application/vnd.google-apps.folder",
+        parents: [rootFolderId],
+        appProperties: { myplanApp: "myplan", myplanTripId: tripId }
+      })
+    });
+    return created.data?.id || rootFolderId;
+  }
+
+  async function findOrCreateCardFolder(token, rootFolderId, card, legacyRootId = "", accountKey = "default") {
+    const targetName = sanitizeDriveName(card.name, `Cartao_${card.id || "sem_titulo"}`);
+    const savedIds = card.driveFolderIds && typeof card.driveFolderIds === "object" ? card.driveFolderIds : {};
+
+    // 1. Pasta desta conta salva no cartão (v218) ou o id antigo (de antes da pasta por conta)
+    const savedId = savedIds[accountKey] || card.driveFolderId;
+    if (savedId) {
+      const existing = await verifyFolder(token, savedId);
       if (existing) {
         if (existing.name !== targetName) {
           await driveFetchJson(`${DRIVE_API}/${encodeURIComponent(existing.id)}?supportsAllDrives=true`, token, {
             method: "PATCH",
             body: JSON.stringify({ name: targetName })
           });
+        }
+        // v218: pasta antiga (direto na raiz) passa para dentro da subpasta do projeto
+        if (!savedIds[accountKey] && legacyRootId && legacyRootId !== rootFolderId) {
+          const mv = new URLSearchParams({ addParents: rootFolderId, removeParents: legacyRootId, supportsAllDrives: "true" });
+          await driveFetchJson(`${DRIVE_API}/${encodeURIComponent(existing.id)}?${mv}`, token, { method: "PATCH", body: "{}" }).catch(() => {});
         }
         return existing.id;
       }
@@ -289,6 +339,24 @@
         });
       }
       return folder.id;
+    }
+
+    // 2b. v218: pasta criada antes da subpasta por projeto (direto na raiz) — move para o projeto
+    if (legacyRootId && legacyRootId !== rootFolderId) {
+      const lq = [
+        `'${escapeDriveQuery(legacyRootId)}' in parents`,
+        "mimeType='application/vnd.google-apps.folder'",
+        "trashed=false",
+        `appProperties has { key='myplanCardId' and value='${escapeDriveQuery(String(card.id))}' }`
+      ].join(" and ");
+      const lqs = new URLSearchParams({ q: lq, fields: "files(id,name)", pageSize: "5", includeItemsFromAllDrives: "true", supportsAllDrives: "true" });
+      const legacy = await driveFetchJson(`${DRIVE_API}?${lqs}`, token).catch(() => null);
+      const lf = legacy?.data?.files?.[0];
+      if (lf) {
+        const mv = new URLSearchParams({ addParents: rootFolderId, removeParents: legacyRootId, supportsAllDrives: "true" });
+        await driveFetchJson(`${DRIVE_API}/${encodeURIComponent(lf.id)}?${mv}`, token, { method: "PATCH", body: JSON.stringify({ name: targetName }) }).catch(() => {});
+        return lf.id;
+      }
     }
 
     // 3. Criar nova subpasta com appProperties para zero duplicidade futura
@@ -588,6 +656,9 @@
       throw new Error("Não foi possível criar a pasta do Ziza no Google Drive. Tente reconectar o Drive.");
     }
     const cleanRootId = rootInfo.id;
+    // v218 (A-22): subpasta do projeto + pasta de cada cartão guardada por conta conectada
+    const projectFolderId = await ensureProjectFolder(token, cleanRootId, trip);
+    const accountKey = await driveAccountKey(token);
 
     const cards = Array.isArray(trip?.data?.activities) ? trip.data.activities : [];
     let syncedCards = 0;
@@ -604,8 +675,9 @@
       // Um cartão com erro não interrompe os demais: registra a falha e segue
       try {
       // 1. Pasta do cartão (zero duplicidade)
-      const folderId = await findOrCreateCardFolder(token, cleanRootId, card);
-      card.driveFolderId = folderId;
+      const folderId = await findOrCreateCardFolder(token, projectFolderId, card, cleanRootId, accountKey);
+      if (!card.driveFolderIds || typeof card.driveFolderIds !== "object") card.driveFolderIds = {};
+      card.driveFolderIds[accountKey] = folderId;
 
       // 2. Detalhes_do_Cartao.txt (atualiza/sobrescreve sem duplicar)
       const txtContent = buildCardDetailsText(card, {

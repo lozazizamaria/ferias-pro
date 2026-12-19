@@ -117,6 +117,18 @@
     return `<th${clsAttr}><span class="qtp-th-inner"><span>${label}</span><button type="button" class="qtp-col-bulk-btn" data-qtp-bulk="${esc(bulkKey)}" title="Editar coluna inteira de uma vez" aria-label="Editar coluna ${esc(label)} em lote">${ico("edit", 11)}</button></span></th>`;
   }
 
+  /* ---------- Dados-semente privados (v217: só chegam do servidor, cache local do Super Admin) ---------- */
+  const QT_DEFAULTS_CACHE_KEY = "myplan-qt-defaults-v1";
+  function restoreCachedDefaults() {
+    const Eng = getEng();
+    if (!Eng || typeof Eng.setDefaultData !== "function") return;
+    if (typeof Eng.hasDefaultData === "function" && Eng.hasDefaultData()) return;
+    try {
+      const raw = localStorage.getItem(QT_DEFAULTS_CACHE_KEY);
+      if (raw) Eng.setDefaultData(JSON.parse(raw));
+    } catch {}
+  }
+
   /* ---------- Persistência (Servidor Super Admin + Fallback Local) ---------- */
   async function loadStoreFromServer() {
     const Eng = getEng();
@@ -126,6 +138,10 @@
       const res = await fetch("/api/admin/qt-planning", { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
+        if (data?.defaults && typeof Eng.setDefaultData === "function") {
+          Eng.setDefaultData(data.defaults);
+          try { localStorage.setItem(QT_DEFAULTS_CACHE_KEY, JSON.stringify(data.defaults)); } catch {}
+        }
         const payload = data?.qtPlanningF39;
         if (payload && Array.isArray(payload.scenarios) && payload.scenarios.length) {
           store.scenarios = payload.scenarios.map(s => Eng.createDefaultScenario(s.name, s));
@@ -136,6 +152,7 @@
       }
     } catch {}
 
+    restoreCachedDefaults();
     try {
       const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
       if (raw) {
@@ -2864,6 +2881,7 @@
     render();
   }
 
+  restoreCachedDefaults();
   window.MyPlanQtF39 = {
     mountAndRender,
     render,

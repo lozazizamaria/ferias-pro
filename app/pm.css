@@ -95,6 +95,8 @@ html[data-gantt-density="ultra"] .g-name .pm-crit-badge { display: none; }
 .pm-sub-hint { margin: 0; }
 .pm-newdep-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .pm-newdep-row select { flex: 1 1 140px; min-width: 0; }
+.pm-newdep-hint { margin: 2px 0 6px; line-height: 1.35; }
+.pm-newdep-search { width: 100%; min-width: 0; box-sizing: border-box; margin-bottom: 6px; }
 .pm-baseline-ghost { position: absolute; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 38%, transparent); z-index: 5; pointer-events: none; }
 .pm-deps-host { position: relative; }
 /* v111: botão Dependências dividido (switch master + caret de opções) */

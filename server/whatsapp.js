@@ -30,6 +30,16 @@ const HISTORY_MAX = 8; // v150: histórico menor = menos tokens reenviados a cad
 const SESSION_TTL_MS = 6 * 3600 * 1000;
 const NOTICE_TTL_MS = 12 * 3600 * 1000;
 const MEDIA_MAX_BYTES = 20 * 1024 * 1024; // v158: qualquer arquivo até 20 MB vira anexo
+/* v218 (C-12): ferramentas vedadas a números externos (não membros) no chip do projeto */
+const RESTRICTED_TOOLS = new Set(["send_file", "export_file", "search_files", "next_boarding_pass", "delete_card", "manage_lists", "restore_card"]);
+/* v218 (C-12): a mensagem seguinte é uma confirmação explícita? (7 idiomas) */
+function isConfirmationText(text) {
+  // ignora linhas de contexto do app ("[App context: ...]", "[Replying to: ...]")
+  const own = String(text || "").split(/\r?\n/).filter(l => !/^\s*\[/.test(l)).join(" ");
+  const t = own.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (!t || t.length > 80) return false;
+  return /^(sim|s|yes|y|yep|confirmo|confirmar|confirmado|confirm|confirmed|pode( apagar| excluir)?|ok|si|claro|oui|d'accord|ja|jawohl|bestatige|是|是的|确认|好的?)([\s!.,，。！]|$)/.test(t);
+}
 const LANGS = ["pt-BR", "en-US", "es", "fr", "it", "de", "zh-CN"];
 const WEBHOOK_EVENTS = ["QRCODE_UPDATED", "CONNECTION_UPDATE", "MESSAGES_UPSERT"];
 
@@ -201,7 +211,12 @@ function install(ctx) {
   const cfg = () => ({
     apiUrl: String(env.EVOLUTION_API_URL || "http://127.0.0.1:8080").replace(/\/+$/, ""),
     globalKey: String(env.EVOLUTION_GLOBAL_KEY || "").trim(),
-    webhookSecret: String(env.EVOLUTION_WEBHOOK_SECRET || env.EVOLUTION_GLOBAL_KEY || "").trim(),
+    // v218 (M-09): segredo próprio do webhook; sem EVOLUTION_WEBHOOK_SECRET, deriva um HMAC
+    // da chave global (a chave crua não vai mais no cabeçalho do webhook).
+    webhookSecret: String(env.EVOLUTION_WEBHOOK_SECRET || "").trim()
+      || (String(env.EVOLUTION_GLOBAL_KEY || "").trim()
+        ? crypto.createHmac("sha256", String(env.EVOLUTION_GLOBAL_KEY).trim()).update("ziza-evolution-webhook-v1").digest("hex")
+        : ""),
     master: String(env.WHATSAPP_MASTER_INSTANCE || "myplan_copilot_master").trim(),
     // v153: créditos unificados — o WhatsApp desconta do mesmo saldo do app (0 interações grátis à parte).
     freeInteractions: Math.max(0, parseInt(env.WHATSAPP_FREE_INTERACTIONS ?? "0", 10) || 0),
@@ -211,6 +226,8 @@ function install(ctx) {
     sendGap: rangeEnv(env.WHATSAPP_SEND_GAP_MS, [2000, 6000]),
     turns5m: Math.max(1, intEnv(env.WHATSAPP_TURNS_5MIN, 10)),
     turnsHour: Math.max(1, intEnv(env.WHATSAPP_TURNS_HOUR, 40)),
+    // v218 (A-14): teto de créditos por dia, por chip de projeto
+    chipDailyCredits: Math.max(1, intEnv(env.WHATSAPP_CHIP_DAILY_CREDITS, 600)),
     audioMaxSec: Math.max(30, intEnv(env.WHATSAPP_AUDIO_MAX_SECONDS, 300)),
     webhookUrl: String(env.WHATSAPP_WEBHOOK_URL || "").trim(),
     appUrl: String(env.APP_BASE_URL || "https://zizaplan.com").replace(/\/+$/, "")
@@ -598,6 +615,13 @@ function install(ctx) {
       const buf = Buffer.from(media.base64, "base64");
       if (!buf.length || buf.length > MEDIA_MAX_BYTES) return null;
       const db = ctx.getDb();
+      // v218 (A-14): anexo do WhatsApp/Chat IA respeita a cota do dono do projeto
+      const quotaOwner = (db.users || {})[trip.ownerId] || null;
+      if (quotaOwner) {
+        const b = billing();
+        const gate = (b.checkFileSize ? b.checkFileSize(quotaOwner, buf.length) : null) || (b.checkStorage ? b.checkStorage(quotaOwner, buf.length) : null);
+        if (gate) { log("anexo recusado: cota do plano"); return null; }
+      }
       const attId = ctx.uid("att_");
       const ext = (media.mimeType.split("/")[1] || "bin").split(";")[0].replace("jpeg", "jpg").replace("mpeg", "mp3");
       const fileName = ctx.safeFileName ? ctx.safeFileName(media.fileName || `whatsapp-${media.kind}.${ext}`) : (media.fileName || `whatsapp.${ext}`);
@@ -786,6 +810,12 @@ function install(ctx) {
         x.deps = keep;
       }
     }
+    // v219 (M-01): despesas do Splitwise geradas pelo cartão viajam com ele para a Lixeira
+    const sw = trip.data.splitwise;
+    if (sw && Array.isArray(sw.expenses)) {
+      const linked = sw.expenses.filter(e => e && String(e.sourceActivityId || "") === String(cardId));
+      if (linked.length) { entry.splitwiseExpenses = linked; sw.expenses = sw.expenses.filter(e => !linked.includes(e)); }
+    }
     trip.data.trash.unshift(entry);
     touch(trip, null);
     if (ctx.auditLog) ctx.auditLog("whatsapp.card_trashed", { detail: `Cartão "${card.name}" (${card.id}) movido para a lixeira via WhatsApp no projeto ${trip.id}` });
@@ -804,6 +834,12 @@ function install(ctx) {
     for (const ref of e.depRefs || []) {
       const succ = trip.data.activities.find(x => x && x.id === ref.succId);
       if (succ) { succ.deps = Array.isArray(succ.deps) ? succ.deps : []; if (!succ.deps.some(d => d.id === ref.dep.id)) succ.deps.push(ref.dep); }
+    }
+    if (Array.isArray(e.splitwiseExpenses) && e.splitwiseExpenses.length) {
+      if (!trip.data.splitwise || typeof trip.data.splitwise !== "object") trip.data.splitwise = {};
+      if (!Array.isArray(trip.data.splitwise.expenses)) trip.data.splitwise.expenses = [];
+      const have = new Set(trip.data.splitwise.expenses.map(x => x && x.id));
+      for (const x of e.splitwiseExpenses) if (x && !have.has(x.id)) trip.data.splitwise.expenses.push(x);
     }
     touch(trip, e.card);
     return { ok: true, restored: e.card.name, card_id: e.card.id, link: linkTo(trip, { card: e.card.id }) };
@@ -1125,6 +1161,22 @@ function install(ctx) {
     if (scope.trips.length > 1) toolNames.unshift("list_projects");
     if (scope.allowCreate) toolNames.push("create_card", "update_card", "edit_subtasks", "delete_card", "restore_card", "manage_lists");
     if (scope.allowCreate && scope.media) toolNames.push("attach_to_card");
+    /* v218 (C-12): número externo (não é membro do projeto) só consulta e cria —
+       nunca recebe arquivos, nem exclui cartões, nem mexe nas listas. */
+    if (scope.restricted) {
+      for (const blocked of RESTRICTED_TOOLS) {
+        const i = toolNames.indexOf(blocked);
+        if (i >= 0) toolNames.splice(i, 1);
+      }
+    }
+    /* v218 (C-12): exclusão só com confirmação de verdade — o servidor guarda o pedido e
+       só apaga depois que a PRÓXIMA mensagem da pessoa confirmar. */
+    const confirmedDeletes = new Set(
+      sess && Array.isArray(sess.pendingDeletes) && isConfirmationText(scope.text)
+        ? sess.pendingDeletes.filter(p => p && p.expiresAt > now()).map(p => `${p.tripId}:${p.cardId}`)
+        : []
+    );
+    const newPendingDeletes = [];
     const label = LANG_LABEL[normLang(scope.lang) || "en-US"];
     const projectLines = scope.trips.slice(0, 40).map(t => `- ${t.id}: ${tripTitle(t)} (${tripMode(t)})`).join("\n");
     const system = [
@@ -1194,6 +1246,7 @@ function install(ctx) {
         const t = scope.trips.find(tr => cardOf(tr, String(args.card_id || "")));
         return t ? cardView(t, cardOf(t, String(args.card_id))) : { error: "CARD_NOT_FOUND" };
       }
+      if (scope.restricted && RESTRICTED_TOOLS.has(name)) return { error: "NOT_ALLOWED_FOR_EXTERNAL_NUMBER" };
       if (["update_card", "edit_subtasks", "delete_card", "restore_card", "manage_lists"].includes(name) && scope.allowCreate) {
         const t = name === "restore_card" || name === "manage_lists"
           ? pick(args.project_id)
@@ -1203,7 +1256,16 @@ function install(ctx) {
         let r;
         if (name === "update_card") r = updateCard(t, cardOf(t, String(args.card_id)), args, scope.from);
         else if (name === "edit_subtasks") r = editSubtasks(t, cardOf(t, String(args.card_id)), args);
-        else if (name === "delete_card") r = trashCard(t, String(args.card_id), scope.from);
+        else if (name === "delete_card") {
+          const key = `${t.id}:${String(args.card_id)}`;
+          if (!confirmedDeletes.has(key)) {
+            const card = cardOf(t, String(args.card_id));
+            if (!card) return { error: "CARD_NOT_FOUND" };
+            newPendingDeletes.push({ tripId: t.id, cardId: String(args.card_id), expiresAt: now() + 10 * 60 * 1000 });
+            return { error: "CONFIRMATION_REQUIRED", card: card.name || "", instruction: "Do NOT say it was deleted. Ask the user to confirm deleting this card by replying YES. Only call delete_card again after the user's next message confirms." };
+          }
+          r = trashCard(t, String(args.card_id), scope.from);
+        }
         else if (name === "restore_card") r = restoreCard(t, String(args.query || ""));
         else r = manageList(t, args);
         if (r && r.ok && name !== "manage_lists") changedTrips.add(t.id);
@@ -1318,7 +1380,8 @@ function install(ctx) {
     const userNote = scope.text || `[${scope.media?.kind || "message"}]`;
     w.sessions[scope.sessionKey] = {
       updatedAt: now(),
-      history: [...history, { role: "user", text: userNote }, { role: "model", text: reply }].slice(-HISTORY_MAX)
+      history: [...history, { role: "user", text: userNote }, { role: "model", text: reply }].slice(-HISTORY_MAX),
+      ...(newPendingDeletes.length ? { pendingDeletes: newPendingDeletes.slice(0, 20) } : {})
     };
     return { reply: reply.slice(0, 3800), created, changed: [...changedTrips], files: filesToSend, costUsd: meter.usd };
   }
@@ -1671,6 +1734,7 @@ function install(ctx) {
       const r = billing().chargeCredits(payer, action, cost, out.costUsd || 0);
       if (r.ok) { charged = r.charged || 0; usage.charged = (usage.charged || 0) + charged; }
     }
+    if (scope.chipTripId && charged) addChipDailyCredits(scope.chipTripId, charged);
     return { reply: out.reply, status: "replied", charged, free, created: out.created, changed: out.changed || [], files: out.files || [] };
   }
 
@@ -1758,6 +1822,20 @@ function install(ctx) {
   }
 
   /* --- IA com a mesma cobrança de créditos do Copiloto --- */
+  /* v218 (A-14): créditos gastos hoje por chip de projeto */
+  function chipDailyCreditsUsed(tripId) {
+    const w = store();
+    const day = new Date(now()).toISOString().slice(0, 10);
+    const u = w.chipDaily && w.chipDaily[tripId];
+    return u && u.day === day ? Number(u.credits) || 0 : 0;
+  }
+  function addChipDailyCredits(tripId, credits) {
+    const w = store();
+    if (!w.chipDaily || typeof w.chipDaily !== "object") w.chipDaily = {};
+    const day = new Date(now()).toISOString().slice(0, 10);
+    const u = w.chipDaily[tripId];
+    w.chipDaily[tripId] = { day, credits: (u && u.day === day ? Number(u.credits) || 0 : 0) + (Number(credits) || 0) };
+  }
   function aiGate(payer, lang, action) {
     const creds = ctx.getEffectiveCredentials(payer);
     const apiKey = String(creds.geminiKey || "").trim();
@@ -1951,14 +2029,17 @@ function install(ctx) {
   /* v188: pergunta ou pedido é respondido na hora; só informação solta (sem pedido) abre o menu. */
   const REQUEST_RE = /^\s*(?:me\s+(?:d[eê]|mostr\w*|mand\w*|envi\w*|pass\w*|lembr\w*|diga|fal\w*|traga|lista)|mostr[ea]\w*|liste\b|quais\s+s[aã]o|qual\s+(?:[eé]|a|o|meu|minha|meus|minhas)\b|o\s*que\s+(?:eu\s+)?(?:tenho|tem)|tenho\s+(?:algo|algum|alguma|compromiss|reuni)|what\s+(?:do|is|are|have)\b|show\s+me|give\s+me|list\s+my|qu[eé]\s+tengo|mu[eé]strame|dame|quest-ces+ques+jai|montre-moi|donne-moi|cosa\s+ho|mostrami|dammi|was\s+habe\s+ich|zeig\s+mir|gib\s+mir|我.{0,6}什么|给我)/i;
   const INTENT_SCHEMA = { type: "object", properties: { intent: { type: "string", enum: ["request", "content"] } }, required: ["intent"] };
-  async function classifyIntent(payer, items) {
+  async function classifyIntent(payer, items, lang) {
     const text = items.map(i => (i.kind === "audio" ? i.transcript : i.text) || "").filter(Boolean).join("\n").trim();
     if (!text) return "content";
     const hasFiles = items.some(i => i.kind === "image" || i.kind === "document");
     if (!hasFiles && text.length < 400 && (/\?\s*$/.test(text) || REQUEST_RE.test(text))) return "request";
     try {
-      const apiKey = String(ctx.getEffectiveCredentials(payer).geminiKey || "").trim();
-      if (!apiKey) return "content";
+      // v218 (A-12): a classificação também passa pelo saldo de créditos e é cobrada pelo uso real
+      const g = aiGate(payer, lang, "whatsapp-intent");
+      if (g.error) return "content";
+      const apiKey = g.apiKey;
+      const meter = { usd: 0 };
       const json = await geminiGenerate(apiKey, {
         contents: [{ role: "user", parts: [{ text: [
           "Classify what a user just sent on WhatsApp to their planner assistant (projects, cards, agenda).",
@@ -1968,7 +2049,8 @@ function install(ctx) {
           "Return JSON {\"intent\": \"request\" | \"content\"}.", "", "MESSAGE:", text.slice(0, 4000)
         ].filter(Boolean).join("\n") }] }],
         generationConfig: { maxOutputTokens: 200, temperature: 0, responseMimeType: "application/json", responseSchema: INTENT_SCHEMA }
-      }, { usd: 0 });
+      }, meter);
+      if (!g.bal.exempt && !g.byok) { try { billing().chargeCredits(payer, "whatsapp-intent", 1, meter.usd || 0); } catch {} }
       const parts = json?.candidates?.[0]?.content?.parts || [];
       const obj = parseJsonLoose(parts.filter(p => typeof p.text === "string" && !p.thought).map(p => p.text).join(""));
       if (obj && obj.intent === "request") return "request";
@@ -2032,7 +2114,7 @@ function install(ctx) {
         const stopTyping = startTyping(instanceName, digits, incoming[0] && incoming[0].data);
         try { await triageExtract(payer, lang, { items: audios }); paidAudio = true; } finally { stopTyping(); }
       }
-      if (await classifyIntent(payer, items) === "request") {
+      if (await classifyIntent(payer, items, lang) === "request") {
         const media = items.filter(i => i.kind === "image" || i.kind === "document").map((i, n) => itemMedia(i, lang, n + 1)).find(Boolean) || null;
         const text = items.map(i => {
           const q = i.quoted ? `[Replying to: "${i.quoted}"]\n` : "";
@@ -2493,6 +2575,25 @@ function install(ctx) {
     const sender = senderLink && ctx.getDb().users[senderLink.userId];
     const lang = (senderLink && senderLink.lang) || (linkOf(owner.id) || {}).lang || Phone.langForPhone(digits);
     entry.userId = sender ? sender.id : "";
+    // v218 (C-12): quem não é membro do projeto (cliente/fornecedor da lista) fica no modo restrito
+    const senderAccess = sender && senderLink && senderLink.verified ? (ctx.getTripAccess(trip, sender) || "") : "";
+    const restricted = !["owner", "editor", "admin"].includes(senderAccess);
+    // v218 (A-14): ritmo por número + teto diário de créditos do chip (protege o saldo do dono)
+    if (st.aiReplies || st.autoCards) {
+      const c = cfg();
+      const r5 = ctx.checkRateLimit ? ctx.checkRateLimit(`wa_turn5:chip:${trip.id}:${digits}`, c.turns5m, 5 * 60 * 1000) : { allowed: true };
+      const rH = r5.allowed && ctx.checkRateLimit ? ctx.checkRateLimit(`wa_turnH:chip:${trip.id}:${digits}`, c.turnsHour, 60 * 60 * 1000) : r5;
+      if (!r5.allowed || !rH.allowed) {
+        entry.status = "rate_limited";
+        if (noticeOnce(`slow:${instanceName}:${digits}`, 5 * 60 * 1000)) await reply(instanceName, digits, msg(lang, "slowDown"));
+        save(); return entry;
+      }
+      if (chipDailyCreditsUsed(trip.id) >= c.chipDailyCredits) {
+        entry.status = "daily_cap";
+        if (noticeOnce(`cap:${instanceName}:${digits}`, 6 * 60 * 60 * 1000)) await reply(instanceName, digits, msg(lang, "aiLimit"));
+        save(); return entry;
+      }
+    }
     if (parsed.kind === "unsupported") {
       if (st.aiReplies || st.autoCards) await reply(instanceName, digits, msg(lang, "unsupported"));
       entry.status = "unsupported"; save(); return entry;
@@ -2502,7 +2603,7 @@ function install(ctx) {
       return enqueueTurn(`${instanceName}:${digits}`, { entry, data, parsed }, async batch => {
         await triageTurn({
           instanceName, digits, lang, incoming: batch, scopeTrips: [trip], payer: owner,
-          agentScope: { user: null, trips: [trip], lang, from: digits, tz: senderLink ? notifyOf(senderLink).tz : undefined, sessionKey: `${instanceName}:${digits}` }
+          agentScope: { user: null, trips: [trip], lang, from: digits, tz: senderLink ? notifyOf(senderLink).tz : undefined, sessionKey: `${instanceName}:${digits}`, restricted, chipTripId: trip.id }
         });
         batch.forEach(b => { if (b.entry.status === "received") b.entry.status = "triage"; });
       }, { all: true });
@@ -2515,7 +2616,7 @@ function install(ctx) {
         try {
           r = await chargedAgent(owner, media, {
             user: null, trips: [trip], allowCreate: true, autoCards: Boolean(st.autoCards), lang, media, from: digits, tz: senderLink ? notifyOf(senderLink).tz : undefined,
-            sessionKey: `${instanceName}:${digits}`, text: parsed.text
+            sessionKey: `${instanceName}:${digits}`, text: parsed.text, restricted, chipTripId: trip.id
           });
         } finally { stopTyping(); }
         entry.status = r.status;
@@ -2935,10 +3036,29 @@ function install(ctx) {
     return false;
   }
 
+  /* v219 (A-16): arquivos da triagem esquecidos no disco (pacote já encerrado ou
+     perdido) saem depois de maxAgeMs; os de pacotes ainda abertos ficam. */
+  function sweepSpool(maxAgeMs = 3 * 3600 * 1000) {
+    let names = [];
+    try { names = fs.readdirSync(SPOOL_DIR); } catch { return 0; }
+    const live = new Set();
+    for (const p of Object.values(store().triage || {})) for (const it of (p && p.items) || []) if (it && it.file) live.add(String(it.file));
+    let removed = 0;
+    const t = now();
+    for (const name of names) {
+      if (live.has(name)) continue;
+      try {
+        const st = fs.statSync(path.join(SPOOL_DIR, name));
+        if (st.isFile() && t - st.mtimeMs > maxAgeMs) { fs.unlinkSync(path.join(SPOOL_DIR, name)); removed++; }
+      } catch {}
+    }
+    return removed;
+  }
+
   return {
     handle, processEvent, handleIncoming, statusView, createCard, projectSummary, searchCards, notifyTick, exportFile, buildDigest, peopleFilter, adminNotify, nextBoarding,
-    whenIdle: () => Promise.all([...pending]), store, msg, webhookAuthorized
+    whenIdle: () => Promise.all([...pending]), store, msg, webhookAuthorized, sweepSpool
   };
 }
 
-module.exports = { install, MSG, NOTIFY, normLang, LANGS };
+module.exports = { install, MSG, NOTIFY, normLang, LANGS, isConfirmationText, RESTRICTED_TOOLS };

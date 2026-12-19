@@ -49,12 +49,32 @@ function deriveSecondaryEmailLinks(users) {
   return out;
 }
 
-/** Todas as associações de conta conhecidas no banco (globais, de projeto e derivadas). */
+/**
+ * v217 (C-03): uma associação feita DENTRO de um projeto só une as contas no
+ * grafo GLOBAL quando foi criada por uma das duas contas envolvidas (a própria
+ * pessoa dizendo "esta outra conta também sou eu"). Associação feita por um
+ * terceiro (ex.: dono do projeto) continua valendo só dentro daquele projeto —
+ * assim ninguém consegue "anexar" a conta de outra pessoa à sua identidade.
+ */
+function isSelfMadeProjectAssociation(a, usersById) {
+  if (!a || a.linkedType !== "account") return false;
+  const creator = clean(a.createdBy);
+  if (!creator) return false;
+  if (creator === clean(a.primaryUserId) || creator === clean(a.linkedUserIdOrLocalId)) return true;
+  const cu = usersById && usersById[creator];
+  if (!cu) return false;
+  const mine = new Set(userEmails(cu));
+  return mine.has(lower(a.primaryEmail)) || mine.has(lower(a.linkedEmail));
+}
+
+/** Todas as associações de conta conhecidas no banco (globais, de projeto feitas pela própria pessoa e derivadas). */
 function allAccountAssociations(db) {
+  const usersById = db?.users || {};
   return [
     ...(Array.isArray(db?.userAssociations) ? db.userAssociations : []),
     ...(Array.isArray(db?.globalAssociations) ? db.globalAssociations : []),
-    ...Object.values(db?.trips || {}).flatMap(tr => (Array.isArray(tr?.data?.userAssociations) ? tr.data.userAssociations : [])),
+    ...Object.values(db?.trips || {}).flatMap(tr => (Array.isArray(tr?.data?.userAssociations) ? tr.data.userAssociations : [])
+      .filter(a => isSelfMadeProjectAssociation(a, usersById))),
     ...deriveSecondaryEmailLinks(db?.users)
   ];
 }
@@ -221,6 +241,7 @@ module.exports = {
   userEmails,
   deriveSecondaryEmailLinks,
   allAccountAssociations,
+  isSelfMadeProjectAssociation,
   makeResolver,
   buildIdentityGroups,
   resolveGroupNickname,

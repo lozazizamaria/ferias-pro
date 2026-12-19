@@ -112,9 +112,12 @@
   /* ---------------------------------------------------------------------- */
   /* Seções extras (HTML para impressão — fundo branco, A4)                  */
   /* ---------------------------------------------------------------------- */
-  const listOfAssignees = c => (Array.isArray(c.assignees) && c.assignees.length
-    ? c.assignees.map(x => (typeof x === "string" ? x : x?.name)).filter(Boolean)
-    : (c.assignee ? [c.assignee] : []));
+  // v219 (A-21/M-02): co-responsáveis (assigneesList) entram nas fichas e no Kanban do PDF
+  const listOfAssignees = c => (Array.isArray(c.assigneesList) && c.assigneesList.length
+    ? [...new Set(c.assigneesList.map(x => (typeof x === "string" ? x : x?.name)).filter(Boolean))]
+    : Array.isArray(c.assignees) && c.assignees.length
+      ? c.assignees.map(x => (typeof x === "string" ? x : x?.name)).filter(Boolean)
+      : (c.assignee ? [c.assignee] : []));
   const plain = html => String(html || "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|h\d)>/gi, "\n").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
   const PRIO_COL = { "Crítica": "#ef4444", Alta: "#f59e0b", "Média": "#38bdf8", Baixa: "#94a3b8" };
   const CHECK_ON = svgIco('<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/>', 11);

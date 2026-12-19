@@ -742,4 +742,122 @@ function buildPptxBuffer(deckSpec, buildZipBuffer) {
   return { buffer: buildZipBuffer(zipEntries), slidesCount: slides.length };
 }
 
-module.exports = { buildDocxBuffer, buildPptxBuffer };
+
+/* ==========================================================================
+   3. LEITOR DE TEXTO OOXML (.docx/.pptx/.xlsx) — v219 (A-19)
+   Lê as entradas pelo Central Directory do ZIP (tamanhos e offsets reais),
+   então funciona também com arquivos gravados em streaming (bit 0x08 / Data
+   Descriptor) pelo Google Docs e LibreOffice. Limites anti zip-bomb.
+   ========================================================================== */
+const zlib = require("node:zlib");
+
+const OOXML_TEXT_PART = /(word\/document|word\/footnotes|ppt\/slides\/slide\d*|ppt\/notesSlides\/notesSlide\d*|xl\/sharedStrings|xl\/worksheets\/sheet\d*)\.xml$/i;
+
+function listZipEntries(buf, { maxEntries = 4000 } = {}) {
+  if (!Buffer.isBuffer(buf) || buf.length < 22) return [];
+  // End Of Central Directory: assinatura 0x06054b50 nos últimos 64 KB + 22 bytes
+  const minPos = Math.max(0, buf.length - 65557);
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= minPos; i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  const entries = [];
+  if (eocd >= 0) {
+    const count = buf.readUInt16LE(eocd + 10);
+    let pos = buf.readUInt32LE(eocd + 16);
+    for (let n = 0; n < count && n < maxEntries && pos + 46 <= buf.length; n++) {
+      if (buf.readUInt32LE(pos) !== 0x02014b50) break;
+      const flags = buf.readUInt16LE(pos + 8);
+      const method = buf.readUInt16LE(pos + 10);
+      const compSize = buf.readUInt32LE(pos + 20);
+      const size = buf.readUInt32LE(pos + 24);
+      const nameLen = buf.readUInt16LE(pos + 28);
+      const extraLen = buf.readUInt16LE(pos + 30);
+      const commentLen = buf.readUInt16LE(pos + 32);
+      const localOffset = buf.readUInt32LE(pos + 42);
+      const name = buf.toString("utf8", pos + 46, pos + 46 + nameLen);
+      entries.push({ name, method, flags, compSize, size, localOffset });
+      pos += 46 + nameLen + extraLen + commentLen;
+    }
+    if (entries.length) return entries;
+  }
+  // Sem Central Directory legível (arquivo truncado): varre os cabeçalhos locais
+  let pos = 0;
+  while (pos + 30 <= buf.length && entries.length < maxEntries) {
+    if (buf.readUInt32LE(pos) !== 0x04034b50) break;
+    const flags = buf.readUInt16LE(pos + 6);
+    const method = buf.readUInt16LE(pos + 8);
+    const compSize = buf.readUInt32LE(pos + 18);
+    const size = buf.readUInt32LE(pos + 22);
+    const nameLen = buf.readUInt16LE(pos + 26);
+    const extraLen = buf.readUInt16LE(pos + 28);
+    const name = buf.toString("utf8", pos + 30, pos + 30 + nameLen);
+    if ((flags & 0x08) && compSize === 0) break; // tamanho só no Data Descriptor
+    entries.push({ name, method, flags, compSize, size, localOffset: pos });
+    pos += 30 + nameLen + extraLen + compSize;
+  }
+  return entries;
+}
+
+function readZipEntry(buf, entry, maxOut) {
+  const lo = entry.localOffset;
+  if (lo + 30 > buf.length || buf.readUInt32LE(lo) !== 0x04034b50) return null;
+  if (entry.compSize === 0xffffffff || entry.size === 0xffffffff) return null; // ZIP64: fora do escopo
+  const nameLen = buf.readUInt16LE(lo + 26);
+  const extraLen = buf.readUInt16LE(lo + 28);
+  const start = lo + 30 + nameLen + extraLen;
+  const end = start + entry.compSize;
+  if (end > buf.length) return null;
+  const raw = buf.subarray(start, end);
+  if (entry.method === 0) return raw.subarray(0, maxOut);
+  if (entry.method === 8) return zlib.inflateRawSync(raw, { maxOutputLength: maxOut });
+  return null;
+}
+
+function ooxmlXmlToText(xml) {
+  return String(xml || "")
+    .replace(/<\/(w:p|a:p|row|si|tr)>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** Texto dos XMLs principais de .docx/.xlsx/.pptx (sem dependências). */
+function extractOoxmlText(buf, opts = {}) {
+  const maxChars = typeof opts === "number" ? opts : (opts.maxChars || 28000);
+  const maxXmlEntries = opts.maxXmlEntries || 60;
+  const maxEntryRaw = opts.maxEntryRaw || 4 * 1024 * 1024;
+  const maxEntryOut = opts.maxEntryOut || 2 * 1024 * 1024;
+  const maxTotalOut = opts.maxTotalOut || 6 * 1024 * 1024;
+  try {
+    const order = name => {
+      const m = name.match(/(\d+)\.xml$/i);
+      return m ? Number(m[1]) : 0;
+    };
+    const wanted = listZipEntries(buf)
+      .filter(e => OOXML_TEXT_PART.test(e.name) && e.compSize > 0 && e.compSize <= maxEntryRaw)
+      .sort((a, b) => {
+        const pa = a.name.replace(/\d*\.xml$/i, ""), pb = b.name.replace(/\d*\.xml$/i, "");
+        return pa === pb ? order(a.name) - order(b.name) : 0;
+      })
+      .slice(0, maxXmlEntries);
+    const texts = [];
+    let total = 0;
+    for (const e of wanted) {
+      if (total >= maxTotalOut) break;
+      let out = null;
+      try { out = readZipEntry(buf, e, Math.min(maxEntryOut, maxTotalOut - total)); } catch { out = null; }
+      if (!out || !out.length) continue;
+      total += out.length;
+      const cleaned = ooxmlXmlToText(out.toString("utf8"));
+      if (cleaned) texts.push(cleaned);
+    }
+    return texts.join("\n\n").slice(0, maxChars);
+  } catch {
+    return "";
+  }
+}
+
+module.exports = { buildDocxBuffer, buildPptxBuffer, extractOoxmlText, listZipEntries };

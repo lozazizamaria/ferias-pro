@@ -55,6 +55,7 @@ test.before(async () => {
       PORT: String(PORT),
       HOST: "127.0.0.1",
       DATA_DIR: TMP_DIR,
+      ZIZA_TEST_MODE: "1",
       SKIP_DOTENV: "1",
       TRUST_PROXY: "0",
       DISABLE_INBOUND_SMTP: "1"

@@ -2069,19 +2069,22 @@
     try {
       const footerLeft = getFooterLeft();
       const title = String(currentContext?.card?.name || "Apresentacao").trim();
+      const deckPayload = {
+        title,
+        fileName: `Apresentacao_${title}`,
+        projectTitle: currentContext?.state?.title || "Ziza",
+        footerLeft,
+        footerBrand: footerLeft,
+        theme: themePayload(),
+        slides: JSON.parse(JSON.stringify(currentSlides))
+      };
+      // v220 (B-04): WebP vira PNG (cópia) para o PowerPoint exibir a imagem.
+      try { await window.MyPlanUtils?.convertWebpImagesForOoxml?.(deckPayload); } catch {}
       const res = await fetch("/api/export/card-deck-pptx", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title,
-          fileName: `Apresentacao_${title}`,
-          projectTitle: currentContext?.state?.title || "Ziza",
-          footerLeft,
-          footerBrand: footerLeft,
-          theme: themePayload(),
-          slides: currentSlides
-        })
+        body: JSON.stringify(deckPayload)
       });
       if (!res.ok) throw new Error("Falha ao gerar PPTX");
       setProgress(85, t("pres.step_downloading", "Baixando apresentação..."), true);
