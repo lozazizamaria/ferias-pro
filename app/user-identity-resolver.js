@@ -514,15 +514,38 @@
       if (matchedPIds.size && Array.isArray(sw.expenses)) {
         sw.expenses.forEach(exp => {
           if (!exp) return;
-          const isPayer = matchedPIds.has(exp.paidBy);
+          const isPayer = matchedPIds.has(exp.paidBy) || (Array.isArray(exp.payers) && exp.payers.some(py => py && matchedPIds.has(py.participantId)));
+          const inShares = Array.isArray(exp.shares) && exp.shares.some(sh => sh && matchedPIds.has(sh.participantId));
           const inParticipants = Array.isArray(exp.participants) && exp.participants.some(pid => matchedPIds.has(pid));
           const inSplits = exp.splits && typeof exp.splits === "object" && Object.keys(exp.splits).some(pid => matchedPIds.has(pid));
-          if (isPayer || inParticipants || inSplits) stats.expenses++;
+          if (isPayer || inParticipants || inSplits || inShares) stats.expenses++;
         });
       }
     }
 
     return stats;
+  }
+
+  /** v219 (A-18): soma as entradas (payers/shares) de participantes unificados. */
+  function mergeSplitwiseEntries(list, mergeIds, tid) {
+    const out = [];
+    const byId = new Map();
+    list.forEach(item => {
+      if (!item || typeof item !== "object") return;
+      const pid = mergeIds.has(item.participantId) ? tid : item.participantId;
+      const prev = byId.get(pid);
+      if (!prev) {
+        const next = { ...item, participantId: pid };
+        byId.set(pid, next);
+        out.push(next);
+        return;
+      }
+      ["amountCents", "percent", "weight"].forEach(k => {
+        if (item[k] !== undefined || prev[k] !== undefined) prev[k] = (Number(prev[k]) || 0) + (Number(item[k]) || 0);
+      });
+      if (item.included !== undefined || prev.included !== undefined) prev.included = prev.included !== false || item.included !== false;
+    });
+    return out;
   }
 
   function pushMergedAssigneeLeg(list, raw) {
@@ -812,6 +835,11 @@
                 });
                 exp.splits = nextSplits;
               }
+              /* v219 (A-18): o modelo real do Splitwise usa exp.payers e exp.shares
+                 ({ participantId, amountCents | percent | weight | included }).
+                 Entradas do mesmo participante são somadas para o saldo fechar. */
+              if (Array.isArray(exp.payers)) exp.payers = mergeSplitwiseEntries(exp.payers, mergeIds, tid);
+              if (Array.isArray(exp.shares)) exp.shares = mergeSplitwiseEntries(exp.shares, mergeIds, tid);
             });
           }
           if (Array.isArray(sw.settlements)) {
@@ -820,6 +848,8 @@
               if (mergeIds.has(st.fromId)) st.fromId = tid;
               if (mergeIds.has(st.toId)) st.toId = tid;
             });
+            // acerto de alguém consigo mesmo não existe depois da unificação
+            sw.settlements = sw.settlements.filter(st => !st || st.fromId !== st.toId);
           }
           sw.participants = sw.participants.filter(p => !mergeIds.has(p.id));
           changed = true;

@@ -69,7 +69,8 @@
   }
 
   function toast(msg) {
-    if (window.FeriasApp && typeof window.FeriasApp.toast === "function") window.FeriasApp.toast(msg);
+    const bridge = window.MyPlanStateBridge || window.FeriasApp; // v219 (A-17): ponte oficial do app.js
+    if (bridge && typeof bridge.toast === "function") bridge.toast(msg);
     else if (typeof window.showToast === "function") window.showToast(msg);
   }
 
@@ -257,7 +258,7 @@
   }
 
   function getCardsPool() {
-    const core = window.FeriasApp;
+    const core = window.MyPlanStateBridge || window.FeriasApp;
     const st = core && typeof core.getState === "function" ? core.getState() : null;
     const cards = st && Array.isArray(st.cards) ? st.cards : [];
     return cards;
@@ -2509,9 +2510,18 @@
   }
 
   async function loadProjectLogo() {
-    const core = window.FeriasApp;
+    const core = window.MyPlanStateBridge || window.FeriasApp;
     const st = core && typeof core.getState === "function" ? core.getState() : null;
-    const url = (st && st.params && (st.params.logoDataUrl || st.params.logo)) || "";
+    const url = (st && st.params && (st.params.customLogo || st.params.logoDataUrl || st.params.logo)) || "";
+    if (/^\/api\/attachments\/[a-zA-Z0-9_]+$/.test(url)) {
+      // logo salva como anexo do projeto: converte em data URL para o DOCX/PDF
+      try {
+        const r = await fetch(url, { credentials: "same-origin" });
+        if (!r.ok) return "";
+        const blob = await r.blob();
+        return await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result || "")); fr.onerror = () => res(""); fr.readAsDataURL(blob); });
+      } catch { return ""; }
+    }
     return String(url || "");
   }
 

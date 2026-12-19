@@ -29,7 +29,7 @@ test("v179: código — ata em segundo plano, envio em partes, arquivo grande no
   const api = read("app/api.js");
   assert.ok(api.includes("waitAiJob(") && api.includes("async: true") && api.includes("uploadMedia") && api.includes("attachUpload"));
   const ag = read("app/agenda.js");
-  assert.ok(ag.includes("minutesFromFile") && ag.includes('data-r="file"') && ag.includes("attachUpload(") && ag.includes("const kept = Boolean(html) || attOk;"));
+  assert.ok(ag.includes("minutesFromFile") && ag.includes('data-r="file"') && ag.includes("attachUpload(") && (ag.includes("const kept = Boolean(html) || attOk;") || ag.includes("const kept = Boolean(html) || (attOk && cardSaved);")));
   assert.ok(read("app/minutes.js").includes("uploadMedia("));
   for (const l of ["pt-BR", "en-US", "es", "fr", "it", "de", "zh-CN"]) {
     const j = JSON.parse(read(`app/locales/${l}.json`));

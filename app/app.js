@@ -377,8 +377,8 @@ function convertPersonalActivityToProCard(a, targetTrip) {
     startTime: a.startTime || "",
     endTime: a.endTime || "",
     priority: "Média",
-    progress: a.done ? 100 : 0,
-    completed: Boolean(a.done),
+    progress: (a.completed || a.done) ? 100 : 0,
+    completed: Boolean(a.completed || a.done), // v219 (M-02): Pessoal grava a.completed
     client: tgtData?.params?.clientDefault || "",
     assignee: "",
     location: a.location || (a.from && a.to ? `${a.from} ➔ ${a.to}` : (a.to || a.from || "")),
@@ -3554,6 +3554,68 @@ function toast(m) {
   clearTimeout(t._t);
   t._t = setTimeout(() => t.classList.remove("show"), 2600);
 }
+
+/* v219 (A-17): ponte oficial de estado para módulos independentes (Estúdio de
+   Relatórios e afins). Entrega os cartões ativos (sem arquivados nem Lixeira) já
+   no formato que os relatórios esperam, as listas do projeto e a logo. */
+function stateBridgeAssigneeNames(a) {
+  const out = [];
+  (Array.isArray(a?.assigneesList) ? a.assigneesList : []).forEach(it => {
+    const n = String((it && typeof it === "object" ? it.name : it) || "").trim();
+    if (n && !out.some(x => x.toLowerCase() === n.toLowerCase())) out.push(n);
+  });
+  if (!out.length && a?.assignee) out.push(String(a.assignee).trim());
+  return out.filter(Boolean);
+}
+function stateBridgeSnapshot() {
+  const isPro = appMode === "professional";
+  let trips = [];
+  try { trips = getSelectedTrips(); } catch { trips = []; }
+  const sources = trips.length ? trips.map(tr => ({ trip: tr, data: tr?.data || null })) : [];
+  if (!sources.some(s => s.data === state)) sources.unshift({ trip: activeTrip, data: state });
+  const proColumns = Array.isArray(state?.columns) && state.columns.length ? state.columns : (window.PRO_DEFAULT_COLUMNS || []);
+  const seen = new Set();
+  const cards = [];
+  sources.forEach(({ trip, data }) => {
+    if (!data) return;
+    const cols = isPro
+      ? (Array.isArray(data.columns) && data.columns.length ? data.columns : proColumns)
+      : (Array.isArray(data.personalColumns) ? data.personalColumns : []);
+    const colTitle = new Map(cols.map(c => [String(c.id), String(c.title || c.name || "")]));
+    (Array.isArray(data.activities) ? data.activities : []).forEach(a => {
+      if (!a || !a.id || seen.has(a.id) || a.archived || a.deletedAt) return;
+      seen.add(a.id);
+      const names = stateBridgeAssigneeNames(a);
+      const colId = String((isPro ? a.columnId : (a.personalColId || a.columnId)) || "");
+      const listTitle = colTitle.get(colId) || "";
+      const done = Boolean(a.completed || a.done);
+      cards.push({
+        ...a,
+        title: String(a.name || a.title || ""),
+        stage: listTitle,
+        list: listTitle,
+        status: done ? "Concluído" : listTitle,
+        owner: names.join(", "),
+        responsible: names.join(", "),
+        assigneesList: Array.isArray(a.assigneesList) ? a.assigneesList : [],
+        startDate: a.start || "",
+        tripId: trip?.id || activeTrip?.id || "",
+        tripName: trip?.name || activeTrip?.name || ""
+      });
+    });
+  });
+  const params = { ...(state?.params || {}) };
+  if (!params.logoDataUrl && typeof params.customLogo === "string") params.logoDataUrl = params.customLogo;
+  return { mode: appMode, cards, activities: cards, proColumns, columns: proColumns, params, tripId: activeTrip?.id || "", tripName: activeTrip?.name || "" };
+}
+window.MyPlanStateBridge = {
+  getState: stateBridgeSnapshot,
+  getRawState: () => state,
+  getActiveTrip: () => activeTrip,
+  toast: msg => toast(msg)
+};
+// Alias retrocompatível usado pelo Estúdio de Relatórios
+if (!window.FeriasApp) window.FeriasApp = window.MyPlanStateBridge;
 
 function computeAutoStops(driveMinutes) {
   const intervalMin = Math.max(30, (Number(state.params.stopIntervalHours) || 4) * 60);
@@ -9148,9 +9210,14 @@ function delActivity(id) {
   if (ctx.trip?.role === "viewer") return toast("Viagem compartilhada somente para visualização.");
   const tgtData = ctx.data || state;
   // v102: exclusão reversível (Lixeira por 30 dias)
-  if (!window.MyPlanUtils?.moveCardToTrash?.(tgtData, id, window.FeriasApi?.getUser?.()?.name || "")) {
-    tgtData.activities = tgtData.activities.filter(x => x.id !== id);
+  const trashed = window.MyPlanUtils?.moveCardToTrash?.(tgtData, id, window.FeriasApi?.getUser?.()?.name || "");
+  if (trashed) {
+    /* v219 (M-01): na Lixeira os vínculos com outros cartões ficam ocultos e as despesas
+       do Splitwise viajam na entrada da Lixeira — tudo volta ao restaurar. */
+    saveTripRecord(ctx.trip, "Excluído");
+    return;
   }
+  tgtData.activities = tgtData.activities.filter(x => x.id !== id);
   if (window.MyPlanCardRelations?.removeCardFromAllRelations) {
     const allTripsPersonal = [...new Set([ctx.trip, ...getSelectedTrips()].filter(Boolean))];
     allTripsPersonal.forEach(tr => {

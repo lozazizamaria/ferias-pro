@@ -898,6 +898,13 @@
     );
   }
 
+  /** v219 (M-02): concluído no Modo Pessoal (completed, legado done ou lista de concluídos). */
+  function personalDone(a, params) {
+    if (!a) return false;
+    if (a.completed || a.done) return true;
+    const doneCol = params && params.personalDoneColumnId;
+    return Boolean(doneCol && a.personalColId === doneCol);
+  }
   function getCardAssigneesList(a) {
     if (!a) return [];
     const out = [];
@@ -2712,9 +2719,18 @@
         a.progress = (a.prevProgress != null && a.prevProgress < 100) ? a.prevProgress : 0;
         if (doneCol && a.columnId === doneCol.id && a.prevColumnId && tcols.some(cc => cc.id === a.prevColumnId)) a.columnId = a.prevColumnId;
       }
-      if (ch.assignee === "__none__") a.assignee = "";
-      else if (ch.assignee) a.assignee = ch.assignee;
-      if (ch.addAssignee && !getCardAssigneesList(a).some(p => p.name.toLowerCase() === ch.addAssignee.toLowerCase())) a.assignee = [a.assignee, ch.addAssignee].filter(Boolean).join(", ");
+      /* v219 (A-21): a lista de responsáveis (assigneesList) é a fonte da verdade —
+         o espelho assignee acompanha o primeiro nome. */
+      const setAsg = names => {
+        if (window.MyPlanUtils?.setCardAssignees) window.MyPlanUtils.setCardAssignees(a, names);
+        else { a.assigneesList = names.map(n => ({ name: n, travels: false })); a.assignee = names[0] || ""; }
+      };
+      if (ch.assignee === "__none__") setAsg([]);
+      else if (ch.assignee) setAsg([ch.assignee]);
+      if (ch.addAssignee) {
+        const cur = getCardAssigneesList(a);
+        if (!cur.some(p => p.name.toLowerCase() === ch.addAssignee.toLowerCase())) setAsg([...cur, { name: ch.addAssignee }]);
+      }
       if (ch.priority) a.priority = ch.priority;
       if (ch.type) a.type = ch.type;
       if (ch.addTag || ch.tag) { const tg = ch.addTag || ch.tag; a.tags = Array.isArray(a.tags) ? a.tags : []; if (!a.tags.some(t => String(t).toLowerCase() === tg.toLowerCase())) a.tags.push(tg); }
@@ -2826,8 +2842,10 @@
       const actor = window.FeriasApi?.getUser?.()?.name || "";
       sel.forEach(x => {
         const entry = window.MyPlanUtils?.moveCardToTrash ? window.MyPlanUtils.moveCardToTrash(x.trip.data, x.a.id, actor) : null;
-        if (!entry) x.trip.data.activities = (x.trip.data.activities || []).filter(a => a.id !== x.a.id);
-        cleanupRemovedProCardRelations(x.a.id, x.trip);
+        if (!entry) {
+          x.trip.data.activities = (x.trip.data.activities || []).filter(a => a.id !== x.a.id);
+          cleanupRemovedProCardRelations(x.a.id, x.trip);
+        } // v219 (M-01): na Lixeira os vínculos ficam ocultos e voltam na restauração
       });
       const touched = [...new Map(sel.map(x => [x.trip.id, x.trip])).values()];
       touched.forEach((tr, i) => core.saveTripRecord(tr, i === touched.length - 1 ? orgT("trashDone", "{n} cartão(ões) na Lixeira.", { n: sel.length }) : "", i < touched.length - 1));
@@ -3942,7 +3960,8 @@
       if (umode !== "personal" && a.columnTitle) subParts.push(a.columnTitle);
       if (finTxt) subParts.push(finTxt);
       const cardParams = meta?.tripRef?.data?.params || core.getState()?.params;
-      const done = umode === "personal" ? Boolean(a.done) : isCardDone(a, cols, cardParams);
+      // v219 (M-02): no Pessoal o status é a.completed (ou a lista de concluídos)
+      const done = umode === "personal" ? personalDone(a, cardParams) : isCardDone(a, cols, cardParams);
       const overdue = umode !== "personal" && !done && (a.end || a.start) < todayISO;
       const typeColStyle = info.isCustom && info.color ? `--t-color:${core.esc(info.color)};` : "";
       const rowStyleExtra = `${meta ? `--cal-color:${meta.calColor};` : ""}${typeColStyle}`;
@@ -12963,8 +12982,10 @@
     const entry = window.MyPlanUtils?.moveCardToTrash
       ? window.MyPlanUtils.moveCardToTrash(ctx.data, id, actor)
       : null;
-    if (!entry) ctx.data.activities = (ctx.data.activities || []).filter(x => x.id !== id);
-    cleanupRemovedProCardRelations(id, ctx.trip);
+    if (!entry) {
+      ctx.data.activities = (ctx.data.activities || []).filter(x => x.id !== id);
+      cleanupRemovedProCardRelations(id, ctx.trip);
+    } // v219 (M-01): na Lixeira os vínculos ficam ocultos e voltam na restauração
     core.saveTripRecord(ctx.trip, tPro("pm.trash.moved", null, "Cartão movido para a Lixeira (restaurável por 30 dias)"));
   }
 
@@ -15869,7 +15890,7 @@
       ? getProTypeInfo(a.type, data)
       : ((window.ACTIVITY_TYPES && window.ACTIVITY_TYPES[a.type]) || { label: a.type || "", short: a.type || "", icon: "" });
     const cols = Array.isArray(data.columns) && data.columns.length ? data.columns : getMergedColumns();
-    const done = isPro ? isCardDone(a, cols, data.params) : Boolean(a.done);
+    const done = isPro ? isCardDone(a, cols, data.params) : personalDone(a, data.params);
     const acts = Array.isArray(data.activities) ? data.activities : [];
     const byId = new Map(acts.map(x => [x.id, x]));
     const depApi = window.MyPlanDeps;

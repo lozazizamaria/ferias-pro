@@ -11,6 +11,8 @@ const crypto = require("node:crypto");
 const AI_CALL_OPTS = new (require("node:async_hooks").AsyncLocalStorage)();
 const { execFile } = require("node:child_process");
 const { buildDocxBuffer, buildPptxBuffer } = require("./ooxml");
+const OoxmlReader = require("./ooxml");
+const TripMerge = require("./trip-merge");
 const { buildReportDocx, extractAcronyms } = require("./docx-builder");
 const { createStorage } = require("./storage");
 const IdentityResolver = require("../app/user-identity-resolver.js");
@@ -373,6 +375,8 @@ function pushNotificationToUser(userId, payload) {
     readAt: null,
     createdAt: payload.createdAt || now
   };
+  // v219 (M-13): contagem usada em {count} (lote de cartões, associações) — antes se perdia
+  if (Number.isFinite(Number(payload.extraCount)) && payload.extraCount !== "" && payload.extraCount !== null) notif.extraCount = Math.max(0, Math.round(Number(payload.extraCount)));
   db.notifications.unshift(notif);
   if (db.notifications.length > 2000) db.notifications.length = 2000;
   // E4: avisa em tempo real as abas conectadas por SSE (depois que o save atual concluir)
@@ -693,8 +697,23 @@ function diffAndNotifySharedTrip(trip, prevData, nextData, actorUser) {
     }
   }
 
-  // Limitar a 3 eventos mais relevantes por salvamento para não inundar o sininho
-  events.slice(0, 3).forEach(ev => {
+  // Limitar a 3 eventos mais relevantes por salvamento para não inundar o sininho.
+  // v219 (M-13): edição em lote vira 2 avisos + 1 resumo com o total (antes os demais sumiam).
+  let toSend = events.slice(0, 3);
+  if (events.length > 3) {
+    const cardEvents = events.filter(ev => ev.entityType === "card");
+    toSend = events.slice(0, 2);
+    toSend.push({
+      actionKey: "cards_bulk_updated",
+      entityTitle: projectTitle,
+      extraCount: cardEvents.length || events.length,
+      targetTab: mode === "professional" ? "pro-board" : "gantt",
+      entityType: "project",
+      entityId: "",
+      section: "cards"
+    });
+  }
+  toSend.forEach(ev => {
     recipients.forEach(uid => {
       pushNotificationToUser(uid, {
         kind: "share",
@@ -708,7 +727,8 @@ function diffAndNotifySharedTrip(trip, prevData, nextData, actorUser) {
         targetTab: ev.targetTab,
         entityType: ev.entityType,
         entityId: ev.entityId,
-        section: ev.section
+        section: ev.section,
+        ...(ev.extraCount !== undefined ? { extraCount: ev.extraCount } : {})
       });
     });
   });
@@ -2609,6 +2629,14 @@ function getLegacyMigrationData() {
   return null;
 }
 
+/** v219 (M-11): dono legítimo — o próprio dono ou a mesma pessoa por conta unificada
+ *  (e-mails secundários confirmados), exatamente como getTripAccess decide "owner". */
+function isTripOwnerUser(trip, user) {
+  if (!trip || !user) return false;
+  if (trip.ownerId === user.id) return true;
+  return getTripAccess(trip, user) === "owner";
+}
+
 function getTripAccess(trip, user) {
   if (!trip || !user) return null;
   if (trip.ownerId === user.id) return "owner";
@@ -2966,7 +2994,12 @@ function escapeHtml(str) {
 function collectReferencedAttachmentIds(data, out = new Set()) {
   const stack = [data];
   let guard = 0;
-  while (stack.length && guard++ < 400000) {
+  while (stack.length) {
+    if (guard++ >= 400000) {
+      // v219 (M-12): estrutura grande demais — avisa quem chamou que a coleta ficou incompleta
+      out.truncated = true;
+      break;
+    }
     const v = stack.pop();
     if (!v || typeof v !== "object") continue;
     if (Array.isArray(v)) {
@@ -3005,10 +3038,12 @@ function isAttachmentReferencedElsewhere(attId, { exceptTripId = "", exceptCardI
     const acts = Array.isArray(t.data.activities) ? t.data.activities : [];
     for (const a of acts) {
       if (!a || (exceptCardId && a.id === exceptCardId)) continue;
-      if (collectReferencedAttachmentIds(a).has(attId)) return true;
+      const r = collectReferencedAttachmentIds(a);
+      if (r.truncated || r.has(attId)) return true; // v219 (M-12): na dúvida, o anexo fica
     }
     const { activities, ...rest } = t.data;
-    if (collectReferencedAttachmentIds(rest).has(attId)) return true;
+    const rr = collectReferencedAttachmentIds(rest);
+    if (rr.truncated || rr.has(attId)) return true;
   }
   return false;
 }
@@ -3042,7 +3077,8 @@ function reconcileTripAttachments(trip, user) {
   }
 
   // Segunda passada: anexos deste projeto que ele não usa mais
-  const unreferenced = Object.values(db.attachments || {}).filter(m => m && m.tripId === trip.id && !refs.has(m.id));
+  // v219 (M-12): se a varredura bateu no teto, a lista de referências pode estar incompleta — não apaga nada
+  const unreferenced = refs.truncated ? [] : Object.values(db.attachments || {}).filter(m => m && m.tripId === trip.id && !refs.has(m.id));
   if (unreferenced.length) {
     let otherRefs = null;
     const now = Date.now();
@@ -3051,9 +3087,12 @@ function reconcileTripAttachments(trip, user) {
         otherRefs = new Map();
         for (const t of Object.values(db.trips || {})) {
           if (!t || t.id === trip.id) continue;
-          collectReferencedAttachmentIds(t.data || {}).forEach(id => { if (!otherRefs.has(id)) otherRefs.set(id, t.id); });
+          const r = collectReferencedAttachmentIds(t.data || {});
+          if (r.truncated) otherRefs.truncated = true;
+          r.forEach(id => { if (!otherRefs.has(id)) otherRefs.set(id, t.id); });
         }
       }
+      if (otherRefs.truncated) break;
       if (otherRefs.has(meta.id)) {
         // Cartão foi movido para outro projeto (que salvou antes da origem): o anexo acompanha o cartão
         meta.tripId = otherRefs.get(meta.id);
@@ -5312,6 +5351,35 @@ function cleanupMediaUploads() {
     if (now - u.createdAt > 12 * 3600 * 1000) { try { fs.unlinkSync(u.path); } catch {} MEDIA_UPLOADS.delete(id); }
   }
 }
+/* v219 (A-16): varre o disco — depois de um reinício o Map em memória some e os
+   arquivos de DATA_DIR/tmp-uploads ficavam para sempre (inclusive os "keep"). */
+function sweepTmpUploadsDir(now = Date.now(), maxAgeMs = 12 * 3600 * 1000) {
+  cleanupMediaUploads();
+  const live = new Set([...MEDIA_UPLOADS.values()].map(u => path.resolve(u.path)));
+  let removed = 0;
+  let names = [];
+  try { names = fs.readdirSync(mediaUploadDir()); } catch { return 0; }
+  for (const name of names) {
+    const fp = path.join(mediaUploadDir(), name);
+    if (live.has(path.resolve(fp))) continue;
+    try {
+      const st = fs.statSync(fp);
+      if (st.isFile() && now - st.mtimeMs > maxAgeMs) { fs.unlinkSync(fp); removed++; }
+    } catch {}
+  }
+  return removed;
+}
+/* v219 (M-14): coleções temporárias que só cresciam (confirmações de e-mail vencidas
+   e resultados de tarefas de IA). */
+function pruneExpiredCollections(now = Date.now()) {
+  let dirty = false;
+  for (const [k, v] of Object.entries(db.emailVerifications || {})) {
+    const exp = Number(v?.expiresAt) || 0;
+    if (!v || (exp && exp <= now) || (!exp && now - (Number(v.createdAt) || 0) > 7 * 86400000)) { delete db.emailVerifications[k]; dirty = true; }
+  }
+  for (const [k, j] of AI_JOBS) if (now - j.createdAt > 2 * 3600 * 1000 && j.status !== "running") AI_JOBS.delete(k);
+  return dirty;
+}
 function getMediaUpload(id, userId) {
   const u = MEDIA_UPLOADS.get(String(id || ""));
   return u && u.userId === userId ? u : null;
@@ -5327,10 +5395,14 @@ function readRawBody(req, max) {
 /* Gemini: até ~14 MB vai junto na chamada (como antes); acima disso usa o envio de arquivos grandes
    do Gemini (aceita horas de áudio) e apaga o arquivo de lá no fim. */
 async function geminiMediaFromUpload(apiKey, up) {
-  const size = fs.statSync(up.path).size;
+  const size = (await fs.promises.stat(up.path)).size;
   if (size <= 14 * 1024 * 1024) {
-    return { part: { inlineData: { mimeType: up.mimeType, data: fs.readFileSync(up.path).toString("base64") } }, cleanup: async () => {} };
+    return { part: { inlineData: { mimeType: up.mimeType, data: (await fs.promises.readFile(up.path)).toString("base64") } }, cleanup: async () => {} };
   }
+  if (size > MEDIA_UPLOAD_MAX) throw new Error("Arquivo grande demais para a IA.");
+  /* v219 (A-16): áudios grandes vão do disco direto para a IA (Blob lido sob demanda),
+     sem carregar o arquivo inteiro na memória do servidor. */
+  const uploadBody = typeof fs.openAsBlob === "function" ? await fs.openAsBlob(up.path) : await fs.promises.readFile(up.path);
   const base = "https://generativelanguage.googleapis.com";
   const start = await fetchWithTimeout(`${base}/upload/v1beta/files`, {
     method: "POST",
@@ -5342,7 +5414,7 @@ async function geminiMediaFromUpload(apiKey, up) {
   const sent = await fetchWithTimeout(upUrl, {
     method: "POST",
     headers: { "Content-Length": String(size), "X-Goog-Upload-Offset": "0", "X-Goog-Upload-Command": "upload, finalize" },
-    body: fs.readFileSync(up.path)
+    body: uploadBody
   }, 900000);
   const sj = await sent.json().catch(() => null);
   let file = sj?.file;
@@ -5682,6 +5754,8 @@ function mergeTripDataByCard(serverData, clientData, changes) {
     }
   }
   out.activities = acts;
+  // v219 (A-20): coleções que não são cartões também juntam item a item (com exclusões)
+  if (changes.items && typeof changes.items === "object") TripMerge.mergeCollections(out, serverData || {}, clientData, changes.items);
   return out;
 }
 
@@ -5833,6 +5907,8 @@ function buildGoogleWalletSaveUrl(issuerId, saJsonStr, activity, tripName, origi
   if (!sa.client_email || !sa.private_key) {
     throw new Error("Service Account precisa conter client_email e private_key.");
   }
+  // v219 (M-08): chave colada com "\n" literal (comum em variáveis de ambiente) vira PEM válido
+  sa.private_key = String(sa.private_key).replace(/\\n/g, "\n");
   const act = activity && typeof activity === "object" ? activity : {};
   const suffix = crypto.createHash("md5").update(`${act.id || act.name || "pass"}-${act.start || ""}`).digest("hex").slice(0, 12);
   const classId = `${issuerId}.ferias_pro_pass_v1`;
@@ -8662,7 +8738,7 @@ const server = http.createServer(async (req, res) => {
       const list = Array.isArray(db.deletionRequests) ? db.deletionRequests : [];
       const entry = list.find(r => r && r.id === delReqRespondMatch[1]);
       if (!entry) return sendJson(res, 404, { ok: false, error: "Solicitação não encontrada." });
-      if (entry.ownerId !== auth.user.id) {
+      if (entry.ownerId !== auth.user.id && !isTripOwnerUser(db.trips[entry.tripId], auth.user)) {
         return sendJson(res, 403, { ok: false, error: "Apenas o criador do planejamento pode responder a esta solicitação." });
       }
       if (entry.status !== "pending") {
@@ -8713,7 +8789,7 @@ const server = http.createServer(async (req, res) => {
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const trip = db.trips[shareCreateMatch[1]];
       if (!trip) return sendJson(res, 404, { ok: false, error: "Viagem não encontrada." });
-      if (trip.ownerId !== auth.user.id) {
+      if (!isTripOwnerUser(trip, auth.user)) {
         return sendJson(res, 403, { ok: false, error: "Apenas o dono da viagem pode compartilhar." });
       }
       const body = await readBody(req);
@@ -8747,7 +8823,7 @@ const server = http.createServer(async (req, res) => {
       const share = {
         id: uid("sh_"),
         tripId: trip.id,
-        ownerId: auth.user.id,
+        ownerId: trip.ownerId || auth.user.id,
         targetEmail,
         targetUserId: recipient ? recipient.id : null,
         role,
@@ -8769,7 +8845,7 @@ const server = http.createServer(async (req, res) => {
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const trip = db.trips[shareResendMatch[1]];
       if (!trip) return sendJson(res, 404, { ok: false, error: "Planejamento não encontrado." });
-      if (trip.ownerId !== auth.user.id) {
+      if (!isTripOwnerUser(trip, auth.user)) {
         return sendJson(res, 403, { ok: false, error: "Apenas o criador pode reenviar convites." });
       }
       const share = db.shares.find(s => s.id === shareResendMatch[2] && s.tripId === trip.id);
@@ -8792,10 +8868,13 @@ const server = http.createServer(async (req, res) => {
       const idx = db.shares.findIndex(s => s.id === shareDeleteMatch[2] && s.tripId === trip.id);
       if (idx === -1) return sendJson(res, 404, { ok: false, error: "Compartilhamento não encontrado." });
       const sh = db.shares[idx];
-      if (trip.ownerId !== auth.user.id && sh.targetEmail !== auth.user.email) {
+      const isOwnerHere = isTripOwnerUser(trip, auth.user);
+      const isShareTarget = sh.targetUserId === auth.user.id
+        || getUserVerifiedEmails(auth.user).includes(String(sh.targetEmail || "").trim().toLowerCase());
+      if (!isOwnerHere && !isShareTarget) {
         return sendJson(res, 403, { ok: false, error: "Sem permissão." });
       }
-      const leftByCollaborator = trip.ownerId !== auth.user.id;
+      const leftByCollaborator = !isOwnerHere;
       db.shares.splice(idx, 1);
       if (leftByCollaborator && trip.ownerId) {
         const mode = getTripMode(trip);
@@ -10043,60 +10122,9 @@ Regras importantes:
         return sendJson(res, 400, { ok: false, error: "Nenhum anexo informado para leitura." });
       }
 
-      const extractOoxmlText = buf => {
-        const MAX_XML_ENTRIES = 40;
-        const MAX_ENTRY_RAW_BYTES = 4 * 1024 * 1024;
-        const MAX_ENTRY_OUT_BYTES = 2 * 1024 * 1024;
-        const MAX_TOTAL_OUT_BYTES = 6 * 1024 * 1024;
-        try {
-          const texts = [];
-          let pos = 0;
-          let xmlEntriesRead = 0;
-          let totalOutBytes = 0;
-          while (pos + 30 < buf.length && xmlEntriesRead < MAX_XML_ENTRIES && totalOutBytes < MAX_TOTAL_OUT_BYTES) {
-            const sig = buf.readUInt32LE(pos);
-            if (sig !== 0x04034b50) break;
-            const method = buf.readUInt16LE(pos + 8);
-            const compSize = buf.readUInt32LE(pos + 18);
-            const nameLen = buf.readUInt16LE(pos + 26);
-            const extraLen = buf.readUInt16LE(pos + 28);
-            const nameStart = pos + 30;
-            const name = buf.toString("utf8", nameStart, nameStart + nameLen);
-            const dataStart = nameStart + nameLen + extraLen;
-            const dataEnd = dataStart + compSize;
-            if (
-              compSize > 0
-              && compSize <= MAX_ENTRY_RAW_BYTES
-              && dataEnd <= buf.length
-              && /\.xml$/i.test(name)
-              && /(word\/document|ppt\/slides\/slide|xl\/sharedStrings|xl\/worksheets\/sheet)/i.test(name)
-            ) {
-              xmlEntriesRead++;
-              const rawEntry = buf.subarray(dataStart, dataEnd);
-              let outBuf = null;
-              if (method === 0) outBuf = rawEntry.subarray(0, MAX_ENTRY_OUT_BYTES);
-              else if (method === 8) outBuf = zlib.inflateRawSync(rawEntry, { maxOutputLength: MAX_ENTRY_OUT_BYTES });
-              if (outBuf && outBuf.length) {
-                totalOutBytes += outBuf.length;
-                const xmlStr = outBuf.toString("utf8");
-                const cleaned = xmlStr
-                  .replace(/<\/(w:p|a:p|row|si|tr)>/gi, "\n")
-                  .replace(/<[^>]+>/g, " ")
-                  .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-                  .replace(/[ \t]+/g, " ")
-                  .replace(/\n{3,}/g, "\n\n")
-                  .trim();
-                if (cleaned) texts.push(cleaned);
-              }
-            }
-            if (compSize === 0 && (buf.readUInt16LE(pos + 6) & 0x08)) break;
-            pos = dataEnd;
-          }
-          return texts.join("\n\n").slice(0, 28000);
-        } catch {
-          return "";
-        }
-      };
+      // v219 (A-19): leitor OOXML único pelo Central Directory (server/ooxml.js)
+      const extractOoxmlText = buf => OoxmlReader.extractOoxmlText(buf, { maxChars: 28000, maxXmlEntries: 40 });
+      const SUMMARIZE_MAX_FILE_BYTES = 40 * 1024 * 1024;
 
       const parts = [];
       let totalInlineBytes = 0;
@@ -10125,7 +10153,13 @@ Regras importantes:
           if (access || isSuperAdminEmail(auth.user.email)) {
             const filePath = attachmentFilePath(attMeta);
             if (filePath && filePath.startsWith(uploadsBase) && fs.existsSync(filePath)) {
-              buf = fs.readFileSync(filePath);
+              // v219 (A-16): confere o tamanho antes de carregar na memória
+              const st = await fs.promises.stat(filePath).catch(() => null);
+              if (!st || st.size > SUMMARIZE_MAX_FILE_BYTES) {
+                parts.push({ text: `[Arquivo anexo grande demais para leitura direta: ${fName}]` });
+                continue;
+              }
+              buf = await fs.promises.readFile(filePath);
               mime = String(attMeta.mimeType || mime || "").toLowerCase();
             }
           }
@@ -10755,10 +10789,11 @@ REGRAS INVIOLÁVEIS:
       // 3. Solicitações de Exclusão Pendentes (10 dias) onde sou criador ou solicitante
       const now = Date.now();
       const pendingDeletions = (db.deletionRequests || [])
-        .filter(r => r && r.status === "pending" && (r.ownerId === me.id || r.requesterId === me.id))
+        // v219 (M-14): o pedido grava requestedById/requestedAt (requesterId/createdAt ficam como legado)
+        .filter(r => r && r.status === "pending" && (r.ownerId === me.id || (r.requestedById || r.requesterId) === me.id))
         .map(r => {
           const t = db.trips[r.tripId];
-          const reqUser = resolvePerson(r.requesterId, r.requesterEmail);
+          const reqUser = resolvePerson(r.requestedById || r.requesterId, r.requestedByEmail || r.requesterEmail);
           const ownUser = resolvePerson(r.ownerId, "");
           const daysRemaining = Math.max(0, Math.ceil(((r.expiresAt || now) - now) / (24 * 60 * 60 * 1000)));
           return {
@@ -10770,7 +10805,7 @@ REGRAS INVIOLÁVEIS:
             requesterEmail: reqUser.email,
             ownerName: ownUser.displayName,
             daysRemaining,
-            createdAt: r.createdAt
+            createdAt: r.requestedAt || r.createdAt
           };
         });
 
@@ -10799,8 +10834,9 @@ REGRAS INVIOLÁVEIS:
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const sid = leaveShareMatch[1];
-      const myEmailLow = String(auth.user.email || "").trim().toLowerCase();
-      const idx = (db.shares || []).findIndex(s => s && s.id === sid && (s.targetUserId === auth.user.id || String(s.targetEmail || "").toLowerCase() === myEmailLow));
+      // v219 (M-11): convite aceito pelo e-mail secundário confirmado também pode ser deixado
+      const myEmails = getUserVerifiedEmails(auth.user);
+      const idx = (db.shares || []).findIndex(s => s && s.id === sid && (s.targetUserId === auth.user.id || myEmails.includes(String(s.targetEmail || "").trim().toLowerCase())));
       if (idx === -1) return sendJson(res, 404, { ok: false, error: "Compartilhamento não encontrado." });
       const sh = db.shares[idx];
       db.shares.splice(idx, 1);
@@ -10832,7 +10868,7 @@ REGRAS INVIOLÁVEIS:
       const auth = getAuthUser(req);
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const trip = db.trips[revokeSwMatch[1]];
-      if (!trip || trip.ownerId !== auth.user.id) return sendJson(res, 403, { ok: false, error: "Sem permissão." });
+      if (!trip || !isTripOwnerUser(trip, auth.user)) return sendJson(res, 403, { ok: false, error: "Sem permissão." });
       // v218 (A-07): o link público vive em trip.splitwiseInviteToken — revogar apaga de verdade
       trip.splitwiseInviteToken = "";
       trip.splitwiseInviteCreatedAt = 0;
@@ -11361,8 +11397,10 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
         return sendJson(res, 200, { ok: true, available: false });
       }
       try {
-        const markers = stops.map((p, i) => `markers=color:${i === 0 ? "green" : (i === stops.length - 1 ? "red" : "blue")}|label:${i + 1}|${encodeURIComponent(p + ", Brasil")}`).join("&");
-        const pathParam = "path=color:0x0284c7ff|weight:4|" + stops.map(p => encodeURIComponent(p + ", Brasil")).join("|");
+        // v219 (M-08): region=BR já prefere o Brasil; o sufixo forçado levava "Paris" para cá
+        const place = p => String(p || "").trim().slice(0, 200);
+        const markers = stops.map((p, i) => `markers=color:${i === 0 ? "green" : (i === stops.length - 1 ? "red" : "blue")}|label:${i + 1}|${encodeURIComponent(place(p))}`).join("&");
+        const pathParam = "path=color:0x0284c7ff|weight:4|" + stops.map(p => encodeURIComponent(place(p))).join("|");
         const mapUrl = `https://maps.googleapis.com/maps/api/staticmap?size=640x250&scale=2&language=pt-BR&region=BR&${markers}&${pathParam}&key=${encodeURIComponent(key)}`;
         const mRes = await fetchWithTimeout(mapUrl, {}, 12000);
         const ct = mRes.headers.get("content-type") || "";
@@ -11642,7 +11680,7 @@ Nunca invente dados que não existam. Se não houver atas ou anexos, retorne arr
       if (!auth) return sendJson(res, 401, { ok: false, error: "Não autenticado." });
       const trip = db.trips[calTokenRotateMatch[1]];
       if (!trip) return sendJson(res, 404, { ok: false, error: "Viagem não encontrada." });
-      if (trip.ownerId !== auth.user.id) return sendJson(res, 403, { ok: false, error: "Sem permissão." });
+      if (!isTripOwnerUser(trip, auth.user)) return sendJson(res, 403, { ok: false, error: "Sem permissão." });
       trip.calToken = crypto.randomBytes(18).toString("hex");
       saveDb();
       return sendJson(res, 200, { ok: true, calToken: trip.calToken });
@@ -11730,6 +11768,10 @@ function runSchedulerTick() {
       if (!v || v.expiresAt <= now) walletPassTokens.delete(tk);
     }
     pruneRateLimits();
+    // v219 (A-16/M-14): arquivos temporários esquecidos e coleções vencidas
+    try { if (pruneExpiredCollections(now)) dirty = true; } catch {}
+    try { sweepTmpUploadsDir(now); } catch {}
+    try { if (whatsAppRoutes && typeof whatsAppRoutes.sweepSpool === "function") whatsAppRoutes.sweepSpool(3 * 3600 * 1000); } catch {}
     if (dirty) saveDb();
 
     // v136: notificações proativas pelo WhatsApp e sincronização automática com o Google Agenda
@@ -11824,6 +11866,11 @@ try {
 } catch (err) {
   console.warn("Prévia de links: falha ao regenerar as imagens —", err.message);
 }
+
+/* v219 (M-14): keep-alive maior que o do Nginx (60 s) evita 502 por conexão reaproveitada
+   que o Node já fechou; headersTimeout precisa ser maior que o keepAliveTimeout. */
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
 
 server.listen(PORT, HOST, () => {
   const sys = getGlobalConfig();

@@ -725,7 +725,7 @@
   }
 
   /** E3: carrega módulos pesados sob demanda (uma única vez), com o mesmo cache-busting do shell. */
-  const APP_ASSET_VER = "218";
+  const APP_ASSET_VER = "219";
   const lazyScripts = new Map();
   function loadScriptOnce(src, globalName) {
     if (typeof document === "undefined") return Promise.resolve(false);
@@ -757,7 +757,7 @@
     pmAi: ["pm-ai.js", "MyPlanPmAi"],
     raid: ["pm-raid.js", "MyPlanRaid"],
     trash: ["pm-trash.js", "MyPlanTrash"],
-    portal: ["pm-portal.js", "MyPlanPortal"],
+    portal: ["portal-layer.js", "MyPlanPortalLayer"], // v219 (M-13): pm-portal.js nunca existiu
     calendarLinks: ["pm-calendar.js", "MyPlanCalendarLinks"],
     bizagiCore: ["bizagi-core.js", "MyPlanBizagiCore"],
     bizagi: ["bizagi-pro.js", "MyPlanBizagi"],
@@ -826,6 +826,38 @@
     return "tr_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   }
   /** Move o cartão para data.trash (soft delete). Anexos continuam referenciados → o servidor não os remove. */
+  /* v219 (A-21): responsáveis de um cartão — assigneesList é a fonte; assignee é o espelho
+     do primeiro nome (dados legados podem ter só assignee, inclusive "A, B"). */
+  function cardAssigneeNames(card) {
+    const out = [];
+    const add = v => {
+      const n = String((v && typeof v === "object" ? (v.name || v.email) : v) || "").trim();
+      if (n && !out.some(x => x.toLowerCase() === n.toLowerCase())) out.push(n);
+    };
+    (Array.isArray(card?.assigneesList) ? card.assigneesList : []).forEach(add);
+    if (!out.length) (Array.isArray(card?.assignees) ? card.assignees : []).forEach(add);
+    if (!out.length && card?.assignee) String(card.assignee).split(/\s*[,;]\s*/).forEach(add);
+    return out;
+  }
+  /** Grava a lista de responsáveis mantendo assigneesList e assignee sincronizados. */
+  function setCardAssignees(card, names) {
+    if (!card || typeof card !== "object") return card;
+    const prev = Array.isArray(card.assigneesList) ? card.assigneesList : [];
+    const list = [];
+    (Array.isArray(names) ? names : []).forEach(raw => {
+      const n = String((raw && typeof raw === "object" ? raw.name : raw) || "").trim();
+      if (!n || list.some(e => e.name.toLowerCase() === n.toLowerCase())) return;
+      const kept = prev.find(e => e && typeof e === "object" && String(e.name || "").toLowerCase() === n.toLowerCase());
+      list.push(kept ? { ...kept, name: n } : { name: n, travels: false });
+    });
+    card.assigneesList = list;
+    card.assignee = list[0]?.name || "";
+    card.assigneeTravels = Boolean(list[0]?.travels);
+    card.assigneeTravelMode = list[0]?.travelMode || "";
+    card.assigneeTravelStart = list[0]?.travelStart || "";
+    card.assigneeTravelEnd = list[0]?.travelEnd || "";
+    return card;
+  }
   function moveCardToTrash(data, cardId, actor = "", now = Date.now()) {
     if (!data || !Array.isArray(data.activities)) return null;
     const idx = data.activities.findIndex(a => a && String(a.id) === String(cardId));
@@ -841,6 +873,17 @@
       columnId: String(card?.columnId || "")
     };
     data.trash.unshift(entry);
+    /* v219 (M-01): relações entre cartões ficam onde estão (o cartão some da lista e
+       os vínculos ficam ocultos enquanto está na Lixeira) e as despesas do Splitwise
+       geradas por ele viajam junto na entrada da Lixeira — tudo volta na restauração
+       e só é apagado na exclusão definitiva. */
+    if (data.splitwise && Array.isArray(data.splitwise.expenses)) {
+      const linked = data.splitwise.expenses.filter(e => e && String(e.sourceActivityId || "") === String(cardId));
+      if (linked.length) {
+        entry.splitwiseExpenses = linked;
+        data.splitwise.expenses = data.splitwise.expenses.filter(e => !linked.includes(e));
+      }
+    }
     // Remove referências de dependência apontando para o cartão excluído (restauradas junto com ele)
     data.activities.forEach(a => {
       if (!a || !Array.isArray(a.deps)) return;
@@ -865,6 +908,7 @@
     if (data.activities.some(a => a && String(a.id) === String(card.id))) card.id = card.id + "_r" + Math.random().toString(36).slice(2, 5);
     const cols = Array.isArray(data.columns) ? data.columns : [];
     if (card.columnId && cols.length && !cols.some(c => c.id === card.columnId)) card.columnId = cols[0].id;
+    const originalId = String(entry.card.id || "");
     data.activities.push(card);
     (entry.depRefs || []).forEach(ref => {
       const succ = data.activities.find(a => a && String(a.id) === String(ref.succId));
@@ -872,17 +916,57 @@
       if (!Array.isArray(succ.deps)) succ.deps = [];
       if (!succ.deps.some(d => String(d.id) === String(card.id))) succ.deps.push({ ...ref.dep, id: card.id });
     });
+    // v219 (M-01): vínculos bidirecionais e despesas do Splitwise voltam junto
+    const peers = Array.isArray(card.relatedCardIds) ? card.relatedCardIds.map(String) : [];
+    data.activities.forEach(a => {
+      if (!a || a === card || !peers.includes(String(a.id))) return;
+      if (!Array.isArray(a.relatedCardIds)) a.relatedCardIds = [];
+      if (!a.relatedCardIds.map(String).includes(String(card.id))) a.relatedCardIds.push(card.id);
+    });
+    if (Array.isArray(entry.splitwiseExpenses) && entry.splitwiseExpenses.length) {
+      if (!data.splitwise || typeof data.splitwise !== "object") data.splitwise = {};
+      if (!Array.isArray(data.splitwise.expenses)) data.splitwise.expenses = [];
+      const have = new Set(data.splitwise.expenses.map(e => e && e.id));
+      entry.splitwiseExpenses.forEach(e => {
+        if (!e || have.has(e.id)) return;
+        data.splitwise.expenses.push(String(e.sourceActivityId || "") === originalId ? { ...e, sourceActivityId: card.id } : e);
+      });
+    }
     return card;
+  }
+  /** v219 (M-01): limpeza definitiva — tira o cartão das relações dos outros cartões do projeto. */
+  function forgetTrashedCard(data, entry) {
+    const id = String(entry?.card?.id || "");
+    if (!id || !data || !Array.isArray(data.activities)) return;
+    if (data.activities.some(a => a && String(a.id) === id)) return; // um cartão com o mesmo id voltou
+    data.activities.forEach(a => {
+      if (a && Array.isArray(a.relatedCardIds) && a.relatedCardIds.map(String).includes(id)) {
+        a.relatedCardIds = a.relatedCardIds.filter(x => String(x) !== id);
+      }
+    });
+  }
+  /** v219 (M-01): exclui definitivamente uma entrada da Lixeira. */
+  function purgeTrashEntry(data, entryId) {
+    if (!data || !Array.isArray(data.trash)) return false;
+    const entry = data.trash.find(e => e && e.id === entryId);
+    if (!entry) return false;
+    data.trash = data.trash.filter(e => e !== entry);
+    forgetTrashedCard(data, entry);
+    return true;
   }
   /** Remove definitivamente itens com mais de 30 dias. Retorna quantos foram expurgados. */
   function purgeExpiredTrash(data, now = Date.now(), days = TRASH_RETENTION_DAYS) {
     if (!data || !Array.isArray(data.trash)) return 0;
     const limit = now - days * 86400000;
     const before = data.trash.length;
+    const expired = [];
     data.trash = data.trash.filter(e => {
       const t = Date.parse(e?.deletedAt || "");
-      return Number.isFinite(t) && t >= limit;
+      const keep = Number.isFinite(t) && t >= limit;
+      if (!keep) expired.push(e);
+      return keep;
     });
+    expired.forEach(e => forgetTrashedCard(data, e));
     return before - data.trash.length;
   }
   function trashDaysLeft(entry, now = Date.now(), days = TRASH_RETENTION_DAYS) {
@@ -1068,8 +1152,11 @@
     carryEnterpriseKeys,
     TRASH_RETENTION_DAYS,
     moveCardToTrash,
+    cardAssigneeNames,
+    setCardAssignees,
     restoreFromTrash,
     purgeExpiredTrash,
+    purgeTrashEntry,
     trashDaysLeft,
     registerSaveHook,
     runSaveHooks,

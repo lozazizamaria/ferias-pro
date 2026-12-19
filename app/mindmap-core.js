@@ -187,10 +187,13 @@
   const subtasksOf = c => (Array.isArray(c && c.subtasks) ? c.subtasks : []).filter(s => s && oneLine(s.text, 10));
   function assigneeNames(c) {
     const out = [];
-    (Array.isArray(c && c.assignees) ? c.assignees : []).forEach(a => {
+    // v219 (A-21): assigneesList (modelo atual) primeiro; assignees/assignee só em dados antigos
+    const fromList = list => (Array.isArray(list) ? list : []).forEach(a => {
       const nm = oneLine(typeof a === "string" ? a : (a && (a.name || a.email)), 80);
       if (nm && !out.includes(nm)) out.push(nm);
     });
+    fromList(c && c.assigneesList);
+    if (!out.length) fromList(c && c.assignees);
     if (!out.length && c && c.assignee) out.push(oneLine(c.assignee, 80));
     return out.filter(Boolean);
   }

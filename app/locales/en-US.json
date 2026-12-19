@@ -1085,6 +1085,7 @@
   "notif.time_days": "{n}d ago",
   "notif.act_card_created": "{actor} created the card {entity}",
   "notif.act_card_edited": "{actor} edited the card {entity}",
+  "notif.act_cards_bulk_updated": "{actor} updated {count} cards at once in project {project}",
   "notif.act_card_deleted": "{actor} deleted the card {entity}",
   "notif.act_card_moved": "{actor} moved the card {entity}",
   "notif.act_card_completed": "{actor} completed the card {entity}",

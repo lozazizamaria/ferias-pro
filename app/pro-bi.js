@@ -45,6 +45,13 @@
   };
 
   /* ---------- HELPERS DE DATA, SEMANA E DEDUPLICAÇÃO ---------- */
+  /** v219 (M-02): quantas atas o cartão tem (lista c.minutes; c.minutesHtml legado). */
+  function cardMinutesCount(c) {
+    const list = Array.isArray(c && c.minutes) ? c.minutes.filter(m => m && typeof m === "object") : [];
+    if (list.length) return list.length;
+    return c && c.minutesHtml && String(c.minutesHtml).replace(/<[^>]+>/g, "").trim().length > 10 ? 1 : 0;
+  }
+
   function isoWeekNumber(iso) {
     const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (!m) return 0;
@@ -215,7 +222,7 @@
 
       // Governança: Anexos, Meet, Atas
       if ((Array.isArray(c.attachments) && c.attachments.length) || (Array.isArray(c.links) && c.links.length)) withAttach++;
-      const hasMeet = Boolean(c.meetUrl || c.type === "Reunião" || c.type === "Reunião Online");
+      const hasMeet = Boolean(c.meetUrl || c.meetingLink || c.type === "Reunião" || c.type === "Reunião Online");
       const ym = start.length >= 7 ? start.slice(0, 7) : "";
       if (hasMeet) {
         withMeet++;
@@ -227,9 +234,11 @@
           if (done) mm.done++;
         }
       }
-      if (c.minutesHtml && String(c.minutesHtml).replace(/<[^>]+>/g, "").trim().length > 10) {
-        withMinutes++;
-        if (ym) minutesByMonth.set(ym, (minutesByMonth.get(ym) || 0) + 1);
+      // v219 (M-02): atas vivem em c.minutes (lista); c.minutesHtml é o formato antigo
+      const minutesCount = cardMinutesCount(c);
+      if (minutesCount) {
+        withMinutes += minutesCount;
+        if (ym) minutesByMonth.set(ym, (minutesByMonth.get(ym) || 0) + minutesCount);
       }
 
       // Séries temporais
@@ -1066,7 +1075,7 @@
       case "finance":
         return groupCards.reduce((s, c) => s + (Number(c.actualAmount || c.amount) || 0), 0);
       case "attachments":
-        return groupCards.reduce((s, c) => s + (Array.isArray(c.attachments) ? c.attachments.length : 0) + (c.minutesHtml ? 1 : 0), 0);
+        return groupCards.reduce((s, c) => s + (Array.isArray(c.attachments) ? c.attachments.length : 0) + cardMinutesCount(c), 0);
       case "count":
       default:
         return groupCards.length;

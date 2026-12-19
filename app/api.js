@@ -12,6 +12,7 @@
   let currentRevision = 0;
   let currentUpdatedAt = 0;
   let pollTimer = null;
+  let pollListenersBound = false;
   let pollCheck = null; // v167: a conversa com a IA pede uma conferência imediata depois de mexer nos cartões
   let pushTimer = null;
   let listeners = [];
@@ -395,7 +396,51 @@
     base.cards.forEach((_, id) => { if (!seen.has(id)) deleted.push(id); });
     const allKeys = new Set([...Object.keys(data).filter(k => k !== "activities"), ...base.keys.keys()]);
     allKeys.forEach(k => { if (base.keys.get(k) !== stableJson(data[k])) keys.push(k); });
-    return { baseRevision: base.rev, changes: { cards, deleted, keys } };
+    /* v219 (A-20): para as coleções que não são cartões, informa item a item o que mudou
+       e o que foi apagado — o servidor junta com o que outras pessoas salvaram. */
+    const items = {};
+    MERGEABLE_COLLECTIONS.forEach(path => {
+      const [k, sub] = path.split(".");
+      if (!keys.includes(k)) return;
+      let baseVal = null;
+      try { baseVal = JSON.parse(base.keys.get(k) || "null"); } catch { baseVal = null; }
+      const pick = v => (sub ? (v && typeof v === "object" && !Array.isArray(v) ? v[sub] : undefined) : v);
+      const cur = pick(data[k]);
+      if (!Array.isArray(cur)) return;
+      const d = diffCollectionItems(pick(baseVal), cur);
+      if (d.changed.length || d.deleted.length) items[path] = d;
+    });
+    return { baseRevision: base.rev, changes: { cards, deleted, keys, items } };
+  }
+  const MERGEABLE_COLLECTIONS = ["richDocs", "mindmaps", "bizagi", "raid", "automations", "checklist", "trash", "splitwise.participants", "splitwise.expenses", "splitwise.settlements"];
+  function diffCollectionItems(baseArr, curArr) {
+    const isItem = x => x && typeof x === "object" && !Array.isArray(x) && x.id !== undefined && x.id !== null && String(x.id) !== "";
+    const baseMap = new Map((Array.isArray(baseArr) ? baseArr : []).filter(isItem).map(x => [String(x.id), stableJson(x)]));
+    const changed = [];
+    const seen = new Set();
+    curArr.forEach(x => {
+      if (!isItem(x)) return;
+      const id = String(x.id);
+      seen.add(id);
+      if (baseMap.get(id) !== stableJson(x)) changed.push(id);
+    });
+    const deleted = [...baseMap.keys()].filter(id => !seen.has(id));
+    return { changed, deleted };
+  }
+  /** Junta as alterações por item de duas gravações seguidas (a mais nova vence). */
+  function mergeItemChanges(older, newer) {
+    const out = {};
+    const paths = new Set([...Object.keys(older || {}), ...Object.keys(newer || {})]);
+    paths.forEach(p => {
+      const o = (older || {})[p] || { changed: [], deleted: [] };
+      const n = (newer || {})[p] || { changed: [], deleted: [] };
+      const nDel = new Set(n.deleted || []);
+      const nChg = new Set(n.changed || []);
+      const changed = [...new Set([...(o.changed || []).filter(id => !nDel.has(id)), ...(n.changed || [])])];
+      const deleted = [...new Set([...(o.deleted || []).filter(id => !nChg.has(id)), ...(n.deleted || [])])];
+      out[p] = { changed, deleted };
+    });
+    return out;
   }
   const mergeIds = (a = [], b = []) => [...new Set([...(a || []), ...(b || [])])];
   function readPending() { try { return JSON.parse(localStorage.getItem(PENDING_KEY) || "{}") || {}; } catch { return {}; } }
@@ -414,7 +459,7 @@
       payload,
       baseRevision: prev?.baseRevision || diff?.baseRevision || 0,
       changes: prev?.changes && changes
-        ? { cards: mergeIds(prev.changes.cards, changes.cards), deleted: mergeIds(prev.changes.deleted, changes.deleted), keys: mergeIds(prev.changes.keys, changes.keys) }
+        ? { cards: mergeIds(prev.changes.cards, changes.cards), deleted: mergeIds(prev.changes.deleted, changes.deleted), keys: mergeIds(prev.changes.keys, changes.keys), items: mergeItemChanges(prev.changes.items, changes.items) }
         : (changes || prev?.changes || null),
       queuedAt: Date.now(),
       ownerId: currentUser?.id || prev?.ownerId || ""
@@ -503,7 +548,7 @@
     let diff = diffAgainstBase(tripId, payload?.data);
     if (pend) {
       // Ainda há alterações antigas na fila: envia tudo junto, a partir da mesma base.
-      const merged = { cards: mergeIds(pend.changes?.cards, diff?.changes.cards), deleted: mergeIds(pend.changes?.deleted, diff?.changes.deleted), keys: mergeIds(pend.changes?.keys, diff?.changes.keys) };
+      const merged = { cards: mergeIds(pend.changes?.cards, diff?.changes.cards), deleted: mergeIds(pend.changes?.deleted, diff?.changes.deleted), keys: mergeIds(pend.changes?.keys, diff?.changes.keys), items: mergeItemChanges(pend.changes?.items, diff?.changes.items) };
       diff = { baseRevision: pend.baseRevision || diff?.baseRevision || 0, changes: merged };
     }
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -1380,8 +1425,13 @@
     };
     pollTimer = setInterval(check, 12000);
     pollCheck = check;
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
-    window.addEventListener("focus", check);
+    /* v219 (M-13): um único par de ouvintes, sempre chamando a conferência atual —
+       antes cada troca de projeto somava mais um (consultas repetidas ao voltar à aba). */
+    if (!pollListenersBound) {
+      pollListenersBound = true;
+      document.addEventListener("visibilitychange", () => { if (!document.hidden && pollCheck) pollCheck(); });
+      window.addEventListener("focus", () => { if (pollCheck) pollCheck(); });
+    }
     return check;
   }
 

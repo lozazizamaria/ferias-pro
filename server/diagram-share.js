@@ -90,6 +90,11 @@ function install(ctx) {
       const email = String(body.email || "").trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendJson(res, 400, { ok: false, error: "Informe um e-mail válido." }), true;
       const target = findUserByAnyEmail(email);
+      if (!target) {
+        // v219 (M-11): poucas tentativas de e-mail sem conta por hora — dificulta varrer a base
+        const miss = checkRateLimit(`diagram-share-miss:${me.id}`, 10, 60 * 60 * 1000);
+        if (!miss.allowed) return sendJson(res, 429, { ok: false, error: "Muitos envios em pouco tempo. Tente novamente mais tarde." }), true;
+      }
       if (!target) return sendJson(res, 404, { ok: false, code: "USER_NOT_FOUND", error: "Nenhuma conta do Ziza usa este e-mail. Peça para a pessoa criar a conta e tente de novo." }), true;
       if (target.id === me.id) return sendJson(res, 400, { ok: false, error: "Você não pode enviar para você mesmo." }), true;
       const item = cleanItem(kind, body.item);
@@ -111,7 +116,9 @@ function install(ctx) {
         });
       } catch {}
       saveDb();
-      return sendJson(res, 200, { ok: true, id, toName: String(target.nickname || target.name || "").trim() }), true;
+      // v219 (M-11): só o apelido ou o primeiro nome volta para quem enviou
+      const toName = String(target.nickname || "").trim() || String(target.name || "").trim().split(/\s+/)[0] || "";
+      return sendJson(res, 200, { ok: true, id, toName }), true;
     }
 
     const m = pathname.match(/^\/api\/diagram-shares\/(dsh_[a-f0-9]{8,40})\/(accept|decline)$/);

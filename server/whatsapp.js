@@ -810,6 +810,12 @@ function install(ctx) {
         x.deps = keep;
       }
     }
+    // v219 (M-01): despesas do Splitwise geradas pelo cartão viajam com ele para a Lixeira
+    const sw = trip.data.splitwise;
+    if (sw && Array.isArray(sw.expenses)) {
+      const linked = sw.expenses.filter(e => e && String(e.sourceActivityId || "") === String(cardId));
+      if (linked.length) { entry.splitwiseExpenses = linked; sw.expenses = sw.expenses.filter(e => !linked.includes(e)); }
+    }
     trip.data.trash.unshift(entry);
     touch(trip, null);
     if (ctx.auditLog) ctx.auditLog("whatsapp.card_trashed", { detail: `Cartão "${card.name}" (${card.id}) movido para a lixeira via WhatsApp no projeto ${trip.id}` });
@@ -828,6 +834,12 @@ function install(ctx) {
     for (const ref of e.depRefs || []) {
       const succ = trip.data.activities.find(x => x && x.id === ref.succId);
       if (succ) { succ.deps = Array.isArray(succ.deps) ? succ.deps : []; if (!succ.deps.some(d => d.id === ref.dep.id)) succ.deps.push(ref.dep); }
+    }
+    if (Array.isArray(e.splitwiseExpenses) && e.splitwiseExpenses.length) {
+      if (!trip.data.splitwise || typeof trip.data.splitwise !== "object") trip.data.splitwise = {};
+      if (!Array.isArray(trip.data.splitwise.expenses)) trip.data.splitwise.expenses = [];
+      const have = new Set(trip.data.splitwise.expenses.map(x => x && x.id));
+      for (const x of e.splitwiseExpenses) if (x && !have.has(x.id)) trip.data.splitwise.expenses.push(x);
     }
     touch(trip, e.card);
     return { ok: true, restored: e.card.name, card_id: e.card.id, link: linkTo(trip, { card: e.card.id }) };
@@ -3024,9 +3036,28 @@ function install(ctx) {
     return false;
   }
 
+  /* v219 (A-16): arquivos da triagem esquecidos no disco (pacote já encerrado ou
+     perdido) saem depois de maxAgeMs; os de pacotes ainda abertos ficam. */
+  function sweepSpool(maxAgeMs = 3 * 3600 * 1000) {
+    let names = [];
+    try { names = fs.readdirSync(SPOOL_DIR); } catch { return 0; }
+    const live = new Set();
+    for (const p of Object.values(store().triage || {})) for (const it of (p && p.items) || []) if (it && it.file) live.add(String(it.file));
+    let removed = 0;
+    const t = now();
+    for (const name of names) {
+      if (live.has(name)) continue;
+      try {
+        const st = fs.statSync(path.join(SPOOL_DIR, name));
+        if (st.isFile() && t - st.mtimeMs > maxAgeMs) { fs.unlinkSync(path.join(SPOOL_DIR, name)); removed++; }
+      } catch {}
+    }
+    return removed;
+  }
+
   return {
     handle, processEvent, handleIncoming, statusView, createCard, projectSummary, searchCards, notifyTick, exportFile, buildDigest, peopleFilter, adminNotify, nextBoarding,
-    whenIdle: () => Promise.all([...pending]), store, msg, webhookAuthorized
+    whenIdle: () => Promise.all([...pending]), store, msg, webhookAuthorized, sweepSpool
   };
 }
 

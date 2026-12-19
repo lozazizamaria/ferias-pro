@@ -55,13 +55,15 @@
     host.querySelectorAll("[data-purge]").forEach(b => {
       b.onclick = () => {
         if (!confirm(t("pm.trash.confirmPurge", null, "Excluir este cartão definitivamente? Esta ação não pode ser desfeita."))) return;
-        data.trash = (data.trash || []).filter(e => e && e.id !== b.dataset.purge);
+        if (!(U().purgeTrashEntry && U().purgeTrashEntry(data, b.dataset.purge))) data.trash = (data.trash || []).filter(e => e && e.id !== b.dataset.purge);
         hub.save(t("pm.trash.purged", null, "Cartão excluído definitivamente"));
         render(host, hub);
       };
     });
     host.querySelector("[data-trash-empty]")?.addEventListener("click", () => {
       if (!confirm(t("pm.trash.confirmEmpty", { n: items.length }, `Excluir definitivamente ${items.length} cartão(ões)? Esta ação não pode ser desfeita.`))) return;
+      const all = (data.trash || []).map(e => e && e.id).filter(Boolean);
+      if (U().purgeTrashEntry) all.forEach(id => U().purgeTrashEntry(data, id));
       data.trash = [];
       hub.save(t("pm.trash.purged", null, "Cartão excluído definitivamente"));
       render(host, hub);

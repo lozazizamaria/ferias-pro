@@ -1085,6 +1085,7 @@
   "notif.time_days": "{n} g fa",
   "notif.act_card_created": "{actor} ha creato la scheda {entity}",
   "notif.act_card_edited": "{actor} ha modificato la scheda {entity}",
+  "notif.act_cards_bulk_updated": "{actor} ha aggiornato {count} schede in una volta nel progetto {project}",
   "notif.act_card_deleted": "{actor} ha eliminato la scheda {entity}",
   "notif.act_card_moved": "{actor} ha spostato la scheda {entity}",
   "notif.act_card_completed": "{actor} ha completato la scheda {entity}",

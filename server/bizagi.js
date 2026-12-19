@@ -8,8 +8,8 @@
    ========================================================================== */
 "use strict";
 
-const zlib = require("node:zlib");
 const Core = require("../app/bizagi-core.js");
+const Ooxml = require("./ooxml.js");
 
 const MAX_SOURCES = 16;
 const MAX_INLINE_BYTES = 18 * 1024 * 1024;
@@ -23,50 +23,9 @@ const MIME_BY_EXT = {
   mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4", webm: "audio/webm", aac: "audio/aac", flac: "audio/flac"
 };
 
-/** Texto dos XMLs principais de .docx/.xlsx/.pptx (ZIP local, sem dependências). */
+/** v219 (A-19): leitor único pelo Central Directory (Google Docs/LibreOffice incluídos). */
 function extractOoxmlText(buf, maxChars = MAX_TEXT_CHARS) {
-  const MAX_XML_ENTRIES = 60;
-  const MAX_ENTRY_RAW = 4 * 1024 * 1024;
-  const MAX_ENTRY_OUT = 2 * 1024 * 1024;
-  const MAX_TOTAL_OUT = 6 * 1024 * 1024;
-  try {
-    const texts = [];
-    let pos = 0, read = 0, total = 0;
-    while (pos + 30 < buf.length && read < MAX_XML_ENTRIES && total < MAX_TOTAL_OUT) {
-      if (buf.readUInt32LE(pos) !== 0x04034b50) break;
-      const method = buf.readUInt16LE(pos + 8);
-      const compSize = buf.readUInt32LE(pos + 18);
-      const nameLen = buf.readUInt16LE(pos + 26);
-      const extraLen = buf.readUInt16LE(pos + 28);
-      const name = buf.toString("utf8", pos + 30, pos + 30 + nameLen);
-      const dataStart = pos + 30 + nameLen + extraLen;
-      const dataEnd = dataStart + compSize;
-      if (compSize > 0 && compSize <= MAX_ENTRY_RAW && dataEnd <= buf.length && /\.xml$/i.test(name)
-        && /(word\/document|ppt\/slides\/slide|xl\/sharedStrings|xl\/worksheets\/sheet)/i.test(name)) {
-        read++;
-        const raw = buf.subarray(dataStart, dataEnd);
-        let out = null;
-        if (method === 0) out = raw.subarray(0, MAX_ENTRY_OUT);
-        else if (method === 8) out = zlib.inflateRawSync(raw, { maxOutputLength: MAX_ENTRY_OUT });
-        if (out && out.length) {
-          total += out.length;
-          const cleaned = out.toString("utf8")
-            .replace(/<\/(w:p|a:p|row|si|tr)>/gi, "\n")
-            .replace(/<[^>]+>/g, " ")
-            .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-            .replace(/[ \t]+/g, " ")
-            .replace(/\n{3,}/g, "\n\n")
-            .trim();
-          if (cleaned) texts.push(cleaned);
-        }
-      }
-      if (compSize === 0 && (buf.readUInt16LE(pos + 6) & 0x08)) break;
-      pos = dataEnd;
-    }
-    return texts.join("\n\n").slice(0, maxChars);
-  } catch {
-    return "";
-  }
+  return Ooxml.extractOoxmlText(buf, { maxChars, maxXmlEntries: 60 });
 }
 
 function decodeBase64(raw) {

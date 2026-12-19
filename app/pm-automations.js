@@ -172,6 +172,8 @@
         if (!Array.isArray(card.assigneesList)) card.assigneesList = [];
         if (card.assigneesList.some(x => fold(x?.name || x) === fold(name))) return false;
         card.assigneesList.push({ name, travels: false });
+        // v219 (A-21): espelho legado acompanha o primeiro responsável
+        card.assignee = String(card.assigneesList[0]?.name || card.assigneesList[0] || name);
         return true;
       }
       case "set_progress": {

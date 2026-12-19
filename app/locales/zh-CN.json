@@ -1085,6 +1085,7 @@
   "notif.time_days": "{n} 天前",
   "notif.act_card_created": "{actor} 创建了卡片 {entity}",
   "notif.act_card_edited": "{actor} 编辑了卡片 {entity}",
+  "notif.act_cards_bulk_updated": "{actor} 在项目 {project} 中一次性更新了 {count} 张卡片",
   "notif.act_card_deleted": "{actor} 删除了卡片 {entity}",
   "notif.act_card_moved": "{actor} 移动了卡片 {entity}",
   "notif.act_card_completed": "{actor} 完成了卡片 {entity}",
